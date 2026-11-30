@@ -46,4 +46,33 @@ describe('canvasLayouts applyLayout', () => {
     expect(svgCanvas.setResolution).toHaveBeenCalledWith(200, 150)
     expect(svgEditor.setBackground).toHaveBeenCalledWith('#ff0000', undefined, undefined, true)
   })
+
+  it('stamps the layout vaultLink on every applied top-level object', () => {
+    const added = []
+    let layerName = 'Layer 1'
+    Object.assign(svgCanvas, {
+      getCurrentDrawing: () => ({ getCurrentLayerName: () => layerName, hasLayer: () => false }),
+      getJsonFromSvgElements: (n) => ({ element: n.localName, attr: { id: n.getAttribute('id') }, children: [] }),
+      getNextId: (() => { let i = 0; return () => `svg_${++i}` })(),
+      createLayer: (name) => { layerName = name },
+      setCurrentLayer: (name) => { layerName = name },
+      findDefs: () => document.createElementNS('http://www.w3.org/2000/svg', 'defs'),
+      addSVGElementsFromJson: (j) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', j.element)
+        added.push(el)
+        return el
+      }
+    })
+    svgEditor.rightPanel = { populateLayers: vi.fn() }
+    applyLayout(svgEditor, {
+      name: 'Iceberg',
+      w: 1080,
+      h: 1350,
+      bg: '#FFFFFF',
+      vaultLink: 'Iceberg (framework)',
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>L</title><rect id="a"/><text id="b"/></g></svg>'
+    })
+    expect(added.map((el) => el.getAttribute('data-vault-link'))).toEqual(['Iceberg (framework)', 'Iceberg (framework)'])
+    expect(layerName).toBe('Layer 1')
+  })
 })

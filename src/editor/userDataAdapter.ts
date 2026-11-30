@@ -48,7 +48,11 @@
  * existed still works, just without default-class persistence.
  * `getCanvasPresets`/`setCanvasPresets` back the canvas-settings preset list
  * (`seCanvasSettings.js`), falling back to `localStorage` key
- * `svg-edit-canvas-presets`. `getFonts`/`saveFont`
+ * `svg-edit-canvas-presets`. `getCanvasLayouts`/`setCanvasLayouts` back the
+ * saved canvas layouts (`canvasLayouts.ts`, key `svg-edit-canvas-layouts`); a
+ * host that stores each layout as its own file implements `saveCanvasLayout`
+ * instead of `setCanvasLayouts` and returns read-only entries (see there).
+ * `getFonts`/`saveFont`
  * back the custom-font cache (`ext-fonts/fontStore.js`); the async signatures
  * let a host read/write font binaries from a synced vault folder, falling back
  * to IndexedDB (`svgedit-fonts`) when absent.
@@ -77,6 +81,8 @@ export interface UserDataAdapter {
   setCanvasPresets?: (presets: unknown) => void
   getCanvasLayouts?: () => unknown
   setCanvasLayouts?: (layouts: unknown) => void
+  /** Save one new layout (a host that keeps layouts as files); preferred over setCanvasLayouts. */
+  saveCanvasLayout?: (layout: import('./canvasLayouts.ts').CanvasLayout) => void | Promise<void>
   getFonts?: () => Promise<unknown>
   saveFont?: (family: string, woff2Base64: string) => Promise<void>
   getBrushes?: () => unknown

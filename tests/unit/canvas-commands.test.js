@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 import { CommandRegistry, CommandError } from '../../src/editor/commands.ts'
 import { registerCanvasCommands } from '../../src/editor/canvasCommands.ts'
+import { setUserDataAdapter } from '../../src/editor/userDataAdapter.ts'
 
 const LAYOUTS_KEY = 'svg-edit-canvas-layouts'
 
@@ -84,5 +85,27 @@ describe('canvas commands', () => {
     editor.commands.run('canvas_delete_layout', { name: 'A' })
     expect(JSON.parse(localStorage.getItem(LAYOUTS_KEY)).map((l) => l.name)).toEqual(['B'])
     expect(() => editor.commands.run('canvas_delete_layout', { name: 'A' })).toThrow(/one of \["B"\]/)
+  })
+
+  it('addresses host layouts by id, hands saves to the host and never deletes read-only ones', () => {
+    const saved = []
+    const host = [
+      { id: 'A/X.md', name: 'X', w: 10, h: 10, bg: '#fff', svg: '<svg/>', readOnly: true },
+      { id: 'B/X.md', name: 'X', w: 20, h: 20, bg: '#fff', svg: '<svg/>', readOnly: true }
+    ]
+    setUserDataAdapter({ getCanvasLayouts: () => host, saveCanvasLayout: (l) => saved.push(l) })
+    try {
+      const editor = makeEditor()
+      editor.svgCanvas.getCurrentDrawing = () => ({ getCurrentLayerName: () => 'Layer 1' })
+      const byId = () => Object.fromEntries(editor.commands.list().map((c) => [c.id, c]))
+      expect(byId().canvas_apply_layout.params.name.values).toEqual(['A/X.md', 'B/X.md'])
+      expect(byId().canvas_delete_layout).toMatchObject({ enabled: false, disabledReason: 'No deletable layouts' })
+      editor.commands.run('canvas_apply_layout', { name: 'B/X.md' })
+      expect(editor.svgCanvas.setResolution).toHaveBeenCalledWith(20, 20)
+      editor.commands.run('canvas_save_layout', { name: 'New' })
+      expect(saved).toMatchObject([{ name: 'New', w: 800, h: 600 }])
+    } finally {
+      setUserDataAdapter(null)
+    }
   })
 })

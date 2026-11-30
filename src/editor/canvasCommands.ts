@@ -8,7 +8,7 @@
  */
 
 import { CommandError } from './commands.ts'
-import { loadLayouts, saveLayouts, captureCurrentLayout, applyLayout } from './canvasLayouts.ts'
+import { loadLayouts, saveLayouts, saveLayout, captureCurrentLayout, applyLayout, layoutKey } from './canvasLayouts.ts'
 
 /** `#rgb`, `#rrggbb`, `#rrggbbaa`, `none` (transparent) or `chessboard`. */
 const BACKGROUND_RE = /^(#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|none|chessboard)$/i
@@ -47,9 +47,9 @@ export const registerCanvasCommands = (commands: import('./commands.ts').Command
     group: 'Canvas',
     enabled: () => loadLayouts().length ? true : 'No saved layouts',
     params: {
-      name: { type: 'enum', required: true, values: () => loadLayouts().map((l) => l.name) }
+      name: { type: 'enum', required: true, values: () => loadLayouts().map(layoutKey) }
     },
-    run: (editor, { name }: { name: string }) => applyLayout(editor, loadLayouts().find((l) => l.name === name)!)
+    run: (editor, { name }: { name: string }) => applyLayout(editor, loadLayouts().find((l) => layoutKey(l) === name)!)
   })
   commands.register({
     id: 'canvas_save_layout',
@@ -61,22 +61,17 @@ export const registerCanvasCommands = (commands: import('./commands.ts').Command
     run: (editor, { name }: { name: string }) => {
       const trimmed = name.trim()
       if (!trimmed) throw new CommandError('badParams', 'canvas_save_layout', 'canvas_save_layout: parameter "name" must not be empty')
-      const layouts = loadLayouts()
-      const layout = captureCurrentLayout(editor, trimmed)
-      const at = layouts.findIndex((l) => l.name === trimmed)
-      if (at >= 0) layouts[at] = layout
-      else layouts.push(layout)
-      saveLayouts(layouts)
+      saveLayout(captureCurrentLayout(editor, trimmed))
     }
   })
   commands.register({
     id: 'canvas_delete_layout',
     label: 'Delete canvas layout',
     group: 'Canvas',
-    enabled: () => loadLayouts().length ? true : 'No saved layouts',
+    enabled: () => loadLayouts().some((l) => !l.readOnly) ? true : 'No deletable layouts',
     params: {
-      name: { type: 'enum', required: true, values: () => loadLayouts().map((l) => l.name) }
+      name: { type: 'enum', required: true, values: () => loadLayouts().filter((l) => !l.readOnly).map(layoutKey) }
     },
-    run: (editor, { name }) => saveLayouts(loadLayouts().filter((l) => l.name !== name))
+    run: (editor, { name }) => saveLayouts(loadLayouts().filter((l) => l.readOnly || layoutKey(l) !== name))
   })
 }

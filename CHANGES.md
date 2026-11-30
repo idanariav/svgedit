@@ -1,5 +1,9 @@
 # SVG-Edit CHANGES
 
+## Unreleased
+- UI: Canvas settings → Layouts is a searchable dropdown: type to filter (every word must match the name or group), arrow keys and Enter to apply, each layout shown with a thumbnail and grouped by its `group`.
+- Host API: a `userDataAdapter` can own layouts as its own files. `getCanvasLayouts` entries may carry `id`, `thumbnail`, `group`, `vaultLink` (stamped as `data-vault-link` on the applied objects) and `readOnly` (no overwrite/delete in the popover), and `saveCanvasLayout(layout)` receives each newly saved layout instead of the whole list. Layout commands address a layout by `id` when it has one.
+
 ## 7.4.1-fork.26
 - UI: pasting into a dialog's text field (such as the image dialog's URL) pastes the text there, instead of pasting the last copied drawing onto the canvas.
 

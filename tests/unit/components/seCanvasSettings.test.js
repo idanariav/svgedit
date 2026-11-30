@@ -3,6 +3,7 @@ import { installMockSvgEditor, uninstallMockSvgEditor, mountElement } from './te
 import '../../../src/editor/components/seCanvasSettings.ts'
 import { CommandRegistry } from '../../../src/editor/commands.ts'
 import { registerCanvasCommands } from '../../../src/editor/canvasCommands.ts'
+import { setUserDataAdapter } from '../../../src/editor/userDataAdapter.ts'
 
 // The popover's Apply / layout buttons run canvas commands, so the mock editor carries a real registry.
 const install = (overrides) => {
@@ -410,11 +411,102 @@ describe('se-canvas-settings', () => {
       el.saveCurrentLayout()
       expect(el.layouts.length).toBe(1)
 
-      el.removeLayout(0)
+      el.removeLayout(el.layouts[0])
 
       expect(el.layouts.length).toBe(0)
       const stored = JSON.parse(localStorage.getItem('svg-edit-canvas-layouts'))
       expect(stored.length).toBe(0)
+    })
+  })
+
+  describe('layout picker', () => {
+    const hostLayouts = [
+      { id: 'F/Iceberg.md', name: 'Iceberg', w: 1080, h: 1350, bg: '#ffffff', svg: '<svg xmlns="http://www.w3.org/2000/svg"/>', group: 'Frameworks', thumbnail: 'app://iceberg.png', readOnly: true },
+      { id: 'F/Fork in the road.md', name: 'Fork in the road', w: 1080, h: 1350, bg: '#ffffff', svg: '<svg xmlns="http://www.w3.org/2000/svg"/>', group: 'Frameworks', readOnly: true },
+      { id: 'L/horizontal_two.md', name: 'horizontal_two', w: 1080, h: 1350, bg: '#ffffff', svg: '<svg xmlns="http://www.w3.org/2000/svg"/>', group: 'Layouts', readOnly: true }
+    ]
+    let saved
+    beforeEach(() => {
+      saved = []
+      setUserDataAdapter({ getCanvasLayouts: () => hostLayouts, saveCanvasLayout: (l) => { saved.push(l) } })
+    })
+    afterEach(() => setUserDataAdapter(null))
+
+    it('starts collapsed and opens a searchable list on the dropdown button', () => {
+      const el = mountElement('se-canvas-settings')
+      el.open()
+      expect(el.$picker.hidden).toBe(true)
+      expect(el.$pickerLabel.textContent).toBe('Choose a layout (3)')
+      el.$pickerToggle.click()
+      expect(el.$picker.hidden).toBe(false)
+      expect(el.$pickerToggle.getAttribute('aria-expanded')).toBe('true')
+    })
+
+    it('groups host layouts and shows a thumbnail for each, falling back to the layout SVG', () => {
+      const el = mountElement('se-canvas-settings')
+      el.open()
+      el.togglePicker(true)
+      const headings = [...el.$layoutsList.querySelectorAll('.layout-group')].map(h => h.textContent)
+      expect(headings).toEqual(['Frameworks', 'Layouts'])
+      const imgs = [...el.$layoutsList.querySelectorAll('.layout-thumb img')].map(i => i.getAttribute('src'))
+      expect(imgs[0]).toBe('app://iceberg.png')
+      expect(imgs[1]).toMatch(/^data:image\/svg\+xml/)
+    })
+
+    it('read-only host layouts get no overwrite / remove buttons', () => {
+      const el = mountElement('se-canvas-settings')
+      el.open()
+      expect(el.$layoutsList.querySelectorAll('.layout-overwrite, .del').length).toBe(0)
+    })
+
+    it('filters by every search word against the name and group', () => {
+      const el = mountElement('se-canvas-settings')
+      el.open()
+      el.togglePicker(true)
+      el.$search.value = 'road fork'
+      el.$search.dispatchEvent(new Event('input'))
+      expect([...el.$layoutsList.querySelectorAll('.layout-name-text')].map(n => n.textContent)).toEqual(['Fork in the road'])
+      el.$search.value = 'layouts'
+      el.$search.dispatchEvent(new Event('input'))
+      expect([...el.$layoutsList.querySelectorAll('.layout-name-text')].map(n => n.textContent)).toEqual(['horizontal_two'])
+      el.$search.value = 'zzz'
+      el.$search.dispatchEvent(new Event('input'))
+      expect(el.$layoutsList.querySelector('.layouts-empty').textContent).toBe('No layouts match.')
+    })
+
+    it('arrow keys move the highlight and Enter applies it by its key', () => {
+      const el = mountElement('se-canvas-settings')
+      const mock = globalThis.svgEditor
+      const run = vi.spyOn(mock.commands, 'tryRun').mockReturnValue(true)
+      el.open()
+      el.togglePicker(true)
+      el.$search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+      el.$search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+      expect(run).toHaveBeenCalledWith('canvas_apply_layout', { name: 'F/Fork in the road.md' }, 'popover')
+      expect(el.isOpen).toBe(false)
+    })
+
+    it('clicking a row applies that layout', () => {
+      const el = mountElement('se-canvas-settings')
+      const run = vi.spyOn(globalThis.svgEditor.commands, 'tryRun').mockReturnValue(true)
+      el.open()
+      el.togglePicker(true)
+      el.$layoutsList.querySelectorAll('.layout-row')[2].click()
+      expect(run).toHaveBeenCalledWith('canvas_apply_layout', { name: 'L/horizontal_two.md' }, 'popover')
+    })
+
+    it('hands a newly saved layout to the host instead of rewriting the list', () => {
+      install({
+        svgCanvas: { getResolution: () => ({ w: 800, h: 600 }), setResolution, getSvgString: () => '<svg></svg>' },
+        updateCanvas,
+        configObj: { curConfig: { imgPath: 'images' }, pref: () => '#FFFFFF' }
+      })
+      const el = mountElement('se-canvas-settings')
+      el.open()
+      el.$layoutName.value = 'Poster'
+      el.saveCurrentLayout()
+      expect(saved).toMatchObject([{ name: 'Poster', w: 800, h: 600, svg: '<svg></svg>' }])
+      expect(localStorage.getItem('svg-edit-canvas-layouts')).toBeNull()
     })
   })
   // positionPopup() is inherited from SeSettingsPopover and covered by

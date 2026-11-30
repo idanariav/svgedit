@@ -13,9 +13,38 @@
  *
  * Persistence mirrors the canvas-size presets: a host `userDataAdapter`
  * (`getCanvasLayouts`/`setCanvasLayouts`) when present, else `localStorage`.
+ *
+ * A host can instead own the layouts as its own files (the Obsidian plugin keeps
+ * each one as a drawing in a vault folder): `getCanvasLayouts` then returns
+ * entries with an `id` (stable key, e.g. a file path), a `thumbnail` URL, a
+ * `group` label, a `vaultLink` to stamp onto the applied objects and `readOnly`
+ * (the popover offers no overwrite/delete for them), and `saveCanvasLayout`
+ * receives each newly saved layout instead of the whole array.
  */
 import { getUserDataAdapter } from './userDataAdapter.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
+
+/** One saved layout. Only name/w/h/bg/svg are required; the rest come from a host. */
+export interface CanvasLayout {
+  name: string
+  w: number
+  h: number
+  bg: string
+  svg: string
+  /** Stable key when names can repeat (a host file path); defaults to `name`. */
+  id?: string
+  /** Image URL for the picker; without one the picker renders `svg` itself. */
+  thumbnail?: string
+  /** Picker section heading, e.g. the folder the layout lives in. */
+  group?: string
+  /** Stamped as `data-vault-link` on every applied object (provenance / backlinks). */
+  vaultLink?: string
+  /** The host manages this entry; the popover offers no overwrite / delete. */
+  readOnly?: boolean
+}
+
+/** The key a layout is addressed by in commands (`id`, else `name`). */
+export const layoutKey = (l: CanvasLayout): string => l.id || l.name
 
 const STORAGE_KEY = 'svg-edit-canvas-layouts'
 const LAYER_PREFIX = 'Layout: '
@@ -23,22 +52,28 @@ const LAYER_PREFIX = 'Layout: '
 /**
  * Keep only well-formed layout entries.
  * */
-const sanitizeLayouts = (arr: unknown): Array<{ name: string, w: number, h: number, bg: string, svg: string }> =>
+const sanitizeLayouts = (arr: unknown): CanvasLayout[] =>
   (Array.isArray(arr) ? arr : [])
     .filter(l =>
       l && typeof l.name === 'string' && l.name.trim() &&
       Number.isFinite(l.w) && l.w > 0 &&
       Number.isFinite(l.h) && l.h > 0 &&
       typeof l.svg === 'string' && l.svg)
-    .map(({ name, w, h, bg, svg }) => ({
-      name, w, h, bg: typeof bg === 'string' ? bg : '#FFFFFF', svg
-    }))
+    .map(({ name, w, h, bg, svg, id, thumbnail, group, vaultLink, readOnly }) => {
+      const layout: CanvasLayout = { name, w, h, bg: typeof bg === 'string' ? bg : '#FFFFFF', svg }
+      if (typeof id === 'string' && id) layout.id = id
+      if (typeof thumbnail === 'string' && thumbnail) layout.thumbnail = thumbnail
+      if (typeof group === 'string' && group) layout.group = group
+      if (typeof vaultLink === 'string' && vaultLink) layout.vaultLink = vaultLink
+      if (readOnly === true) layout.readOnly = true
+      return layout
+    })
 
 /**
  * Load saved layouts via the host adapter, else localStorage. Returns [] when
  * nothing valid is stored.
  * */
-export const loadLayouts = (): Array<{ name: string, w: number, h: number, bg: string, svg: string }> => {
+export const loadLayouts = (): CanvasLayout[] => {
   try {
     const adapter = getUserDataAdapter()
     if (adapter && typeof adapter.getCanvasLayouts === 'function') {
@@ -57,7 +92,7 @@ export const loadLayouts = (): Array<{ name: string, w: number, h: number, bg: s
 /**
  * Persist layouts via the host adapter, else localStorage.
  * */
-export const saveLayouts = (layouts: ReturnType<typeof loadLayouts>): void => {
+export const saveLayouts = (layouts: CanvasLayout[]): void => {
   try {
     const adapter = getUserDataAdapter()
     if (adapter && typeof adapter.setCanvasLayouts === 'function') {
@@ -71,10 +106,33 @@ export const saveLayouts = (layouts: ReturnType<typeof loadLayouts>): void => {
 }
 
 /**
+ * Save one layout: handed to the host's `saveCanvasLayout` when it has one (the
+ * host decides where it goes and what it is called), else upserted by name into
+ * the stored array.
+ * */
+export const saveLayout = (layout: CanvasLayout): void => {
+  const adapter = getUserDataAdapter()
+  if (adapter && typeof adapter.saveCanvasLayout === 'function') {
+    try {
+      Promise.resolve(adapter.saveCanvasLayout({ ...layout })).catch(err =>
+        logError('Failed to save canvas layout', err, 'canvasLayouts'))
+    } catch (err) {
+      logError('Failed to save canvas layout', err, 'canvasLayouts')
+    }
+    return
+  }
+  const layouts = loadLayouts()
+  const at = layouts.findIndex(l => !l.readOnly && l.name === layout.name)
+  if (at >= 0) layouts[at] = layout
+  else layouts.push(layout)
+  saveLayouts(layouts)
+}
+
+/**
  * Capture the current canvas (size, page background, and full SVG) as a layout.
  * @param editor The owning Editor instance
  */
-export const captureCurrentLayout = (editor: EditorInstance, name: string): { name: string, w: number, h: number, bg: string, svg: string } => {
+export const captureCurrentLayout = (editor: EditorInstance, name: string): CanvasLayout => {
   const { svgCanvas, configObj } = editor
   const res = svgCanvas.getResolution()
   return {
@@ -92,7 +150,7 @@ export const captureCurrentLayout = (editor: EditorInstance, name: string): { na
  * layer from a previous apply). Existing canvas objects are preserved.
  * @param editor The owning Editor instance
  */
-export const applyLayout = (editor: EditorInstance, layout: { name: string, w: number, h: number, bg: string, svg: string }): void => {
+export const applyLayout = (editor: EditorInstance, layout: CanvasLayout): void => {
   const { svgCanvas } = editor
   const drawing = svgCanvas.getCurrentDrawing()
   const originalLayer = drawing.getCurrentLayerName()
@@ -170,7 +228,12 @@ export const applyLayout = (editor: EditorInstance, layout: { name: string, w: n
     const el = svgCanvas.addSVGElementsFromJson(j)
     if (el) defsElem.append(el)
   })
-  drawJson.forEach(j => svgCanvas.addSVGElementsFromJson(j))
+  drawJson.forEach(j => {
+    const el = svgCanvas.addSVGElementsFromJson(j)
+    // Same provenance stamp an editable vault import carries (insertImage.ts),
+    // so the host can list the layout's source among the drawing's links.
+    if (el && layout.vaultLink) el.setAttribute('data-vault-link', layout.vaultLink)
+  })
 
   // 6. Switch back so the layout layer becomes inactive (pointer-events: none),
   //    protecting its placeholders until the user explicitly selects the layer.
