@@ -958,7 +958,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         eventTextEdit.down(evt, { mouseTarget, zoom })
         break
       case 'rotate': {
-        eventRotate.down(evt, { selectedElements })
+        eventRotate.down(evt, { selectedElements, x, y })
         break
       }
       default:

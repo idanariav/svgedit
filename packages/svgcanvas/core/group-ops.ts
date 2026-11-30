@@ -14,6 +14,7 @@ import { wrapIds, unwrapId } from './model/edit.ts'
 import * as hstry from './history.js'
 import { warn, error } from '../common/logger.ts'
 import { getHref, getRotationAngle, walkTreePost, getFeGaussianBlur } from './dom-utils.ts'
+import { splitRotation } from './rotation-first.ts'
 import {
   requireBBox
 } from './bbox-utils.ts'
@@ -21,7 +22,8 @@ import {
   transformPoint,
   matrixMultiply,
   transformListToTransform,
-  getTransformList
+  getTransformList,
+  isIdentity
 } from './math.ts'
 import { isGecko } from '../common/browser.ts'
 import { getParents } from '../common/util.ts'
@@ -300,17 +302,39 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
           changes = {}
           changes.transform = oldxform || ''
 
-          // Simply prepend the group's transform to the child's transform list
-          // New transform = [group transform] [child transform]
-          // This preserves the correct application order
-          const newxform = svgCanvas.getSvgRoot().createSVGTransform()
-          newxform.setMatrix(m)
-
-          // Insert group's transform at the beginning of child's transform list
-          if (chtlist.numberOfItems) {
-            chtlist.insertItemBefore(newxform, 0)
+          // New transform = [group transform] [child transform], written rotation-first: prepending the group's
+          // matrix would leave the child's rotate() behind it (or a turned group's turn inside it), where the selection
+          // box and the rotate handle read the child as turned by the wrong angle
+          const cbox = (elem as SVGGraphicsElement).getBBox?.()
+          if (cbox) {
+            const total = matrixMultiply(m, transformListToTransform(chtlist).matrix)
+            const centre = { x: cbox.x + cbox.width / 2, y: cbox.y + cbox.height / 2 }
+            const sign = m.a * m.d - m.b * m.c < 0 ? -1 : 1
+            const { angle, cx, cy, rest } = splitRotation(total, centre, gangle + sign * getRotationAngle(elem))
+            // written through the list, as the rest of this push-down is: rotate(a cx cy), then the rest as one matrix
+            while (chtlist.numberOfItems) chtlist.removeItem(0)
+            const root = svgCanvas.getSvgRoot()
+            if (angle) {
+              const turn = root.createSVGTransform()
+              turn.setRotate(angle, cx, cy)
+              chtlist.appendItem(turn)
+            }
+            const restM = root.createSVGMatrix()
+            // field by field: `rest` may be the SVGMatrix passed in, whose a…f are getters Object.assign would not copy
+            restM.a = rest.a; restM.b = rest.b; restM.c = rest.c; restM.d = rest.d; restM.e = rest.e; restM.f = rest.f
+            if (!isIdentity(restM)) {
+              const t = root.createSVGTransform()
+              t.setMatrix(restM)
+              chtlist.appendItem(t)
+            }
           } else {
-            chtlist.appendItem(newxform)
+            const newxform = svgCanvas.getSvgRoot().createSVGTransform()
+            newxform.setMatrix(m)
+            if (chtlist.numberOfItems) {
+              chtlist.insertItemBefore(newxform, 0)
+            } else {
+              chtlist.appendItem(newxform)
+            }
           }
 
           // Record the transform change for undo/redo

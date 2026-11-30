@@ -116,6 +116,7 @@
 | `recalculate.ts` | Recalculate dimensions and transformations of SVG elements |
 | `recolor.ts` | Recolor Artwork: the colour maths and the DOM walk behind the Recolor dialog (`ext-recolor`) |
 | `rotate3d.ts` | 3D Rotate live effect: the flat shape turned about its centre on the X, Y and Z axes and seen with an optional perspective, like a card tilted in front of a camera |
+| `rotation-first.ts` | Rotation-first transforms: restates a transform as `rotate(angle cx cy)` followed by what is left, so the turn stays the element's readable rotation |
 | `sanitize.ts` | Tools for SVG sanitization |
 | `scratch-bake.ts` | Bake a finished gesture's transform on a throwaway copy, and hand back what changed (R1: the gesture is stated on the model, the measuring stays where the browser can do it) |
 | `se-namespace.ts` | Helpers for the editor's `se:` attribute namespace |

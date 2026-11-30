@@ -7,8 +7,9 @@
  */
 
 import * as hstry from './history.js'
-import { assignAttributes, consolidateTransformList, getUrlFromAttr } from './dom-utils.ts'
+import { assignAttributes, consolidateTransformList, getRotationAngle, getUrlFromAttr } from './dom-utils.ts'
 import { matrixMultiply, transformListToTransform, getTransformList } from './math.ts'
+import { rotationFirst } from './rotation-first.ts'
 import { setAttrsById } from './model/edit.ts'
 import { planPlacement, moveEdit } from './placement.ts'
 import { getGroupDetachTarget, applyGroupDetachTransform } from './group-detach.ts'
@@ -642,8 +643,12 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
       // rotated or non-uniformly scaled elements.
       const combinedMatrix = matrixMultiply(flipMatrix, elemMatrix)
 
-      const { a, b, c, d, e, f } = combinedMatrix
-      flips.push({ el: selected, attrs: { transform: `matrix(${a} ${b} ${c} ${d} ${e} ${f})` } })
+      // Written rotation-first: a mirror negates the turn, which stays the element's readable rotate() (a bare matrix
+      // would hide it, and the selection box and the next turn would read the shape as unturned)
+      const angle = getRotationAngle(selected)
+      const centre = { x: localBBox.x + localBBox.width / 2, y: localBBox.y + localBBox.height / 2 }
+      const transform = rotationFirst(combinedMatrix, centre, scaleX * scaleY < 0 ? -angle : angle)
+      flips.push({ el: selected, attrs: { transform: transform || null } })
     })
 
     // The flips are stated on the model: one step, the renderer writes the transforms (the model addresses elements by id)

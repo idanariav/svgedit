@@ -12,7 +12,8 @@
  */
 import { requireBBox } from './bbox-utils.ts'
 import { transformPoint, getMatrix, getTransformList, transformListToTransform, matrixMultiply } from './math.ts'
-import { restoreTransformAttr } from './dom-utils.ts'
+import { restoreTransformAttr, getRotationAngle } from './dom-utils.ts'
+import { hidesRotation, rotationFirst } from './rotation-first.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
 import type { Gesture } from './gesture-session.ts'
@@ -26,6 +27,12 @@ interface RotateState {
   startTransforms: Map<Element, string>
   /** a selection of several turns rigidly about the centre of their union box */
   group: { center: { x: number, y: number }, bbox: BBox, start: Map<Element, SVGMatrix> } | null
+  /** the pointer's angle about the turn's centre at the press (the turn follows the pointer from there, not from 0) */
+  pressAngle: number | null
+  /** the press point, to measure `pressAngle` from */
+  press: { x: number, y: number } | null
+  /** a single element's rotation at the press */
+  startAngle: number
   /** the rotation shown through the model (core/model-commands.ts `rotationPlan`) */
   plan: { id: string, cx: number, cy: number } | null
   /** a rotation of the whole selection shown through the model (`rotationGroupPlan`): each element's transform before it */
@@ -82,7 +89,7 @@ const rotateGroup = (svgCanvas: SvgCanvas, state: RotateState, angle: number): v
  * handlers, closed over its own `svgCanvas`.
  */
 export const init = (canvas: SvgCanvas): {
-  down: (evt: MouseEvent, ctx: { selectedElements: Element[] }) => void
+  down: (evt: MouseEvent, ctx: { selectedElements: Element[], x?: number, y?: number }) => void
   move: (evt: MouseEvent, ctx: { selected: Element, x: number, y: number, selectedElements: Element[] }) => void
   up: (evt: MouseEvent, ctx: { selectedElements: Element[] }) => { element: null, keep: true }
 } => {
@@ -100,7 +107,19 @@ export const init = (canvas: SvgCanvas): {
     if (state.group) svgCanvas.updateGroupSelector()
   }
 
-  const down = (_evt: MouseEvent, ctx: { selectedElements: Element[] }): void => {
+  /** The pointer's angle about (`cx`, `cy`), in degrees, 0 straight up and clockwise, as the rotate handle reads it. */
+  const pointerAngle = (cx: number, cy: number, x: number, y: number): number =>
+    ((Math.atan2(cy - y, cx - x) * (180 / Math.PI)) - 90) % 360
+
+  /** An angle in (-180, 180]. */
+  const wrap = (deg: number): number => {
+    let out = deg % 360
+    if (out <= -180) out += 360
+    if (out > 180) out -= 360
+    return out
+  }
+
+  const down = (_evt: MouseEvent, ctx: { selectedElements: Element[], x?: number, y?: number }): void => {
     const elems = ctx.selectedElements.filter(Boolean)
     let group: RotateState['group'] = null
     // multi-selection: each element's start matrix + the union center, so a move turns the whole selection rigidly
@@ -116,6 +135,9 @@ export const init = (canvas: SvgCanvas): {
       elems,
       startTransforms: new Map(elems.map((el) => [el, el.getAttribute('transform') || ''])),
       group,
+      pressAngle: null,
+      press: ctx.x === undefined || ctx.y === undefined ? null : { x: ctx.x, y: ctx.y },
+      startAngle: 0,
       plan: null,
       groupPlan: null,
       planned: false
@@ -129,6 +151,23 @@ export const init = (canvas: SvgCanvas): {
         refreshSelectors(state)
       }
     })
+    // A turn the editor cannot read (folded into a matrix, or a rotate() behind other items: a flip or an ungroup of a
+    // turned shape in a drawing saved before they wrote rotation-first) is restated as rotate() · rest first, inside the
+    // gesture's step, so the handle turns the shape from the angle it shows instead of stacking a second turn on it
+    if (elems.length === 1) {
+      const [elem] = elems
+      const tlist = getTransformList(elem)
+      const box = (elem as SVGGraphicsElement).getBBox?.()
+      if (tlist && box && hidesRotation([...Array(tlist.numberOfItems).keys()].map((i) => tlist.getItem(i)))) {
+        const value = rotationFirst(transformListToTransform(tlist).matrix,
+          { x: box.x + box.width / 2, y: box.y + box.height / 2 }, getRotationAngle(elem))
+        // stated on the model (the gesture's transaction takes it into the turn's step); an element without an id stays as it is
+        if (svgCanvas.setElementsAttributes('Rotate', [{ el: elem, attrs: { transform: value || null } }])) {
+          svgCanvas.selectorManager.requestSelector(elem).resize()
+        }
+      }
+      state.startAngle = getRotationAngle(elem)
+    }
     svgCanvas.setStarted(true)
   }
 
@@ -140,7 +179,8 @@ export const init = (canvas: SvgCanvas): {
     // multi-selection: rotate the whole group rigidly about the union center
     if (state.group) {
       const { x: cx, y: cy } = state.group.center
-      let angle = ((Math.atan2(cy - y, cx - x) * (180 / Math.PI)) - 90) % 360
+      state.pressAngle ??= state.press ? pointerAngle(cx, cy, state.press.x, state.press.y) : 0
+      let angle = wrap(pointerAngle(cx, cy, x, y) - state.pressAngle)
       if (svgCanvas.getCurConfig().gridSnapping) { angle = svgCanvas.snapToGrid(angle) }
       if (evt.shiftKey) { angle = Math.round(angle / 15) * 15 }
       rotateGroup(svgCanvas, state, angle < -180 ? (360 + angle) : angle)
@@ -153,7 +193,10 @@ export const init = (canvas: SvgCanvas): {
     const center = transformPoint(cx, cy, m)
     cx = center.x
     cy = center.y
-    let angle = ((Math.atan2(cy - y, cx - x) * (180 / Math.PI)) - 90) % 360
+    // the turn follows the pointer from where it was pressed: a handle not exactly above the centre (a press beside its
+    // middle, a box of a skewed shape) must not snap the shape to the pointer's absolute angle
+    state.pressAngle ??= state.press ? pointerAngle(cx, cy, state.press.x, state.press.y) : state.startAngle
+    let angle = wrap(state.startAngle + pointerAngle(cx, cy, x, y) - state.pressAngle)
     if (svgCanvas.getCurConfig().gridSnapping) {
       angle = svgCanvas.snapToGrid(angle)
     }

@@ -103,4 +103,16 @@ describe('flipSelectedElements', () => {
     expect(Number(line.getAttribute('x2'))).toBe(30)
     expect(line.getAttribute('transform')).toMatch(/translate\(100[ ,]0\)/)
   })
+  it('keeps a turned shape\'s rotation readable: the flip negates it and writes it as the leading rotate()', () => {
+    const rect = svgCanvas.addSVGElementsFromJson({
+      element: 'rect',
+      attr: { id: 'rect-turned', x: 100, y: 100, width: 80, height: 40, transform: 'rotate(30 140 120)' }
+    })
+    svgCanvas.selectOnly([rect], true)
+    svgCanvas.flipSelectedElements(-1, 1)
+
+    // a bare matrix() would hide the turn: the selection box and the rotate handle would read the shape as unturned
+    // (the angle the canvas reads from it is checked in a browser: tests/e2e/rotation-readable.spec.js)
+    expect(rect.getAttribute('transform')).toMatch(/^rotate\(-30 \S+ \S+\) matrix\(-1 0 0 1 /)
+  })
 })
