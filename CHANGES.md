@@ -1,6 +1,9 @@
 # SVG-Edit CHANGES
 
-## Unreleased
+## 7.4.1-fork.27
+- UI: a turned shape keeps its rotation through flip, ungroup and paste (the selection box hugs it and the next turn adds to the old one). The rotate gesture restates a transform saved by older versions inside its own undo step.
+- UI: a press on the selected shape drags it, even when another shape's stroke is near; a click without a drag still picks the nearby line.
+- UI: Alt-click selects the object under the selected one at the pointer, cycling back to the top (Cmd/Ctrl+Alt-click enters the group first; Alt-drag still duplicates). In Layers, pointing at an object row outlines its object on the canvas, and object rows show a thumbnail.
 - UI: Canvas settings → Layouts is a searchable dropdown: type to filter (every word must match the name or group), arrow keys and Enter to apply, each layout shown with a thumbnail and grouped by its `group`.
 - Host API: a `userDataAdapter` can own layouts as its own files. `getCanvasLayouts` entries may carry `id`, `thumbnail`, `group`, `vaultLink` (stamped as `data-vault-link` on the applied objects) and `readOnly` (no overwrite/delete in the popover), and `saveCanvasLayout(layout)` receives each newly saved layout instead of the whole list. Layout commands address a layout by `id` when it has one.
 
