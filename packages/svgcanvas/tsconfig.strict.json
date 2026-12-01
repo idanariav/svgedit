@@ -27,6 +27,7 @@
   "core/brush-stroke.ts",
   "core/clear.ts",
   "core/clip-mask.ts",
+  "core/object-highlight.ts",
   "core/coords.ts",
   "core/copy-elem.ts",
   "core/corner-radius.ts",

@@ -1053,6 +1053,19 @@ hr {
 }
 #layerlist .disclosure.closed::before { content: '\25B8'; }
 #layerlist .disclosure.open::before { content: '\25BE'; }
+/* A copy of the object, fitted: tells apart rows that share a name ("Path", "Path", …). */
+#layerlist .objthumb {
+  display: inline-block;
+  vertical-align: middle;
+  width: 22px;
+  height: 16px;
+  margin-right: 5px;
+  overflow: hidden;
+  border: 1px solid var(--field-border);
+  border-radius: 3px;
+  background: var(--canvas-bg);
+}
+#layerlist .objlabel { vertical-align: middle; }
 #layerlist .objrename {
   width: 70%;
   font-size: 12px;

@@ -16,7 +16,7 @@ const line = el('line') // a fill-less line
 const text = el('text') // an area text
 
 /** A press: what the native hit test found, what is selected, and what the probes would answer. */
-const press = ({ hit = root, selected = [], shift = false, rightClick = false, mode = 'select', under = [], near = null, areaText = null, inBox = false, openPath = [] } = {}) =>
+const press = ({ hit = root, selected = [], shift = false, alt = false, stack = [], rightClick = false, mode = 'select', under = [], near = null, areaText = null, inBox = false, openPath = [] } = {}) =>
   resolvePressTarget({
     mode,
     hit,
@@ -24,8 +24,10 @@ const press = ({ hit = root, selected = [], shift = false, rightClick = false, m
     grips,
     selected,
     shift,
+    alt,
     rightClick,
     probes: {
+      stackAt: () => stack,
       elementsAt: () => under,
       strokeNear: () => near,
       areaTextAt: () => areaText,
@@ -37,8 +39,8 @@ const press = ({ hit = root, selected = [], shift = false, rightClick = false, m
 const pick = (r) => ({ target: r.target.id, clickSelect: r.clickSelect?.id ?? null, rule: r.rule })
 
 describe('press target rules', () => {
-  it('are ranked: prefer-selected, stroke-near, area-text, selection-box', () => {
-    expect(PRESS_RULES.map((r) => r.name)).toEqual(['prefer-selected', 'stroke-near', 'area-text', 'selection-box'])
+  it('are ranked: prefer-selected, stroke-near, area-text, selection-box, select-behind', () => {
+    expect(PRESS_RULES.map((r) => r.name)).toEqual(['prefer-selected', 'stroke-near', 'area-text', 'selection-box', 'select-behind'])
   })
 
   it.each([
@@ -72,6 +74,19 @@ describe('press target rules', () => {
     ['a grip is a grip, whatever is near it', { hit: grips, selected: [blue], near: line, under: [blue] }, {}, { target: 'grips', clickSelect: null, rule: 'hit' }],
     ['a right-click keeps what was hit (the context menu acts on the selection)',
       { hit: red, selected: [blue], under: [red, blue], near: line, rightClick: true }, {}, { target: 'red', clickSelect: null, rule: 'hit' }],
+    ['an Alt-click with nothing selected there selects the topmost',
+      { hit: red, alt: true, stack: [red, blue] }, {}, { target: 'red', clickSelect: 'red', rule: 'select-behind' }],
+    ['an Alt-click on the selected top shape selects the one under it',
+      { hit: red, selected: [red], alt: true, stack: [red, blue, line] }, {}, { target: 'red', clickSelect: 'blue', rule: 'select-behind' }],
+    ['an Alt-click over a covered selection keeps it for a drag (Alt-drag duplicates it) and selects the next one down',
+      { hit: red, selected: [blue], under: [red, blue, line], alt: true, stack: [red, blue, line] }, {}, { target: 'blue', clickSelect: 'line', rule: 'select-behind' }],
+    ['an Alt-click on the bottom of the stack goes back to the top',
+      { hit: red, selected: [line], under: [red, blue, line], alt: true, stack: [red, blue, line] }, {}, { target: 'line', clickSelect: 'red', rule: 'select-behind' }],
+    ['a line within reach does not take an Alt-click from the stack',
+      { hit: red, selected: [red], near: line, alt: true, stack: [red, blue] }, {}, { target: 'red', clickSelect: 'blue', rule: 'select-behind' }],
+    ['an Alt-click on one object alone is a plain press', { hit: red, alt: true, stack: [red] }, {}, { target: 'red', clickSelect: null, rule: 'hit' }],
+    ['Shift+Alt adds, it does not walk the stack', { hit: red, selected: [blue], alt: true, shift: true, stack: [red, blue] }, {}, { target: 'red', clickSelect: null, rule: 'hit' }],
+    ['an Alt-press on a grip is a grip (Alt-drag stretches)', { hit: grips, selected: [blue], alt: true, stack: [red, blue] }, {}, { target: 'grips', clickSelect: null, rule: 'hit' }],
     ['outside select mode no rule applies', { hit: red, near: line, mode: 'rect' }, {}, { target: 'red', clickSelect: null, rule: 'hit' }]
   ])('%s', (_name, situation, extra, expected) => {
     expect(pick(press({ ...situation, ...extra }))).toEqual(expected)

@@ -92,6 +92,7 @@
 | `model-commands.ts` | Commands that edit the drawing through the document model (R1 step c): stacking order and deletion |
 | `model-render.ts` | Document model → SVG DOM (R1 step b): the renderer that makes the DOM a view of the model |
 | `namespaces.ts` | Namespaces or tools therefor |
+| `object-highlight.ts` | The object highlight: an outline of one object drawn above everything on the canvas, so an object can be found while it is covered (the Layers panel outlines the object of the row under the pointer) |
 | `object-state.ts` | Per-object state for the Layers panel's object rows: hidden (`display="none"`, the same mechanism as a hidden layer), locked (`se:locked="true"`, the same attribute a locked layer carries) and moving objects between… |
 | `paint.ts` | Fill, stroke, color management |
 | `paper-utils.ts` | Shared paper.js helpers for the boolean/geometry tools (boolean-ops, cutter, path-offset, shape-builder, taper-stroke, path-simplify) |
@@ -665,7 +666,7 @@
 | `BottomPanel.ts` | Color-picker handlers + zoom/stroke/opacity handler methods (listeners bound in TopPanel) |
 | `layerGestures.ts` | Gestures of the Layers panel's eye / lock columns and layer rows: - **Alt-click an eye or a padlock** acts on every *other* row (the siblings, for an object row): hide / lock them all, or, when they already are, show /… |
 | `layerKeyboard.ts` | Keyboard access to the Layers panel (the layer rows and the object tree under them, see layerTree.js) |
-| `layerTree.ts` | Object rows of the Layers panel: under each expanded layer, a row per object and group (groups expand), with an eye (hide), a lock, the name (double-click renames), the selection highlight, and drag to reorder or move… |
+| `layerTree.ts` | Object rows of the Layers panel: under each expanded layer, a row per object and group (groups expand), with an eye (hide), a lock, a thumbnail, the name (double-click renames), the selection highlight, and drag to… |
 | `LeftPanel.ts` | Drawing tool button handlers; mode switching |
 | `MobileShell.ts` | Mobile mode shell: opens view-only (pan / pinch-zoom); Edit switches to a bottom bar of Pan, Pencil and Text with colours, stroke widths and undo / redo |
 | `RightPanel.ts` | Tabbed properties panel: `activateTab`/`autoSelectTab` + layer ops |

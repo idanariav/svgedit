@@ -11,6 +11,11 @@
  *  3. `area-text`: on empty canvas, the empty part of an area text's box is the text.
  *  4. `selection-box`: on empty canvas inside the selection's box, the selection (a move handle for fill-less shapes and the
  *     gaps beside them). Not with Shift, not for one open path alone (its box is mostly not the shape).
+ *  5. `select-behind`: an Alt-click selects the object under the selected one at the press (Inkscape's Alt+click), the
+ *     topmost when none of the objects there is selected, and the topmost again after the bottom one: repeated
+ *     Alt-clicks walk down the stack to a shape that is covered everywhere. The press keeps the selected one, so an
+ *     Alt-drag still duplicates what is selected. Not with Shift, not on a grip; ranked last so the earlier rules cannot
+ *     take the click back.
  *
  * None applies to a right-click (the context menu acts on what is selected) or outside select mode. The editing context (a
  * Ctrl/Cmd drill into a group, leaving the entered group) is not a choice of target: `event.ts` settles it first.
@@ -33,6 +38,8 @@ export interface PressProbes {
   inSelectionBox(selected: Element[]): boolean
   /** `el` is an open line or path (no interior) */
   isOpenPath(el: Element): boolean
+  /** the objects a click there could select (resolved through the editing context), topmost first, each once */
+  stackAt(): Element[]
 }
 
 export interface PressContext {
@@ -46,6 +53,8 @@ export interface PressContext {
   /** the selection, without holes */
   selected: Element[]
   shift: boolean
+  /** Alt / Option held */
+  alt: boolean
   rightClick: boolean
   probes: PressProbes
 }
@@ -105,6 +114,18 @@ export const PRESS_RULES: readonly Rule[] = Object.freeze([
       if (ctx.shift || cur.target !== ctx.root || !ctx.selected.length) return null
       if (ctx.selected.length === 1 && ctx.probes.isOpenPath(ctx.selected[0])) return null
       return ctx.probes.inSelectionBox(ctx.selected) ? { target: ctx.selected[0] } : null
+    }
+  },
+  {
+    name: 'select-behind',
+    apply: (ctx, cur) => {
+      if (!ctx.alt || ctx.shift || cur.target === ctx.grips) return null
+      const stack = ctx.probes.stackAt()
+      if (stack.length < 2) return null
+      const i = stack.findIndex((el) => ctx.selected.includes(el))
+      return i < 0
+        ? { target: stack[0], clickSelect: stack[0] }
+        : { target: stack[i], clickSelect: stack[(i + 1) % stack.length] }
     }
   }
 ])

@@ -302,6 +302,41 @@ test.describe('Layers panel', () => {
       await expect(layer1.locator('td.layertoggle.open')).toHaveCount(1)
     })
 
+    test('pointing at a row outlines its object above the drawing; leaving the list clears it', async ({ page }) => {
+      const outline = () => page.evaluate(() => {
+        const overlay = document.querySelector('#svgroot > svg.se-object-highlight')
+        const copy = overlay?.querySelector('.line > *')
+        return {
+          lit: window.svgEditor.svgCanvas.objectHighlight.current()?.id ?? null,
+          last: overlay ? overlay === overlay.parentNode.lastElementChild : null,
+          copy: copy ? { tag: copy.tagName, x: copy.getAttribute('x'), id: copy.getAttribute('id') } : null
+        }
+      })
+      await (await rowFor(page, 'r2')).hover()
+      await expect.poll(outline).toEqual({ lit: 'r2', last: true, copy: { tag: 'rect', x: '100', id: null } })
+      await (await rowFor(page, 'e1')).hover()
+      await expect.poll(async () => (await outline()).lit).toBe('e1')
+      await page.mouse.move(5, 5)
+      await expect.poll(outline).toMatchObject({ lit: null, copy: null })
+      // nothing of it is saved
+      expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())).not.toContain('se-object-highlight')
+    })
+
+    test('each object row has a thumbnail of its object, redrawn when the object changes', async ({ page }) => {
+      const thumb = (id) => page.evaluate((elId) => {
+        const el = document.getElementById(elId)
+        const tr = [...document.querySelectorAll('#layerlist tr.object')].find((r) => r._el === el)
+        const svg = tr?.querySelector('svg.objthumb')
+        return svg ? { viewBox: svg.getAttribute('viewBox'), fill: svg.querySelector('rect, ellipse')?.getAttribute('fill') ?? null, ids: svg.querySelectorAll('[id]').length } : null
+      }, id)
+      await expect.poll(() => thumb('r1')).toMatchObject({ fill: '#f00', ids: 0 })
+      expect((await thumb('r1')).viewBox.split(' ').map(Number).map(Math.round)).toEqual([7, 7, 46, 46])
+      // the group's thumbnail carries its transform: it is fitted around where the child is drawn
+      expect((await thumb('grp')).viewBox.split(' ').map(Number).map(Math.round)).toEqual([198, 98, 35, 35])
+      await page.evaluate(() => window.svgEditor.svgCanvas.changeSelectedAttribute('fill', '#123456', [document.getElementById('r1')]))
+      await expect.poll(async () => (await thumb('r1')).fill).toBe('#123456')
+    })
+
     test('a row click selects the object (inside a group too) and keeps it across refreshes', async ({ page }) => {
       await (await rowFor(page, 'r2')).click()
       expect(await selectedIds(page)).toEqual(['r2'])

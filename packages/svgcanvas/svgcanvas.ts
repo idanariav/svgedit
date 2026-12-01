@@ -129,6 +129,7 @@ import { createTextPath } from './core/text-path.ts'
 import type { TextPathApi } from './core/text-path.ts'
 import { createShapeBuilder } from './core/shape-builder.ts'
 import { createClipMask } from './core/clip-mask.ts'
+import { createObjectHighlight } from './core/object-highlight.ts'
 import { createCutter } from './core/cutter.ts'
 import type { CutterApi } from './core/cutter.ts'
 import { createSegment } from './core/segment.ts'
@@ -424,6 +425,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   declare drawSnap: import('./core/draw-snap.ts').DrawSnap
   /** Clip / mask / feather of the selection (`core/clip-mask.ts`). */
   declare clipMask: import('./core/clip-mask.ts').ClipMask
+  /** The outline of one object drawn above everything, for finding a covered one (`core/object-highlight.ts`). */
+  declare objectHighlight: import('./core/object-highlight.ts').ObjectHighlight
   /** Union / intersect / subtract / exclude / divide of two selected shapes (`core/boolean-ops.ts`). */
   declare booleanOps: import('./core/boolean-ops.ts').BooleanOps
   /** The image-crop session (`core/image-crop.ts`). */
@@ -793,6 +796,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     attachApi(this, 'objectState', createObjectState(this), initGuardRegistry)
     this.drawSnap = createDrawSnap(this)
     this.clipMask = createClipMask(this)
+    this.objectHighlight = createObjectHighlight(this)
     attachApi(this, 'guides', createGuides(this), initGuardRegistry)
     attachApi(this, 'dashFit', createDashFit(this), initGuardRegistry)
     attachApi(this, 'arrowAlign', createArrowAlign(this), initGuardRegistry)

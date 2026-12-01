@@ -1,8 +1,9 @@
 /**
  * Object rows of the Layers panel: under each expanded layer, a row per object
- * and group (groups expand), with an eye (hide), a lock, the name (double-click
- * renames), the selection highlight, and drag to reorder or move into another
- * layer or group.
+ * and group (groups expand), with an eye (hide), a lock, a thumbnail, the name
+ * (double-click renames), the selection highlight, and drag to reorder or move
+ * into another layer or group. Pointing at a row outlines its object on the
+ * canvas (`svgCanvas.objectHighlight`), so a covered object can be told apart.
  *
  * The rows live in the same `#layerlist` table as the layer rows (`tr.layer`),
  * as `tr.object` / `tr.objmore` rows after their layer's row, listed front-most
@@ -14,7 +15,9 @@
  * Refreshing is cheap by construction: only expanded subtrees are listed (at
  * most `ROW_LIMIT` children per parent, "N more…" for the rest), the model is
  * compared with the last one so an unchanged tree touches no DOM, and nothing
- * is done while the Layers tab is hidden (it refreshes when shown).
+ * is done while the Layers tab is hidden (it refreshes when shown). A row's
+ * thumbnail is drawn when the row is built and again when the drawing changes
+ * under it (`documentChanged`).
  * @module layerTree
  * @license MIT
  */
@@ -25,6 +28,8 @@ import {
 import { fetchSvgEl } from '../components/svgIconLoader.ts'
 import { LayerKeyboard } from './layerKeyboard.ts'
 import { isDrag } from '@svgedit/svgcanvas/core/pointer-intent.ts'
+import { displayCopy } from '@svgedit/svgcanvas/core/object-highlight.ts'
+import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
 
 /** an object (or group) to list */
 export type ObjectRow = { el: Element, depth: number, group: boolean, expanded: boolean }
@@ -117,6 +122,9 @@ export class LayerTree {
     table.addEventListener('pointerdown', (evt) => this.onPointerDown((evt as PointerEvent)))
     this.keyboard.attach()
     this.canvas.bind('selected', (_win, elems: Element[]) => this.reveal(elems))
+    this.canvas.bind('documentChanged', (_win, detail: DocumentChangedDetail) => this.redrawThumbs(detail?.elems ?? []))
+    table.addEventListener('pointerover', (evt) => this.onHover(evt as PointerEvent))
+    table.addEventListener('pointerleave', () => this.highlight(null))
     this.observe()
   }
 
@@ -200,9 +208,16 @@ export class LayerTree {
         for (const row of rows) frag.appendChild('more' in row ? this.moreRow(row) : this.objectRow(row))
         tr.after(frag)
       }
+      this.objectTrs().forEach((tr) => this.drawThumb(tr))
+      // the hovered row may be gone (its object deleted, its group folded)
+      const lit = this.canvas.objectHighlight.current()
+      if (lit && !this.rowOf(lit)) this.highlight(null)
     }
     this.markSelection()
   }
+
+  /** @returns the object rows, top first */
+  objectTrs (): ObjectTr[] { return Array.from(this.requireTable().querySelectorAll('tr.object')) as ObjectTr[] }
 
   /** Highlight the rows of the selected objects. */
   markSelection (): void {
@@ -258,14 +273,60 @@ export class LayerTree {
     name.style.paddingLeft = `${4 + depth * 14}px`
     const disclosure = document.createElement('span')
     disclosure.className = 'disclosure' + (group ? (expanded ? ' open' : ' closed') : ' none')
+    const thumb = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    thumb.setAttribute('class', 'objthumb')
+    thumb.setAttribute('preserveAspectRatio', 'xMidYMid meet')
+    thumb.setAttribute('aria-hidden', 'true')
     const label = document.createElement('span')
     label.className = 'objlabel'
     label.textContent = this.label(el)
     label.title = label.textContent
-    name.append(disclosure, label)
+    name.append(disclosure, thumb, label)
 
     tr.append(lead, vis, lock, name)
     return tr
+  }
+
+  /** Draw `tr`'s thumbnail: a copy of its object, fitted to the box (empty when it has no extent). Needs the row on screen. */
+  drawThumb (tr: ObjectTr): void {
+    const svg = tr.querySelector('svg.objthumb')
+    if (!svg) return
+    const copy = displayCopy(this.canvas, tr._el)
+    if (!copy) { svg.replaceChildren(); return }
+    // the wrapper's box includes the copy's matrix: document units, as the viewBox needs
+    const wrap = document.createElementNS('http://www.w3.org/2000/svg', 'g') as SVGGElement
+    wrap.append(copy)
+    svg.replaceChildren(wrap)
+    let box: DOMRect | null = null
+    try { box = wrap.getBBox() } catch { box = null }
+    if (!box || !(box.width > 0 || box.height > 0)) { svg.replaceChildren(); return }
+    const pad = Math.max(box.width, box.height) * 0.08
+    svg.setAttribute('viewBox', `${box.x - pad} ${box.y - pad} ${box.width + 2 * pad} ${box.height + 2 * pad}`)
+  }
+
+  /** The drawing changed: redraw the thumbnails of the rows it touched (all of them when it does not say which). */
+  redrawThumbs (changed: Element[]): void {
+    const table = this.table
+    if (!table || table.offsetParent === null) return
+    for (const tr of this.objectTrs()) {
+      const el = tr._el
+      if (!changed.length || changed.some((c) => c === el || c.contains(el) || el.contains(c))) this.drawThumb(tr)
+    }
+  }
+
+  // ── Hover: outline the row's object on the canvas ──────────────────────────
+
+  /** Outline `el` on the canvas (null clears). */
+  highlight (el: Element | null): void {
+    if (el === this.canvas.objectHighlight.current()) return
+    this.canvas.objectHighlight.show(el)
+  }
+
+  onHover (evt: PointerEvent): void {
+    // a touch has no hover: the outline would stay after the finger lifts
+    if (this.drag || evt.pointerType === 'touch') return
+    const tr = (evt.target as Element).closest('tr.object') as ObjectTr | null
+    this.highlight(tr ? tr._el : null)
   }
 
   moreRow ({ more, hidden, depth }: MoreRow): MoreTr {
@@ -515,6 +576,7 @@ export class LayerTree {
     const el = tr._el
     const selected = this.canvas.getSelectedElements().filter(Boolean)
     this.drag = { tr, movers: selected.includes(el) ? selected : [el], drop: null }
+    this.highlight(null)
     tr.classList.add('objdragging')
     this.requireTable().classList.add('tree-dragging')
   }

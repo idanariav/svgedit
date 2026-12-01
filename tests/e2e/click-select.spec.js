@@ -82,4 +82,27 @@ test.describe('Click versus drag in select mode', () => {
     await drag(page, { x: 500, y: 100 }, { x: 530, y: 130 })
     expect(await selected(page)).toEqual(['pair'])
   })
+
+  // press-target.ts `select-behind`: a shape covered everywhere is reached by Alt-clicking down the stack.
+  const altClick = (page, x, y) => pointer(page, [{ kind: 'click', x, y, space: 'doc', mods: { alt: true } }])
+
+  test('Alt-clicks walk down the objects under the pointer, then back to the top', async ({ page }) => {
+    await altClick(page, 225, 225)
+    expect(await selected(page)).toEqual(['top'])
+    await altClick(page, 225, 225)
+    expect(await selected(page)).toEqual(['under'])
+    await altClick(page, 225, 225)
+    expect(await selected(page)).toEqual(['top'])
+  })
+
+  test('an Alt-drag still duplicates the selection, even over a shape covering it', async ({ page }) => {
+    await select(page, ['under'])
+    await pointer(page, [{ kind: 'drag', x: 225, y: 225, to: { x: 275, y: 275 }, steps: 10, space: 'doc', mods: { alt: true } }])
+    const counts = await page.evaluate(() => ({
+      rects: document.querySelectorAll('#svgcontent rect[width="300"]').length,
+      selected: window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean).map((el) => el.id)
+    }))
+    expect(counts.rects).toBe(2)
+    expect(counts.selected).not.toEqual(['under'])
+  })
 })

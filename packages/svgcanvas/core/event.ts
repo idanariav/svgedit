@@ -839,9 +839,19 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       grips: svgCanvas.selectorManager.selectorParentGroup,
       selected: selectedElements.filter(Boolean),
       shift: evt.shiftKey,
+      alt: evt.altKey,
       rightClick,
       probes: {
         elementsAt: () => document.elementsFromPoint(evt.clientX, evt.clientY),
+        stackAt: () => {
+          const grips = svgCanvas.selectorManager.selectorParentGroup
+          const stack: Element[] = []
+          for (const node of document.elementsFromPoint(evt.clientX, evt.clientY)) {
+            const t = svgCanvas.getMouseTargetFromNode(node)
+            if (t && t !== svgRoot && t !== grips && !stack.includes(t)) stack.push(t)
+          }
+          return stack
+        },
         strokeNear: (current) => findStrokeElementNearPoint(evt, current),
         areaTextAt: () => {
           const text = areaTextAtPoint(svgRoot, evt.clientX, evt.clientY)
