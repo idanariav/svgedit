@@ -132,6 +132,9 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
     if (after === s.before) return null
     history().stage(after)
     const batch = new BatchCommand(s.label)
+    // the step's elements for the debug log: what differs between the two snapshots (asked for only while the log is on)
+    const before = s.before
+    batch.elements = () => history().changedSince(before, after)
     rawAddCommand(batch)
     debug(`committed "${s.label}"`, undefined, LOG)
     return batch

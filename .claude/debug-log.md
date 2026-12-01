@@ -18,7 +18,7 @@ Every detail carries `seq` (1, 2, 3… from switch-on) and `t` (ms since switch-
 | `set-mode` | tool changed | `from`, `to` |
 | `selection` | selection changed | `elems`, `mode` |
 | `gesture` | a gesture on the gesture session (`core/gesture-session.ts`; registered tools are `kind: tool:<id>`) | `kind`, `phase` (`begin` / `commit` / `cancel`), `at`, `created`, `why` (`escape`, `mode switch`, `undo`, `new press`, `focus lost`, `context menu`, `error`, `not committed`, …) |
-| `history-push` | a command landed on the undo stack | `text`, `type`, `undoSize`, `elemIds` (the elements the step changed: from the renderer for a model step, from the command for a DOM one; first 20). A shape drawn by a drag is pushed shortly **after** its `pointer-up` |
+| `history-push` | a command landed on the undo stack | `text`, `type`, `undoSize`, `elemIds` (the elements the step changed: from the renderer for a model step, from the command for a DOM one, from the snapshot diff for a transaction's or gesture's step; first 20). A shape drawn by a drag is pushed shortly **after** its `pointer-up` |
 | `history-apply` | undo / redo applied | `direction`, `cmdType`, `text`, `elemIds`, `mode`, `refreshedInPlace` (by snapshot: `direction: 'snapshot'`, `elemIds` of the elements the step changed, no `cmdType`) |
 | `path-*`, `pathedit-*` | node selection, enter / exit path edit, open / close subpath, node delete, commits | see `path-actions.js`, `path-method.js` |
 | `debug-snapshot` | the visibility state changed (polled every 400 ms) | selectors and path grips that show or are `stale` (rendered without a model behind them); the hidden pool is a count (`hiddenSelectors`, `hiddenGrips`); group dimming as `disabledCount`; `pathEditing.mode` |

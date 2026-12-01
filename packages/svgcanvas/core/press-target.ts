@@ -6,7 +6,8 @@
  *     selection; the element pressed is what a click (no drag) selects (`clickSelect`). A press on one member of a
  *     multi-selection keeps the selection for a drag, and a click selects that member. Not with Shift (it adds), not on a grip.
  *  2. `stroke-near`: a fill-less shape (a line, an open path, a hollow shape) within `HIT_PX` of the press wins over the
- *     filled shape or empty canvas under it. Not on a grip.
+ *     filled shape or empty canvas under it. Not on a grip. A press right on a selected element keeps it for a drag; the
+ *     line is what a click selects.
  *  3. `area-text`: on empty canvas, the empty part of an area text's box is the text.
  *  4. `selection-box`: on empty canvas inside the selection's box, the selection (a move handle for fill-less shapes and the
  *     gaps beside them). Not with Shift, not for one open path alone (its box is mostly not the shape).
@@ -83,7 +84,11 @@ export const PRESS_RULES: readonly Rule[] = Object.freeze([
     apply: (ctx, cur) => {
       if (cur.target === ctx.grips) return null
       const near = ctx.probes.strokeNear(cur.target)
-      return near ? { target: near, clickSelect: null } : null
+      if (!near) return null
+      // A press right on a selected element drags that element (a nearby line once took the drag from a freshly drawn
+      // stroke-less path, moving an eyebrow instead); a click without a drag still picks the line within reach.
+      if (cur.target === ctx.hit && ctx.selected.includes(cur.target)) return { clickSelect: near }
+      return { target: near, clickSelect: null }
     }
   },
   {

@@ -236,7 +236,9 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
   let stepTouched: Element[] | null = null
   svgCanvas.undoMgr.onPush = (cmd: HistoryCommand) => {
     if (svgCanvas._debugEventSink) {
-      const elems = stepTouched ?? (typeof cmd.elements === 'function' ? cmd.elements() : [])
+      // a command that knows its elements (a DOM command, a transaction's step) is the whole step; a model step's come from the renderer
+      const own = typeof cmd.elements === 'function' ? cmd.elements() : []
+      const elems = own.length ? own : (stepTouched ?? [])
       const ids = elems.filter(Boolean).map((el) => el.id || el.tagName)
       svgCanvas.logDebugEvent?.('history-push', {
         text: cmd.getText?.(),

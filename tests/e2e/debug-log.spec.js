@@ -54,6 +54,20 @@ test.describe('debug log (action stream)', () => {
     expect(log.find((e) => e.event === 'key')).toMatchObject({ command: 'tool_undo' })
   })
 
+  test('a dragged path names itself in its history-push (a path with data- attributes is baked in the DOM, inside the gesture)', async ({ page }) => {
+    const push = await page.evaluate(async () => {
+      const ed = window.svgEditor
+      const c = ed.svgCanvas
+      await ed.loadFromString('<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title>' +
+        '<path id="p1" data-vault-link="Linked note" d="M200,200 C220,180 260,180 280,200 L280,260 L200,260 Z" fill="#00f"/></g></svg>')
+      c.selectOnly([document.getElementById('p1')])
+      window.__log = []
+      await ed.automation.pointer([{ kind: 'drag', x: 240, y: 240, to: { x: 270, y: 250 }, steps: 4 }])
+      return window.__log.filter((e) => e.event === 'history-push').at(-1)
+    })
+    expect(push).toMatchObject({ text: 'position', elemIds: ['p1'] })
+  })
+
   test('a command run through the API is an api action; a refused one says why', async ({ page }) => {
     const log = await page.evaluate(() => {
       const ed = window.svgEditor
