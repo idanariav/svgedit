@@ -1,5 +1,13 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.28
+- UI: a press on a shape that wobbles a pixel or two before release changes nothing (it used to add a "position" undo step and could save a stray `matrix(1 0 0 1 0 0)` on groups).
+- UI: dragging a rotated text keeps its rotation and size (a text turned by `translate(…) rotate(…)` or a turned `matrix(…)` lost its turn and shrank its font).
+- UI: editing a text no longer saves `style="cursor: move"` on it.
+- UI: shortcuts work with a non-Latin keyboard layout (Hebrew, Cyrillic…) and with macOS Option held: a letter key is matched by its physical key.
+- UI: aligning a selection no longer leaves `translate(0 0)` on a group that was already in line.
+- Run `node scripts/repair-drawings.mjs --write <vault>` once to clean drawings saved by older versions (`identity-transform`, `editor-cursor-style`).
+
 ## 7.4.1-fork.27
 - UI: a turned shape keeps its rotation through flip, ungroup and paste (the selection box hugs it and the next turn adds to the old one). The rotate gesture restates a transform saved by older versions inside its own undo step.
 - UI: a press on the selected shape drags it, even when another shape's stroke is near; a click without a drag still picks the nearby line.
