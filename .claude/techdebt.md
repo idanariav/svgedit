@@ -10,6 +10,18 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
+## `<text>` and `<use>` are still moved by the DOM bake, not the placement policy
+
+`placement.ts` has no entry for a `<text>` (its `x` / `y`, its tspans' `x` / `y`, its font size under a scale) or a `<use>`, so a
+drag of one still goes through the legacy path: a translate in front of the transform list, baked on release by
+`recalculateDimensions`. That path dropped a turned text's rotation (a `translate rotate` list folded into one matrix, the
+cosine read as a scale); it is guarded now (a turned list is restated rotation-first instead of folded, `event-select.ts`
+`turnsOrSkews` / `restateTurnFirst`, and `recalculate.ts` `canBake` keeps a turned lone matrix on a box shape), but the
+proper fix is roadmap R12: give text and use a placement entry so the drag previews and writes through the model like
+the other shapes. Medium: tspans and text on a path are the risky part. Related leftover: a dragged turned `<use>` ends as
+`translate(…) rotate(…) matrix(…)` (recalculate's `use` branch puts the move in front), drawn right but with its turn behind a
+translate; the rotate gesture restates it on the next turn. Found with the drag-threshold fix (2026-12-03).
+
 ## Cmd/Ctrl+C with text selected in the page beside the drawing still copies the shapes
 
 The `copy` hotkey runs `copySelectedElements`, whose async `navigator.clipboard.writeText` puts the shapes' JSON on the system

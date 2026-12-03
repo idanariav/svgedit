@@ -49,6 +49,22 @@ describe('checkDrawing', () => {
     expect(codes(wrap('<g id="a" transform="translate(1 0)"/>'))).toEqual([])
   })
 
+  it('identity-transform (the drag\'s translate left by a press that never became a drag)', () => {
+    expect(codes(wrap('<g id="a" transform="matrix(1 0 0 1 0 0) matrix(0.79 0 0 0.79 98 -45)"/>'))).toEqual(['identity-transform'])
+    expect(codes(wrap('<text id="t" transform="matrix(1,0,0,1,0,0)">a</text>'))).toEqual(['identity-transform'])
+    expect(codes(wrap('<rect id="a" transform="translate(0 0)"/>'))).toEqual(['identity-transform'])
+    expect(codes(wrap('<rect id="a" transform="rotate(15 1 1) translate(0)"/>'))).toEqual(['identity-transform'])
+    expect(codes(wrap('<g id="a" transform="matrix(1 0 0 1 0 10) translate(0.5 0)"/>'))).toEqual([])
+    expect(codes(wrap('<g id="a" transform="matrix(10 0 0 1 0 0)"/>'))).toEqual([])
+  })
+
+  it('editor-cursor-style (the text edit\'s cursor saved on the <text>)', () => {
+    expect(codes(wrap('<text id="t" style="cursor: move;">a</text>'))).toEqual(['editor-cursor-style'])
+    expect(codes(wrap('<text id="t" style="fill: red; cursor:text">a</text>'))).toEqual(['editor-cursor-style'])
+    expect(codes(wrap('<text id="t" style="cursor: pointer">a</text>'))).toEqual([])
+    expect(codes(wrap('<rect id="a" style="cursor: move"/>'))).toEqual([])
+  })
+
   it('empty-path (a path with no d)', () => {
     expect(codes(wrap('<path/>'))).toEqual(['empty-path'])
     expect(codes(wrap('<path id="p" fill="none"/>'))).toEqual(['empty-path'])

@@ -15,6 +15,7 @@
 
 import { isPanelObject } from '@svgedit/svgcanvas/core/object-state.ts'
 import type { LayerTree } from './layerTree.ts'
+import { eventKey } from '../Hotkeys.ts'
 
 /** What identifies a row: the layer or object element, or `{more: parent}` for a "N more…" row. */
 type RowKey = Element | { more: unknown } | null
@@ -191,15 +192,13 @@ export class LayerKeyboard {
         handled()
         this.rename(tr)
         break
-      case 'h':
-      case 'H':
-      case 'l':
-      case 'L':
-        if (evt.shiftKey) return
+      default: {
+        // by the physical key too, so H / L work on a non-Latin keyboard layout (Hotkeys.ts `eventKey`)
+        const key = eventKey(evt)
+        if ((key !== 'h' && key !== 'l') || evt.shiftKey) return
         handled()
-        this.toggle(tr, evt.key.toLowerCase() === 'h' ? 'vis' : 'lock')
-        break
-      default:
+        this.toggle(tr, key === 'h' ? 'vis' : 'lock')
+      }
     }
   }
 

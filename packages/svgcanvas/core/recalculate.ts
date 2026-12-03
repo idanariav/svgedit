@@ -74,6 +74,17 @@ export interface RecalculateApi {
   recalculateDimensions(selected: Element, options?: RecalculateOptions): Command | null
 }
 
+/** Shapes remapElement rewrites point by point, so any affine map (a turn, a skew) survives being baked into them. */
+const POINT_SHAPES = new Set(['path', 'polyline', 'polygon', 'line'])
+/**
+ * Whether a lone matrix can be baked into `el`'s geometry: always when it is axis-aligned, otherwise only for a shape made
+ * of points. remapElement scales a box (a text's font size, a rect's width) by the matrix's `a` and `d`, so a turned or
+ * skewed matrix baked into one is read as a scale: the turn is dropped and the size shrunk by its cosine. Kept, it stays the
+ * element's transform.
+ */
+const canBake = (el: Element, m: { b: number, c: number }): boolean =>
+  (Math.abs(m.b) < 1e-9 && Math.abs(m.c) < 1e-9) || POINT_SHAPES.has(el.tagName)
+
 export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
   const svgCanvas = canvas // per-instance; functions below are closed over it
   const { convertToNum } = getUnits(canvas)
@@ -509,7 +520,8 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
     } else if (
       N === 1 &&
     tlist.getItem(0).type === SVGTransform.SVG_TRANSFORM_MATRIX &&
-    !angle
+    !angle &&
+    canBake(selected, tlist.getItem(0).matrix)
     ) {
     // Matrix operation
       m = transformListToTransform(tlist).matrix

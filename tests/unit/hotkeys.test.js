@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import HotkeyManager, { boundTooltipText, formatBadgeKey } from '../../src/editor/Hotkeys.ts'
+import HotkeyManager, { boundTooltipText, formatBadgeKey, eventKey } from '../../src/editor/Hotkeys.ts'
 import { CommandRegistry } from '../../src/editor/commands.ts'
 import { buildEditorShortcuts } from '../../src/editor/editorShortcuts.ts'
 import { registerCoreCommands } from '../../src/editor/coreCommands.ts'
@@ -136,6 +136,23 @@ describe('HotkeyManager over the command registry', () => {
       expect(() => press('x')).not.toThrow()
     })
 
+    it('fires a letter shortcut by its physical key on a non-Latin layout (Hebrew D types ג)', () => {
+      const fn = vi.fn()
+      const shifted = vi.fn()
+      hk.ingestEditorShortcuts([
+        { id: 'sc', group: 'Edit', label: 'l', key: 'd', fn },
+        { id: 'sc2', group: 'Edit', label: 'l', key: 'shift+h', fn: shifted }
+      ])
+      hk.register()
+      press('ג', { code: 'KeyD' })
+      expect(fn).toHaveBeenCalledTimes(1)
+      press('י', { code: 'KeyH', shiftKey: true })
+      expect(shifted).toHaveBeenCalledTimes(1)
+      // macOS Option+letter types a symbol: it is named by the key too
+      press('∂', { code: 'KeyD' })
+      expect(fn).toHaveBeenCalledTimes(2)
+    })
+
     it('honours user key overrides (keyed by the same command ids)', () => {
       const fn = vi.fn()
       hk.ingestEditorShortcuts([{ id: 'sc', group: 'Edit', label: 'l', key: 'x', fn }])
@@ -225,5 +242,20 @@ describe('HotkeyManager over the command registry', () => {
       expect(formatBadgeKey('')).toBe('')
       expect(formatBadgeKey(undefined)).toBe('')
     })
+  })
+})
+
+describe('eventKey', () => {
+  it('names a key by what it types, falling back to the physical key only for a non-ASCII letter or digit', () => {
+    expect(eventKey({ key: 'D', code: 'KeyD' })).toBe('d')
+    expect(eventKey({ key: 'ג', code: 'KeyD' })).toBe('d')
+    expect(eventKey({ key: 'ф', code: 'KeyA' })).toBe('a')
+    expect(eventKey({ key: '¡', code: 'Digit1' })).toBe('1')
+    // an ASCII character keeps its own name, whatever key typed it (an AZERTY A is "a", a shifted / is "?")
+    expect(eventKey({ key: 'a', code: 'KeyQ' })).toBe('a')
+    expect(eventKey({ key: '?', code: 'Slash' })).toBe('?')
+    // named keys, and a non-ASCII character on a key that is not a letter or digit, are left as they are
+    expect(eventKey({ key: 'Escape', code: 'Escape' })).toBe('escape')
+    expect(eventKey({ key: 'ש', code: 'Comma' })).toBe('ש')
   })
 })

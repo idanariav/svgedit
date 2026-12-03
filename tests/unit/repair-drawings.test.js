@@ -12,7 +12,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'resource-in-layer'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -76,6 +76,34 @@ describe('repair-drawings: dimmed-leak', () => {
     expect(source).toBe('<svg xmlns="http://www.w3.org/2000/svg"><defs/><title>D</title>' +
       '<g class="layer" id="l"><title>L</title><g id="g" transform="matrix(1 0 0 1 0 5)">' +
       '<rect fill-opacity="0.33" stroke-opacity="0.33" opacity="0.5"/></g><text id="t" x="1">0.33</text></g></svg>')
+  })
+})
+
+describe('repair-drawings: identity-transform', () => {
+  const repair = REPAIRS.find((r) => r.name === 'identity-transform')
+
+  it('drops the identity items, and a transform left empty, and nothing else', () => {
+    const bad = doc('<g id="g" transform="matrix(1 0 0 1 0 0) matrix(0.790169 0 0 0.790169 97.9998 -45.3335)"><rect/></g>' +
+      '<text id="t" transform="matrix(1,0,0,1,0,0)" x="1">a</text><rect id="r" transform="matrix(1 0 0 1 0 5)"/>' +
+      '<rect id="s" transform="translate(0 0) rotate(15 1 1)"/>')
+    const { source, applied } = repairSvg(bad, [repair])
+    expect(applied).toEqual(['identity-transform'])
+    expect(source).toBe(doc('<g id="g" transform="matrix(0.790169 0 0 0.790169 97.9998 -45.3335)"><rect/></g>' +
+      '<text id="t" x="1">a</text><rect id="r" transform="matrix(1 0 0 1 0 5)"/>' +
+      '<rect id="s" transform="rotate(15 1 1)"/>'))
+  })
+})
+
+describe('repair-drawings: editor-cursor-style', () => {
+  const repair = REPAIRS.find((r) => r.name === 'editor-cursor-style')
+
+  it('drops the text edit\'s cursor from a <text>\'s style, and a style left empty, and nothing else', () => {
+    const bad = doc('<text id="a" style="cursor: move;" x="1">a</text><text id="b" style="fill: red; cursor: text;">b</text>' +
+      '<text id="c" style="cursor: pointer;">c</text><rect id="r" style="cursor: move;"/>')
+    const { source, applied } = repairSvg(bad, [repair])
+    expect(applied).toEqual(['editor-cursor-style'])
+    expect(source).toBe(doc('<text id="a" x="1">a</text><text id="b" style="fill: red;">b</text>' +
+      '<text id="c" style="cursor: pointer;">c</text><rect id="r" style="cursor: move;"/>'))
   })
 })
 

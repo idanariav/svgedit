@@ -125,6 +125,24 @@ const LAYER_RESOURCES = new Set([
 /** Children allowed directly under `<svg id="svgcontent">` besides layers. */
 const ROOT_CHILDREN = new Set(['defs', 'title', 'metadata', 'desc', 'style'])
 
+/**
+ * The cursor the text edit once wrote on a `<text>` (`cursor: text` while editing, `cursor: move` after): the editor's state,
+ * saved with the drawing. The edit's cursor is a mark on the interaction sheet now (text-actions.ts).
+ */
+export const EDITOR_CURSOR_RE = /(?:^|;)\s*cursor\s*:\s*(?:move|text)\s*(?=;|$)/i
+
+const ZERO = String.raw`[-+]?0*\.?0+`
+const ONE = String.raw`\+?0*1(?:\.0*)?`
+const SEP = String.raw`(?:\s*,\s*|\s+)`
+/** A transform item that does nothing: `matrix(1 0 0 1 0 0)`, `translate(0)`, `translate(0 0)`. */
+const IDENTITY_ITEM_RE = new RegExp(String.raw`\b(?:matrix\(\s*${ONE}${SEP}${ZERO}${SEP}${ZERO}${SEP}${ONE}${SEP}${ZERO}${SEP}${ZERO}\s*\)|translate\(\s*${ZERO}(?:${SEP}${ZERO})?\s*\))[\s,]*`, 'g')
+/**
+ * A transform attribute without its identity items (a press that wobbled under the drag threshold once left the drag's
+ * `matrix(1 0 0 1 0 0)` in front of a group's matrix, and it was saved), trimmed; `''` when nothing else is left. Shared with
+ * `scripts/repair-drawings.mjs`.
+ */
+export const withoutIdentityItems = (transform: string): string => transform.replace(IDENTITY_ITEM_RE, '').trim()
+
 const URL_RE = /url\(\s*['"]?#([^'")\s]+)/g
 const STACKED_TRANSLATE_RE = /translate\([^)]*\)[\s,]*translate\(/
 const BAD_NUMBER_RE = /(?:^|[^A-Za-z])(NaN|undefined|Infinity)(?![A-Za-z])/
@@ -214,6 +232,12 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
       add('stacked-translate', `<${tag}> transform="${transform.length > 60 ? transform.slice(0, 60) + '…' : transform}" stacks translate() items`, el)
     }
 
+    // identity-transform: an item that does nothing in a transform list (the drag's own translate, left by a press that never
+    // became a drag)
+    if (transform && withoutIdentityItems(transform) !== transform.trim()) {
+      add('identity-transform', `<${tag}> transform="${transform.length > 60 ? transform.slice(0, 60) + '…' : transform}" holds an identity item`, el)
+    }
+
     // empty-path: a <path> with no `d`; measuring a turned rect once added one to the drawing on every call (an overlay that is
     // never saved is not part of the drawing)
     if (tag === 'path' && !el.hasAttribute('d') && !el.closest('[data-se-ephemeral]')) {
@@ -234,6 +258,11 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
     if (inline && (EDITOR_POINTER_RE.test(inline) || DIMMED_STYLE_RE.test(inline) ||
         (tag === 'g' && el.classList.contains('layer') && LAYER_POINTER_RE.test(inline)))) {
       add('editor-pointer-events', `<${tag}> style="${inline.length > 60 ? inline.slice(0, 60) + '…' : inline}" holds the editor's pointer-events state`, el)
+    }
+
+    // editor-cursor-style: the text edit's cursor saved on the <text>
+    if (tag === 'text' && EDITOR_CURSOR_RE.test(inline)) {
+      add('editor-cursor-style', `<text> style="${inline.length > 60 ? inline.slice(0, 60) + '…' : inline}" holds the text edit's cursor`, el)
     }
 
     // retraced-path: a closed two-point line (the Pen once closed a path finished on its last point)

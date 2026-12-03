@@ -75,6 +75,7 @@ describe('TextActions', () => {
       getSelectedElements: () => [textElement],
       getCurrentMode: () => 'select',
       selectorManager: mockSelectorManager,
+      interactionStyle: { marks: {}, mark (name, targets, decl) { this.marks[name] = { targets, decl } }, refresh: vi.fn() },
       getrootSctm: () => svgRoot.getScreenCTM?.() || { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 },
       $click: vi.fn(),
       contentW: 640,
@@ -195,6 +196,23 @@ describe('TextActions', () => {
       textActionsMethod.toEditMode(100, 100)
 
       expect(svgCanvas.setCurrentMode).toHaveBeenCalledWith('textedit')
+    })
+  })
+
+  describe('text cursor', () => {
+    it('marks the text being edited on the interaction sheet and leaves no inline style on it', () => {
+      // Regression: the edit set style="cursor: text" and leaving it "cursor: move" on the <text>, which was saved
+      const mark = svgCanvas.interactionStyle.marks['text-editing']
+      expect(mark.decl).toBe('cursor: text')
+      textActionsMethod.start(textElement)
+      svgCanvas.getCurrentMode = () => 'textedit'
+      textActionsMethod.toEditMode()
+      expect(mark.targets()).toEqual([textElement])
+      svgCanvas.getCurrentMode = () => 'select'
+      textActionsMethod.toSelectMode(true)
+      expect(mark.targets()).toEqual([])
+      expect(svgCanvas.interactionStyle.refresh).toHaveBeenCalled()
+      expect(textElement.hasAttribute('style')).toBe(false)
     })
   })
 

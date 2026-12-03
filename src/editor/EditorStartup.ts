@@ -18,6 +18,7 @@ import { createPasteFallbackArmer } from './pasteFallbackArmer.ts'
 import { classifyClipboardText } from './pasteClipboardText.ts'
 import { NEW_LAYER_OPTION_VALUE } from './panels/RightPanel.ts'
 import { refreshToolOptions } from './panels/toolOptionsBar.ts'
+import { eventKey } from './Hotkeys.ts'
 // svgedit.css `@import`s tablet.css and mobile.css, so this single inline import carries all three.
 import svgeditCss from './svgedit.css?inline'
 import { error as logError, warn as logWarn } from '@svgedit/svgcanvas/common/logger.ts'
@@ -627,10 +628,10 @@ class EditorStartup {
       } else if ((e.key.toLowerCase() === 'shift') && (this.svgCanvas.getMode() === 'zoom')) {
         this.workarea.style.cursor = zoomOutIcon
         e.preventDefault()
-      } else if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x')) {
+      } else if ((e.metaKey || e.ctrlKey) && (eventKey(e) === 'c' || eventKey(e) === 'x')) {
         // the native copy / cut event that follows carries the shapes (see onNativeCopy below)
         this.clipboardKeyAt = performance.now()
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'v') {
+      } else if ((e.metaKey || e.ctrlKey) && eventKey(e) === 'v') {
         // See pasteFallbackArmer.js: arms a fallback paste for hosts that never
         // deliver a native `paste` DOM event to a non-editable workarea.
         this.pasteFallbackArmer?.arm()

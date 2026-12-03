@@ -551,6 +551,39 @@ describe('recalculate', function () {
     assert.equal(cmd, null)
   })
 
+  it('recalculateDimensions() keeps a turned matrix on a text instead of baking its cos as a scale', () => {
+    // Regression: a drag collapsed a turned text's transform into one matrix, and the bake read cos 15° as a scale:
+    // the turn was dropped and the font size shrunk to 40 · cos 15°.
+    setUp()
+    const text = document.createElementNS(NS.SVG, 'text')
+    text.setAttribute('x', '150')
+    text.setAttribute('y', '150')
+    text.setAttribute('font-size', '40')
+    text.textContent = 'Test'
+    const turned = 'matrix(0.965926 0.258819 -0.258819 0.965926 40 -30)'
+    text.setAttribute('transform', turned)
+    svg.append(text)
+
+    const cmd = recalculateCanvas.recalculateDimensions(text)
+
+    assert.equal(cmd, null)
+    assert.equal(text.getAttribute('font-size'), '40')
+    assert.equal(text.getAttribute('x'), '150')
+    assert.ok(text.getAttribute('transform').startsWith('matrix(0.965926'))
+  })
+
+  it('recalculateDimensions() still bakes a turned matrix into a shape made of points', () => {
+    setUp()
+    const line = document.createElementNS(NS.SVG, 'line')
+    for (const [k, v] of Object.entries({ x1: 0, y1: 0, x2: 10, y2: 0 })) line.setAttribute(k, String(v))
+    line.setAttribute('transform', 'matrix(0 1 -1 0 0 0)')
+    svg.append(line)
+
+    assert.ok(recalculateCanvas.recalculateDimensions(line))
+    assert.equal(line.hasAttribute('transform'), false)
+    assert.closeTo(Number(line.getAttribute('y2')), 10, 1e-9)
+  })
+
   // Tests for use element
   it('recalculateDimensions() handles use element with translate', () => {
     setUp()

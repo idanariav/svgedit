@@ -15,12 +15,13 @@
  * @license MIT
  */
 import { assignAttributes, consolidateTransformList, getRotationAngle, restoreTransformAttr } from './dom-utils.ts'
-import { getTransformList } from './math.ts'
+import { getTransformList, transformListToTransform } from './math.ts'
 import { proportionLines } from './proportions.ts'
 import { collectSnapTargets, snapMovingBBox, findEqualSpacing } from './smart-guides.ts'
 import { getAlignBoxOf } from './align-box.ts'
 import { toCurrentGroupLocalDelta } from './event-group-context.ts'
 import { isDrag } from './pointer-intent.ts'
+import { hidesRotation, rotationFirst } from './rotation-first.ts'
 import * as hstry from './history.js'
 import { parseMatrix } from './model/matrix.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -92,6 +93,17 @@ interface UpContext {
   drag: DragBake | null
 }
 
+/**
+ * Whether an element's transform turns or skews it (a `rotate()` item, or a matrix whose result is not axis-aligned): such a
+ * list must not be collapsed into one matrix for recalculateDimensions, which bakes a lone matrix into the geometry and reads
+ * its cos / sin as a scale. A translation in front (the drag's) does not change the answer.
+ */
+const turnsOrSkews = (el: Element): boolean => {
+  if (getRotationAngle(el)) return true
+  const m = transformListToTransform(getTransformList(el)).matrix
+  return Math.abs(m.b) > 1e-9 || Math.abs(m.c) > 1e-9
+}
+
 // update the dummy transform in our transform list
 // to be a translate. We need to check if there was a transformation
 // to avoid loosing it
@@ -135,6 +147,17 @@ export const init = (canvas: SvgCanvas): {
   const currentMarquee = (): Gesture<MarqueeState> | null => {
     const g = svgCanvas.activeGesture()
     return g?.kind === 'marquee' ? g as Gesture<MarqueeState> : null
+  }
+
+  /** Restate a transform list that hides its turn (a `rotate()` behind other items, a turn inside a matrix) as
+   * `rotate(angle cx cy)` then the rest. An element without an id stays as it is. */
+  const restateTurnFirst = (el: Element): void => {
+    const tlist = getTransformList(el)
+    const box = (el as SVGGraphicsElement).getBBox?.()
+    if (!tlist || !box || !hidesRotation([...Array(tlist.numberOfItems).keys()].map((i) => tlist.getItem(i)))) return
+    const value = rotationFirst(transformListToTransform(tlist).matrix,
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 }, getRotationAngle(el))
+    svgCanvas.setElementsAttributes('position', [{ el, attrs: { transform: value || null } }])
   }
 
   /** The rubber band goes when its gesture ends (released or rolled back). */
@@ -275,7 +298,14 @@ export const init = (canvas: SvgCanvas): {
       return
     }
 
-    // Insert dummy transform on first mouse move (drag start), not on click.
+    // The selection moves only once the press is a drag (core/pointer-intent.ts: DRAG_PX screen px from where it went
+    // down, at any zoom), so selecting does not nudge it: until then nothing is touched, not even the drag's set-up below
+    // (a press that never becomes a drag leaves the drawing as it was). Measured from the press, before snapping and the
+    // Shift lock shift the delta.
+    state.moved ||= isDrag((x - svgCanvas.getStartX()) * zoom, (y - svgCanvas.getStartY()) * zoom)
+    if (!state.moved) return
+
+    // Insert dummy transform on the drag's first move, not on click.
     // This avoids creating multiple transforms that trigger unwanted flattening.
     if (!state.begun && selectedElements.length > 0) {
       // Store original transforms BEFORE adding the drag transform (for undo)
@@ -283,8 +313,15 @@ export const init = (canvas: SvgCanvas): {
       state.plan = svgCanvas.dragPlan(selectedElements.filter(Boolean), true)
       for (const selectedElement of selectedElements) {
         if (!selectedElement) { continue }
-        // Capture the transform attribute before we modify it
-        if (!state.plan) consolidateTransformList(selectedElement) // the drag's translate goes in front of one matrix
+        // Capture the transform attribute before we modify it. The drag's translate goes in front of one matrix, unless
+        // that matrix would turn or skew: the release bakes the move with recalculateDimensions, which reads a lone matrix's
+        // cos / sin as a scale (a text's turn dropped, its font size shrunk). A turned list is restated rotation-first
+        // instead (core/rotation-first.ts), the form recalculateDimensions moves a turned shape in; as the rotate gesture
+        // does, on the model, in the gesture's step.
+        if (!state.plan) {
+          if (turnsOrSkews(selectedElement)) restateTurnFirst(selectedElement)
+          else consolidateTransformList(selectedElement)
+        }
         state.startTransforms.set(selectedElement, selectedElement.getAttribute('transform') || '')
         if (state.plan) continue // shown through the model: no transform is put on the element
         const slist = getTransformList(selectedElement)
@@ -366,34 +403,27 @@ export const init = (canvas: SvgCanvas): {
         if (Math.abs(dx) > Math.abs(dy)) { dy = 0 } else { dx = 0 }
       }
 
-      // The selection moves only once the press is a drag (core/pointer-intent.ts: DRAG_PX screen px from where it went
-      // down, at any zoom), so selecting does not nudge it. Measured from the press, before snapping and the Shift lock
-      // shift the delta.
-      state.moved ||= isDrag((x - svgCanvas.getStartX()) * zoom, (y - svgCanvas.getStartY()) * zoom)
-
-      if (state.moved) {
-        // Inside a transformed group the children's translate lives in the
-        // group's local space, so map the content-space delta accordingly
-        // (no-op at top level). Fixes child dragging too far in a scaled/
-        // rotated group.
-        const { dx: ldx, dy: ldy } = toCurrentGroupLocalDelta(svgCanvas, dx, dy)
-        // Candidate delta for transformAgain — committed in mouseUp.
-        state.pending = { dx, dy }
-        const { plan } = state
-        if (plan) svgCanvas.previewDrag(plan, ldx, ldy)
-        selectedElements.forEach((el) => {
-          if (el) {
-            if (!plan) updateTransformList(svgRoot, el, ldx, ldy)
-            // update our internal bbox that we're tracking while dragging
-            svgCanvas.selectorManager.requestSelector(el).resize()
-          }
-        })
-        // Live readout for the position panels (attributes stay untouched
-        // until mouseup's recalculateDimensions, so panels need this delta
-        // to show the in-progress position instead of the pre-drag value).
-        svgCanvas.dragLiveMoveDelta = plan ? { dx: 0, dy: 0 } : { dx: ldx, dy: ldy } // a model preview has moved the attributes already
-        svgCanvas.call('transition', selectedElements)
-      }
+      // Inside a transformed group the children's translate lives in the
+      // group's local space, so map the content-space delta accordingly
+      // (no-op at top level). Fixes child dragging too far in a scaled/
+      // rotated group.
+      const { dx: ldx, dy: ldy } = toCurrentGroupLocalDelta(svgCanvas, dx, dy)
+      // Candidate delta for transformAgain — committed in mouseUp.
+      state.pending = { dx, dy }
+      const { plan } = state
+      if (plan) svgCanvas.previewDrag(plan, ldx, ldy)
+      selectedElements.forEach((el) => {
+        if (el) {
+          if (!plan) updateTransformList(svgRoot, el, ldx, ldy)
+          // update our internal bbox that we're tracking while dragging
+          svgCanvas.selectorManager.requestSelector(el).resize()
+        }
+      })
+      // Live readout for the position panels (attributes stay untouched
+      // until mouseup's recalculateDimensions, so panels need this delta
+      // to show the in-progress position instead of the pre-drag value).
+      svgCanvas.dragLiveMoveDelta = plan ? { dx: 0, dy: 0 } : { dx: ldx, dy: ldy } // a model preview has moved the attributes already
+      svgCanvas.call('transition', selectedElements)
     }
   }
 
@@ -506,10 +536,14 @@ export const init = (canvas: SvgCanvas): {
         svgCanvas.selectorManager.requestSelector(selected).showGrips(true)
       }
       // if it was being dragged/resized
-      // (a rubber-band drag moves nothing: baking there would push a spurious "position" undo step)
+      // (a rubber-band drag moves nothing: baking there would push a spurious "position" undo step; nor does a press on a
+      // shape that never became a drag, however the pointer wobbled: move() set nothing up for it to bake)
+      const dragged = operationMode === 'resize'
+        ? realX !== svgCanvas.getRStartX() || realY !== svgCanvas.getRStartY()
+        : moved
       if (stretched) {
         // committed above
-      } else if (!wasMarquee && (realX !== svgCanvas.getRStartX() || realY !== svgCanvas.getRStartY())) {
+      } else if (!wasMarquee && dragged) {
         // Only recalculate dimensions after actual dragging/resizing to avoid
         // unwanted transform flattening on simple clicks
 
@@ -551,7 +585,7 @@ export const init = (canvas: SvgCanvas): {
           // from the un-translated path). Not for a resize (its [translate, scale, translate] must reach recalculateDimensions
           // to scale real attributes), nor with a rotation (collapsed into a matrix, recalculateDimensions would read
           // cos / sin as a scale: a font size × |cos 90°| ≈ 0). Only what the placement policy cannot place gets here.
-          if (operationMode !== 'resize' && tlist.numberOfItems > 1 && hasDragTranslate && !getRotationAngle(elem)) {
+          if (operationMode !== 'resize' && tlist.numberOfItems > 1 && hasDragTranslate && !turnsOrSkews(elem)) {
             consolidateTransformList(elem)
           }
 

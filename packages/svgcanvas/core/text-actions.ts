@@ -62,6 +62,13 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
     #lastY: number | null = null
     #allowDbl = false
 
+    constructor () {
+      // The text being edited shows a text cursor: a mark on the interaction sheet (roadmap R11), never an inline style on
+      // the <text>, which would be saved with the drawing.
+      svgCanvas.interactionStyle.mark('text-editing',
+        () => svgCanvas.getCurrentMode() === 'textedit' && this.#curtext?.isConnected ? [this.#curtext] : [], 'cursor: text')
+    }
+
     /**
    * Get the accumulated transformation matrix from the element up to the SVG content element.
    * This includes transforms from all parent groups, fixing the issue where text cursor
@@ -420,7 +427,7 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
 
       svgCanvas.textActions.init()
 
-      if (this.#curtext) this.#curtext.style.cursor = 'text'
+      svgCanvas.interactionStyle.refresh()
 
       // if (supportsEditableText()) {
       //   curtext.setAttribute('editable', 'simple');
@@ -469,11 +476,10 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       if (this.#cursor) {
         this.#cursor.setAttribute('visibility', 'hidden')
       }
-      if (this.#curtext) this.#curtext.style.cursor = 'move'
+      svgCanvas.interactionStyle.refresh()
 
       if (selectElem && !relock) {
         svgCanvas.clearSelection()
-        if (this.#curtext) this.#curtext.style.cursor = 'move'
 
         const curtext = this.#curtext as Element
         svgCanvas.call('selected', [curtext])

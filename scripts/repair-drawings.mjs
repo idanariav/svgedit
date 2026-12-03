@@ -17,7 +17,7 @@ import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import LZString from 'lz-string'
-import { retracedLine } from '../packages/svgcanvas/core/drawing-invariants.ts'
+import { retracedLine, withoutIdentityItems, EDITOR_CURSOR_RE } from '../packages/svgcanvas/core/drawing-invariants.ts'
 import { fxRoundingDrift } from '../packages/svgcanvas/core/live-effects.ts'
 import { init as liveEffectsDistortInit } from '../packages/svgcanvas/core/live-effects-distort.ts'
 import { init as warpInit } from '../packages/svgcanvas/core/warp.ts'
@@ -124,6 +124,27 @@ export const REPAIRS = [
       const d = out.replace(/-?\d*\.?\d+(?:e-?\d+)?/g, (n) => String(Number(Number(n).toFixed(2))))
       return tag.replace(/(\sd=")[^"]*(")/, `$1${d}$2`)
     })
+  },
+  {
+    // A press on a shape that wobbled under the drag threshold still set the drag up and baked it: the drag's identity translate
+    // was left in front of the shape's transform, `matrix(1 0 0 1 0 0) matrix(…)` (checkDrawing's `identity-transform`).
+    // Drops the identity items of every transform, and a transform left empty.
+    name: 'identity-transform',
+    run: (source) => source.replace(/(\s)transform="([^"]*)"/g, (whole, space, value) => {
+      const kept = withoutIdentityItems(value)
+      if (kept === value.trim()) return whole
+      return kept ? `${space}transform="${kept}"` : ''
+    })
+  },
+  {
+    // The text edit wrote its cursor on the <text> (`cursor: text` while editing, `cursor: move` after) and it was saved
+    // (checkDrawing's `editor-cursor-style`). Drops that declaration from a <text>'s style, and a style left empty.
+    name: 'editor-cursor-style',
+    run: (source) => source.replace(/<text\b[^>]*\sstyle="[^"]*"[^>]*>/g, (tag) => tag.replace(/\sstyle="([^"]*)"/, (attr, value) => {
+      if (!EDITOR_CURSOR_RE.test(value)) return attr
+      const kept = value.split(';').map((d) => d.trim()).filter((d) => d && !EDITOR_CURSOR_RE.test(d))
+      return kept.length ? ` style="${kept.join('; ')};"` : ''
+    }))
   },
   {
     // Ungrouping a pasted SVG (an Excalidraw export) put the file's `<metadata>`, `<defs><style/></defs>` and id-less `<mask/>`s

@@ -94,7 +94,10 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
       for (const el of bySelf) svgCanvas.selectorManager.requestSelector(el).resize()
     }
     selectedElements.forEach((selected, i) => {
-      if (selected && !bySelf.has(selected)) {
+      // an element this move leaves where it is (align: the one already on the line) gets nothing, not a translate(0 0)
+      // that a group keeps (checkDrawing's `identity-transform`)
+      const still = Array.isArray(dx) ? !dx[i] && !(dy as number[])[i] : !dx && !dy
+      if (selected && !bySelf.has(selected) && !still) {
       // Store the existing transform before modifying
         const existingTransform = selected.getAttribute('transform') || ''
 

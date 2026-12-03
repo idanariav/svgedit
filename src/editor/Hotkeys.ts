@@ -88,11 +88,23 @@ export const expandEditorKey = (key: string): string[] =>
   String(key).split('/').flatMap((k) => normalizeSpec(k) ?? [])
 
 /**
+ * The key a keydown names, lower-cased. A letter or digit key that types a character outside ASCII (a Hebrew, Cyrillic or
+ * Greek layout, or macOS Option+letter) is named by its physical key instead (`KeyD` → `d`), so the shortcuts keep working
+ * without switching the keyboard to English.
+ */
+export const eventKey = (e: Pick<KeyboardEvent, 'key' | 'code'>): string => {
+  const key = e.key.toLowerCase()
+  if ([...key].length !== 1 || key.charCodeAt(0) < 0x80) return key
+  const physical = /^(?:Key([A-Z])|Digit(\d))$/.exec(e.code ?? '')
+  return physical ? (physical[1] ?? physical[2]).toLowerCase() : key
+}
+
+/**
  * Build the canonical key string for a keydown event, or null for a lone
  * modifier press (which must never bind).
  */
 const pressedCombo = (e: KeyboardEvent): string | null => {
-  const key = e.key.toLowerCase()
+  const key = eventKey(e)
   if (MODIFIER_KEYS.has(key)) return null
   const mods = []
   if (e.altKey) mods.push('alt')

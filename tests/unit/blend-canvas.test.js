@@ -224,6 +224,19 @@ describe('blends on the canvas', () => {
     expect(steps(g)[0]).toHaveLength(2)
   })
 
+  it('a move that leaves a blend where it is (align: the one already on the line) writes no translate(0 0) on it', () => {
+    // Regression (checkDrawing's identity-transform): the DOM path of moveSelectedElements put the move in front of the
+    // group's transform even when it was (0, 0), and a group keeps its transform
+    const g = svgCanvas.makeBlend([square(0), disc(200)])
+    const other = square(400)
+    svgCanvas.selectOnly([g, other], true)
+    const order = svgCanvas.getSelectedElements().filter(Boolean)
+    svgCanvas.moveSelectedElements(order.map((el) => el === g ? 0 : 30), order.map(() => 0), true)
+    expect(other.getAttribute('x')).toBe('430')
+    expect(g.hasAttribute('transform')).toBe(false)
+    expect(svgCanvas.checkDrawing().map((f) => f.code)).not.toContain('identity-transform')
+  })
+
   describe('spine', () => {
     // An L-shaped spine, 300 + 300 long, and keys whose centres are at 100,110 / 200,110 / …
     const SPINE = 'M0,300 L300,300 L300,0'
