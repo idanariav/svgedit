@@ -1,5 +1,11 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.30
+- UI: a turned group (or shape) that was resized and then turned again turns in place by the drag, instead of jumping away and over-turning. Typing an angle keeps a drawing saved that way in place too.
+- UI: Shift on a corner grip keeps the proportions as the pointer moves along the box's diagonal; a thin shape no longer collapses or turns over.
+- UI: a flipped text keeps its mirror when moved; a flipped turned shape keeps its turn when moved and its anchor when resized; a turned clipped shape no longer shears when resized.
+- UI: a press on a resize or rotate grip that never becomes a drag changes nothing and keeps the handles; the rotate handle's line no longer covers the top resize grip.
+
 ## 7.4.1-fork.29
 - UI: a shape from the library that carries its own transform (a saved group that had been moved) lands in the drag box, instead of off the cursor and further away the larger it is dragged. An inserted group is saved with one `matrix(…)` instead of a `translate scale translate` chain.
 
