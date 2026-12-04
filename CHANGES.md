@@ -1,5 +1,8 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.29
+- UI: a shape from the library that carries its own transform (a saved group that had been moved) lands in the drag box, instead of off the cursor and further away the larger it is dragged. An inserted group is saved with one `matrix(…)` instead of a `translate scale translate` chain.
+
 ## 7.4.1-fork.28
 - UI: a press on a shape that wobbles a pixel or two before release changes nothing (it used to add a "position" undo step and could save a stray `matrix(1 0 0 1 0 0)` on groups).
 - UI: dragging a rotated text keeps its rotation and size (a text turned by `translate(…) rotate(…)` or a turned `matrix(…)` lost its turn and shrank its font).
