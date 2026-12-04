@@ -95,6 +95,28 @@ test.describe('Shapes and images', () => {
     })
   })
 
+  // A saved single element keeps its own transform, and its saved bbox is
+  // measured with it. Insertion used to overwrite that transform, landing the
+  // shape off the drag box by the lost offset times the drag scale.
+  test('user shape with its own transform lands in the drag box', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.armShapeInsert({
+      isUserShape: true,
+      svgContent: '<g transform="translate(-200,-900)"><rect x="300" y="1000" width="100" height="50" fill="#ff0000"/></g>',
+      bbox: { x: 100, y: 100, width: 100, height: 50 }
+    }))
+    await dragArmedShape(page, { from: { x: 50, y: 60 }, to: { x: 350, y: 210 } })
+
+    const box = await page.evaluate(() => {
+      const canv = window.svgEditor.svgCanvas
+      const b = canv.getStrokedBBox(canv.getSelectedElements())
+      return { x: b.x, y: b.y, width: b.width, height: b.height }
+    })
+    expect(box.x).toBeCloseTo(50, 0)
+    expect(box.y).toBeCloseTo(60, 0)
+    expect(box.width).toBeCloseTo(300, 0)
+    expect(box.height).toBeCloseTo(150, 0)
+  })
+
   test('a shape saved with aliases is found in the library by an alias', async ({ page }) => {
     await page.evaluate(() => localStorage.removeItem('svg-edit-user-shapes'))
     await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">

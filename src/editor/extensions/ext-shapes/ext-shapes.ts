@@ -38,6 +38,19 @@ export default defineFeature({
     let startY: number
     let _userShapeData: ShapeInsertDetail | null = null // non-null when a user shape is selected for insertion
     let _armedDraw: string | null = null // path `d` of the armed built-in shape (null for user shapes)
+    // The inserted user shape's own transform: a single saved element keeps it,
+    // and its saved bbox is measured with it, so it stays the innermost step.
+    let _ownMatrix: DOMMatrix = new DOMMatrix()
+
+    /**
+     * Fit the user shape's saved bbox to a box as one `matrix()`: the box
+     * placement composed with the shape's own transform (a `<g>` can't bake a
+     * transform chain into geometry, and stacked translates are a corruption).
+     */
+    const placeUserShape = (el: Element, bbox: NonNullable<ShapeInsertDetail['bbox']>, x: number, y: number, sx: number, sy: number): void => {
+      const m = new DOMMatrix().translate(x, y).scale(sx, sy).translate(-bbox.x, -bbox.y).multiply(_ownMatrix)
+      el.setAttribute('transform', `matrix(${m.a},${m.b},${m.c},${m.d},${m.e},${m.f})`)
+    }
 
     /**
      * Arm the shape tool from a `shape-insert` event detail. This is the single
@@ -101,10 +114,9 @@ export default defineFeature({
           layer?.appendChild(imported)
 
           // Apply tiny initial scale anchored at the click point, adjusted for the shape's own origin
-          imported.setAttribute(
-            'transform',
-          `translate(${x},${y}) scale(0.005) translate(${-bbox.x},${-bbox.y})`
-          )
+          const own = imported.transform.baseVal.consolidate()
+          _ownMatrix = own ? DOMMatrix.fromMatrix(own.matrix) : new DOMMatrix()
+          placeUserShape(imported, bbox, x, y, 0.005, 0.005)
           // NOTE: deliberately *no* recalculateDimensions here. For container
           // elements (`<g>`, `<image>`, …) recalc cannot bake a scale into
           // geometry, so `getBBox()` keeps reporting the un-scaled local bbox —
@@ -178,10 +190,7 @@ export default defineFeature({
             sx = min
             sy = min
           }
-          curShape.setAttribute(
-            'transform',
-          `translate(${newbox.x},${newbox.y}) scale(${sx},${sy}) translate(${-bbox.x},${-bbox.y})`
-          )
+          placeUserShape(curShape, bbox, newbox.x, newbox.y, sx, sy)
           return
         }
 
