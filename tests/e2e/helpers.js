@@ -86,3 +86,19 @@ export async function dragInDocument (page, from, to, { steps = 10, mods } = {})
     window.svgEditor.automation.pointer([{ kind: 'drag', x: args.from.x, y: args.from.y, to: args.to, steps: args.steps, mods: args.mods, space: 'doc' }])
   }, { from, to, steps, mods })
 }
+
+/**
+ * How far the leading rotate() of element `id` sits off the point its content's centre is drawn at (core/rotation-first.ts
+ * `rotationDrift`): 0 in the editor's normal form, else the distance the content jumps at the next turn. Not a structural
+ * invariant (an imported drawing, a radial repeat's copies turn about any point), a post-condition of the editor's gestures.
+ */
+export const rotationDriftOf = (page, id) => page.evaluate((id) => {
+  const el = document.getElementById(id)
+  const list = el.transform.baseVal
+  if (!list.numberOfItems || list.getItem(0).type !== SVGTransform.SVG_TRANSFORM_ROTATE) return 0
+  const box = el.getBBox()
+  let p = new DOMPoint(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = list.numberOfItems - 1; i > 0; i--) p = p.matrixTransform(list.getItem(i).matrix)
+  const r = list.getItem(0).matrix
+  return Math.hypot(r.e - (p.x - r.a * p.x - r.c * p.y), r.f - (p.y - r.b * p.x - r.d * p.y))
+}, id)

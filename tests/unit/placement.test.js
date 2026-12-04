@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planPlacement, moveEdit, snapEdit } from '../../packages/svgcanvas/core/placement.ts'
+import { planPlacement, moveEdit, snapEdit, proportionalScale } from '../../packages/svgcanvas/core/placement.ts'
 
 // Roadmap R12: one placement policy. A drag, its preview and nudge all write a move the way this table says.
 const NS = 'http://www.w3.org/2000/svg'
@@ -22,7 +22,11 @@ describe('placement policy', () => {
     ['a group keeps the move as its transform', el('g', { id: 'g' }, [el('rect')]), { transform: 'matrix(1 0 0 1 10 5)' }],
     ['a turned group keeps the rotation as a term, its position after it', el('g', { id: 'g', transform: 'rotate(45 0 0) translate(2 3)' }), { transform: 'rotate(45 10 5) matrix(1 0 0 1 12 8)' }],
     ['a skewed shape keeps one matrix, the move in front', el('rect', { id: 'r', width: 1, height: 1, transform: 'skewX(45)' }), { transform: 'matrix(1 0 1 1 10 5)' }],
-    ['a masked shape is never baked (its silhouette in <defs> is static)', el('rect', { id: 'r', width: 1, height: 1, mask: 'url(#m)' }), { transform: 'matrix(1 0 0 1 10 5)' }]
+    ['a masked shape is never baked (its silhouette in <defs> is static)', el('rect', { id: 'r', width: 1, height: 1, mask: 'url(#m)' }), { transform: 'matrix(1 0 0 1 10 5)' }],
+    // T(d) · R(c) · M = R(c + d) · (T(d) · M): the turn stays the leading rotate(), readable (folded into one matrix, a flipped
+    // turned rect, moved, read 0°)
+    ['a turned flipped shape keeps its turn first, the move after it', el('rect', { id: 'r', width: 10, height: 10, transform: 'rotate(30 5 5) matrix(-1 0 0 1 10 0)' }), { transform: 'rotate(30 15 10) matrix(-1 0 0 1 20 5)' }],
+    ['a turned masked shape keeps its turn first', el('rect', { id: 'r', width: 10, height: 10, mask: 'url(#m)', transform: 'rotate(30 5 5)' }), { transform: 'rotate(30 15 10) matrix(1 0 0 1 10 5)' }]
   ])('%s', (_name, e, expected) => {
     expect(move(e)).toEqual(expected)
   })
@@ -65,5 +69,25 @@ describe('placement on the grid', () => {
     expect(snapEdit(r, { x: '43', y: '47' }, grid)).toEqual({ x: '43', y: '47' })
     const p = inLayer(el('path', { id: 'p' }))
     expect(snapEdit(p, { d: 'M3 3L7 7', transform: null }, grid)).toEqual({ d: 'M3 3L7 7', transform: null })
+  })
+})
+
+describe('proportional resize', () => {
+  it('a side grip scales both axes by its own', () => {
+    expect(proportionalScale(1.5, 1, 40, 300, false)).toBe(1.5)
+    expect(proportionalScale(1, 0.8, 40, 300, false)).toBe(0.8)
+  })
+
+  it('a corner follows the pointer along the box\'s diagonal: the short side of a thin shape does not decide', () => {
+    // a 40 × 300 flute, its corner pulled in by 40 both ways: the width alone would be 0 (the shape gone, or turned over)
+    expect(proportionalScale(0, 260 / 300, 40, 300, true)).toBeCloseTo(78000 / 91600, 6)
+    // a square: the mean of the two
+    expect(proportionalScale(1.2, 0.8, 10, 10, true)).toBeCloseTo(1, 9)
+    // along the diagonal exactly: that factor
+    expect(proportionalScale(1.3, 1.3, 40, 300, true)).toBeCloseTo(1.3, 9)
+  })
+
+  it('an empty box keeps its size', () => {
+    expect(proportionalScale(2, 3, 0, 0, true)).toBe(1)
   })
 })

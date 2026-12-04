@@ -82,8 +82,15 @@ const POINT_SHAPES = new Set(['path', 'polyline', 'polygon', 'line'])
  * skewed matrix baked into one is read as a scale: the turn is dropped and the size shrunk by its cosine. Kept, it stays the
  * element's transform.
  */
-const canBake = (el: Element, m: { b: number, c: number }): boolean =>
-  (Math.abs(m.b) < 1e-9 && Math.abs(m.c) < 1e-9) || POINT_SHAPES.has(el.tagName)
+const canBake = (el: Element, m: { a: number, b: number, c: number, d: number }): boolean => {
+  if (!((Math.abs(m.b) < 1e-9 && Math.abs(m.c) < 1e-9) || POINT_SHAPES.has(el.tagName))) return false
+  // A mirror needs the matrix on what cannot draw itself the other way round (a text's letters, an image, a gradient: the
+  // placement policy's `affineEdit` refuses the same). Baked, it was dropped: a flipped text, moved, read forwards again.
+  const mirrors = m.a < 0 || m.d < 0
+  return !mirrors || !(MIRROR_KEEPERS.has(el.tagName) || /url\(/.test(`${el.getAttribute('fill')}${el.getAttribute('stroke')}`))
+}
+/** Elements whose own attributes cannot draw them mirrored. */
+const MIRROR_KEEPERS = new Set(['text', 'image', 'foreignObject'])
 
 export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
   const svgCanvas = canvas // per-instance; functions below are closed over it

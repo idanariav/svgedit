@@ -9,6 +9,7 @@
 import { NS } from './namespaces.ts'
 import { setUnitAttr, getTypeMap } from './units.ts'
 import { getTransformList, transformListToTransform } from './math.ts'
+import { hidesRotation, rotationDrift, rotationFirst } from './rotation-first.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { XY } from './canvas-state.ts'
 
@@ -525,6 +526,52 @@ export const releasePreviewPointer = (el: Element): void => {
   if (!style?.getPropertyValue('pointer-events')) return
   style.removeProperty('pointer-events')
   if (!el.getAttribute('style')?.trim()) el.removeAttribute('style')
+}
+
+/** A rotate() further than this off the content's centre is re-stated (a few float steps of a long session stay under it). */
+const DRIFT_EPS = 1e-3
+
+/**
+ * The element's transform restated in the editor's normal form, `rotate(a cx cy)` then the rest with (cx, cy) where the
+ * content's centre lands (core/rotation-first.ts), when its list is not in it: a turn the editor cannot read (folded into a
+ * matrix, or a rotate() behind other items) or a leading rotate() off the content's centre (a resize left one). Every reader
+ * of a rotation (the selection box, the rotate handle, `setRotationAngle`) relies on that form, so what writes a transform
+ * list item by item ends with this. The look is unchanged.
+ * @param el - The element
+ * @param hint - The angle to keep when the transform is mirrored (see `leadingAngle`); the element's own by default
+ * @returns The transform value (`''`: none is needed), or null when the list is in normal form already or cannot be measured
+ */
+export const normalTransform = (el: Element, hint = getRotationAngle(el)): string | null => {
+  const tlist = getTransformList(el)
+  if (!tlist || tlist.numberOfItems === 0) return null
+  const items = [...Array(tlist.numberOfItems).keys()].map((i) => tlist.getItem(i))
+  const centre = contentCentre(el)
+  if (!centre) return null
+  if (!hidesRotation(items) && rotationDrift(items, centre) < DRIFT_EPS) return null
+  return rotationFirst(transformListToTransform(tlist).matrix, centre, hint)
+}
+
+/**
+ * Fold a transform list into the editor's normal form, `rotate(a cx cy)` then at most one `matrix(…)` (core/rotation-first.ts),
+ * where a gesture that works after the turn begins: the resize puts its scale after the rotate(), in the element's own axes.
+ * Folded into one bare matrix instead, the turn was hidden from it, and it scaled a turned shape along the page's axes (a
+ * shear). The look is unchanged.
+ */
+export const consolidateRotationFirst = (el: Element): void => {
+  const tlist = getTransformList(el)
+  if (!tlist || tlist.numberOfItems < 2) return
+  const centre = contentCentre(el)
+  if (centre) restoreTransformAttr(el, rotationFirst(transformListToTransform(tlist).matrix, centre, getRotationAngle(el)))
+}
+
+/** The centre of the element's own box (before its transform), or undefined where it cannot be measured (not rendered). */
+const contentCentre = (el: Element): { x: number, y: number } | undefined => {
+  try {
+    const box = (el as SVGGraphicsElement).getBBox?.()
+    return box && { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  } catch {
+    return undefined
+  }
 }
 
 /**

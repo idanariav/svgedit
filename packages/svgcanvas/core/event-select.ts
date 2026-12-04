@@ -14,8 +14,8 @@
  * @module event-select
  * @license MIT
  */
-import { assignAttributes, consolidateTransformList, getRotationAngle, restoreTransformAttr } from './dom-utils.ts'
-import { getTransformList, transformListToTransform } from './math.ts'
+import { assignAttributes, consolidateRotationFirst, consolidateTransformList, getRotationAngle, normalTransform, restoreTransformAttr } from './dom-utils.ts'
+import { getTransformList, hasMatrixTransform, transformListToTransform } from './math.ts'
 import { proportionLines } from './proportions.ts'
 import { collectSnapTargets, snapMovingBBox, findEqualSpacing } from './smart-guides.ts'
 import { getAlignBoxOf } from './align-box.ts'
@@ -65,6 +65,8 @@ export interface MarqueeState {
 export interface DragBake {
   startTransforms: Map<Element, string> | null
   plan: Map<Element, DragEntry> | null
+  /** a resize: the press became a drag (a grip pressed without one has nothing to bake) */
+  dragging?: boolean
 }
 
 interface DownContext {
@@ -79,8 +81,6 @@ interface DownContext {
 interface MoveContext { selectedElements: Element[], selected: Element | null, x: number, y: number, zoom: number, svgRoot: SVGSVGElement }
 interface MultiselectContext { selectedElements: Element[], realX: number, realY: number, zoom: number }
 interface UpContext {
-  realX: number
-  realY: number
   selectedElements: Element[]
   operationMode: string
   pendingMove: { dx: number, dy: number } | null | undefined
@@ -484,7 +484,7 @@ export const init = (canvas: SvgCanvas): {
   // mouseUpEvent returns immediately after calling this, skipping the
   // ext_mouseUp/keep-discard epilogue, exactly as the original switch did.
   const up = (evt: MouseEvent, ctx: UpContext): void => {
-    const { realX, realY, selectedElements, operationMode, pendingMove, tempJustSelected, moved, clickSelect, drag } = ctx
+    const { selectedElements, operationMode, pendingMove, tempJustSelected, moved, clickSelect, drag } = ctx
     const mode = svgCanvas.getCurrentMode()
     // an Alt-drag stretch: it applies the stretch (in the resize gesture's step), nothing is left to bake below
     const stretched = mode === 'resize' && svgCanvas.stretch.isActive()
@@ -538,9 +538,7 @@ export const init = (canvas: SvgCanvas): {
       // if it was being dragged/resized
       // (a rubber-band drag moves nothing: baking there would push a spurious "position" undo step; nor does a press on a
       // shape that never became a drag, however the pointer wobbled: move() set nothing up for it to bake)
-      const dragged = operationMode === 'resize'
-        ? realX !== svgCanvas.getRStartX() || realY !== svgCanvas.getRStartY()
-        : moved
+      const dragged = operationMode === 'resize' ? Boolean(drag?.dragging) : moved
       if (stretched) {
         // committed above
       } else if (!wasMarquee && dragged) {
@@ -571,12 +569,28 @@ export const init = (canvas: SvgCanvas): {
           // For groups, we always consolidate the transforms (recalculateDimensions returns null for groups)
           const isGroup = elem.tagName === 'g' || elem.tagName === 'a'
 
-          // Groups keep the drag baked as a single matrix transform on the
-          // <g> (recalculateDimensions returns null for them).
-          if (isGroup && hasDragTranslate) {
-            consolidateTransformList(elem, { groups: true })
-            // Record the transform change for undo
-            batchCmd.addSubCommand(new ChangeElementCommand(elem, { transform: oldTransform }))
+          // Groups keep the drag or resize on the <g> (recalculateDimensions returns null for them), in the editor's normal
+          // form: a turned group's resize once stayed `rotate(a, old centre) translate scale translate`, and the next turn,
+          // which centres the rotate() on the content, threw the group elsewhere.
+          if (isGroup) {
+            const hint = getRotationAngle(elem)
+            if (hasDragTranslate) consolidateTransformList(elem, { groups: true })
+            const value = normalTransform(elem, hint)
+            if (value !== null) restoreTransformAttr(elem, value)
+            if ((elem.getAttribute('transform') || '') !== oldTransform) {
+              batchCmd.addSubCommand(new ChangeElementCommand(elem, { transform: oldTransform }))
+            }
+            return
+          }
+
+          // A resize of what keeps a matrix (a flipped turned shape, a clipped one, a <use>: the resize's matrix path) bakes
+          // nothing into its attributes: its new placement is the whole list folded to `rotate() matrix()`, exactly.
+          // recalculateDimensions re-centred the turn with a compensation that is not exact under a mirror: the anchor slid.
+          if (operationMode === 'resize' && hasMatrixTransform(tlist)) {
+            consolidateRotationFirst(elem)
+            if ((elem.getAttribute('transform') || '') !== oldTransform) {
+              batchCmd.addSubCommand(new ChangeElementCommand(elem, { transform: oldTransform }))
+            }
             return
           }
 
@@ -596,6 +610,9 @@ export const init = (canvas: SvgCanvas): {
           const was = drag?.startTransforms?.has(elem) ? parseMatrix(oldTransform) : null
           const bakeStrokeScale = was ? Math.sqrt(Math.abs(was[0] * was[3] - was[1] * was[2])) : null
           const cmd = svgCanvas.recalculateDimensions(elem, { startTransform: oldTransform, bakeStrokeScale })
+          // what recalculateDimensions keeps as a list (a clipped or masked shape, a <use>) ends in normal form too
+          const value = normalTransform(elem)
+          if (value !== null) restoreTransformAttr(elem, value)
           if (cmd) {
             batchCmd.addSubCommand(cmd)
           } else {

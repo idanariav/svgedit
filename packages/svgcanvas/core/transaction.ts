@@ -66,6 +66,9 @@ interface Session {
   doomed: boolean
   closed: boolean
   selection: Element[]
+  /** the selection showed its handles at begin (a cancel shows them again: restored without, a cancelled gesture left the
+   * shape selected with no grip to take hold of) */
+  grips: boolean
   /** the drawing at begin (a model snapshot) */
   before: ModelElement
   onAbort: (() => void) | undefined
@@ -92,9 +95,9 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
   let session: Session | null = null
 
   /** @param {Element[]} elems */
-  const restoreSelection = (elems: Element[]) => {
+  const restoreSelection = (elems: Element[], grips: boolean) => {
     const live = elems.filter((el) => el.isConnected)
-    if (live.length) svgCanvas.selectOnly(live)
+    if (live.length) svgCanvas.selectOnly(live, grips)
     else svgCanvas.clearSelection()
   }
 
@@ -145,7 +148,7 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
     const shown = history().current()
     end()
     if (shown !== s.before) history().show(shown, s.before)
-    restoreSelection(s.selection)
+    restoreSelection(s.selection, s.grips)
     debug(`cancelled "${s.label}"`, undefined, LOG)
   }
 
@@ -162,6 +165,7 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
         closed: false,
         onAbort: options.onAbort,
         selection: options.selection === false ? [] : svgCanvas.getSelectedElements().filter(Boolean),
+        grips: svgCanvas.selectorManager?.selectorGripsGroup?.getAttribute('display') !== 'none',
         before: history().current()
       }
     }

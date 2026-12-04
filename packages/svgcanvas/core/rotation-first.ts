@@ -104,6 +104,28 @@ export const rotationFirst = (m: Matrix6, centre: { x: number, y: number }, hint
 }
 
 /**
+ * How far the content moves when the leading `rotate()` of a list is re-centred on the point the content's centre lands on
+ * (what `setRotationAngle` and the rotate handle once did unasked): 0 for a list in rotation-first form, and for a list that
+ * does not start with a `rotate()`. A resize release once left a turned group `rotate(a, old centre) translate scale
+ * translate`, and the next turn threw it elsewhere.
+ * @param items - The list's items as `{ type, matrix }` (SVGTransform: type 4 is `rotate`)
+ * @param centre - The centre of the element's own (untransformed) box
+ * @returns The distance, in the units of the element's parent
+ */
+export const rotationDrift = (items: Array<{ type: number, matrix: Matrix6 }>, centre: { x: number, y: number }): number => {
+  if (items[0]?.type !== 4) return 0
+  const lead = items[0].matrix
+  let rest: Matrix6 = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
+  for (let i = 1; i < items.length; i++) rest = multiply(rest, items[i].matrix)
+  const cx = rest.a * centre.x + rest.c * centre.y + rest.e
+  const cy = rest.b * centre.x + rest.d * centre.y + rest.f
+  // the same turn about (cx, cy): its translation part, against the one the list holds
+  const e = cx - lead.a * cx - lead.c * cy
+  const f = cy - lead.b * cx - lead.d * cy
+  return Math.hypot(lead.e - e, lead.f - f)
+}
+
+/**
  * Whether a transform list hides a turn from the editor: a `rotate()` that is not the first item, or a turn inside the
  * items after the leading `rotate()` (or in the whole list when there is none).
  * @param items - The list's items as `{ type, matrix }` (SVGTransform: type 4 is `rotate`)

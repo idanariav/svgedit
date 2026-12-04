@@ -261,6 +261,22 @@ describe('undo transactions', () => {
       expect(canvas.inTransaction()).toBe(false)
     })
 
+    it('cancel puts the selection back with its grips shown or hidden as they were (a cancelled gesture keeps its handles)', () => {
+      const shown = () => canvas.selectorManager.selectorGripsGroup.getAttribute('display') !== 'none'
+      canvas.selectOnly([rect], true)
+      expect(shown()).toBe(true)
+      let tx = canvas.beginTransaction('Preview')
+      canvas.clearSelection()
+      tx.cancel()
+      expect(shown()).toBe(true)
+      canvas.selectOnly([rect], false)
+      expect(shown()).toBe(false)
+      tx = canvas.beginTransaction('Preview')
+      canvas.clearSelection()
+      tx.cancel()
+      expect(shown()).toBe(false)
+    })
+
     it('fires `changed` once on cancel', () => {
       const changed = vi.fn()
       canvas.bind('changed', changed)

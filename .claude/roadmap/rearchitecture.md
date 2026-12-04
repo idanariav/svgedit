@@ -580,6 +580,27 @@ one frame-conversion module every tool and gesture uses. Size: L.
     ungrouping and the other DOM commands.
   - The three matrix types remain: `Matrix6`, `{a…f}` and `DOMMatrix`. `frames.ts` speaks `DOMMatrix`, `toolSpace.ts` gives
     `{a…f}`, and the model uses `Matrix6`. Each sits behind one module, so unifying them is a rename, not a design change.
+- **Follow-up (2026-12-04): the DOM fallback broke the rotation's normal form.** A debug log: a turned group (a flute),
+  resized then turned again, jumped and over-turned. The policy covers what a *move* writes. A resize of a group, a text,
+  a clipped shape or a `<use>` still ends in `recalculateDimensions` or a hand-built list, and the release left
+  `rotate(a, old centre) translate scale translate`, a rotate() off the content's centre. `setRotationAngle` and the
+  rotate press then re-centred it and threw the content. Nothing caught it: there was no statement of the form the readers
+  rely on and no test that chains gestures. Done:
+  - normal form is stated (`normalTransform`, `rotationDrift`, architecture.md › Rotation stays readable). Every writer of
+    a transform list ends in it, and `setRotationAngle` keeps the content in place whatever it reads.
+  - the resize folds rotation-first where it begins, and at release for what keeps a matrix.
+  - Shift-resize uses the diagonal projection.
+  - rotate and resize begin only on a drag.
+  - `tests/e2e/gesture-fuzz.spec.js`, a fast-check model-based fuzz, chains rotate / resize / move / flip / press on ten
+    kinds of placement. It checks each step against what the gesture means on the page (content quad in document space)
+    rather than the attribute written, then checks undo and redo. Its first runs found eight more bugs of the same family
+    (a mirror dropped from a moved text, a sheared turned clip on resize, a resize anchor sliding under a mirror, the
+    rotate connector hiding the n grip, a cancelled gesture losing its grips, …).
+  - **Next:**
+    - give text, `<use>` and clipped elements a placement entry for *scale*, so a resize writes through the policy
+      like a move and `recalculateDimensions` is left to the DOM commands;
+    - run the fuzz with `FUZZ_RUNS=50` before a release that touches gestures;
+    - add multi-selection subjects and zoom ≠ 1.
 
 ### R13. Tests that run the host's conditions
 

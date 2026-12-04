@@ -230,6 +230,19 @@ export const turnedEntry = (el: Element): DragEntry | null => {
 }
 
 /**
+ * A drag entry for an element whose move goes in front of its transform as a matrix. A leading `rotate(angle cx cy)` stays the
+ * readable turn (`rot`), and the move goes in front of what follows it (`matrix`): `T(d) · R(c) · M = R(c + d) · (T(d) · M)`.
+ * Folded into one bare matrix, a turned shape's move once hid its turn (a flipped turned rect, moved, read 0°).
+ */
+const matrixEntry = (el: Element): DragEntry | null => {
+  const transform = (el.getAttribute('transform') ?? '').trim()
+  const lead = ROTATE.exec(transform)
+  const own6 = parseMatrix(lead ? lead[4] : transform)
+  if (!own6) return null
+  return lead ? { ...IDENTITY, matrix: own6, rot: { angle: Number(lead[1]), cx: Number(lead[2]), cy: Number(lead[3]) } } : { ...IDENTITY, matrix: own6 }
+}
+
+/**
  * How `el`'s placement is written when it moves or scales (read before a preview rewrites it):
  *  - an `Affine` alone: its transform is axis-aligned, and a move bakes it, with the move, into its own coordinates;
  *  - with `rot`: it is turned by `rotate(angle cx cy)` first, which stays a term and turns about the moved centre;
@@ -242,15 +255,14 @@ export const planPlacement = (el: Element, allowRotated = true): DragEntry | nul
   if (!el.id) return null
   // A clipped or masked element is never baked (its silhouette is static in <defs>): the move stays a matrix transform
   if (allowRotated && (el.hasAttribute('clip-path') || el.hasAttribute('mask')) && !hasFeatureData(el)) {
-    const own6 = parseMatrix(el.getAttribute('transform'))
-    return own6 ? { ...IDENTITY, matrix: own6 } : null
+    return matrixEntry(el)
   }
   const turned = allowRotated ? turnedEntry(el) : null
   const entry: DragEntry | null = turned ?? parseAffine(el.getAttribute('transform'))
   // a turned element is judged by its geometry alone (the rotation travels with the move)
   if (!entry || !affineEdit(el, turned ? { ...IDENTITY, e: 0, f: 0 } : entry)) {
     // another transform (a skew, a rotation among other terms): the move is put in front of it as a matrix, geometry untouched
-    const general = allowRotated && el.hasAttribute('transform') && affineEdit(el, IDENTITY) ? parseMatrix(el.getAttribute('transform')) : null
+    const general = allowRotated && el.hasAttribute('transform') && affineEdit(el, IDENTITY) ? matrixEntry(el) : null
     const featureData = hasFeatureData(el)
     if (featureData && !el.children.length) {
       // A shape that keeps data of a feature (arrow trim, effects…) is baked on a copy when the drag ends; until then the move is a matrix
@@ -258,7 +270,7 @@ export const planPlacement = (el: Element, allowRotated = true): DragEntry | nul
       return own6 ? { ...IDENTITY, matrix: own6, scratch: true } : null
     }
     if (!general || featureData) return null
-    return { ...IDENTITY, matrix: general }
+    return general
   }
   // Read now, before a preview rewrites the element: every preview bakes the element's own scale into its geometry
   const stroke = strokeForBake(el, entry)
@@ -274,7 +286,8 @@ const round6 = (v: number): number => Number(v.toFixed(6))
 export const moveEdit = (node: Element | ModelElement, entry: DragEntry, dx: number, dy: number): Record<string, string | null> | null => {
   if (entry.matrix) {
     const m = multiply([1, 0, 0, 1, dx, dy], entry.matrix).map(round6)
-    return { transform: `matrix(${m.join(' ')})` }
+    const matrix = `matrix(${m.join(' ')})`
+    return { transform: entry.rot ? `rotate(${entry.rot.angle} ${round6(entry.rot.cx + dx)} ${round6(entry.rot.cy + dy)}) ${matrix}` : matrix }
   }
   const set = affineEdit(node, compose({ a: 1, d: 1, e: dx, f: dy }, entry))
   if (!set) return null
@@ -319,4 +332,25 @@ export const snapEdit = (el: Element, set: Record<string, string | null>, grid: 
     if (v !== null) out[n] = String(round6(grid.value(v)))
   }
   return out
+}
+
+/**
+ * The one factor a proportional resize (Shift, or an image's default) scales both axes by, from the factors the pointer gives
+ * each axis of a `width` × `height` box. A side grip scales by its own axis. A corner follows the pointer along the box's
+ * diagonal: the factor is how far the pointer has gone along it. Taking one axis's factor instead (the width's, or the one
+ * that changed most) lets the short side of a thin shape decide: it reaches zero, or crosses it, while the long side has
+ * hardly changed, and the shape comes back tiny, or turned over.
+ * @param sx - The factor the pointer gives the width (1 when the grip does not move that side)
+ * @param sy - The factor the pointer gives the height
+ * @param width - The box's width before the resize
+ * @param height - The box's height before the resize
+ * @param corner - The grip is a corner (moves both sides)
+ * @returns The factor for both axes
+ */
+export const proportionalScale = (sx: number, sy: number, width: number, height: number, corner: boolean): number => {
+  if (!corner) return sx === 1 ? sy : sx
+  const w2 = width * width
+  const h2 = height * height
+  if (!(w2 + h2)) return 1
+  return (sx * w2 + sy * h2) / (w2 + h2)
 }

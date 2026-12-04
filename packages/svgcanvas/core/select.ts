@@ -495,7 +495,9 @@ export const createSelect = (canvas: SvgCanvas): SelectApi => {
         attr: {
           id: ('selectorGrip_rotateconnector'),
           stroke: '#22C',
-          'stroke-width': '1'
+          'stroke-width': '1',
+          // drawn over the north grip's middle: a press there is the grip's (taking it, the line made it a move of the shape)
+          'pointer-events': 'none'
         }
       })
       this.selectorGripsGroup.append(this.rotateGripConnector)

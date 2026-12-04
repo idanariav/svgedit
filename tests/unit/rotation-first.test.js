@@ -1,4 +1,4 @@
-import { leadingAngle, rotationFirst, hidesRotation, splitRotation } from '../../packages/svgcanvas/core/rotation-first.ts'
+import { leadingAngle, rotationFirst, hidesRotation, splitRotation, rotationDrift } from '../../packages/svgcanvas/core/rotation-first.ts'
 
 const rot = (deg, cx = 0, cy = 0) => {
   const r = deg * Math.PI / 180
@@ -79,5 +79,29 @@ describe('rotation-first', () => {
     const { angle, rest } = splitRotation(new Getters(), { x: 0, y: 0 })
     expect(angle).toBe(0)
     expect({ ...rest }).toEqual({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 })
+  })
+})
+
+describe('rotationDrift', () => {
+  const item = (type, matrix) => ({ type, matrix })
+  const scaleAbout = (s, px, py) => ({ a: s, b: 0, c: 0, d: s, e: px - s * px, f: py - s * py })
+
+  it('is 0 for the normal form: rotate() centred where the rest takes the content\'s centre', () => {
+    // content centred at (20, 30), the rest moves it by (100, 50): the turn is about (120, 80)
+    expect(rotationDrift([item(4, rot(40, 120, 80)), item(1, { ...I, e: 100, f: 50 })], { x: 20, y: 30 })).toBeCloseTo(0, 9)
+    expect(rotationDrift([item(4, rot(40, 20, 30))], { x: 20, y: 30 })).toBeCloseTo(0, 9)
+  })
+
+  it('is 0 without a leading rotate()', () => {
+    expect(rotationDrift([item(1, { ...I, e: 5 })], { x: 0, y: 0 })).toBe(0)
+    expect(rotationDrift([], { x: 0, y: 0 })).toBe(0)
+  })
+
+  it('is how far the content moves when the rotate() is re-centred: a resize that kept the old centre', () => {
+    // a turned group, then scaled to half about its top-left (0, 0): its centre (50, 50) went to (25, 25), the rotate() stayed
+    const items = [item(4, rot(90, 50, 50)), item(1, scaleAbout(0.5, 0, 0))]
+    const drift = rotationDrift(items, { x: 50, y: 50 })
+    // re-centring a 90° turn from (50, 50) to (25, 25) moves the content by |(I − R) δ| = 2 sin 45° · |δ| = √2 · 25√2
+    expect(drift).toBeCloseTo(50, 6)
   })
 })

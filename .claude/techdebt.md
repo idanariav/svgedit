@@ -21,6 +21,12 @@ proper fix is roadmap R12: give text and use a placement entry so the drag previ
 the other shapes. Medium: tspans and text on a path are the risky part. Related leftover: a dragged turned `<use>` ends as
 `translate(…) rotate(…) matrix(…)` (recalculate's `use` branch puts the move in front), drawn right but with its turn behind a
 translate; the rotate gesture restates it on the next turn. Found with the drag-threshold fix (2026-12-03).
+Same root, the resize (2026-12-04): a resize of a group, a text, a clipped shape or a `<use>` still ends in that DOM
+fallback or a hand-built list. It is guarded now: the resize folds rotation-first where it begins, the release ends in
+`normalTransform`, a matrix-placed resize is folded exactly at release, and `canBake` keeps a mirror on text, image and
+`url()` paint. The guards are checked by `tests/e2e/gesture-fuzz.spec.js`. A text's resize is measured only for its turn
+and its anchor-free checks (its box is the font's, not a linear map of it). The proper fix is the same: a *scale* entry
+in the policy.
 
 ## Cmd/Ctrl+C with text selected in the page beside the drawing still copies the shapes
 

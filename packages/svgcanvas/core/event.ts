@@ -383,7 +383,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         const drag = resize ? resize.state : move ? move.state : null
         gesture?.detach()
         try {
-          eventSelect.up(evt, { realX, realY, selectedElements, operationMode, pendingMove, tempJustSelected, moved, clickSelect, drag })
+          eventSelect.up(evt, { selectedElements, operationMode, pendingMove, tempJustSelected, moved, clickSelect, drag })
         } catch (err) {
           gesture?.cancel('error')
           throw err

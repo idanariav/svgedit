@@ -32,6 +32,11 @@ short: details belong in the area files.
   how a move or scale is written is `core/placement.ts` (`planPlacement` / `moveEdit`), not a new transform-list
   manipulation; a coordinate conversion is `svgCanvas.frames` (`core/frames.ts`; `toolSpace.ts` in the editor), not a
   site's own `getScreenCTM` arithmetic.
+- **A transform ends in normal form** ([R12 follow-up](roadmap/rearchitecture.md#r12-one-placement-policy-one-set-of-coordinate-frames)):
+  code that writes a transform list item by item (a DOM fallback, a hand-built list) ends with `normalTransform(el)` /
+  `consolidateRotationFirst(el)` (`dom-utils.ts`): `rotate(a cx cy)` first, centred where the content's centre lands. A
+  gesture changes nothing until its press is a drag (`isDrag`). A new gesture or placement kind gets a subject or an op
+  in `tests/e2e/gesture-fuzz.spec.js`.
 - **Test under the host's conditions** ([R13](roadmap/rearchitecture.md#r13-tests-that-run-the-hosts-conditions)): behaviour
   that depends on more than one editor, the view lifecycle or the clipboard is tested with the host harness
   (`tests/e2e/host-harness.js`: `mountHost`, `openLeaf`, `window.host`), not with a second editor built by hand.

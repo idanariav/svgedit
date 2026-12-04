@@ -12,8 +12,8 @@
  */
 import { requireBBox } from './bbox-utils.ts'
 import { transformPoint, getMatrix, getTransformList, transformListToTransform, matrixMultiply } from './math.ts'
-import { restoreTransformAttr, getRotationAngle } from './dom-utils.ts'
-import { hidesRotation, rotationFirst } from './rotation-first.ts'
+import { restoreTransformAttr, getRotationAngle, normalTransform } from './dom-utils.ts'
+import { isDrag } from './pointer-intent.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
 import type { Gesture } from './gesture-session.ts'
@@ -39,6 +39,8 @@ interface RotateState {
   groupPlan: Map<Element, Affine> | null
   /** the plan was decided (it may be null: the DOM is turned instead) */
   planned: boolean
+  /** the press has become a drag (core/pointer-intent.ts): before, the handle turns nothing, and a release turns nothing */
+  dragging: boolean
 }
 
 const KIND = 'rotate'
@@ -140,7 +142,8 @@ export const init = (canvas: SvgCanvas): {
       startAngle: 0,
       plan: null,
       groupPlan: null,
-      planned: false
+      planned: false,
+      dragging: false
     }
     svgCanvas.beginGesture<RotateState>(KIND, {
       state,
@@ -151,16 +154,13 @@ export const init = (canvas: SvgCanvas): {
         refreshSelectors(state)
       }
     })
-    // A turn the editor cannot read (folded into a matrix, or a rotate() behind other items: a flip or an ungroup of a
-    // turned shape in a drawing saved before they wrote rotation-first) is restated as rotate() · rest first, inside the
-    // gesture's step, so the handle turns the shape from the angle it shows instead of stacking a second turn on it
+    // A transform out of the editor's normal form (a turn folded into a matrix or behind other items, or a rotate() off the
+    // content's centre: drawings saved before the flip, the ungroup and the resize release wrote rotation-first) is restated
+    // inside the gesture's step, so the handle turns the shape about its centre from the angle it shows
     if (elems.length === 1) {
       const [elem] = elems
-      const tlist = getTransformList(elem)
-      const box = (elem as SVGGraphicsElement).getBBox?.()
-      if (tlist && box && hidesRotation([...Array(tlist.numberOfItems).keys()].map((i) => tlist.getItem(i)))) {
-        const value = rotationFirst(transformListToTransform(tlist).matrix,
-          { x: box.x + box.width / 2, y: box.y + box.height / 2 }, getRotationAngle(elem))
+      const value = normalTransform(elem)
+      if (value !== null) {
         // stated on the model (the gesture's transaction takes it into the turn's step); an element without an id stays as it is
         if (svgCanvas.setElementsAttributes('Rotate', [{ el: elem, attrs: { transform: value || null } }])) {
           svgCanvas.selectorManager.requestSelector(elem).resize()
@@ -176,6 +176,12 @@ export const init = (canvas: SvgCanvas): {
     if (!gesture) return
     const { state } = gesture
     const { selected, x, y, selectedElements } = ctx
+    // a press on the handle turns nothing until it is a drag (a wobble under DRAG_PX would turn the shape a hair)
+    if (!state.dragging) {
+      const zoom = svgCanvas.getZoom()
+      state.dragging = !state.press || isDrag((x - state.press.x) * zoom, (y - state.press.y) * zoom)
+      if (!state.dragging) return
+    }
     // multi-selection: rotate the whole group rigidly about the union center
     if (state.group) {
       const { x: cx, y: cy } = state.group.center
@@ -224,11 +230,24 @@ export const init = (canvas: SvgCanvas): {
     const gesture = current()
     if (!gesture) return { element: null, keep: true as const }
     const { state } = gesture
+    // a press that never became a drag is a click: it rolls back (a transform the press restated included), no step
+    if (!state.dragging) {
+      gesture.cancel('click')
+      return { element: null, keep: true as const }
+    }
     if ((state.plan || state.groupPlan) && svgCanvas.snapshotHistory.previewing) {
       // The renderer has been showing the rotation: that is the step
       svgCanvas.snapshotHistory.endPreview('Rotate')
       if (!state.group) svgCanvas.recalculateAllSelectedDimensions()
     } else {
+      // A rotation of several leaves each element one R·M matrix, the turn hidden in it: restated rotation-first, so the
+      // element's own selection box and handle read the turn it shows
+      if (state.group) {
+        for (const elem of state.elems) {
+          const value = normalTransform(elem)
+          if (value !== null) restoreTransformAttr(elem, value)
+        }
+      }
       // The rotation is stated on the model; an element it cannot state (no id) stays as the DOM has it, which the
       // transaction records just the same
       svgCanvas.commitTransforms('Rotate', state.startTransforms, restoreTransformAttr)

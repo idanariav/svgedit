@@ -447,11 +447,13 @@ describe('model-first commands', () => {
       expect(g.getAttribute('transform')).toBe('rotate(-15 30 35)')
     })
 
-    it('a shape keeps nothing after its rotation: a trailing term is not read as its position', () => {
+    it('a shape with a term after its rotation keeps the turn first and moves the rest: T·R(c)·M = R(c + d)·(T·M)', () => {
       const r = els[0]
       r.setAttribute('transform', 'rotate(30 5 5) translate(3 4)')
       const plan = canvas.dragPlan([r], true)
-      expect(plan?.get(r)?.rot).toBeUndefined()
+      expect(plan?.get(r)?.rot).toEqual({ angle: 30, cx: 5, cy: 5 })
+      canvas.previewDrag(plan, 10, 5)
+      expect(r.getAttribute('transform')).toBe('rotate(30 15 10) matrix(1 0 0 1 13 9)')
     })
   })
 

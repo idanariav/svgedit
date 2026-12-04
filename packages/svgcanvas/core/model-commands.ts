@@ -9,7 +9,6 @@
  * @module model-commands
  * @license MIT
  */
-import SvgPath from 'svgpath'
 import { parseAffine, affineEdit, strokeForBake, translationEdit, composeAffine as compose, IDENTITY_AFFINE as IDENTITY, planPlacement, moveEdit, snapEdit } from './placement.ts'
 import type { Affine, DragEntry, GridSnap } from './placement.ts'
 import { bakeInScratch } from './scratch-bake.ts'
@@ -24,6 +23,8 @@ import type { SVGElementJSON } from '../svgcanvas.ts'
 import { parseMatrix } from './model/matrix.ts'
 import type { Matrix6 } from './model/matrix.ts'
 import type { ModelElement } from './model/node.ts'
+import { setAttr } from './model/node.ts'
+import { geometricBounds } from './model/bounds.ts'
 
 /** The members `model-commands.ts` gives its canvas. */
 export interface ModelCommandsApi {
@@ -407,34 +408,16 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
   }
   const previewScale = (plan: Map<Element, DragEntry>, scale: Affine): void => previewWith(plan, (own) => compose(own, scale))
   /** The middle of the bounds of the coordinates an edit wrote (a point of the new geometry to keep the turn about). */
+  /**
+   * The middle of the box `node` has once `set` is applied: the point a turned shape's rotate() is centred on. The model's
+   * exact bounds (core/model/bounds.ts, what getBBox gives): a box of a path's control points sits off a curve's middle, and
+   * the next turn moved the shape by the difference.
+   */
   const geometryMiddle = (node: ModelElement, set: Record<string, string | null>): [number, number] | null => {
-    const num = (name: string): number => Number(set[name] ?? node.attrs.find((a) => a.name === name)?.value ?? 0)
-    const bounds = (pts: Array<[number, number]>): [number, number] | null => {
-      if (!pts.length) return null
-      const xs = pts.map((p) => p[0])
-      const ys = pts.map((p) => p[1])
-      return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
-    }
-    switch (node.name) {
-      case 'rect': case 'image': case 'foreignObject': return [num('x') + num('width') / 2, num('y') + num('height') / 2]
-      case 'ellipse': case 'circle': return [num('cx'), num('cy')]
-      case 'line': return bounds([[num('x1'), num('y1')], [num('x2'), num('y2')]])
-      case 'polyline': case 'polygon': {
-        const n = (set.points ?? '').trim().split(/[\s,]+/).filter(Boolean).map(Number)
-        return bounds(n.flatMap((v, i) => (i % 2 ? [] : [[v, n[i + 1]] as [number, number]])))
-      }
-      case 'path': {
-        const pts: Array<[number, number]> = []
-        for (const seg of (new SvgPath(set.d ?? '').abs().unarc().unshort() as unknown as { segments: Array<[string, ...number[]]> }).segments) {
-          const v = seg.slice(1) as number[]
-          if (seg[0] === 'H') pts.push([v[0], 0])
-          else if (seg[0] === 'V') pts.push([0, v[0]])
-          else for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]])
-        }
-        return bounds(pts)
-      }
-      default: return null
-    }
+    let next = node
+    for (const [name, value] of Object.entries(set)) next = setAttr(next, name, value)
+    const box = geometricBounds(next)
+    return box ? [box.x + box.width / 2, box.y + box.height / 2] : null
   }
 
   const previewTurnedScale = (plan: Map<Element, DragEntry>, scale: Affine): void => {

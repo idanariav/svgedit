@@ -14,8 +14,10 @@ import {
   getTransformList,
   getMatrixToContent,
   transformBox,
-  isIdentity
+  isIdentity,
+  matrixMultiply
 } from './math.ts'
+import { leadingAngle, rotationFirst } from './rotation-first.ts'
 import * as hstry from './history.js'
 import { getClosest } from '../common/util.ts'
 import Layer from './layer.ts'
@@ -431,8 +433,10 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
   }
 
   /**
- * Removes any old rotations if present, prepends a new rotation at the
- * transformed center.
+ * Turns the first selected element to `angle`: the content turns about the point its centre is drawn at, by the difference to
+ * the angle it shows, and the transform is written in the editor's normal form (`rotate(angle cx cy)` then the rest,
+ * core/rotation-first.ts). Whatever form the list was in (a rotate() saved off the content's centre, a turn inside a matrix),
+ * nothing moves: the old way replaced the leading rotate() and re-centred it, which moved everything behind it.
  * @param angle - The new rotation angle in degrees
  * @param preventUndo - Indicates whether the action should be undoable or not
  */
@@ -440,71 +444,21 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
     const selectedElements = svgCanvas.getSelectedElements()
     // ensure val is the proper type
     const val = Number.parseFloat(String(angle))
+    if (!Number.isFinite(val)) return
     const elem = selectedElements[0]
-    const oldTransform = elem.getAttribute('transform')
     const bbox = requireBBox(elem)
-    const cx = bbox.x + bbox.width / 2
-    const cy = bbox.y + bbox.height / 2
-    const tlist = getTransformList(elem) as SVGTransformList
+    const centre = { x: bbox.x + bbox.width / 2, y: bbox.y + bbox.height / 2 }
+    const whole = transformListToTransform(getTransformList(elem) as SVGTransformList).matrix
+    const at = transformPoint(centre.x, centre.y, whole)
+    const turn = svgCanvas.getSvgRoot().createSVGTransform()
+    turn.setRotate(val - leadingAngle(whole, svgCanvas.getRotationAngle(elem)), at.x, at.y)
+    const value = rotationFirst(matrixMultiply(turn.matrix, whole), centre, val)
 
-    // only remove the real rotational transform if present (i.e. at index=0)
-    if (tlist.numberOfItems > 0) {
-      const xform = tlist.getItem(0)
-      if (xform.type === 4) {
-        tlist.removeItem(0)
-      }
-    }
-    // find Rnc and insert it
-    if (val !== 0) {
-      const center = transformPoint(
-        cx,
-        cy,
-        transformListToTransform(tlist).matrix
-      )
-      // Safety check: if center coordinates are invalid (NaN), fall back to untransformed bbox center
-      const centerX = Number.isFinite(center.x) ? center.x : cx
-      const centerY = Number.isFinite(center.y) ? center.y : cy
-      const Rnc = svgCanvas.getSvgRoot().createSVGTransform()
-      Rnc.setRotate(val, centerX, centerY)
-      if (tlist.numberOfItems) {
-        tlist.insertItemBefore(Rnc, 0)
-      } else {
-        tlist.appendItem(Rnc)
-      }
-    } else if (tlist.numberOfItems === 0) {
-      elem.removeAttribute('transform')
-    }
-
-    if (!preventUndo) {
-    // we need to undo it, then redo it so it can be undo-able! :)
-    // TODO: figure out how to make changes to transform list undo-able cross-browser?
-      let newTransform = elem.getAttribute('transform')
-
-      // new transform is something like: 'rotate(5 1.39625e-8 -11)'
-      // we round the x so it becomes 'rotate(5 0 -11)'
-      // Only do this manipulation if the first transform is actually a rotation
-      if (newTransform && newTransform.startsWith('rotate(')) {
-        const match = newTransform.match(/^rotate\(([\d.\-e]+)\s+([\d.\-e]+)\s+([\d.\-e]+)\)(.*)/)
-        if (match) {
-          const angle = Number.parseFloat(match[1])
-          const round = (num: string | number): number => Math.round(Number(num) + Number.EPSILON)
-          const x = round(match[2])
-          const y = round(match[3])
-          const restOfTransform = match[4] || '' // Preserve any transforms after the rotate
-          newTransform = `rotate(${angle} ${x} ${y})${restOfTransform}`
-        }
-      }
-
-      if (oldTransform) {
-        elem.setAttribute('transform', oldTransform)
-      } else {
-        elem.removeAttribute('transform')
-      }
-      svgCanvas.changeSelectedAttribute(
-        'transform',
-        newTransform as string,
-        selectedElements
-      )
+    if (preventUndo) {
+      if (value) elem.setAttribute('transform', value)
+      else elem.removeAttribute('transform')
+    } else {
+      svgCanvas.changeSelectedAttribute('transform', value, selectedElements)
     }
     // const pointGripContainer = svgCanvas.getElement('pathpointgrip_container');
     // if (elem.nodeName === 'path' && pointGripContainer) {

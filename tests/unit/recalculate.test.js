@@ -2005,4 +2005,31 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(rect)
     assert.ok(cmd !== undefined || cmd === null)
   })
+
+  it('recalculateDimensions() keeps a mirror on what cannot draw one from its attributes (text, image, url() paint)', () => {
+    setUp()
+    const make = (tag, attrs) => {
+      const el = document.createElementNS(NS.SVG, tag)
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+      el.setAttribute('transform', 'matrix(-1 0 0 1 100 0)')
+      svg.append(el)
+      recalculateCanvas.recalculateDimensions(el)
+      return el
+    }
+    // a text baked into x would read the same left to right: the flip was dropped
+    expect(make('text', { x: '10', y: '20' }).getAttribute('transform')).toBe('matrix(-1 0 0 1 100 0)')
+    expect(make('image', { x: '10', y: '20', width: '30', height: '30' }).getAttribute('transform')).toBe('matrix(-1 0 0 1 100 0)')
+    // a gradient is in the shape's own box: baked, it would no longer be mirrored
+    expect(make('rect', { x: '10', y: '20', width: '30', height: '30', fill: 'url(#g)' }).getAttribute('transform')).toBe('matrix(-1 0 0 1 100 0)')
+  })
+
+  it('recalculateDimensions() bakes a mirror into a plain shape\'s coordinates', () => {
+    setUp()
+    const rect = document.createElementNS(NS.SVG, 'rect')
+    for (const [k, v] of Object.entries({ x: '10', y: '20', width: '30', height: '30', transform: 'matrix(-1 0 0 1 100 0)' })) rect.setAttribute(k, v)
+    svg.append(rect)
+    recalculateCanvas.recalculateDimensions(rect)
+    expect(rect.getAttribute('transform')).toBeNull()
+    expect(Number(rect.getAttribute('x'))).toBe(60)
+  })
 })

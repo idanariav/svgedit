@@ -15,8 +15,10 @@
  * @license MIT
  */
 import { requireBBox } from './bbox-utils.ts'
-import { consolidateTransformList, getRotationAngle } from './dom-utils.ts'
+import { consolidateRotationFirst, getRotationAngle } from './dom-utils.ts'
 import { hasMatrixTransform, getTransformList, transformListToTransform, matrixMultiply } from './math.ts'
+import { proportionalScale } from './placement.ts'
+import { isDrag } from './pointer-intent.ts'
 import {
   isAreaText, getAreaBox, getWrapHeight, areaAttrsForBox, writeAreaAttrs, reflowAreaText, TEXT_LINE_HEIGHT
 } from './text-rows.ts'
@@ -44,6 +46,11 @@ export interface ResizeState {
   plan: Map<Element, DragEntry> | null
   /** a group resize: each element's transform at the press, which the release bakes from */
   startTransforms: Map<Element, string> | null
+  /**
+   * the press has become a drag (core/pointer-intent.ts): before, nothing is set up, and the release bakes nothing (a press on
+   * a grip that wobbled once left its working `translate scale(1 1) translate` in the drawing)
+   */
+  dragging: boolean
 }
 
 const KIND = 'resize'
@@ -79,10 +86,9 @@ const resizeGroup = (svgCanvas: SvgCanvas, state: ResizeState, x: number, y: num
   if (mode.includes('n')) { sy = bh ? (bh - dy) / bh : 1 }
   if (mode.includes('w')) { sx = bw ? (bw - dx) / bw : 1 }
 
-  // Shift: one factor for both axes (the axis dragged furthest wins)
+  // Shift: one factor for both axes, how far the pointer went along the box's diagonal
   if (proportional) {
-    const s = Math.abs(1 - sx) >= Math.abs(1 - sy) ? sx : sy
-    sx = sy = s
+    sx = sy = proportionalScale(sx, sy, bw, bh, /[ns]/.test(mode) && /[ew]/.test(mode))
   }
 
   // pivot = the fixed corner/edge opposite the dragged grip
@@ -182,7 +188,7 @@ export const init = (canvas: SvgCanvas): {
     const elems = selectedElements.filter(Boolean)
     // The dummy translate/scale/translate transforms are only needed once a drag actually starts (`begun`, see move()):
     // a click on a resize grip without a drag leaves the element untouched.
-    const state: ResizeState = { elems, initBox: { x: 0, y: 0, width: 0, height: 0 }, groupStart: null, begun: false, startBox: null, area: null, plan: null, startTransforms: null }
+    const state: ResizeState = { elems, initBox: { x: 0, y: 0, width: 0, height: 0 }, groupStart: null, begun: false, startBox: null, area: null, plan: null, startTransforms: null, dragging: false }
     if (elems.length > 1) {
       // multi-selection: per-element start matrices and the union bbox; a move applies one group-scale matrix to each
       state.initBox = svgCanvas.getStrokedBBoxDefaultVisible(elems)
@@ -219,6 +225,11 @@ export const init = (canvas: SvgCanvas): {
     if (!gesture) return
     const { state } = gesture
     const { selected, x, y, svgRoot, selectedElements } = ctx
+    if (!state.dragging) {
+      const zoom = svgCanvas.getZoom()
+      state.dragging = isDrag((x - svgCanvas.getStartX()) * zoom, (y - svgCanvas.getStartY()) * zoom)
+      if (!state.dragging) return
+    }
     // Alt at the first movement: stretch the group's middle, its ends keep their shape (core/stretch.ts)
     if (!svgCanvas.stretch.isActive() && evt.altKey && !state.begun && svgCanvas.stretch.isEligible(selectedElements)) {
       svgCanvas.stretch.begin(selectedElements, svgCanvas.getCurrentResizeMode())
@@ -246,8 +257,9 @@ export const init = (canvas: SvgCanvas): {
     // we track the resize bounding box and translate/scale the selected element
     // while the mouse is down, when mouse goes up, we use this to recalculate
     // the shape's coordinates
-    // where the resize begins, its working transforms go in front of one matrix (not at the press: roadmap R12)
-    if (!state.begun) consolidateTransformList(selected)
+    // where the resize begins (not at the press: roadmap R12), the list is folded to `rotate() matrix()`: the working
+    // transforms go between the two, in the element's own axes
+    if (!state.begun) consolidateRotationFirst(selected)
     const tlist = getTransformList(selected)
     if (!tlist) { return }
     const hasMatrix = hasMatrixTransform(tlist)
@@ -340,9 +352,8 @@ export const init = (canvas: SvgCanvas): {
     // For images, we maintain aspect ratio by default and relax when shift pressed
     const maintainAspectRatio = (selected.tagName !== 'image' && evt.shiftKey) || (selected.tagName === 'image' && !evt.shiftKey)
     if (maintainAspectRatio) {
-      if (sx === 1) {
-        sx = sy
-      } else { sy = sx }
+      const mode = svgCanvas.getCurrentResizeMode()
+      sx = sy = proportionalScale(sx, sy, width, height, /[ns]/.test(mode) && /[ew]/.test(mode))
     }
     scale.setScale(sx, sy)
 

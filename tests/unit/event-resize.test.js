@@ -43,6 +43,7 @@ describe('event-resize', () => {
       getStrokedBBoxDefaultVisible: vi.fn(() => ({ x: 100, y: 100, width: 250, height: 100 })),
       $id: vi.fn(() => rect),
       getCurConfig: vi.fn(() => ({ gridSnapping: false })),
+      getZoom: () => 1,
       getCurrentResizeMode: vi.fn(() => 'se'),
       selectorManager: { requestSelector: vi.fn(() => ({ resize: vi.fn() })) },
       call: vi.fn()
