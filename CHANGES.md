@@ -1,5 +1,9 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.31
+- UI: Color Shift has a **Set opacity** field (0–100 %) that gives every shape in the selection, inside groups too, one fill / stroke opacity in a single undo step; Fill / Stroke scope it.
+- UI: Color Shift's Transparency counts the opacity a shape inherits from its group: more transparency no longer makes shapes inside a semi-transparent group turn opaque, and less transparency can now take them past the group's value.
+
 ## 7.4.1-fork.30
 - UI: a turned group (or shape) that was resized and then turned again turns in place by the drag, instead of jumping away and over-turning. Typing an angle keeps a drawing saved that way in place too.
 - UI: Shift on a corner grip keeps the proportions as the pointer moves along the box's diagonal; a thin shape no longer collapses or turns over.
