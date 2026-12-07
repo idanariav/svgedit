@@ -12,6 +12,9 @@
  *   L  Lightness delta, ±100 percentage points
  *   T  Transparency delta, ±100 (positive = more transparent)
  *
+ * and a "Set opacity" input (0–100 %) that sets the fill / stroke opacity of
+ * every shape in the selection, groups included, to one absolute value.
+ *
  * Plus Fill and Stroke toggles to scope the shift to one channel or both,
  * and a Reset button that reverts to the snapshot.
  *
@@ -183,8 +186,10 @@ export default defineFeature({
       const strokeRaw = elem.getAttribute('stroke')
       const fill = fillRaw ?? '#000000' // SVG default for non-stroked paints
       const stroke = strokeRaw ?? 'none'
-      const fillOpacity = parseFloat(elem.getAttribute('fill-opacity') ?? '1')
-      const strokeOpacity = parseFloat(elem.getAttribute('stroke-opacity') ?? '1')
+      // fill-opacity / stroke-opacity inherit, and a shape's own value replaces its group's rather than multiplying
+      // it, so the shift starts from the effective value and must know what the shape would inherit without its own
+      const own = getComputedStyle(elem)
+      const inherited = elem.parentElement ? getComputedStyle(elem.parentElement) : null
       const fillRgb = parseColor(fill)
       const strokeRgb = parseColor(stroke)
       return {
@@ -192,8 +197,12 @@ export default defineFeature({
         strokeRaw,
         fill,
         stroke,
-        fillOpacity,
-        strokeOpacity,
+        fillOpacity: Number(own.fillOpacity),
+        strokeOpacity: Number(own.strokeOpacity),
+        fillOpacityRaw: elem.getAttribute('fill-opacity'),
+        strokeOpacityRaw: elem.getAttribute('stroke-opacity'),
+        fillOpacityInherited: inherited ? Number(inherited.fillOpacity) : 1,
+        strokeOpacityInherited: inherited ? Number(inherited.strokeOpacity) : 1,
         fillHSL: fillRgb ? rgbToHsl(fillRgb) : null,
         strokeHSL: strokeRgb ? rgbToHsl(strokeRgb) : null
       }
@@ -231,6 +240,17 @@ export default defineFeature({
     }
 
     /**
+     * The `fill-opacity` / `stroke-opacity` attribute that gives the shape the snapshot's effective opacity shifted by
+     * `t`: the original attribute when there is no shift, none when the shape would inherit that value anyway.
+     */
+    const opacityAttr = (effective: number, inherited: number, raw: string | null, t: number) => {
+      if (!t) return raw
+      // Round to 3 dp to avoid noisy float strings in saved SVG.
+      const next = Math.round(clamp(effective - t / 100, 0, 1) * 1000) / 1000
+      return next === Math.round(inherited * 1000) / 1000 ? null : String(next)
+    }
+
+    /**
      * Apply current input values to every paintable element in the selection.
      * Each call is one undo step, stated on the model.
      */
@@ -256,10 +276,8 @@ export default defineFeature({
             const nextFill = toHex(hslToRgb(nextHsl))
             setAttrIfChanged(elem, 'fill', nextFill, oldAttrs)
           }
-          const nextFO = clamp(snap.fillOpacity - t / 100, 0, 1)
-          // Round to 3 dp to avoid noisy float strings in saved SVG.
-          const foStr = nextFO >= 1 ? null : String(Math.round(nextFO * 1000) / 1000)
-          setAttrIfChanged(elem, 'fill-opacity', foStr, oldAttrs)
+          setAttrIfChanged(elem, 'fill-opacity',
+            opacityAttr(snap.fillOpacity, snap.fillOpacityInherited, snap.fillOpacityRaw, t), oldAttrs)
         }
 
         // Stroke channel
@@ -274,9 +292,8 @@ export default defineFeature({
             setAttrIfChanged(elem, 'stroke', nextStroke, oldAttrs)
           }
           if (snap.strokeHSL) {
-            const nextSO = clamp(snap.strokeOpacity - t / 100, 0, 1)
-            const soStr = nextSO >= 1 ? null : String(Math.round(nextSO * 1000) / 1000)
-            setAttrIfChanged(elem, 'stroke-opacity', soStr, oldAttrs)
+            setAttrIfChanged(elem, 'stroke-opacity',
+              opacityAttr(snap.strokeOpacity, snap.strokeOpacityInherited, snap.strokeOpacityRaw, t), oldAttrs)
           }
         }
 
@@ -292,6 +309,59 @@ export default defineFeature({
 
       // The colours are stated on the model: one step, the renderer writes them
       if (entries.length) svgCanvas.setElementsAttributes('Color shift', entries)
+      showOpacity(elems)
+    }
+
+    /**
+     * Set the fill / stroke opacity of every paintable shape in the selection to
+     * the "Set opacity" value, as one undo step. A channel that paints nothing
+     * (`none`) is left alone. The set value becomes the shapes' new baseline, so
+     * a later Transparency shift starts from it.
+     */
+    const setOpacity = () => {
+      const { applyFill, applyStroke } = getValues()
+      const value = clamp(Math.round(Number($req('color_shift_o').value) || 0), 0, 100) / 100
+      const elems = paintableSelection()
+      if (!elems.length) return
+
+      const entries: Array<{ el: Element, attrs: Record<string, string | null> }> = []
+      for (const elem of elems) {
+        const snap = ensureSnapshot(elem)
+        const attrs: Record<string, string | null> = {}
+        if (applyFill && snap.fill !== 'none') {
+          const raw = value === Math.round(snap.fillOpacityInherited * 1000) / 1000 ? null : String(value)
+          setAttrIfChanged(elem, 'fill-opacity', raw, attrs)
+          Object.assign(snap, { fillOpacity: value, fillOpacityRaw: raw })
+        }
+        if (applyStroke && snap.stroke !== 'none') {
+          const raw = value === Math.round(snap.strokeOpacityInherited * 1000) / 1000 ? null : String(value)
+          setAttrIfChanged(elem, 'stroke-opacity', raw, attrs)
+          Object.assign(snap, { strokeOpacity: value, strokeOpacityRaw: raw })
+        }
+        const d = deltas.get(elem)
+        if (d) deltas.set(elem, { ...d, t: 0 })
+        if (Object.keys(attrs).length) {
+          elem.id ||= svgCanvas.getNextId() // the model addresses elements by id
+          entries.push({ el: elem, attrs })
+        }
+      }
+      $req('color_shift_t').value = 0
+      if (entries.length) svgCanvas.setElementsAttributes('Set opacity', entries)
+    }
+
+    /**
+     * Show the first shape's effective opacity in "Set opacity": its fill's when
+     * the fill channel applies and paints, otherwise its stroke's.
+     */
+    const showOpacity = (elems: Element[]) => {
+      const { applyFill, applyStroke } = getValues()
+      let opacity = 1
+      for (const elem of elems) {
+        const cs = getComputedStyle(elem)
+        if (applyFill && cs.fill !== 'none') { opacity = Number(cs.fillOpacity); break }
+        if (applyStroke && cs.stroke !== 'none') { opacity = Number(cs.strokeOpacity); break }
+      }
+      $req('color_shift_o').value = Math.round(opacity * 100)
     }
 
     const resetInputs = () => {
@@ -322,6 +392,7 @@ export default defineFeature({
       $req('color_shift_s').value = d.s || 0
       $req('color_shift_l').value = d.l || 0
       $req('color_shift_t').value = d.t || 0
+      showOpacity(elems)
     }
 
     const updateVisibility = () => {
@@ -364,6 +435,8 @@ export default defineFeature({
                   title="${t('inputs.lightness.title')}"></se-spin-input>
                 <se-spin-input id="color_shift_t" label="Transparency" min="-100" max="100" step="1" value="0"
                   title="${t('inputs.transparency.title')}"></se-spin-input>
+                <se-spin-input id="color_shift_o" label="Set opacity" min="0" max="100" step="5" value="100"
+                  title="${t('inputs.opacity.title')}"></se-spin-input>
               </div>
               <div class="color_shift_toggles">
                 <label title="${t('toggles.fill.title')}">
@@ -384,6 +457,7 @@ export default defineFeature({
 
         ;['color_shift_h', 'color_shift_s', 'color_shift_l', 'color_shift_t']
           .forEach((id) => $id(id)?.addEventListener('change', applyShift))
+        $id('color_shift_o')?.addEventListener('change', setOpacity)
         // Toggling a channel mid-edit should re-apply with current deltas so
         // the other channel reverts immediately.
         ;['color_shift_fill', 'color_shift_stroke']

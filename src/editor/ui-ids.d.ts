@@ -51,6 +51,7 @@ interface ElementIdMap {
   color_shift_hint: HTMLDivElement
   color_shift_l: HTMLElementTagNameMap['se-spin-input']
   color_shift_label: HTMLDivElement
+  color_shift_o: HTMLElementTagNameMap['se-spin-input']
   color_shift_panel: HTMLDivElement
   color_shift_reset: HTMLButtonElement
   color_shift_s: HTMLElementTagNameMap['se-spin-input']
