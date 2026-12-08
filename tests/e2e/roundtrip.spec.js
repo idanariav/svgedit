@@ -63,3 +63,24 @@ test.describe('document round trip', () => {
     })
   }
 })
+
+// Inside a <text xml:space="preserve"> whitespace is content: indentation the save layout put between the rows rendered
+// as trailing spaces in every viewer but the editor (whose loader trims it), and pulled a centred label off its x.
+test('a saved multi-row centred label renders centred outside the editor', async ({ page }) => {
+  await visitAndApproveStorage(page)
+  const { saved, centres } = await page.evaluate(() => {
+    const c = window.svgEditor.svgCanvas
+    c.setSvgString('<svg width="400" height="300" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>L</title>' +
+      '<text id="label" font-size="40" text-anchor="middle" x="200" y="100" xml:space="preserve">' +
+      '<tspan x="200" y="100">Unresolved</tspan><tspan x="200" y="150">issues</tspan></text></g></svg>')
+    const saved = c.getSvgString()
+    const host = document.createElement('div')
+    host.innerHTML = saved
+    document.body.append(host)
+    const centres = [...host.querySelectorAll('tspan')].map((t) => { const b = t.getBBox(); return b.x + b.width / 2 })
+    host.remove()
+    return { saved, centres }
+  })
+  for (const x of centres) expect(x).toBeCloseTo(200, 0)
+  expect(saved).toMatch(/xml:space="preserve"[^>]*><tspan[^>]*>Unresolved<\/tspan><tspan[^>]*>issues<\/tspan><\/text>/)
+})

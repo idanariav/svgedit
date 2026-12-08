@@ -225,6 +225,13 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
       }
     }
 
+    // text-whitespace: layout whitespace between the rows of a text (the save layout indented them until 2026-12): under
+    // xml:space="preserve" it renders as spaces outside the editor and pulls a centred or end-anchored row off its x.
+    if ((tag === 'text' || tag === 'tspan' || tag === 'textPath') && el.firstElementChild &&
+        Array.from(el.childNodes).some((node) => node.nodeType === 3 && !/\S/.test(node.nodeValue ?? ''))) {
+      add('text-whitespace', `<${tag}> holds whitespace-only text between its rows`, el)
+    }
+
     // stacked-translate: a run of translate() items in one transform list (a nudge that
     // was never consolidated); recalculateDimensions/moveSelectedElements merge them.
     const transform = el.getAttribute('transform')

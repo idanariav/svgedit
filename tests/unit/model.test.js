@@ -124,6 +124,12 @@ describe('model: serialize', () => {
       '<svg>\n <g>\n  <rect/>\n  <text>hi</text>\n  <!--c-->\n </g>\n</svg>')
   })
 
+  it('indent mode adds no whitespace inside a <text>: under xml:space="preserve" it would render as spaces', () => {
+    const src = '<svg><g><text text-anchor="middle" xml:space="preserve"><tspan x="5">a</tspan><tspan x="5"><a>b</a></tspan></text></g></svg>'
+    expect(roundTrip(src, { format: 'indent' })).toBe(
+      '<svg>\n <g>\n  <text text-anchor="middle" xml:space="preserve"><tspan x="5">a</tspan><tspan x="5"><a>b</a></tspan></text>\n </g>\n</svg>')
+  })
+
   it('writes the declaration, doctype and surrounding comments one per line', () => {
     const src = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE svg>\n<!--a--><svg/>'.replace('<!--a-->', '<!--a-->\n')
     expect(roundTrip(src)).toBe(src)

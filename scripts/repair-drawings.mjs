@@ -161,6 +161,15 @@ export const REPAIRS = [
         .replace(/\s*<defs\b[^>]*?(?:\/>|>\s*(?:<style\b[^>]*?(?:\/>|>\s*<\/style>)\s*)?<\/defs>)/g, '')
       return source.slice(0, start) + layers
     }
+  },
+  {
+    // The save layout indented the rows of a text, one <tspan> per line, inside `xml:space="preserve"`: every viewer but the
+    // editor (whose loader trims it) rendered the indentation as spaces, so a centred label drifted left in the PNG export
+    // and the note's embed (checkDrawing's `text-whitespace`). Drops whitespace-only text between the tags inside a <text>,
+    // which is what the editor's loader does.
+    name: 'text-whitespace',
+    run: (source) => source.replace(/(<text\b(?:[^>]*[^/>])?>)([\s\S]*?)(<\/text>)/g, (whole, open, content, close) =>
+      /</.test(content) ? open + content.replace(/^\s+(?=<)|(>)\s+(?=<)|(>)\s+$/g, '$1$2') + close : whole)
   }
 ]
 

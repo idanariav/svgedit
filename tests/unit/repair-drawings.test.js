@@ -12,7 +12,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -211,5 +211,19 @@ describe('repair-drawings: resource-in-layer', () => {
     const kept = '<svg xmlns="http://www.w3.org/2000/svg"><defs></defs><metadata/><g class="layer"><title>L</title>' +
       '<mask id="m"><rect width="1" height="1"/></mask><defs><style>.a{fill:red}</style></defs><metadata><rdf/></metadata></g></svg>'
     expect(repairSvg(kept, [repair])).toEqual({ source: kept, applied: [] })
+  })
+})
+
+describe('repair-drawings: text-whitespace', () => {
+  const repair = REPAIRS.find((r) => r.name === 'text-whitespace')
+
+  it('drops the indentation between the rows of a text, and nothing else', () => {
+    const bad = doc('\n  <text x="5" xml:space="preserve" text-anchor="middle">\n   <tspan x="5">Unresolved</tspan>\n   <tspan x="5">issues</tspan>\n   <tspan x="5">\n   </tspan>\n  </text>\n  <rect/>')
+    expect(repair.run(bad)).toBe(doc('\n  <text x="5" xml:space="preserve" text-anchor="middle"><tspan x="5">Unresolved</tspan><tspan x="5">issues</tspan><tspan x="5"></tspan></text>\n  <rect/>'))
+  })
+
+  it('leaves text content, a one-line text, a self-closing text and <textPath> rows alone when already clean', () => {
+    const clean = doc('<text x="1" xml:space="preserve">a b </text><text/>\n <rect/>\n <text>a <tspan>b</tspan> c</text><text><textPath href="#p">on a path</textPath></text>')
+    expect(repair.run(clean)).toBe(clean)
   })
 })

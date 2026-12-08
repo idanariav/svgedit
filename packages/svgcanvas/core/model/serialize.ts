@@ -5,7 +5,8 @@
  * tree holds them), so a file the editor saved parses and serializes back to the same bytes.
  * - `format: 'preserve'` (default) writes the tree as it is, whitespace text included: nothing is added or lost.
  * - `format: 'indent'` is the editor's save layout (`svgToString`): one space per level, one child per line,
- *   whitespace-only text dropped and the rest trimmed. It changes the whitespace text of mixed content, so it is for
+ *   whitespace-only text dropped and the rest trimmed; a `<text>`'s content is written on its line with nothing added,
+ *   since whitespace there is content (`xml:space="preserve"` renders it). It changes the whitespace text of mixed content, so it is for
  *   output files, not for round-tripping foreign documents.
  * @module model/serialize
  * @license MIT
@@ -36,17 +37,18 @@ const preserve = (el: ModelElement): string => {
   return `<${el.name}${attrs(el)}>${el.children.map((c) => (c.kind === 'element' ? preserve(c) : leaf(c))).join('')}</${el.name}>`
 }
 
-const indented = (el: ModelElement, depth: number): string => {
-  const pad = ' '.repeat(depth)
+const indented = (el: ModelElement, depth: number, inText = false): string => {
+  const pad = inText ? '' : ' '.repeat(depth)
   if (!el.children.length) return `${pad}<${el.name}${attrs(el)}/>`
   let out = `${pad}<${el.name}${attrs(el)}>`
-  let inline = false
+  const within = inText || el.name === 'text'
+  let inline = within
   for (const child of el.children) {
-    if (child.kind === 'element') out += `\n${indented(child, depth + 1)}`
+    if (child.kind === 'element') out += within ? indented(child, depth + 1, true) : `\n${indented(child, depth + 1)}`
     else if (child.kind === 'text') {
       const t = child.value.trim()
       if (t) { out += toXml(t); inline = true }
-    } else out += `\n${' '.repeat(depth + 1)}${leaf(child)}`
+    } else out += (within ? '' : `\n${' '.repeat(depth + 1)}`) + leaf(child)
   }
   return out + (inline ? '' : `\n${pad}`) + `</${el.name}>`
 }

@@ -43,6 +43,12 @@ describe('checkDrawing', () => {
     expect(codes(wrap('<rect id="a"/>', '<defs>\n  </defs>'))).toEqual([])
   })
 
+  it('text-whitespace (the save layout indented the rows of a text)', () => {
+    expect(codes(wrap('<text id="t" xml:space="preserve">\n <tspan>a</tspan>\n <tspan>b</tspan>\n</text>'))).toEqual(['text-whitespace'])
+    expect(codes(wrap('<text id="t"><tspan>a</tspan><tspan>b</tspan></text>'))).toEqual([])
+    expect(codes(wrap('<text id="t"> </text><text id="u">a <tspan>b</tspan></text>'))).toEqual([])
+  })
+
   it('stacked-translate (a nudge that was never consolidated)', () => {
     expect(codes(wrap('<g id="a" transform="translate(1 0) translate(1,0)"/>'))).toEqual(['stacked-translate'])
     expect(codes(wrap('<g id="a" transform="translate(1 0) rotate(5) translate(1 0)"/>'))).toEqual([])

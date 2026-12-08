@@ -41,7 +41,7 @@ export interface SvgExecApi {
   insertSvgFragment(xmlFragment: string): Element[] | null
   /** Serialise the content to an SVG string (without `getSvgString` wrapping). */
   svgCanvasToString(): string
-  svgToString(elem: Element, indent: number): string
+  svgToString(elem: Element, indent: number, inline?: boolean): string
   embedImage(src: string): Promise<string | false>
   rasterExport(imgType?: string, quality?: number, windowName?: string, opts?: RasterExportOptions): Promise<RasterExportResult>
 }
@@ -218,9 +218,11 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
  * Sub function ran on each SVG element to convert it to a string as desired.
  * @param elem The SVG element to convert
  * @param indent Number of spaces to indent this tag
+ * @param inline Write the tag with no added line breaks or indentation: inside a `<text>`, whitespace is content
+ *   (`xml:space="preserve"` renders it as spaces, which shifts a centred or end-anchored row)
  * @returns The given element as an SVG tag
  */
-  const svgToString = (elem: Element, indent: number): string => {
+  const svgToString = (elem: Element, indent: number, inline = false): string => {
     const curConfig = svgCanvas.getCurConfig()
     const nsMap = svgCanvas.getNsMap()
     const out = []
@@ -235,9 +237,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         return a.name > b.name ? -1 : 1
       })
 
-      for (let i = 0; i < indent; i++) {
-        out.push(' ')
-      }
+      if (!inline) out.push(' '.repeat(indent))
       out.push('<')
       out.push(elem.localName)
       if (elem.id === 'svgcontent') {
@@ -414,7 +414,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       if (elem.hasChildNodes()) {
         out.push('>')
         indent++
-        let bOneLine = false
+        const inText = inline || elem.localName === 'text'
+        let bOneLine = inText
 
         for (let i = 0; i < childs.length; i++) {
           const child = childs.item(i)
@@ -423,8 +424,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
               // Scaffolding that is not part of the drawing (e.g. a live-effects
               // preview clone) must never reach a save, even mid-preview.
               if (history.isEphemeral(child)) break
-              out.push('\n')
-              out.push(svgCanvas.svgToString((child as Element), indent))
+              if (!inText) out.push('\n')
+              out.push(svgCanvas.svgToString((child as Element), indent, inText))
               break
             case 3: {
             // text node
@@ -436,15 +437,13 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
               break
             }
             case 4: // cdata node
-              out.push('\n')
-              out.push(new Array(indent + 1).join(' '))
+              if (!inText) out.push('\n' + ' '.repeat(indent))
               out.push('<![CDATA[')
               out.push(child.nodeValue)
               out.push(']]>')
               break
             case 8: // comment
-              out.push('\n')
-              out.push(new Array(indent + 1).join(' '))
+              if (!inText) out.push('\n' + ' '.repeat(indent))
               out.push('<!--')
               out.push((child as CharacterData).data)
               out.push('-->')
