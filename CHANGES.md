@@ -1,5 +1,8 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.32
+- Fix: a centred or right-aligned multi-row text kept its place in the editor but drifted in the PNG export, the exported SVG and the note's embed: saving indented the rows inside `xml:space="preserve"`, which every other viewer renders as spaces. Rows are now saved inline; `scripts/repair-drawings.mjs` (`text-whitespace`) repairs drawings saved before.
+
 ## 7.4.1-fork.31
 - UI: Color Shift has a **Set opacity** field (0–100 %) that gives every shape in the selection, inside groups too, one fill / stroke opacity in a single undo step; Fill / Stroke scope it.
 - UI: Color Shift's Transparency counts the opacity a shape inherits from its group: more transparency no longer makes shapes inside a semi-transparent group turn opaque, and less transparency can now take them past the group's value.
