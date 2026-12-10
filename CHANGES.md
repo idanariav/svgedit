@@ -1,5 +1,10 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.33
+- Fix: a group whose shapes have different stroke widths shows a blank Stroke Width field; one step from it set every shape to 1 (or 0, hiding the strokes). A step now moves each shape's width from its own, in one undo step, in the panel and the quick-action menu. A key press that edited nothing in a number field (Tab, Shift) no longer writes its value onto the selection.
+- UI: the Layers panel's right-click menu has **Rename**, and it acts on the layer you right-clicked (it used to act on the current layer, so Delete, Duplicate or Merge could hit another layer).
+- UI: Layer mode's badge shows the current layer's name, with a caret that drops a list of the layers to switch to.
+
 ## 7.4.1-fork.32
 - Fix: a centred or right-aligned multi-row text kept its place in the editor but drifted in the PNG export, the exported SVG and the note's embed: saving indented the rows inside `xml:space="preserve"`, which every other viewer renders as spaces. Rows are now saved inline; `scripts/repair-drawings.mjs` (`text-whitespace`) repairs drawings saved before.
 
