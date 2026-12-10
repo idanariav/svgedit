@@ -153,6 +153,8 @@ export class SESpinInput extends HTMLElement {
   imgPath: unknown
   _stepValue: number
   _justScrubbed: boolean
+  /** the text last shown or reported, so a key release that edited nothing (Tab, Shift) does not report it again */
+  _settled = ''
 
   _min: number | null
   _max: number | null
@@ -242,7 +244,7 @@ export class SESpinInput extends HTMLElement {
         }
         break
       case 'value':
-        this.$input.value = newValue
+        this.value = newValue
         this._updateButtonState()
         break
       default:
@@ -291,6 +293,13 @@ export class SESpinInput extends HTMLElement {
    * A scale below 1 (fine stepping) keeps one more decimal than the step has.
    */
   _step (direction: number, scale: number = 1): void {
+    // A blank field shows a mixed value (the selection disagrees), which is not 0: the consumer gets the chance to step
+    // each value from its own (`step`, `detail.delta`; cancel it to take over); left alone, the field starts from 0.
+    if (this.$input.value.trim() === '') {
+      const delta = direction * this._stepValue * scale
+      const stepEvent = new CustomEvent('step', { detail: { delta }, cancelable: true })
+      if (!this.dispatchEvent(stepEvent)) return
+    }
     const precision = this._precision
     const current = this._parseValue(this.$input.value, precision)
     this._setClamped(current + direction * this._stepValue * scale, precision + (scale < 1 ? 1 : 0))
@@ -463,6 +472,7 @@ export class SESpinInput extends HTMLElement {
   /** @function set */
   set value (value: string | number) {
     this.$input.value = value as string
+    this._settled = this.$input.value
     this._updateButtonState()
   }
 
@@ -507,7 +517,10 @@ export class SESpinInput extends HTMLElement {
     })
     this.$input.addEventListener('keyup', (e) => {
       e.preventDefault()
-      if (!isNaN(Number((e.target as HTMLInputElement).value))) {
+      // Only an edit reports: a release that changed no text (Tab into the field, Shift) would write the value again, and
+      // a blank field (a mixed value; Number('') is 0) would write it onto every shape.
+      const typed = (e.target as HTMLInputElement).value
+      if (typed !== this._settled && typed.trim() !== '' && !isNaN(Number(typed))) {
         this.value = (e.target as HTMLInputElement).value
         this.dispatchEvent(this.$event)
       }
@@ -515,6 +528,7 @@ export class SESpinInput extends HTMLElement {
     this.$input.addEventListener('change', (e) => {
       e.preventDefault()
       this.value = (e.target as HTMLInputElement).value
+      if (this.value.trim() === '') return
       this.dispatchEvent(this.$event)
     })
     // Release focus after a short idle period so tool shortcuts / Delete reach

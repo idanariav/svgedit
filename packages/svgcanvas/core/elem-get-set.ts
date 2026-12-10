@@ -33,6 +33,8 @@ export interface ElemGetSetApi {
   removeHyperlink(): void
   setSegType(newType: number): void
   setStrokeWidth(val: number): void
+  /** Move every selected shape's stroke width by `delta` from its own value (not below 0), one undo step; false when nothing changed. */
+  stepStrokeWidth(delta: number): boolean
   getResolution(): Resolution
   // Attributes / metadata
   getTitle(elem?: Element): string | undefined
@@ -565,14 +567,9 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * When attempting to set a line's width to 0, this changes it to 1 instead.
 * @param val - A number indicating the new stroke width value
 */
-  const setStrokeWidthMethod = (val: number): void => {
+  /** The shapes a stroke-width change reaches: the selected elements, a group by its descendants that are not groups. */
+  const strokeTargets = (): Element[] => {
     const selectedElements = svgCanvas.getSelectedElements()
-    if (val === 0 && ['line', 'path'].includes(svgCanvas.getMode())) {
-      svgCanvas.setStrokeWidth(1)
-      return
-    }
-    svgCanvas.setCurProperties('stroke_width', val)
-
     const elems: Element[] = []
     const addNonG = (e: Element): void => {
       if (e.nodeName !== 'g') {
@@ -590,12 +587,37 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
         }
       }
     }
+    return elems
+  }
+
+  const setStrokeWidthMethod = (val: number): void => {
+    if (val === 0 && ['line', 'path'].includes(svgCanvas.getMode())) {
+      svgCanvas.setStrokeWidth(1)
+      return
+    }
+    svgCanvas.setCurProperties('stroke_width', val)
+
+    const elems = strokeTargets()
     if (elems.length > 0) {
       svgCanvas.changeSelectedAttribute('stroke-width', val, elems)
       // Paint the stroke beneath the fill so it grows outward rather than
       // shrinking the visible fill (matters most for outlined text).
       svgCanvas.changeSelectedAttribute('paint-order', 'stroke', elems)
     }
+  }
+
+  // A selection of mixed widths has no one value to step from: each shape moves from its own, so a step never flattens
+  // them all to the step itself (the panel's blank field read as 0 and set every width to 1).
+  const stepStrokeWidthMethod = (delta: number): boolean => {
+    const entries = strokeTargets().flatMap((el) => {
+      // a missing stroke-width is the SVG initial value, 1
+      const own = Number(el.getAttribute('stroke-width') ?? '1')
+      if (!Number.isFinite(own)) return []
+      const next = Math.max(0, Math.round((own + delta) * 1000) / 1000)
+      if (next === own) return []
+      return [{ el, attrs: { 'stroke-width': String(next), 'paint-order': 'stroke' } as Record<string, string | null> }]
+    })
+    return svgCanvas.setElementsAttributes('Change stroke-width', entries)
   }
 
   /**
@@ -1054,6 +1076,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     removeHyperlink: removeHyperlinkMethod,
     setSegType: setSegTypeMethod, // Sets the new segment type to the selected segment(s).
     setStrokeWidth: setStrokeWidthMethod, // Sets the stroke width for the current selected elements.
+    stepStrokeWidth: stepStrokeWidthMethod,
     getResolution: getResolutionMethod, // The current dimensions and zoom level in an object
     getTitle: getTitleMethod, // the current group/SVG's title contents or `undefined` if no element
     setGroupTitle: setGroupTitleMethod, // Sets the group/SVG's title content.

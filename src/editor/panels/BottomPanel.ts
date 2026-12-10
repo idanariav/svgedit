@@ -3,6 +3,24 @@ import Paint from '@svgedit/svgcanvas/core/paint.ts'
 import BottomPanelHtml from './BottomPanel.html'
 import { collectDocumentColors } from '../documentColors.ts'
 
+/**
+ * The stroke width a field shows for the selected element: a group shows its shapes' common width, or '' when they
+ * differ (a mixed value, which a step then moves shape by shape: `changeStrokeWidthStep`).
+ */
+export const selectionStrokeWidth = (elem: Element | null | undefined): string => {
+  if (!elem) return '1'
+  if (elem.tagName !== 'g' && elem.tagName !== 'a') return elem.getAttribute('stroke-width') || '1'
+  let common: string | null = null
+  const childs = elem.getElementsByTagName('*')
+  for (let i = 0; i < childs.length; i++) {
+    // A missing stroke-width is the SVG initial value of 1, not "mixed": cleanupElement strips the attribute at that value.
+    const width = childs[i].getAttribute('stroke-width') ?? '1'
+    if (i === 0) common = width
+    else if (common !== width) return ''
+  }
+  return common ?? ''
+}
+
 /*
  * register actions for left panel
  */
@@ -20,6 +38,12 @@ class BottomPanel {
 
   get multiselected () {
     return this.editor.multiselected
+  }
+
+  /** A step of a blank (mixed) stroke-width field: each shape's width moves by the step from its own. */
+  changeStrokeWidthStep (e: Event) {
+    e.preventDefault()
+    this.editor.svgCanvas.stepStrokeWidth((e as CustomEvent<{ delta: number }>).detail.delta)
   }
 
   changeStrokeWidth (e: Event) {

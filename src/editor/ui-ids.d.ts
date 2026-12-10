@@ -216,6 +216,11 @@ interface ElementIdMap {
   label: HTMLLabelElement
   layer_delete: HTMLElementTagNameMap['se-button']
   layer_down: HTMLElementTagNameMap['se-button']
+  layer_focus_badge: HTMLDivElement
+  layer_focus_badge_menu: HTMLDivElement
+  layer_focus_badge_name: HTMLButtonElement
+  layer_focus_badge_pick: HTMLButtonElement
+  layer_focus_badge_switch: HTMLSpanElement
   layer_moreopts: HTMLElementTagNameMap['se-button']
   layer_new: HTMLElementTagNameMap['se-button']
   layer_rename: HTMLElementTagNameMap['se-button']
@@ -325,6 +330,7 @@ interface ElementIdMap {
   'se-include-bg': HTMLInputElement
   'se-include-bg-label': HTMLLabelElement
   'se-layer-delete': HTMLAnchorElement
+  'se-layer-rename': HTMLAnchorElement
   'se-merge-all': HTMLAnchorElement
   'se-merge-down': HTMLAnchorElement
   'se-quality': HTMLElementTagNameMap['se-spin-input']

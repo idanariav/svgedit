@@ -16,6 +16,7 @@
  */
 import { t } from './locale.ts'
 import { GROUP_ORDER } from './Hotkeys.ts'
+import { selectionStrokeWidth } from './panels/BottomPanel.ts'
 
 /**
  * Icons for actions that have no toolbar button of their own (keyboard-only
@@ -76,8 +77,10 @@ export const VALUE_CONTROLS: Record<string, ValueControl> = {
     group: 'Style',
     labelKey: 'favorites.label_stroke_width',
     src: 'stroke-width.svg',
-    create: () => {
+    create: (editor?: EditorInstance) => {
       const el = document.createElement('se-spin-input')
+      // blank (a mixed selection): a step moves each shape from its own width, as the panel's field does
+      if (editor) el.addEventListener('step', (e) => editor.bottomPanel.changeStrokeWidthStep(e))
       el.setAttribute('min', '0')
       el.setAttribute('max', '99')
       el.setAttribute('step', '1')
@@ -85,8 +88,7 @@ export const VALUE_CONTROLS: Record<string, ValueControl> = {
       return el
     },
     seed: (el: HTMLElement, editor: EditorInstance) => {
-      const sel = editor.selectedElement
-      ;(el as HTMLInputElement).value = String((sel && sel.getAttribute('stroke-width')) || 1)
+      ;(el as HTMLInputElement).value = selectionStrokeWidth(editor.selectedElement)
     },
     onChange: (editor: EditorInstance) => (e) => editor.bottomPanel.changeStrokeWidth(e)
   },

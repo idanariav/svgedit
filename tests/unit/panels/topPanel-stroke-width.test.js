@@ -84,3 +84,20 @@ describe('TopPanel: stroke_width field for a selected group', () => {
     expect(container.querySelector('[id="stroke_width"]').value).toBe('')
   })
 })
+
+describe('selectionStrokeWidth (the panel field and the quick-menu widget read the same value)', async () => {
+  const { selectionStrokeWidth } = await import('../../../src/editor/panels/BottomPanel.ts')
+  const svg = (markup) => {
+    const host = document.createElement('div')
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`
+    return host.firstElementChild.firstElementChild
+  }
+  it('a shape shows its own width, 1 when it has none', () => {
+    expect(selectionStrokeWidth(svg('<rect stroke-width="4"/>'))).toBe('4')
+    expect(selectionStrokeWidth(svg('<rect/>'))).toBe('1')
+  })
+  it('a group shows its shapes\' common width, blank when they differ', () => {
+    expect(selectionStrokeWidth(svg('<g><rect stroke-width="3"/><path stroke-width="3"/></g>'))).toBe('3')
+    expect(selectionStrokeWidth(svg('<g><rect stroke-width="10"/><rect stroke-width="15"/></g>'))).toBe('')
+  })
+})

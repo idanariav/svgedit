@@ -12,7 +12,7 @@ describe('ext-layer_view', () => {
   let layers
   let currentIndex
 
-  const badgeText = () => document.querySelector('#layer_focus_badge_text').textContent
+  const badgeText = () => document.querySelector('#layer_focus_badge_name').textContent
   const badgeVisible = () => document.querySelector('#layer_focus_badge').classList.contains('visible')
   const activeSegment = () =>
     document.querySelector('#layer_focus_badge_switch button.active')?.dataset.mode
@@ -39,6 +39,7 @@ describe('ext-layer_view', () => {
       getNumLayers: () => layers.length,
       getLayerName: (i) => layers[i].name,
       getCurrentLayerName: () => layers[currentIndex].name,
+      hasLayer: (lname) => layers.some((x) => x.name === lname),
       getLayerByName: (lname) => {
         const l = layers.find((x) => x.name === lname)
         if (!l) return null
@@ -101,12 +102,46 @@ describe('ext-layer_view', () => {
     document.body.textContent = ''
   })
 
+  it('the badge names the current layer, and its caret lists the layers to switch to', () => {
+    layers.push({ name: 'Notes', locked: false, comment: true })
+    document.getElementById('tool_layerView').click()
+    expect(badgeText()).toBe('Layer 2')
+
+    const menu = document.querySelector('#layer_focus_badge_menu')
+    expect(menu.hidden).toBe(true)
+    document.querySelector('#layer_focus_badge_pick').click()
+    expect(menu.hidden).toBe(false)
+    const items = [...menu.querySelectorAll('button[data-layer]')]
+    // top of the stack first, comment layers left out, the current one marked
+    expect(items.map((b) => b.textContent)).toEqual(['Layer 2', 'Layer 1'])
+    expect(items[0].classList.contains('active')).toBe(true)
+
+    items[1].click()
+    expect(menu.hidden).toBe(true)
+    expect(svgCanvas.setCurrentLayer).toHaveBeenLastCalledWith('Layer 1')
+    expect(badgeText()).toBe('Layer 1')
+    // Focus follows the pick: the other layer is now the dimmed, locked one
+    expect(dimmed(0)).toBe(false)
+    expect(dimmed(1)).toBe(true)
+    expect(layers[1].locked).toBe(true)
+    expect(activeSegment()).toBe('current')
+  })
+
+  it('a press outside the badge closes the layer list', () => {
+    document.getElementById('tool_layerView').click()
+    document.querySelector('#layer_focus_badge_pick').click()
+    const menu = document.querySelector('#layer_focus_badge_menu')
+    expect(menu.hidden).toBe(false)
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(menu.hidden).toBe(true)
+  })
+
   it('defaults to Current-layer Focus sub-mode each time layer mode is entered', () => {
     document.getElementById('tool_layerView').click()
 
     expect(badgeVisible()).toBe(true)
     expect(activeSegment()).toBe('current')
-    expect(badgeText()).toBe('layer_view:focus.badge')
+    expect(badgeText()).toBe('Layer 2')
     expect(svgCanvas.setAllLayersMode).toHaveBeenLastCalledWith(false)
     // Focus dims/locks every layer but the current one ("Layer 2").
     expect(dimmed(0)).toBe(true)
@@ -135,7 +170,7 @@ describe('ext-layer_view', () => {
     clickSegment('all')
 
     expect(activeSegment()).toBe('all')
-    expect(badgeText()).toBe('layer_view:all.badge')
+    expect(badgeText()).toBe('Layer 2')
     expect(svgCanvas.setAllLayersMode).toHaveBeenLastCalledWith(true)
     // No forced dim/lock in All Layers mode.
     expect(dimmed(0)).toBe(false)
@@ -150,7 +185,7 @@ describe('ext-layer_view', () => {
     clickSegment('current')
 
     expect(activeSegment()).toBe('current')
-    expect(badgeText()).toBe('layer_view:focus.badge')
+    expect(badgeText()).toBe('Layer 2')
     expect(svgCanvas.setAllLayersMode).toHaveBeenLastCalledWith(false)
     expect(dimmed(0)).toBe(true)
     expect(layers[1].locked).toBe(false)

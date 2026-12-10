@@ -62,6 +62,22 @@ test.describe('Layers panel', () => {
     await expect.poll(() => layerNames(page)).not.toContain('Renamed Layer')
   })
 
+  test('right-clicking a layer offers Rename, and it renames that layer', async ({ page }) => {
+    await page.click('#layer_new')
+    await answerTextPrompt(page, 'Layer 2')
+    await expect.poll(() => layerNames(page)).toContain('Layer 2')
+    const first = (await layerNames(page)).find((n) => n !== 'Layer 2')
+
+    // Layer 2 is current; right-click the other one: the menu acts on the layer clicked.
+    await page.locator('#layerlist td.layername', { hasText: first }).click({ button: 'right' })
+    const item = page.locator('#se-cmenu-layers-list #se-layer-rename')
+    await expect(item).toBeVisible()
+    await item.click()
+    await answerTextPrompt(page, 'Background')
+    await expect.poll(() => layerNames(page)).toEqual(expect.arrayContaining(['Background', 'Layer 2']))
+    expect(await layerNames(page)).not.toContain(first)
+  })
+
   test('locks a layer so new objects skip it', async ({ page }) => {
     // Add a second layer; it becomes the top, current layer.
     await page.click('#layer_new')

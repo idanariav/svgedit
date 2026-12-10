@@ -75,6 +75,44 @@ describe('elem-get-set', () => {
     }
   })
 
+  it('stepStrokeWidth() moves each shape from its own width (a group by its shapes), clamped at 0, as one step', () => {
+    const g = createSvgElement('g')
+    const a = createSvgElement('rect')
+    a.id = 'a'
+    a.setAttribute('stroke-width', '10')
+    const b = createSvgElement('rect')
+    b.id = 'b'
+    b.setAttribute('stroke-width', '15')
+    g.append(a, b)
+    const c = createSvgElement('path')
+    c.id = 'c' // no stroke-width: the initial value, 1
+    const d = createSvgElement('line')
+    d.id = 'd'
+    d.setAttribute('stroke-width', '0.5')
+    svgContent.append(g, c, d)
+    canvas.selectedElements = [g, c, d]
+    canvas.setElementsAttributes = vi.fn(() => true)
+
+    expect(canvas.stepStrokeWidth(-1)).toBe(true)
+    expect(canvas.setElementsAttributes).toHaveBeenCalledTimes(1)
+    const [label, entries] = canvas.setElementsAttributes.mock.calls[0]
+    expect(label).toBe('Change stroke-width')
+    const byId = Object.fromEntries(entries.map(({ el, attrs }) => [el.id, attrs['stroke-width']]))
+    expect(byId).toEqual({ a: '9', b: '14', c: '0', d: '0' })
+    expect(entries.every(({ attrs }) => attrs['paint-order'] === 'stroke')).toBe(true)
+  })
+
+  it('stepStrokeWidth() leaves a shape already at 0 out of a step down', () => {
+    const a = createSvgElement('rect')
+    a.id = 'a'
+    a.setAttribute('stroke-width', '0')
+    svgContent.append(a)
+    canvas.selectedElements = [a]
+    canvas.setElementsAttributes = vi.fn((label, entries) => entries.length > 0)
+    expect(canvas.stepStrokeWidth(-1)).toBe(false)
+    expect(canvas.setElementsAttributes.mock.calls[0][1]).toEqual([])
+  })
+
   it('setGroupTitle() inserts a title and records one step', () => {
     const g = createSvgElement('g')
     svgContent.append(g)

@@ -9,6 +9,7 @@ import { runSteps } from '../runSteps.ts'
 import { updateContextPanel, round1 } from './topPanelContext.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { selectSameAs } from '@svgedit/svgcanvas/core/select-same.ts'
+import { selectionStrokeWidth } from './BottomPanel.ts'
 
 const { getTypeMap } = SvgCanvas
 
@@ -95,8 +96,6 @@ class TopPanel {
    */
   update (): void {
     const { $id, $req, $qa } = this.editor // container-scoped lookups (see EditorStartup constructor)
-    let i
-    let len
 
     // Each step is isolated: a throw in one (e.g. a stale DOM id after a
     // panel refactor) is logged and skipped instead of aborting every step
@@ -116,24 +115,8 @@ class TopPanel {
             break
           case 'g':
           case 'a': {
-            // Look for common styles
-            const childs = this.selectedElement.getElementsByTagName('*')
-            let gWidth = null
-            for (i = 0, len = childs.length; i < len; i++) {
-              // A missing stroke-width means the SVG initial value of 1, not null —
-              // cleanupElement strips the attribute at that value. Without this,
-              // children that consistently lack the attribute (all default to 1)
-              // would be mistaken for "mixed" and display blank.
-              const swidth = childs[i].getAttribute('stroke-width') ?? '1'
-
-              if (i === 0) {
-                gWidth = swidth
-              } else if (gWidth !== swidth) {
-                gWidth = null
-              }
-            }
-
-            $req('stroke_width').value = gWidth === null ? '' : gWidth
+            // the children's common width, or blank when they differ
+            $req('stroke_width').value = selectionStrokeWidth(this.selectedElement)
             this.editor.bottomPanel.updateColorpickers(false)
             break
           }
@@ -1012,6 +995,8 @@ class TopPanel {
       e.preventDefault()
     }, { passive: false })
     $req('stroke_width').addEventListener('change', e => bp.changeStrokeWidth(e))
+    // a blank field is a selection of mixed widths: a step moves each shape's width from its own
+    $req('stroke_width').addEventListener('step', e => bp.changeStrokeWidthStep(e))
     $req('stroke_style').addEventListener('change', evt =>
       bp.handleStrokeAttr('stroke-dasharray', evt)
     )

@@ -17,6 +17,7 @@ export class SeCMenuLayerDialog extends HTMLElement {
   _workarea: HTMLElement | null | undefined
   $sidePanels: HTMLElement | null
   $dialog: HTMLUListElement
+  $renameLink: HTMLAnchorElement
   $duplicateLink: HTMLAnchorElement
   $deleteLink: HTMLAnchorElement
   $mergeDownLink: HTMLAnchorElement
@@ -36,6 +37,7 @@ export class SeCMenuLayerDialog extends HTMLElement {
     this._workarea = undefined
     this.$sidePanels = null
     this.$dialog = (this._shadowRoot.querySelector('#cmenu_layers') as HTMLUListElement)
+    this.$renameLink = (this._shadowRoot.querySelector('#se-layer-rename') as HTMLAnchorElement)
     this.$duplicateLink = (this._shadowRoot.querySelector('#se-dupe') as HTMLAnchorElement)
     this.$deleteLink = (this._shadowRoot.querySelector('#se-layer-delete') as HTMLAnchorElement)
     this.$mergeDownLink = (this._shadowRoot.querySelector('#se-merge-down') as HTMLAnchorElement)
@@ -44,6 +46,7 @@ export class SeCMenuLayerDialog extends HTMLElement {
 
   /** @function init */
   init (i18next: import('i18next').i18n): void {
+    this.setAttribute('layers-rename', i18next.t('layers.rename'))
     this.setAttribute('layers-dupe', i18next.t('layers.dupe'))
     this.setAttribute('layers-del', i18next.t('layers.del'))
     this.setAttribute('layers-merge_down', i18next.t('layers.merge_down'))
@@ -55,7 +58,7 @@ export class SeCMenuLayerDialog extends HTMLElement {
  * @returns observed
    */
   static get observedAttributes (): string[] {
-    return ['value', 'leftclick', 'layers-dupe', 'layers-del', 'layers-merge_down', 'layers-merge_all']
+    return ['value', 'leftclick', 'layers-rename', 'layers-dupe', 'layers-del', 'layers-merge_down', 'layers-merge_all']
   }
 
   /** @function attributeChangedCallback */
@@ -70,6 +73,9 @@ export class SeCMenuLayerDialog extends HTMLElement {
         if (this.isConnected && newValue !== '' && newValue !== undefined) {
           this._workarea = (closestRoot(this).querySelector(`[id="${CSS.escape(this.source)}"]`) as HTMLElement | null)
         }
+        break
+      case 'layers-rename':
+        this.$renameLink.textContent = newValue
         break
       case 'layers-dupe':
         this.$duplicateLink.textContent = newValue
@@ -145,6 +151,7 @@ export class SeCMenuLayerDialog extends HTMLElement {
       this._workarea?.addEventListener('mousedown', onMenuCloseHandler)
       this.$sidePanels?.addEventListener('mousedown', onMenuCloseHandler)
     }
+    $click(this.$renameLink, (evt) => onMenuClickHandler(evt, 'rename', this.source))
     $click(this.$duplicateLink, (evt) => onMenuClickHandler(evt, 'dupe', this.source))
     $click(this.$deleteLink, (evt) => onMenuClickHandler(evt, 'delete', this.source))
     $click(this.$mergeDownLink, (evt) => onMenuClickHandler(evt, 'merge_down', this.source))

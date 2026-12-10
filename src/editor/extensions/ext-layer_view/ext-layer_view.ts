@@ -1,8 +1,9 @@
 /**
  * @file ext-layer_view.ts
  *
- * Layer mode. Toggling the toolbar button shows an on-canvas badge with two
- * sub-modes, switchable from a small control inside the badge:
+ * Layer mode. Toggling the toolbar button shows an on-canvas badge: a switch
+ * between two sub-modes whose first segment is the current layer's name, with a
+ * caret beside it that drops a list of the layers to switch to:
  *   - "Layer" (default): Focus mode — isolates the current layer to make
  *     working on it easier:
  *       1. every other layer is locked (new/pasted objects can only land on
@@ -71,34 +72,77 @@ export default defineFeature({
 
     /* --------------------------------------------------------- name badge */
 
+    // The badge is one segmented switch: the current layer's name (Focus mode), a caret that drops a list of the
+    // layers to switch to, and "All" (All Layers mode). The name is the label, so it never needs a "Layer:" prefix.
+    let menu: HTMLDivElement | null = null
+    let pick: HTMLButtonElement | null = null
+
+    const closeMenu = () => {
+      if (!menu) return
+      menu.hidden = true
+      if (pick) pick.ariaExpanded = 'false'
+    }
+
+    // the layers to offer, top of the stack first (the order of the layers panel), comment layers left out
+    const layerChoices = () => {
+      const names: string[] = []
+      eachLayer((lname) => { names.push(lname) })
+      return names
+    }
+
+    const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+    const openMenu = () => {
+      if (!menu) return
+      const cur = svgCanvas.getCurrentDrawing().getCurrentLayerName()
+      menu.innerHTML = layerChoices().map((lname) => {
+        const on = lname === cur
+        return `<button type="button" role="menuitemradio" aria-checked="${on}" class="${on ? 'active' : ''}" data-layer="${escapeHtml(lname)}">${escapeHtml(lname)}</button>`
+      }).join('')
+      menu.hidden = false
+      if (pick) pick.ariaExpanded = 'true'
+    }
+
     const ensureBadge = () => {
       if (badge) return badge
-      badge = document.createElement('div')
-      badge.id = 'layer_focus_badge'
+      const t = (key: string) => escapeHtml(svgEditor.i18next.t(`${name}:all.${key}`))
+      const template = document.createElement('template')
+      template.innerHTML = `<div id="layer_focus_badge">
+        <span id="layer_focus_badge_switch">
+          <button type="button" id="layer_focus_badge_name" data-mode="current" title="${t('switchCurrentTitle')}"></button>
+          <button type="button" id="layer_focus_badge_pick" title="${t('pickTitle')}" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" data-mode="all" title="${t('switchAllTitle')}">${t('switchAll')}</button>
+        </span>
+        <div id="layer_focus_badge_menu" role="menu" hidden></div>
+      </div>`
+      badge = template.content.firstElementChild as HTMLDivElement
+      pick = badge.querySelector('#layer_focus_badge_pick') as HTMLButtonElement
+      menu = badge.querySelector('#layer_focus_badge_menu') as HTMLDivElement
 
-      const text = document.createElement('span')
-      text.id = 'layer_focus_badge_text'
-
-      const switchEl = document.createElement('span')
-      switchEl.id = 'layer_focus_badge_switch'
-      const makeSegment = (mode: string, labelKey: string, titleKey: string) => {
-        const btn = document.createElement('button')
-        btn.type = 'button'
-        btn.dataset.mode = mode
-        btn.textContent = svgEditor.i18next.t(`${name}:all.${labelKey}`)
-        btn.title = svgEditor.i18next.t(`${name}:all.${titleKey}`)
-        return btn
-      }
-      switchEl.append(
-        makeSegment('current', 'switchCurrent', 'switchCurrentTitle'),
-        makeSegment('all', 'switchAll', 'switchAllTitle')
-      )
-      switchEl.addEventListener('click', (e) => {
-        const btn = (e.target as Element).closest('button[data-mode]') as HTMLElement | null
+      ;(badge.querySelector('#layer_focus_badge_switch') as HTMLElement).addEventListener('click', (e) => {
+        const target = e.target as Element
+        if (target.closest('#layer_focus_badge_pick')) {
+          if (menu?.hidden === false) closeMenu()
+          else openMenu()
+          return
+        }
+        const btn = target.closest('button[data-mode]') as HTMLElement | null
         if (btn) setSubMode(btn.dataset.mode ?? '')
       })
+      menu.addEventListener('click', (e) => {
+        const item = (e.target as Element).closest('button[data-layer]') as HTMLElement | null
+        if (!item) return
+        closeMenu()
+        focusLayer(item.dataset.layer ?? '')
+      })
+      // a press anywhere else, or Escape, closes the list
+      document.addEventListener('pointerdown', (e) => {
+        if (menu?.hidden === false && !badge?.contains(e.target as Node)) closeMenu()
+      }, { signal: svgEditor.listenerAbort?.signal })
+      menu.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { closeMenu(); e.stopPropagation() }
+      })
 
-      badge.append(text, switchEl)
       svgEditor.$svgEditor.append(badge)
       return badge
     }
@@ -106,13 +150,13 @@ export default defineFeature({
     const updateBadge = () => {
       const el = ensureBadge()
       const cur = svgCanvas.getCurrentDrawing().getCurrentLayerName()
-      ;(el.querySelector('#layer_focus_badge_text') as Element).textContent = subMode === 'all'
-        ? svgEditor.i18next.t(`${name}:all.badge`)
-        : svgEditor.i18next.t(`${name}:focus.badge`, { name: cur })
-      el.querySelectorAll('#layer_focus_badge_switch button').forEach((btn) => {
+      const nameBtn = el.querySelector('#layer_focus_badge_name') as HTMLElement
+      nameBtn.textContent = cur
+      el.querySelectorAll('#layer_focus_badge_switch button[data-mode]').forEach((btn) => {
         btn.classList.toggle('active', (btn as HTMLElement).dataset.mode === subMode)
       })
       el.classList.toggle('visible', isPressed())
+      if (!isPressed()) closeMenu()
     }
 
     // Switch the badge's sub-mode ('current' Focus vs. 'all' All Layers).
@@ -203,14 +247,20 @@ export default defineFeature({
       })
     }
 
+    // Make `lname` the current layer and re-derive the focus visuals (the badge's layer list and `[` / `]`).
+    function focusLayer (lname: string) {
+      if (!svgCanvas.getCurrentDrawing().hasLayer(lname)) return
+      svgCanvas.setCurrentLayer(lname)
+      applyFocus()
+      syncPanelHighlight()
+    }
+
     // Switch the focused layer by a z-order delta (+1 = up toward the top).
     const switchLayer = (delta: number) => {
       const drawing = svgCanvas.getCurrentDrawing()
       const target = svgCanvas.indexCurrentLayer() + delta
       if (target < 0 || target >= drawing.getNumLayers()) return
-      svgCanvas.setCurrentLayer(drawing.getLayerName(target))
-      applyFocus()
-      syncPanelHighlight()
+      focusLayer(drawing.getLayerName(target))
     }
 
     // Move the current selection to the adjacent layer, then follow the focus

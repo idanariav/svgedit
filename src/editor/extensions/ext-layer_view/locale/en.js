@@ -6,13 +6,9 @@ export default {
       key: 'Ctrl+Shift+L'
     }
   ],
-  focus: {
-    badge: 'Layer: {{name}}'
-  },
   all: {
-    badge: 'All Layers',
-    switchCurrent: 'Layer',
     switchCurrentTitle: 'Layer Focus — only the current layer is selectable',
+    pickTitle: 'Switch to another layer',
     switchAll: 'All',
     switchAllTitle: 'All Layers — select elements from any layer'
   }

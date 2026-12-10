@@ -238,6 +238,21 @@ describe('se-spin-input', () => {
     expect(handler).toHaveBeenCalledTimes(1)
   })
 
+  it('a key release that edited nothing (Tab into the field, Shift, after an arrow step) reports nothing', () => {
+    const el = mountElement('se-spin-input')
+    el.setAttribute('min', '')
+    el.setAttribute('max', '')
+    el.value = '1'
+    const handler = vi.fn()
+    el.addEventListener('change', handler)
+    el.$input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab' }))
+    expect(handler).not.toHaveBeenCalled()
+    el.$input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
+    el.$input.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowUp' }))
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(el.value).toBe('2')
+  })
+
   it('updates value and dispatches change on the input change event', () => {
     const el = mountElement('se-spin-input')
     const handler = vi.fn()
@@ -248,6 +263,46 @@ describe('se-spin-input', () => {
 
     expect(el.value).toBe('99')
     expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  describe('a blank field (a mixed value)', () => {
+    const blank = () => {
+      const el = mountElement('se-spin-input')
+      el.setAttribute('min', '0')
+      el.setAttribute('max', '99')
+      el.setAttribute('step', '1')
+      el.value = ''
+      const changes = vi.fn()
+      const steps = []
+      el.addEventListener('change', changes)
+      return { el, changes, steps }
+    }
+
+    it('a step offers the consumer the delta; when it takes over, the field stays blank and commits nothing', () => {
+      const { el, changes, steps } = blank()
+      el.addEventListener('step', (e) => { steps.push(e.detail.delta); e.preventDefault() })
+      el.$upBtn.dispatchEvent(new MouseEvent('mousedown'))
+      document.dispatchEvent(new MouseEvent('mouseup'))
+      el.$input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+      expect(steps).toEqual([1, -1])
+      expect(el.value).toBe('')
+      expect(changes).not.toHaveBeenCalled()
+    })
+
+    it('left alone, a step still starts from 0', () => {
+      const { el, changes } = blank()
+      el.$input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
+      expect(el.value).toBe('1')
+      expect(changes).toHaveBeenCalledTimes(1)
+    })
+
+    it('a key release or a native change with the field blank commits nothing', () => {
+      const { el, changes } = blank()
+      el.$input.dispatchEvent(new Event('keyup'))
+      el.$input.value = '  '
+      el.$input.dispatchEvent(new Event('change'))
+      expect(changes).not.toHaveBeenCalled()
+    })
   })
 })
 

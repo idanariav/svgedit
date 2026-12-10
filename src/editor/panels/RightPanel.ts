@@ -74,6 +74,9 @@ class RightPanel {
   lmenuFunc (e: PlainObject): void {
     const action = e?.detail?.trigger
     switch (action) {
+      case 'rename':
+        this.editor.commands.run('layer_rename')
+        break
       case 'dupe':
         this.cloneLayer()
         break
@@ -116,6 +119,12 @@ class RightPanel {
     this.layerGestures.attach()
     $req('se-cmenu-layers-more').addEventListener('change', this.lmenuFunc.bind(this))
     $req('se-cmenu-layers-list').addEventListener('change', (e) => { this.lmenuFunc(e) })
+    // The layer menu acts on the current layer, so a right-click makes the row's layer current first (the menu opens under
+    // the pointer, so the release that would select the row lands on the menu instead).
+    $req('layerlist').addEventListener('contextmenu', (evt) => {
+      const cell = (evt.target as Element).closest('tr.layer')?.querySelector('td.layername') as HTMLElement | null
+      if (cell && cell.textContent !== this.editor.svgCanvas.getCurrentDrawing().getCurrentLayerName()) this.selectLayerRow(cell)
+    })
     $click($req('sidepanel_handle'), () => {
       // A manual toggle means the user has an opinion: never auto-open again.
       this.editor.configObj.pref('sidePanelManual', true, true)
@@ -322,6 +331,16 @@ class RightPanel {
     }
   }
 
+  /** Make the layer of a row (the row's name cell) current and highlight its row. */
+  selectLayerRow (cell: HTMLElement): void {
+    this.editor.$req('layerlist').querySelectorAll('tr.layer').forEach((tr) => tr.classList.remove('layersel'))
+    ;(cell.parentNode as HTMLElement).classList.add('layersel')
+    this.editor.svgCanvas.setCurrentLayer(String(cell.textContent))
+    this.layerTree.invalidate()
+    // run extension when different layer is selected from listener
+    this.editor.svgCanvas.call('layersChanged')
+  }
+
   async layerRename (): Promise<void> {
     const ele = this.editor.$qq('#layerlist tr.layersel td.layername')
     const oldName = (ele) ? ele.textContent : ''
@@ -477,16 +496,7 @@ class RightPanel {
     const nelements = $req('layerlist').querySelectorAll('td.layername')
     Array.from(nelements).forEach(function (element) {
       element.addEventListener('mouseup', function (evt) {
-        const cell = evt.currentTarget as HTMLElement
-        const trElements = $req('layerlist').querySelectorAll('tr.layer')
-        Array.from(trElements).forEach(function (element) {
-          element.classList.remove('layersel')
-        })
-        ;(cell.parentNode as HTMLElement).classList.add('layersel')
-        self.editor.svgCanvas.setCurrentLayer(String(cell.textContent))
-        self.layerTree.invalidate()
-        // run extension when different layer is selected from listener
-        self.editor.svgCanvas.call('layersChanged')
+        self.selectLayerRow(evt.currentTarget as HTMLElement)
         evt.preventDefault()
       })
       element.addEventListener('mouseup', (evt) => {

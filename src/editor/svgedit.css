@@ -339,9 +339,9 @@ se-command-search-dialog.theme-dark {
   padding: 56px 80px 80px 56px;
 }
 
-/* Layer mode badge — shows the active layer name (or "All Layers") over the
-   canvas while Layer mode is on, with a small switch to flip between the two
-   sub-modes. Placed in the same grid cell as #workarea (a sibling, not a
+/* Layer mode badge — a switch over the canvas while Layer mode is on: the
+   active layer's name (Focus), a caret that drops the list of layers to switch
+   to (#layer_focus_badge_menu), and "All" (All Layers). Placed in the same grid cell as #workarea (a sibling, not a
    child) so it stays pinned to the top of the viewport instead of scrolling
    with the canvas content. */
 #layer_focus_badge {
@@ -350,10 +350,11 @@ se-command-search-dialog.theme-dark {
   justify-self: center;
   margin-top: 10px;
   z-index: 6;
+  position: relative;
   display: none;
   align-items: center;
   gap: 6px;
-  padding: 4px 6px 4px 12px;
+  padding: 3px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
@@ -389,6 +390,58 @@ se-command-search-dialog.theme-dark {
 #layer_focus_badge_switch button.active {
   color: var(--fg);
   background: var(--chrome-bg);
+}
+#layer_focus_badge_name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#layer_focus_badge_switch #layer_focus_badge_pick {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 5px;
+  margin-left: -2px;
+}
+#layer_focus_badge_switch #layer_focus_badge_pick[aria-expanded="true"] {
+  color: var(--fg);
+}
+#layer_focus_badge_menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-border);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+}
+#layer_focus_badge_menu[hidden] {
+  display: none;
+}
+#layer_focus_badge_menu button {
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--fg);
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+#layer_focus_badge_menu button:hover {
+  background: var(--icon-hover-bg);
+}
+#layer_focus_badge_menu button.active {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 /* A tool's hint pill (toolHint.ts): how to use the tool, a live status and an explicit
