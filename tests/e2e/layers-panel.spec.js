@@ -304,6 +304,23 @@ test.describe('Layers panel', () => {
       await expect.poll(() => objectLabels(page)).toEqual(['Ellipse', 'Pair', 'Rectangle', 'Rectangle', 'Rectangle'])
     })
 
+    test('a fold or unfold logs what the panel then shows', async ({ page }) => {
+      await page.evaluate(() => {
+        window.__treeLog = []
+        window.svgEditor.svgCanvas.setDebugEventSink((event, detail) => { if (event === 'layer-tree') window.__treeLog.push(detail) })
+      })
+      const layer1 = page.locator('#layerlist tr.layer', { has: page.locator('td.layername', { hasText: 'Layer 1' }) })
+      await layer1.locator('td.layertoggle').click()
+      await layer1.locator('td.layertoggle').click()
+      await (await rowFor(page, 'grp')).$('.disclosure').then((d) => d.click())
+      const log = await page.evaluate(() => window.__treeLog)
+      expect(log).toEqual([
+        { action: 'collapse', target: 'layer:Layer 1', shown: { open: false, rows: 0, onScreen: true } },
+        { action: 'expand', target: 'layer:Layer 1', shown: { open: true, rows: 3, onScreen: true } },
+        { action: 'expand', target: 'g#grp', shown: { open: true, rows: 1, onScreen: true } }
+      ])
+    })
+
     test('the layer of the selection stays folded when the same selection is announced again', async ({ page }) => {
       const layer1 = page.locator('#layerlist tr.layer', { has: page.locator('td.layername', { hasText: 'Layer 1' }) })
       await (await rowFor(page, 'r1')).click()

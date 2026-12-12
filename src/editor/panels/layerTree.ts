@@ -35,6 +35,8 @@ import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-cha
 export type ObjectRow = { el: Element, depth: number, group: boolean, expanded: boolean }
 /** the "N more…" row of a truncated parent */
 export type MoreRow = { more: Element, hidden: number, depth: number }
+/** why `refresh` left the rows as they were: a drag or a rename in progress, no table, or the Layers tab hidden */
+export type RefreshSkip = 'drag' | 'rename' | 'no-table' | 'hidden'
 /** the row `objectRow` builds */
 export type ObjectTr = HTMLTableRowElement & { _el: Element, _depth: number }
 /** the row `moreRow` builds */
@@ -144,11 +146,14 @@ export class LayerTree {
     this.raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(run) : (setTimeout(run, 0))
   }
 
-  /** The layer rows were rebuilt: list the objects again. */
-  invalidate (): void {
+  /**
+   * The layer rows were rebuilt: list the objects again.
+   * @returns why the rows were not redrawn, as `refresh` gives it
+   */
+  invalidate (): RefreshSkip | null {
     this.sig = ''
     this.dirty = true
-    this.refresh()
+    return this.refresh()
   }
 
   uid (el: object) {
@@ -173,14 +178,19 @@ export class LayerTree {
     return name ? this.canvas.getCurrentDrawing().getLayerByName(name) : null
   }
 
-  /** Bring the object rows up to date with the drawing. */
-  refresh (): void {
+  /**
+   * Bring the object rows up to date with the drawing.
+   * @returns why it left the rows as they were, or null when they are current
+   */
+  refresh (): RefreshSkip | null {
+    if (this.drag) return 'drag'
     // Rebuilding would drop a name being typed; rename's finish() refreshes.
-    if (this.drag || this.table?.querySelector('.objrename')) return
+    if (this.table?.querySelector('.objrename')) return 'rename'
     const table = this.table
-    if (!table || !this.dirty) return
+    if (!table) return 'no-table'
+    if (!this.dirty) return null
     // Hidden tab: do it when it is shown (see RightPanel.activateTab).
-    if (table.offsetParent === null) return
+    if (table.offsetParent === null) return 'hidden'
     this.dirty = false
     const ctx = {
       isExpanded: (el: Element) => this.expanded.get(el) === true,
@@ -214,6 +224,7 @@ export class LayerTree {
       if (lit && !this.rowOf(lit)) this.highlight(null)
     }
     this.markSelection()
+    return null
   }
 
   /** @returns the object rows, top first */
@@ -435,8 +446,33 @@ export class LayerTree {
 
   setOpen (el: Element, open: boolean) {
     this.expanded.set(el, open)
-    this.canvas.logDebugEvent?.('layer-tree', { action: open ? 'expand' : 'collapse', target: this.debugName(el) })
-    this.invalidate()
+    const skipped = this.invalidate()
+    this.canvas.logDebugEvent?.('layer-tree', { action: open ? 'expand' : 'collapse', target: this.debugName(el), shown: this.shownState(el), ...(skipped ? { skipped } : {}) })
+  }
+
+  /**
+   * What the panel shows for a layer or group, for the debug log: whether its row is drawn open, how many rows are
+   * listed under it and whether its row is in the panel's visible area.
+   */
+  shownState (el: Element): { open: boolean, rows: number, onScreen: boolean } | null {
+    const layer = this.canvas.isLayer(el)
+    const tr = layer ? this.layerRows().find((r) => this.layerOf(r) === el) : this.rowOf(el)
+    if (!tr) return null
+    const depth = layer ? -1 : (tr as ObjectTr)._depth
+    let rows = 0
+    for (let n = tr.nextElementSibling as (ObjectTr & MoreTr) | null; n && !n.classList.contains('layer'); n = n.nextElementSibling as (ObjectTr & MoreTr) | null) {
+      if ((n._depth ?? -1) <= depth) break
+      rows++
+    }
+    let view = tr.parentElement
+    while (view && view.scrollHeight <= view.clientHeight) view = view.parentElement
+    const box = tr.getBoundingClientRect()
+    const area = view?.getBoundingClientRect()
+    return {
+      open: layer ? !!tr.querySelector('td.layertoggle.open') : tr.getAttribute('aria-expanded') === 'true',
+      rows,
+      onScreen: !area || (box.bottom > area.top && box.top < area.bottom)
+    }
   }
 
   /** A layer by its name, anything else as `tag#id`, for the debug log. */
