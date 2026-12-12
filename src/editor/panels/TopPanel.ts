@@ -5,6 +5,7 @@
 import SvgCanvas from '@svgedit/svgcanvas'
 import topPanelHTML from './TopPanel.html'
 import { localizePanelFragment } from '../panelI18n.ts'
+import { initBlendModeRow } from './blendModeRow.ts'
 import { runSteps } from '../runSteps.ts'
 import { updateContextPanel, round1 } from './topPanelContext.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
@@ -1074,6 +1075,7 @@ class TopPanel {
       bp.handleStrokeAttr('stroke-linecap', evt)
     )
     $req('opacity').addEventListener('change', e => bp.handleOpacity(e))
+    initBlendModeRow(this.editor)
 
     // all top panel attributes
     ;[

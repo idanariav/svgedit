@@ -1,4 +1,4 @@
-# Appearance features (effects, corners, brushes, blend, width, dashes, colour): follow-ups
+# Appearance features (effects, corners, brushes, blend, blend modes, width, dashes, colour): follow-ups
 
 Part of the roadmap (index: [`../roadmap.md`](../roadmap.md)). Read the section for the area your task touches;
 when you finish an item, delete it (git history keeps the record).
@@ -182,3 +182,37 @@ object gives an empty mask in editing mode. Probing it headless: the SVG importe
 `transparency.info` doesn't report a mask (probe with `transparency.disableOpacityMask {id}`), and ids shift with the
 commands run before.
 
+
+## Blend modes and transparency (`core/transparency.ts`, `panels/blendModeRow.ts`)
+
+Done (2026-12-12): the 16 Illustrator / PDF blend modes as CSS `mix-blend-mode` and Isolate Blending as `isolation: isolate`,
+both in the element's `style` (no presentation attribute exists); the Blend list under Opacity (`transparency_blend_mode
+{mode}`, grouped with dividers) and the group-only Isolate toggle (`transparency_isolate`); the sanitizer keeps both
+declarations, so imported Illustrator / Inkscape / Figma files keep their modes; the saved root is isolated while a mode is
+used and the canvas does the same (`#svgcontent:has(...)`), so a drawing never blends with the page an Obsidian note shows it
+on; Copy style, Select Same, the Magic Wand and everything built on `getStyleAttrs` (booleans, cutter, offset, stroke to path,
+segment, shape builder) carry the mode. `blend-modes.svg` is in the round-trip corpus; `blend-mode.spec.js` compares the
+rendered pixels with the W3C formulas. See `tools.md` › Stroke & Opacity and `architecture.md` › Blend modes. Open:
+
+- **New shapes start Normal.** Opacity sets the default for new shapes when nothing is selected; the Blend list is disabled
+  then. A default mode would need `curStyles` to carry a `style` declaration through `addSVGElementsFromJson`.
+- **The Blend tool switches nothing:** its steps take the keys' attributes (`BLEND_STYLE_ATTRS`), not `style`, so steps
+  between two Multiply keys are Normal. Switch the mode halfway, as caps and joins do.
+- **Not in the tablet sheet** (Fill / Stroke / stroke width / opacity only).
+- **iOS (WebKit, Obsidian mobile) is unchecked**: caniuse lists blend modes on SVG elements as unsupported on iOS Safari, and
+  WebKit has had bugs with Hue / Saturation / Color / Luminosity. A drawing then shows Normal there; nothing is lost.
+- **Groups with opacity, a mask, a clip or a filter are always isolated** in SVG (they form a stacking context), so
+  Illustrator's "a mode inside a translucent group reaches the art below" cannot be written; VectorCraft leaves them isolated too.
+
+Later or not at all:
+- **Knockout Group** has no SVG form. VectorCraft writes each child inside a mask of the overlapping children above it
+  (`crates/svg/src/export/nodes.rs`, `crates/svg/tests/it/blend_export.rs`), capped at 65,536 shapes per group and
+  falling back to a plain group with a warning; a heavy, derived structure that breaks direct editing. Defer until asked.
+- **A mode per fill and per stroke** (Illustrator's Appearance panel; VectorCraft `AppearanceItem::{Fill,Stroke}.blend`)
+  needs the fill and the stroke as separate elements, i.e. multiple fills/strokes; ties to the live stack above.
+
+How VectorCraft does it (`~/GitProjects/vectorcraft`): the modes, their groups and the reference formulas (W3C / PDF,
+straight RGB) are in `crates/color/src/blend.rs` (`BlendMode`, `blend_rgb`); the node model holds `opacity`, `blend`,
+`isolate`, `knockout` (three states: neutral / off / on) and `knockout_shape` (`crates/doc/src/node.rs`,
+`crates/doc/src/node/opacity.rs`); the SVG output is `crates/svg/src/css.rs` `transparency()`; commands are
+`transparency.set {ids, opacity, blend, knockout}` and the page toggles (`docs/mcp.md` § Transparency and opacity masks).

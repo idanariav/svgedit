@@ -49,6 +49,14 @@ describe('paper-utils', () => {
 
       expect(getStyleAttrs(elem)).not.toHaveProperty('paint-order')
     })
+
+    it('carries the blend mode (and only it) as the style a result is written with', () => {
+      const elem = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      elem.setAttribute('style', 'pointer-events: none; mix-blend-mode: screen')
+      expect(getStyleAttrs(elem)).toMatchObject({ style: 'mix-blend-mode: screen' })
+      elem.setAttribute('style', 'mix-blend-mode: normal')
+      expect(getStyleAttrs(elem)).not.toHaveProperty('style')
+    })
   })
 
   describe('getOwnTransformScale', () => {

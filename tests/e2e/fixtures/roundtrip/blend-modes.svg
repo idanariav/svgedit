@@ -1,0 +1,15 @@
+<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg" style="isolation: isolate">
+ <!-- Created with SVG-edit - https://github.com/SVG-Edit/svgedit-->
+
+ <g class="layer" id="layer_1">
+  <title>Layer 1</title>
+  <rect fill="#e8a33d" height="160" id="svg_2" width="200" x="40" y="40"/>
+  <circle cx="230" cy="150" fill="#3d7be8" id="svg_3" r="80" style="mix-blend-mode: multiply"/>
+  <ellipse cx="140" cy="220" fill="#40c070" id="svg_4" rx="90" ry="50" style="mix-blend-mode: screen"/>
+  <rect fill="#c04060" height="200" id="svg_5" width="220" x="340" y="60"/>
+  <g id="g_8" style="isolation: isolate">
+   <rect fill="#80c0ff" height="100" id="svg_6" style="mix-blend-mode: difference" width="100" x="380" y="100"/>
+   <circle cx="480" cy="200" fill="#ffd040" id="svg_7" r="60" style="mix-blend-mode: luminosity"/>
+  </g>
+ </g>
+</svg>

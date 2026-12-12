@@ -6,7 +6,7 @@
  * colour family"). Tolerance 0 is an exact match of the attribute text.
  *
  * Criteria: `fill`, `stroke`, `fillstroke` (both), `strokeweight`, `opacity`,
- * `type` (the tag name).
+ * `blendmode`, `type` (the tag name).
  *
  * @module select-same
  * @license MIT
@@ -15,6 +15,7 @@
 // The modular entry point: only the colour modes and parsers the fills and strokes of a drawing use
 // (hex, names, rgb(), hsl()), not all of culori.
 import type SvgCanvas from '../svgcanvas.ts'
+import { blendModeOf } from './transparency.ts'
 import { useMode, useParser, parse, modeRgb, modeOklab, modeHsl, parseHex, parseNamed, parseRgb, parseHsl, parseTransparent } from 'culori/fn'
 
 useMode(modeRgb)
@@ -22,8 +23,8 @@ useMode(modeHsl)
 const toOklab = useMode(modeOklab)
 for (const parser of [parseHex, parseNamed, parseRgb, parseHsl, parseTransparent]) useParser(parser)
 
-export type SelectSameCriterion = 'fill' | 'stroke' | 'type' | 'fillstroke' | 'strokeweight' | 'opacity'
-export const SELECT_SAME_CRITERIA: SelectSameCriterion[] = ['fill', 'stroke', 'type', 'fillstroke', 'strokeweight', 'opacity']
+export type SelectSameCriterion = 'fill' | 'stroke' | 'type' | 'fillstroke' | 'strokeweight' | 'opacity' | 'blendmode'
+export const SELECT_SAME_CRITERIA: SelectSameCriterion[] = ['fill', 'stroke', 'type', 'fillstroke', 'strokeweight', 'opacity', 'blendmode']
 
 /**
  * Distance between two CSS colours in OKLab, black to white = 100.
@@ -82,6 +83,7 @@ export const samePaint = (a: string, b: string, tolerance: number): boolean => a
  */
 export const matchesSame = (criterion: SelectSameCriterion | string, ref: Element, el: Element, tolerance = 0): boolean => {
   if (criterion === 'type') return el.tagName === ref.tagName
+  if (criterion === 'blendmode') return blendModeOf(el) === blendModeOf(ref)
   const a = appearanceOf(ref)
   const b = appearanceOf(el)
   switch (criterion) {

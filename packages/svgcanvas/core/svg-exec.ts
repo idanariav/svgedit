@@ -15,6 +15,7 @@ import {
   preventClickDefault
 } from './dom-utils.ts'
 import { getUnits } from './units.ts'
+import { usesBlendModes } from './transparency.ts'
 import { isGecko } from '../common/browser.ts'
 import { NS } from './namespaces.ts'
 import * as draw from './draw.ts'
@@ -312,6 +313,9 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
           out.push(` xmlns:se="${NS.SE}"`)
         }
 
+        // the drawing's blend modes blend with the drawing only, not with the page a host shows it on
+        if (usesBlendModes(elem)) out.push(' style="isolation: isolate"')
+
         let i = attrs.length
         const attrNames = [
           'width',
@@ -321,7 +325,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
           'y',
           'viewBox',
           'id',
-          'overflow'
+          'overflow',
+          'style'
         ]
         while (i--) {
           const attr = attrs[i]

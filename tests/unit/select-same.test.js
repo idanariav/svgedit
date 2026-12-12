@@ -86,6 +86,13 @@ describe('samePaint / matchesSame', () => {
     expect(matchesSame('type', ref, same({}, 'circle'))).toBe(false)
   })
 
+  it('blendmode compares the blend mode, where none is Normal', () => {
+    const ref = make('rect', { style: 'mix-blend-mode: multiply' })
+    expect(matchesSame('blendmode', ref, make('circle', { style: 'fill: red; mix-blend-mode: multiply' }))).toBe(true)
+    expect(matchesSame('blendmode', ref, make('circle', { style: 'mix-blend-mode: screen' }))).toBe(false)
+    expect(matchesSame('blendmode', make('rect'), make('path', { style: 'mix-blend-mode: normal' }))).toBe(true)
+  })
+
   it('unstroked shapes all share "no stroke weight", whatever stroke-width they carry', () => {
     const ref = make('rect')
     expect(matchesSame('strokeweight', ref, make('circle', { 'stroke-width': '9' }))).toBe(true)
@@ -137,7 +144,7 @@ describe('svgCanvas.selectSameAs', () => {
   afterEach(() => { document.body.textContent = '' })
 
   it('lists the criteria the editor offers', () => {
-    expect(SELECT_SAME_CRITERIA).toEqual(['fill', 'stroke', 'type', 'fillstroke', 'strokeweight', 'opacity'])
+    expect(SELECT_SAME_CRITERIA).toEqual(['fill', 'stroke', 'type', 'fillstroke', 'strokeweight', 'opacity', 'blendmode'])
   })
 
   it('selects every visible-layer element that matches, the reference included', () => {

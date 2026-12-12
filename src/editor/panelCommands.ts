@@ -15,7 +15,8 @@
  * @module panelCommands
  */
 
-import { canDeleteLayer, canMoveLayerDown, canMoveLayerUp, canMakeMask, hasClipOrMask, hasMask, needsSelection, needsTwo, selectedOf } from './commandGates.ts'
+import { canDeleteLayer, canMoveLayerDown, canMoveLayerUp, canMakeMask, hasClipOrMask, hasMask, needsGroup, needsSelection, needsTwo, selectedOf } from './commandGates.ts'
+import { BLEND_MODES, type BlendMode } from '@svgedit/svgcanvas/core/transparency.ts'
 
 export type CommandRegistry = import('./commands.ts').CommandRegistry
 
@@ -259,6 +260,27 @@ export const registerPanelCommands = (commands: CommandRegistry): void => {
       ...extra
     })
   }
+  // Transparency: a blend mode on the selection (Normal removes it), Isolate Blending on the selected groups.
+  commands.register({
+    id: 'transparency_blend_mode',
+    label: 'tools.blend_mode',
+    group: 'Edit',
+    pd: true,
+    params: { mode: { type: 'enum', values: [...BLEND_MODES], default: 'multiply' } },
+    enabled: needsSelection,
+    run: (editor: EditorInstance, { mode }: { mode: BlendMode }) => editor.svgCanvas.transparency.setBlendMode(mode)
+  })
+  commands.register({
+    id: 'transparency_isolate',
+    label: 'tools.isolate_blending_label',
+    group: 'Edit',
+    pd: true,
+    enabled: needsGroup,
+    run: (editor: EditorInstance) => {
+      const { transparency } = editor.svgCanvas
+      transparency.setIsolated(transparency.isolated() !== true)
+    }
+  })
   commands.register({
     id: 'tool_image_crop_cancel',
     label: LABELS.tool_image_crop_cancel,

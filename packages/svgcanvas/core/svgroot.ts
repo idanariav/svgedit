@@ -1,5 +1,7 @@
 /**
- * The `svgroot` element (with the canvas drop-shadow filter) a canvas starts from.
+ * The `svgroot` element (with the canvas drop-shadow filter) a canvas starts from. Its `<style>` isolates a drawing that
+ * uses blend modes, as its saved root is (core/transparency.ts): the modes blend with the drawing, never with the paper,
+ * the grid or the page behind the editor.
  * @module svgroot
  * @license MIT
  *
@@ -24,6 +26,7 @@ export const svgRootElement = (svgdoc: Document, dimensions: ArrayLike<number | 
             </feMerge>
           </filter>
         </defs>
+        <style data-se-blend-isolation="">#svgcontent:has([style*="mix-blend-mode"]) { isolation: isolate }</style>
       </svg>`
     ).documentElement,
     true

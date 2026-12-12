@@ -7,6 +7,7 @@
 import { runSteps } from '../runSteps.ts'
 import { refreshToolOptions } from './toolOptionsBar.ts'
 import { updateClipMaskRow } from './clipMaskRow.ts'
+import { updateBlendModeRow } from './blendModeRow.ts'
 import { LIVE_ATTRS } from '@svgedit/svgcanvas/core/path-join.ts'
 
 // Position/dimension fields read straight off drag math (move/resize) can
@@ -392,6 +393,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
   if (skipTail) return
 
   runSteps([
+    ['blendModeRow', () => updateBlendModeRow(topPanel.editor.svgCanvas, $id)],
     ['clipMaskRow', () => {
       const canvas = topPanel.editor.svgCanvas
       // while a mask is edited the row stays, for the masked element, whatever is selected in the mask

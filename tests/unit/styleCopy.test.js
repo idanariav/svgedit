@@ -43,6 +43,15 @@ describe('styleCopy', () => {
     expect(target.hasAttribute('fill-opacity')).toBe(false)
   })
 
+  it('copies the blend mode, and a source without one clears the target\'s (other style declarations stay)', () => {
+    const source = make('rect', { style: 'mix-blend-mode: multiply' })
+    const target = make('ellipse', { style: 'pointer-events: none' })
+    copyStyle(editor, source, [target])
+    expect(target.getAttribute('style')).toBe('pointer-events: none; mix-blend-mode: multiply')
+    copyStyle(editor, make('rect'), [target])
+    expect(target.getAttribute('style')).toBe('pointer-events: none')
+  })
+
   it('shares a gradient fill by reference', () => {
     const source = make('rect', { fill: 'url(#grad1)' })
     const target = make('rect', { fill: '#000000' })

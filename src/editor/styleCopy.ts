@@ -1,7 +1,8 @@
 /**
  * Copy the look of one element onto others (the eyedropper's "Apply style"
  * actions). Plain attributes are copied (an attribute the source lacks is
- * removed from the target, so the target ends up looking like the source);
+ * removed from the target, so the target ends up looking like the source), and
+ * so is the blend mode (a `style` declaration);
  * drop shadow, outline, glow and feather are re-built through the effect
  * extensions' APIs so each target gets its own `<filter>`; markers are cloned
  * per target (their ids are derived from the element id); gradient and pattern
@@ -16,6 +17,7 @@
  */
 
 import { TAPER_ATTR, TAPER_STYLE_ATTR } from '@svgedit/svgcanvas/core/taper-stroke.ts'
+import { blendModeOf, styleWithBlendMode } from '@svgedit/svgcanvas/core/transparency.ts'
 
 /** Paint and stroke attributes copied between any two shapes. */
 export const PAINT_ATTRS = [
@@ -135,6 +137,7 @@ export const copyStyle = (editor: EditorInstance, source: Element, targets: Elem
     .filter((el) => el !== from && !el.hasAttribute(TAPER_ATTR))
   if (!shapes.length) return 0
   const style = readStyle(from)
+  const mode = blendModeOf(from)
   svgCanvas.transact('Copy style', () => {
     for (const shape of shapes) {
       for (const [attr, value] of style) {
@@ -142,6 +145,9 @@ export const copyStyle = (editor: EditorInstance, source: Element, targets: Elem
         if (value === null) shape.removeAttribute(attr)
         else shape.setAttribute(attr, value)
       }
+      const restyled = styleWithBlendMode(shape, mode)
+      if (restyled) shape.setAttribute('style', restyled)
+      else shape.removeAttribute('style')
       copyMarkers(svgCanvas, from, shape)
       copyEffects(editor, from, shape)
     }

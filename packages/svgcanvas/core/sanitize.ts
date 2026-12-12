@@ -10,6 +10,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import { getReverseNS, NS } from './namespaces.ts'
 import { getHref, setHref, getUrlFromAttr } from './dom-utils.ts'
 import { warn } from '../common/logger.ts'
+import { keptStyleDeclarations } from './transparency.ts'
 
 const REVERSE_NS = getReverseNS()
 const FONT_ATTRIBUTES = ['font-family', 'font-size', 'font-stretch', 'font-style', 'font-weight']
@@ -229,7 +230,10 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
             node.setAttribute(styleAttrName, styleAttrVal)
           }
         }
-        node.removeAttribute('style')
+        // what has no attribute form stays CSS: a blend mode, a group's isolation (core/transparency.ts)
+        const kept = keptStyleDeclarations(attr.value, node.nodeName)
+        if (kept) node.setAttribute('style', kept)
+        else node.removeAttribute('style')
       }
     }
 

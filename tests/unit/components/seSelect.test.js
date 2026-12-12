@@ -107,6 +107,17 @@ describe('se-select', () => {
     expect(el.$select.options.length).toBe(1)
   })
 
+  it('addSeparator() puts a divider between options without counting it as one', () => {
+    const el = mountElement('se-select')
+    el.addOption('a')
+    el.addSeparator()
+    el.addOption('b')
+    expect(el.$select.children.length).toBe(3)
+    expect(el.$select.children[1].tagName).toBe('HR')
+    expect(el.$select.options.length).toBe(2)
+    expect(el.$select.options[1].value).toBe('b')
+  })
+
   it('dispatches a change event with the selected value and updates value on native select change', () => {
     const el = mountElement('se-select')
     el.setAttribute('options', 'a,b')

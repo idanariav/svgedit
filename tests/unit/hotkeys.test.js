@@ -57,7 +57,7 @@ describe('HotkeyManager over the command registry', () => {
     editor.svgCanvas = { getSelectedElements: () => selected }
     editor.topPanel = { clickSelectSame }
     hk.ingestEditorShortcuts(buildEditorShortcuts(editor))
-    const ids = ['fill', 'stroke', 'type', 'fillstroke', 'strokeweight', 'opacity'].map((c) => `select_same_${c}`)
+    const ids = ['fill', 'stroke', 'type', 'fillstroke', 'strokeweight', 'opacity', 'blendmode'].map((c) => `select_same_${c}`)
     for (const id of ids) {
       expect(editor.commands.get(id)).toMatchObject({ group: 'Select', defaultKeys: [] })
       expect(editor.commands.get(id).enabled(editor)).toBe('Select a shape first')

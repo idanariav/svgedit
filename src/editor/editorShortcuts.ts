@@ -491,7 +491,8 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
     ['type', 'tools.select_same_type'],
     ['fillstroke', 'tools.select_same_fillstroke'],
     ['strokeweight', 'tools.select_same_strokeweight'],
-    ['opacity', 'tools.select_same_opacity']
+    ['opacity', 'tools.select_same_opacity'],
+    ['blendmode', 'tools.select_same_blendmode']
   ].map(([criterion, label]) => ({
     id: `select_same_${criterion}`,
     group: 'Select',

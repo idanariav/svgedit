@@ -149,6 +149,7 @@
 | `touch.ts` | Http://ross.posterous.com/2008/08/19/iphone-touch-events-in-javascript/ |
 | `transaction.ts` | Undo transactions: `begin → (mutate freely / preview) → commit \| cancel` |
 | `transform-each.ts` | Transform Each: scale, move, rotate and reflect every selected object about **its own** reference point (one of nine points of its own bounding box), optionally with a random amount per object and optionally on copies |
+| `transparency.ts` | Blend modes and isolated groups (Illustrator's Transparency panel beside opacity): the 16 modes as CSS `mix-blend-mode` and Isolate Blending as `isolation: isolate`, both `style` declarations on the element (they are… |
 | `undo.ts` | Tools for undo |
 | `units.ts` | Tools for working with units |
 | `warp.ts` | Warp live effect: 15 envelope styles plus horizontal/vertical perspective-like distortion |
@@ -665,6 +666,7 @@
 
 | File | What it is |
 |---|---|
+| `blendModeRow.ts` | The Blend row of the Stroke & Opacity section: the blend-mode list (the 16 modes, grouped with dividers as Illustrator's Transparency panel groups them) and, for a selected group, the Isolate Blending toggle |
 | `BottomPanel.ts` | Color-picker handlers + zoom/stroke/opacity handler methods (listeners bound in TopPanel) |
 | `clipMaskRow.ts` | The mask row of the Clip & Mask panel: two thumbnails, the masked object and its mask (white = shown), with the Luminance and Invert switches; the mask thumbnail is pressed while the mask view or the switch-off is on |
 | `layerGestures.ts` | Gestures of the Layers panel's eye / lock columns and layer rows: - **Alt-click an eye or a padlock** acts on every *other* row (the siblings, for an object row): hide / lock them all, or, when they already are, show /… |

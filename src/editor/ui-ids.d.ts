@@ -26,6 +26,7 @@ interface ElementIdMap {
   'arrow-up': HTMLDivElement
   base_unit: HTMLSelectElement
   bg_color: HTMLElementTagNameMap['se-colorpicker']
+  blend_mode: HTMLElementTagNameMap['se-select']
   block: HTMLDivElement
   blur: HTMLElementTagNameMap['se-spin-input']
   caniuse: HTMLDivElement
@@ -518,6 +519,7 @@ interface ElementIdMap {
   tool_save_as: HTMLElementTagNameMap['se-menu-item']
   tool_select: HTMLElementTagNameMap['se-button']
   tool_select_same: HTMLElementTagNameMap['se-list']
+  tool_select_same_blendmode: HTMLElementTagNameMap['se-list-item']
   tool_select_same_fill: HTMLElementTagNameMap['se-list-item']
   tool_select_same_fillstroke: HTMLElementTagNameMap['se-list-item']
   tool_select_same_opacity: HTMLElementTagNameMap['se-list-item']
@@ -585,6 +587,7 @@ interface ElementIdMap {
   trace_preset: HTMLSelectElement
   trace_preset_label: HTMLLabelElement
   trace_title: HTMLParagraphElement
+  transparency_isolate: HTMLElementTagNameMap['se-button']
   ts_done: HTMLButtonElement
   ts_hist: HTMLDivElement
   ts_sheet: HTMLDivElement

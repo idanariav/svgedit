@@ -85,7 +85,7 @@ export default defineFeature({
           label: tr('match'),
           title: tr('matchTitle'),
           value: criterion,
-          choices: ['fill', 'stroke', 'fillstroke', 'strokeweight', 'opacity', 'type'].map((value) => ({ value, label: tr(value) }))
+          choices: ['fill', 'stroke', 'fillstroke', 'strokeweight', 'opacity', 'blendmode', 'type'].map((value) => ({ value, label: tr(value) }))
         },
         {
           id: 'click',

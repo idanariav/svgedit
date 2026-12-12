@@ -11,6 +11,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import { getPathDFromElement } from './path-utils.ts'
 import { getMatrix, getTransformList, transformListToTransform } from './math.ts'
 import { strokeForBake } from './model-commands.ts'
+import { blendModeOf } from './transparency.ts'
 
 // Element types that cannot be converted to a path for paper.js operations.
 const NON_PATH_TAGS = new Set(['text', 'tspan', 'image', 'use', 'symbol', 'g', 'defs'])
@@ -33,7 +34,8 @@ export const getPaperScope = (): paper.PaperScope => {
 const BASE_STYLE_ATTRS = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'opacity', 'paint-order']
 
 /**
- * Collect inheritable style attributes from an element.
+ * Collect inheritable style attributes from an element, and its blend mode (as the `style` it is written in, see
+ * core/transparency.ts), so a result looks as its source did.
  * @param extraAttrs - Additional attribute names to collect.
  */
 export const getStyleAttrs = (elem: Element, extraAttrs: string[] = []): Record<string, string> => {
@@ -42,6 +44,8 @@ export const getStyleAttrs = (elem: Element, extraAttrs: string[] = []): Record<
     const val = elem.getAttribute(attr)
     if (val !== null) styleAttrs[attr] = val
   }
+  const mode = blendModeOf(elem)
+  if (mode !== 'normal') styleAttrs.style = `mix-blend-mode: ${mode}`
   return styleAttrs
 }
 

@@ -130,6 +130,13 @@
                         title="properties.opacity" src="opacity.svg"></se-spin-input>
                 </div>
                 <div class="sidepanel_subsection">
+                    <div class="sub_label">Blend</div>
+                    <div class="blend_row">
+                        <se-select id="blend_mode" title="properties.blend_mode"></se-select>
+                        <se-button id="transparency_isolate" command="transparency_isolate" title="tools.isolate_blending" src="isolate_blending.svg" size="small" style="display:none"></se-button>
+                    </div>
+                </div>
+                <div class="sidepanel_subsection">
                     <div class="sub_label">Dash</div>
                     <div class="dash_row">
                         <se-select id="stroke_style" title="properties.stroke_style"
@@ -186,6 +193,7 @@
                             <se-list-item id="tool_select_same_fillstroke" value="fillstroke" title="tools.select_same_fillstroke" src="fill.svg" img-height="22px"></se-list-item>
                             <se-list-item id="tool_select_same_strokeweight" value="strokeweight" title="tools.select_same_strokeweight" src="stroke-width.svg" img-height="22px"></se-list-item>
                             <se-list-item id="tool_select_same_opacity" value="opacity" title="tools.select_same_opacity" src="opacity.svg" img-height="22px"></se-list-item>
+                            <se-list-item id="tool_select_same_blendmode" value="blendmode" title="tools.select_same_blendmode" src="isolate_blending.svg" img-height="22px"></se-list-item>
                         </se-list>
                         <se-button id="tool_make_link" command="tool_make_link" class="tool_make_link" size="small" title="tools.make_link" src="globe_link.svg"></se-button>
                     </div>

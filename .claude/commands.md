@@ -84,6 +84,8 @@
 | `tool_recolor` | Recolor artwork: change the colours of the selection together |  |  | dialog |
 | `tool_redo` | Redo | `meta+y` |  |  |
 | `tool_undo` | Undo | `meta+z` |  |  |
+| `transparency_blend_mode` | Blend mode |  | `mode: "normal" \| "darken" \| "multiply" \| "color-burn" \| "lighten" \| "screen" \| "color-dodge" \| "overlay" \| "soft-light" \| "hard-light" \| "difference" \| "exclusion" \| "hue" \| "saturation" \| "color" \| "luminosity" = "multiply"` |  |
+| `transparency_isolate` | Isolate blending: the blend modes inside this group blend with the group only, not with what lies under it |  |  |  |
 
 ## File
 
@@ -182,6 +184,7 @@
 
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
+| `select_same_blendmode` | Select same blend mode |  |  |  |
 | `select_same_fill` | Select same fill |  |  |  |
 | `select_same_fillstroke` | Select same fill & stroke |  |  |  |
 | `select_same_opacity` | Select same opacity |  |  |  |

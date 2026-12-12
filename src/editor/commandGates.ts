@@ -16,6 +16,9 @@ export const selectedOf = (editor: EditorInstance): Element[] => editor.svgCanva
 
 export const needsSelection: Gate = (editor) => selectedOf(editor).length ? true : 'Select something first'
 
+/** Isolate Blending is a group's: at least one group (or link) selected. */
+export const needsGroup: Gate = (editor) => selectedOf(editor).some((el) => ['g', 'a'].includes(el.tagName.toLowerCase())) ? true : 'Select a group first'
+
 export const needsOne: Gate = (editor) => selectedOf(editor).length === 1 ? true : 'Select one object'
 
 export const needsTwo: Gate = (editor) => selectedOf(editor).length === 2 ? true : 'Select exactly two shapes'

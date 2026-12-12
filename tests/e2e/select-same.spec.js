@@ -60,6 +60,6 @@ test.describe('Select same', () => {
 
   test('the Select & Link menu lists the new criteria', async ({ page }) => {
     const values = await page.evaluate(() => [...document.querySelectorAll('#tool_select_same se-list-item')].map((i) => i.getAttribute('value')))
-    expect(values).toEqual(['fill', 'stroke', 'type', 'fillstroke', 'strokeweight', 'opacity'])
+    expect(values).toEqual(['fill', 'stroke', 'type', 'fillstroke', 'strokeweight', 'opacity', 'blendmode'])
   })
 })

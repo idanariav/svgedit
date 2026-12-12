@@ -55,6 +55,31 @@ describe('sanitize', function () {
     assert.equal(rect.getAttribute('filter'), 'blur(8px)')
   })
 
+  it('sanitizeSvg() keeps a blend mode and a group\'s isolation as CSS (no attribute form), the rest as attributes', function () {
+    const rect = createSvgElement('rect')
+    rect.setAttribute('style', 'fill: red; mix-blend-mode: Multiply; isolation: isolate')
+    const g = createSvgElement('g')
+    g.setAttribute('style', 'mix-blend-mode: normal; isolation: isolate !important; opacity: .5')
+    svg.append(rect, g)
+    sanitize.sanitizeSvg(canvas, rect)
+    sanitize.sanitizeSvg(canvas, g)
+
+    assert.equal(rect.getAttribute('fill'), 'red')
+    assert.equal(rect.getAttribute('style'), 'mix-blend-mode: multiply') // isolation is a group's
+    assert.equal(g.getAttribute('opacity'), '.5')
+    assert.equal(g.getAttribute('style'), 'isolation: isolate') // normal is the default: not kept
+  })
+
+  it('sanitizeSvg() drops an unknown blend mode', function () {
+    const rect = createSvgElement('rect')
+    rect.setAttribute('style', 'mix-blend-mode: plus-lighter; stroke: blue')
+    svg.append(rect)
+    sanitize.sanitizeSvg(canvas, rect)
+
+    assert.equal(rect.hasAttribute('style'), false)
+    assert.equal(rect.getAttribute('stroke'), 'blue')
+  })
+
   it('sanitizeSvg() removes disallowed attributes but keeps data-*', function () {
     const rect = createSvgElement('rect')
     rect.setAttribute('onclick', 'alert(1)')

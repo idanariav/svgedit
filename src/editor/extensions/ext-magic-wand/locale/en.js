@@ -15,5 +15,6 @@ export default {
   fillstroke: 'Fill and stroke',
   strokeweight: 'Stroke weight',
   opacity: 'Opacity',
+  blendmode: 'Blend mode',
   type: 'Shape type'
 }
