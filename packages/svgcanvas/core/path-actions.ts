@@ -1163,8 +1163,9 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       // setContext()) stays stuck that way until some unrelated action happens
       // to call leaveContext() — meanwhile any new shape drawn next silently
       // lands inside that stale group instead of the current layer. Release it
-      // here, the same way clicking outside the group normally would.
-      if (svgCanvas.getCurrentGroup()) {
+      // here, the same way clicking outside the group normally would. Drawing inside a shape is a context the user entered on
+      // purpose, and it stays (core/draw-inside.ts).
+      if (svgCanvas.getCurrentGroup() && !svgCanvas.drawInside?.active()) {
         svgCanvas.leaveContext()
       }
 

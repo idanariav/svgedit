@@ -159,6 +159,7 @@ Done: outer and inner (edge / centre) glow and feather in the shared composer, o
 - **Feather is a hard-radius feather only**: it fades by the shape's own blurred alpha, so very thin shapes (thin strokes, small text) fade almost entirely at large radii. No separate feather shape / gradient control.
 - **Glow cannot coexist with the Blur slider** (same limit as shadow / outline: a foreign filter is saved and restored, the blur filter is a separate `{id}_blur`).
 - **The shadow is cast by shape + outer glow** (it is fed from the newest merge). Deliberate, matches the plan; a shadow of the bare shape would need the shadow placed before the glow blocks.
+- **Grayscale** (2026-12-12): the composer's last block, an amount in the Glow panel, plus the view-only Grayscale Preview (`tool_grayscale_view`). Not in the tablet sheet. A blur ("squint") preview beside Grayscale Preview, to check the focal point, is not built.
 - Fixed on the way: the composer built `RemoveElementCommand(existing, existing.parentNode)` (parent passed as `oldNextSibling`), so undoing any shadow / outline edit that replaced or removed the filter threw; it now passes `(existing, existing.nextSibling, existing.parentNode)`.
 
 ## Masks (`core/clip-mask.ts`, `core/mask-edit.ts`, `panels/clipMaskRow.ts`)
@@ -182,6 +183,22 @@ object gives an empty mask in editing mode. Probing it headless: the SVG importe
 `transparency.info` doesn't report a mask (probe with `transparency.disableOpacityMask {id}`), and ids shift with the
 commands run before.
 
+
+## Draw Inside (`core/draw-inside.ts`)
+
+Done (2026-12-12): `draw_inside` (⇧D, the Clip & Mask panel) wraps one shape or text so new art lands inside it, clipped,
+under its outline (a generated stroke-only copy, since a `<use>` of the base would repaint its fill over the art); the mode is the
+art group being the editing context; the outline copy and the clip follow the base through `snapshotHistory.derive`; an empty
+visit leaves no step; ungroup releases it. See `tools.md` › `#clipmask_panel`. Open:
+
+- **Not in the tablet or mobile shells** (the button is in the Effects tab, the key needs a keyboard).
+- **An art group given a transform of its own** (moved by itself, from the Layers panel or a double-click into the group) takes
+  its clip along, so the art no longer lines up with the base. The refresh could write the inverse transform onto the clip shape.
+- **A semi-transparent outline paints twice** where there is no art (the base's own stroke, then the copy over it), so an
+  outline at 50 % opacity reads at 75 %. Giving the base `stroke-opacity` 0 under the copy would change the base's own paint.
+- **The Layers panel shows the group as a plain group** (base and art rows); no Draw Inside icon, and no "release" command
+  besides ungroup.
+- **No cel-shade command on top of it** (the plugin's techdebt note that started this: a one-click shadow / highlight band).
 
 ## Blend modes and transparency (`core/transparency.ts`, `panels/blendModeRow.ts`)
 

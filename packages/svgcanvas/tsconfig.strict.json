@@ -28,6 +28,7 @@
   "core/clear.ts",
   "core/clip-mask.ts",
   "core/transparency.ts",
+  "core/draw-inside.ts",
   "core/object-highlight.ts",
   "core/mask-view.ts",
   "core/mask-edit.ts",

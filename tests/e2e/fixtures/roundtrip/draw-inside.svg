@@ -1,0 +1,32 @@
+<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com">
+ <!-- Created with SVG-edit - https://github.com/SVG-Edit/svgedit-->
+ <defs>
+  <clipPath clipPathUnits="userSpaceOnUse" id="svg_5">
+   <ellipse cx="170" cy="170" rx="120" ry="90"/>
+  </clipPath>
+  <clipPath clipPathUnits="userSpaceOnUse" id="svg_13">
+   <path clip-rule="evenodd" d="m380,80l200,0l0,200l-200,0zm50,50l0,100l100,0l0,-100z"/>
+  </clipPath>
+  <filter color-interpolation-filters="sRGB" data-fx="1" filterUnits="userSpaceOnUse" height="112" id="svg_16_fx" width="162" x="399" y="329">
+   <feColorMatrix result="fx_gray" type="saturate" values="0"/>
+  </filter>
+ </defs>
+ <g class="layer" id="layer_1">
+  <title>Layer 1</title>
+  <g id="svg_3" se:draw-inside="1">
+   <ellipse cx="170" cy="170" fill="#33ccff" id="svg_2" rx="120" ry="90" stroke="#112233" stroke-width="10"/>
+   <g clip-path="url(#svg_5)" id="svg_4" se:draw-inside-art="1">
+    <rect fill="#FFFFFF" height="140" id="rect_7" paint-order="stroke" stroke="#000000" stroke-width="5" width="150" x="170" y="160"/>
+    <path d="m60,220l167.43,-108.83" data-freehand="1" fill="none" id="polyline_8" paint-order="stroke" stroke="#000000" stroke-width="5"/>
+   </g>
+   <ellipse cx="170" cy="170" fill="none" id="svg_6" pointer-events="none" rx="120" ry="90" se:draw-inside-stroke="1" stroke="#112233" stroke-width="10"/>
+  </g>
+  <g id="svg_11" se:draw-inside="1">
+   <path d="m380,80l200,0l0,200l-200,0zm50,50l0,100l100,0l0,-100z" fill="#ff9900" fill-rule="evenodd" id="svg_10"/>
+   <g clip-path="url(#svg_13)" id="svg_12" se:draw-inside-art="1">
+    <ellipse cx="360" cy="60" fill="#FFFFFF" id="ellipse_15" paint-order="stroke" rx="160" ry="140" stroke="#000000" stroke-width="5"/>
+   </g>
+  </g>
+  <rect fill="#e03050" filter="url(#svg_16_fx)" height="110" id="svg_16" stroke="#000000" stroke-width="2" width="160" x="400" y="330"/>
+ </g>
+</svg>

@@ -33,7 +33,7 @@ interface ItemBase {
   hidden: boolean
   /** `se:locked="true"` on the object itself (a locked group above it is not looked at) */
   locked: boolean
-  /** a copy made by a repeat (`se:repeat-copy`), rebuilt from its source */
+  /** a copy made by a repeat (`se:repeat-copy`) or the outline of a Draw Inside group (`se:draw-inside-stroke`), rebuilt from its source */
   generated: boolean
   /** every `se:*` attribute, verbatim */
   se: Readonly<Record<string, string>>
@@ -140,7 +140,7 @@ const base = (el: ModelElement, path: NodePath): ItemBase => {
     ...(transform === undefined ? {} : { transform }),
     hidden: getAttr(el, 'display') === 'none',
     locked: getAttr(el, 'se:locked') === 'true',
-    generated: getAttr(el, 'se:repeat-copy') !== undefined,
+    generated: getAttr(el, 'se:repeat-copy') !== undefined || getAttr(el, 'se:draw-inside-stroke') !== undefined,
     se,
     features: readFeatures(se)
   }

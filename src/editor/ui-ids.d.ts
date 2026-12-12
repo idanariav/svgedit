@@ -81,6 +81,7 @@ interface ElementIdMap {
   dialog_content: HTMLDivElement
   down: HTMLDivElement
   'down-icon': HTMLSpanElement
+  draw_inside: HTMLElementTagNameMap['se-button']
   editor_panel: HTMLDivElement
   elem_class: HTMLElementTagNameMap['se-class-select']
   elem_id: HTMLElementTagNameMap['se-input']
@@ -156,6 +157,7 @@ interface ElementIdMap {
   frame_name: HTMLElementTagNameMap['se-input']
   g_title: HTMLElementTagNameMap['se-input']
   glow_feather_radius: HTMLElementTagNameMap['se-spin-input']
+  glow_grayscale_amount: HTMLElementTagNameMap['se-spin-input']
   glow_inner_source: HTMLElementTagNameMap['se-select']
   glow_outer_spread: HTMLElementTagNameMap['se-spin-input']
   glow_panel: HTMLDivElement
@@ -466,6 +468,7 @@ interface ElementIdMap {
   tool_font_library: HTMLElementTagNameMap['se-font-library']
   tool_frame: HTMLElementTagNameMap['se-button']
   tool_gradient: HTMLElementTagNameMap['se-button']
+  tool_grayscale_view: HTMLElementTagNameMap['se-button']
   tool_group_elements: HTMLElementTagNameMap['se-button']
   tool_hotkeys: HTMLElementTagNameMap['se-menu-item']
   tool_image: HTMLElementTagNameMap['se-button']

@@ -1153,6 +1153,10 @@ class EditorStartup {
     } else if (mode === 'select' && this.svgCanvas.clipMask.editedMask()) {
       // in Select, Escape leaves the mask being edited (core/mask-edit.ts)
       this.svgCanvas.clipMask.endMaskEdit()
+    } else if (mode === 'select' && this.svgCanvas.drawInside.active()) {
+      // and stops drawing inside a shape (core/draw-inside.ts)
+      this.svgCanvas.drawInside.exit()
+      this.topPanel.updateContextPanel()
     }
   }
 }

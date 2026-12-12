@@ -9,12 +9,14 @@
  * edge inward or from the centre outward. Controls per glow: blur (0 = no
  * glow), opacity, colour; the inner glow also has its source. Feather (radius,
  * 0 = off) fades the object's own edges inward; the glows, outline and shadow
- * then follow the soft edge.
+ * then follow the soft edge. Grayscale (amount %, 0 = off) desaturates the
+ * object with everything above (the focal-point technique: grey out what
+ * supports the subject).
  *
  * Glow and feather share one per-element filter with the drop shadow and the
  * outline through the {@link module:fx-filter} composer (an element's `filter`
- * attribute references only one filter). This extension only owns the glow and
- * feather slices of the combined spec. Ported from VectorCraft's SVG export
+ * attribute references only one filter). This extension only owns the glow,
+ * feather and grayscale slices of the combined spec. Ported from VectorCraft's SVG export
  * (`crates/svg/src/export.rs`); glows composite normally, not "screen".
  */
 
@@ -28,7 +30,7 @@ export type OuterGlow = import('../fx-filter.ts').OuterGlow
 
 export type InnerGlow = import('../fx-filter.ts').InnerGlow
 
-export type GlowParams = { outer?: OuterGlow | null, inner?: (OuterGlow & { source?: string }) | null, feather?: { radius: number } | null, remove?: boolean }
+export type GlowParams = { outer?: OuterGlow | null, inner?: (OuterGlow & { source?: string }) | null, feather?: { radius: number } | null, grayscale?: { amount: number } | null, remove?: boolean }
 
 export type GlowKind = 'outer' | 'inner'
 
@@ -53,13 +55,13 @@ export default defineFeature({
     const fx = svgEditor.fxFilter || (svgEditor.fxFilter = createFxComposer(svgCanvas))
 
     /**
-     * An element's glow and feather as `{ outer, inner, feather }` (each may
+     * An element's glow, feather and grayscale as `{ outer, inner, feather, grayscale }` (each may
      * be null), or null when it has none — the shape the class library stores.
      */
-    const getGlowFromElement = (elem: Element): { outer: (OuterGlow | null), inner: (InnerGlow | null), feather: ({ radius: number } | null) } | null => {
+    const getGlowFromElement = (elem: Element): { outer: (OuterGlow | null), inner: (InnerGlow | null), feather: ({ radius: number } | null), grayscale: ({ amount: number } | null) } | null => {
       if (!elem) return null
-      const { glow, feather } = fx.readEffects(elem)
-      return glow.outer || glow.inner || feather ? { ...glow, feather } : null
+      const { glow, feather, grayscale } = fx.readEffects(elem)
+      return glow.outer || glow.inner || feather || grayscale ? { ...glow, feather, grayscale } : null
     }
 
     /** Current panel values for one glow; null when its blur is 0 (off). */
@@ -85,6 +87,12 @@ export default defineFeature({
       return radius > 0 ? { radius } : null
     }
 
+    /** Current panel value of the grayscale (shown 0–100 %, stored 0–1); null when 0 (off). */
+    const readGrayscale = () => {
+      const amount = Math.min(100, Number(field('glow_grayscale_amount').value)) / 100
+      return amount > 0 ? { amount } : null
+    }
+
     /**
      * Apply, update or remove the glow and feather on a specific element,
      * recording every change into the supplied batch. Reads the combined spec,
@@ -101,6 +109,7 @@ export default defineFeature({
         ? { outer: null, inner: null }
         : { outer: keep(params.outer), inner: keep(params.inner) as InnerGlow | null }
       spec.feather = !params.remove && params.feather && params.feather.radius > 0 ? params.feather : null
+      spec.grayscale = !params.remove && params.grayscale && params.grayscale.amount > 0 ? params.grayscale : null
       fx.writeEffects(elem, spec, batchCmd)
     }
 
@@ -140,9 +149,11 @@ export default defineFeature({
         ;(panel.querySelector(`[data-glow="${kind}"]`) as Element).toggleAttribute('data-off', !g)
       }
       field('glow_inner_source').value = glow.inner?.source ?? DEFAULTS.inner.source
-      const { feather } = fx.readEffects(elem)
+      const { feather, grayscale } = fx.readEffects(elem)
       field('glow_feather_radius').value = String(feather?.radius ?? 0)
       ;(panel.querySelector('[data-glow="feather"]') as Element).toggleAttribute('data-off', !feather)
+      field('glow_grayscale_amount').value = String(Math.round((grayscale?.amount ?? 0) * 100))
+      ;(panel.querySelector('[data-glow="grayscale"]') as Element).toggleAttribute('data-off', !grayscale)
     }
 
     svgCanvas.bind('selectedChanged', (_win: Window, opts: { selectedElement: Element | null, multiselected: boolean }) => {
@@ -206,6 +217,13 @@ export default defineFeature({
                   title="${t('contextTools.feather.title')}"></se-spin-input>
               </div>
             </div>
+            <div class="glow_group" data-glow="grayscale" data-off>
+              <div class="glow_group_label">${t('grayscale')}</div>
+              <div class="sidepanel_section_grid">
+                <se-spin-input id="glow_grayscale_amount" label="Amount" min="0" max="100" step="10" value="0"
+                  title="${t('contextTools.grayscale.title')}"></se-spin-input>
+              </div>
+            </div>
           </div>
         `
         const node = panelTemplate.content.cloneNode(true)
@@ -222,7 +240,7 @@ export default defineFeature({
         source.addOption('centre', t('contextTools.centre'))
         source.value = DEFAULTS.inner.source
 
-        const commit = () => setGlow({ outer: readPanel('outer'), inner: readPanel('inner'), feather: readFeather() })
+        const commit = () => setGlow({ outer: readPanel('outer'), inner: readPanel('inner'), feather: readFeather(), grayscale: readGrayscale() })
         for (const kind of (['outer', 'inner'] as GlowKind[])) {
           // Editing opacity / colour of a glow that is off switches it on at a
           // visible default blur (a zero blur would mean "no glow").
@@ -245,6 +263,7 @@ export default defineFeature({
           commit()
         })
         $req('glow_feather_radius').addEventListener('change', commit)
+        $req('glow_grayscale_amount').addEventListener('change', commit)
         svgEditor.commands.register({
           id: 'glow_remove',
           label: t('contextTools.remove.title'),

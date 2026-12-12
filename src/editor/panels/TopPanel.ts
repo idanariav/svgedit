@@ -325,6 +325,13 @@ class TopPanel {
     this.editor.updateProportionMarkers?.()
   }
 
+  /** Show the canvas in greys to check values (a view state: never saved or exported). */
+  clickGrayscaleView (): void {
+    const button = this.editor.$req('tool_grayscale_view')
+    button.pressed = !button.pressed
+    this.editor.workarea.classList.toggle('grayscale_view', button.pressed)
+  }
+
   clickUndo (): void {
     const { undoMgr, textActions } = this.editor.svgCanvas
     if (undoMgr.getUndoStackSize() > 0) {
@@ -451,6 +458,18 @@ class TopPanel {
   clickMakeMask (): void {
     if (this.editor.svgCanvas.getMode() !== 'select') this.editor.leftPanel.clickSelect()
     this.editor.svgCanvas.clipMask.makeMask()
+    this.updateContextPanel()
+  }
+
+  /** Draw inside the selected shape (new art lands inside it, clipped, under its outline), or stop. */
+  toggleDrawInside (): void {
+    const { svgCanvas } = this.editor
+    if (svgCanvas.drawInside.active()) svgCanvas.drawInside.exit()
+    else {
+      const el = svgCanvas.getSelectedElements().filter(Boolean)[0]
+      if (svgCanvas.getMode() !== 'select') this.editor.leftPanel.clickSelect()
+      if (el) svgCanvas.drawInside.enter(el)
+    }
     this.updateContextPanel()
   }
 

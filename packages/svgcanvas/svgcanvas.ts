@@ -130,6 +130,7 @@ import type { TextPathApi } from './core/text-path.ts'
 import { createShapeBuilder } from './core/shape-builder.ts'
 import { createClipMask } from './core/clip-mask.ts'
 import { createTransparency } from './core/transparency.ts'
+import { createDrawInside } from './core/draw-inside.ts'
 import { createObjectHighlight } from './core/object-highlight.ts'
 import { createCutter } from './core/cutter.ts'
 import type { CutterApi } from './core/cutter.ts'
@@ -284,6 +285,10 @@ export interface UndoManager {
   getRedoStackSize(): number
   getNextUndoCommandText(): string
   getNextRedoCommandText(): string
+  /** The command an undo would take back, or undefined. */
+  topCommand(): HistoryCommand | undefined
+  /** Forget what could be redone (a step taken back that should leave no trace). */
+  discardRedo(): void
   resetUndoStack(): void
   beginUndoableChange(attrName: string, elems: Element[]): void
   finishUndoableChange(): HistoryCommand & { isEmpty(): boolean }
@@ -427,6 +432,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   /** Clip / mask / feather of the selection (`core/clip-mask.ts`). */
   declare clipMask: import('./core/clip-mask.ts').ClipMask
   declare transparency: import('./core/transparency.ts').Transparency
+  declare drawInside: import('./core/draw-inside.ts').DrawInside
   /** The outline of one object drawn above everything, for finding a covered one (`core/object-highlight.ts`). */
   declare objectHighlight: import('./core/object-highlight.ts').ObjectHighlight
   /** Union / intersect / subtract / exclude / divide of two selected shapes (`core/boolean-ops.ts`). */
@@ -799,6 +805,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     this.drawSnap = createDrawSnap(this)
     this.clipMask = createClipMask(this)
     this.transparency = createTransparency(this)
+    this.drawInside = createDrawInside(this)
     this.objectHighlight = createObjectHighlight(this)
     attachApi(this, 'guides', createGuides(this), initGuardRegistry)
     attachApi(this, 'dashFit', createDashFit(this), initGuardRegistry)
@@ -1194,6 +1201,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     this.state.selection.currentGroup = cg
     // leaving a mask's context ends its edit (core/mask-edit.ts)
     this.clipMask?.contextChanged(cg)
+    // being inside a draw-inside group's art is drawing inside its base (core/draw-inside.ts)
+    this.drawInside?.contextChanged(cg)
     // the in-group dimming follows the current group, whoever changes it (draw.ts marks it)
     this.interactionStyle?.refresh()
   }

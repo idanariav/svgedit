@@ -52,6 +52,7 @@
 | `distort.ts` | Free Distort and Perspective Distort live effects: the four corners of the shape's box move to new places and the geometry follows |
 | `document-changes.ts` | The announcer of changes to the drawing: raises `documentChanged` when, and only when, the drawing the DOM shows differs from the one last announced (roadmap R8) |
 | `dom-utils.ts` | DOM/element manipulation, lookup, and misc canvas-state utilities |
+| `draw-inside.ts` | Draw Inside: art drawn after it lands inside one shape, clipped to it, with the shape's outline kept on top (shading, highlights, textures and pattern details on a base shape) |
 | `draw-snap.ts` | Snapping while drawing: the point a drawing tool places (the corner of a rectangle, a line's end, a pen anchor, a polygon's centre) snaps to other objects' anchors, bounding-box corners / midpoints / centres and edge… |
 | `draw.ts` | The drawing: the layer list, element id minting and the nonce, plus the group-context (isolation) functions the canvas attaches |
 | `drawing-invariants.ts` | Structural invariants of a healthy drawing, as a pure DOM check |

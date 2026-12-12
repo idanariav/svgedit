@@ -463,8 +463,9 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       // alone, currentGroup (and the siblings dimmed/disabled by setContext())
       // stays stuck that way, and the next new shape drawn silently lands
       // inside that stale group instead of the current layer. Mirrors the
-      // identical fix in path-actions.js's toSelectMode().
-      if (!relock && svgCanvas.getCurrentGroup()) {
+      // identical fix in path-actions.js's toSelectMode(). Drawing inside a shape is a context the user entered on purpose,
+      // and it stays (core/draw-inside.ts).
+      if (!relock && svgCanvas.getCurrentGroup() && !svgCanvas.drawInside?.active()) {
         svgCanvas.leaveContext()
       }
 

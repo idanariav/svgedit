@@ -33,12 +33,13 @@ const LEAF_GROUP_ATTRS = ['se:blend', 'se:art-brush', 'se:repeat']
 
 /**
  * Is `el` something the Layers panel lists as an object row? Excludes
- * non-rendering tags, `data-se-ephemeral` overlays and generated repeat copies.
+ * non-rendering tags, `data-se-ephemeral` overlays, generated repeat copies and
+ * the generated outline of a Draw Inside group.
  */
 export const isPanelObject = (el: Element | null | undefined): boolean => {
   if (!el || el.nodeType !== 1) return false
   if (NON_OBJECT_TAGS.has(el.tagName)) return false
-  if (el.hasAttribute('data-se-ephemeral') || el.hasAttribute('se:repeat-copy')) return false
+  if (el.hasAttribute('data-se-ephemeral') || el.hasAttribute('se:repeat-copy') || el.hasAttribute('se:draw-inside-stroke')) return false
   return true
 }
 

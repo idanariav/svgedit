@@ -95,7 +95,7 @@ describe('ext-path-edit', function () {
   })
 
   it('Close shows for one open path, Join for two; both hidden otherwise', function () {
-    const a = add('M0,0 L10,0')
+    const a = add('M0,0 L10,0 L10,10')
     const b = add('M10,0 L20,0')
     const closed = add('M0,0 L5,0 L5,5 Z')
     assert.equal($('tool_join_paths').style.display, 'none')

@@ -389,4 +389,21 @@ export class SnapshotHistory {
     this.target.record(label, touched)
     return true
   }
+
+  /**
+   * Rewrite data derived from the drawing (generated parts that follow their source, regenerated on `documentChanged`) through
+   * the model, as part of the state being shown, not as a step of its own: the step that changed the source takes it in, so an
+   * undo and a redo bring both back together. Returns false when `fn` changed nothing.
+   */
+  derive (fn: (root: ModelElement) => ModelElement): boolean {
+    this.baseline()
+    const shown = this.current()
+    const next = fn(shown)
+    if (next === shown) return false
+    this.render(shown, next)
+    // a transaction or a preview owns the drawing: it reads the DOM when it ends (`render` took the records, so say so)
+    if (this.target.held() || this.previewBase || !this.states.length) this.dirty = true
+    else this.states[this.at] = next
+    return true
+  }
 }

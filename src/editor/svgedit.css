@@ -1669,6 +1669,11 @@ hr {
   pointer-events: stroke;
 }
 
+/* Grayscale Preview (tool_grayscale_view): the drawing only, not the grips; view state, never saved */
+#workarea.grayscale_view #svgcontent {
+  filter: grayscale(1);
+}
+
 #workarea.wireframe #svgcontent * {
   fill: none;
   stroke: #000;

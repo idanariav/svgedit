@@ -130,6 +130,7 @@
 | `clipmask_make` | Make Mask: give this object an empty mask and draw the shapes that reveal it |  |  |  |
 | `clipmask_release` | Release Clip/Mask: drop the clip/mask from the selected shape |  |  |  |
 | `clipmask_view` | View Mask: show only the mask on the canvas |  |  |  |
+| `draw_inside` | Draw Inside: new art lands inside this shape, clipped to it, under its outline | `shift+d` |  |  |
 | `tool_clip_set` | Set Clip: trim the top shape to the bottom shape’s silhouette |  |  |  |
 | `tool_mask_set` | Set Mask: mask the top shape with the bottom shape’s silhouette |  |  |  |
 
@@ -231,7 +232,7 @@
 | `corner_kind_i` | Inverted round corners |  |  |  |
 | `corner_kind_r` | Round corners |  |  |  |
 | `ext-panning` | Panning [Space / mouse wheel + drag] |  |  |  |
-| `glow_remove` | Remove glow and feather |  |  |  |
+| `glow_remove` | Remove glow, feather and grayscale |  |  |  |
 | `mobile_edit_toggle` | Mobile: switch between viewing and editing |  |  |  |
 | `outline_remove` | Remove outline |  |  |  |
 | `tool_arc` | Arc Tool |  |  |  |
@@ -311,6 +312,7 @@
 | `guides_toggle_lock` | Lock / unlock guides |  |  |  |
 | `guides_toggle_show` | Show / hide guides | `meta+;` |  |  |
 | `tool_frame` | Frame | `u` |  |  |
+| `tool_grayscale_view` | Grayscale Preview |  |  |  |
 | `tool_wireframe` | Wireframe Mode | `f` |  |  |
 | `view_tray_toggle` | Show / hide the view settings |  |  |  |
 | `zoom_fit` | Fit to canvas |  |  |  |

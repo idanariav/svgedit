@@ -38,13 +38,21 @@ export const createPathJoin = (canvas: SvgCanvas): PathJoinApi => {
 
   /**
    * Whether the elements can be joined: one plain path with an open subpath
-   * (it will be closed), or two plain paths in the same parent.
+   * (it will be closed), or two plain paths in the same parent. A lone straight
+   * two-anchor line is not closed: it would run out and back over itself
+   * (checkDrawing's `retraced-path`).
    */
   const canJoinPaths = (elems: Element[]): boolean => {
     const list = (elems || []).filter(Boolean)
     if (list.length < 1 || list.length > 2 || !list.every(isPlainPath)) return false
     if (list.length === 2 && list[0].parentNode !== list[1].parentNode) return false
-    return list.some((el) => parseAnchors(el.getAttribute('d') || '').some((sp) => !sp.closed))
+    const open = list.flatMap((el) => parseAnchors(el.getAttribute('d') || '').filter((sp) => !sp.closed))
+    if (list.length === 1 && open.length === 1) {
+      const [{ anchors }] = open
+      const straight = anchors.every((a) => a.hIn.x === a.p.x && a.hIn.y === a.p.y && a.hOut.x === a.p.x && a.hOut.y === a.p.y)
+      if (anchors.length < 3 && straight) return false
+    }
+    return open.length > 0
   }
 
   /**

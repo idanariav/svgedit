@@ -74,6 +74,18 @@ describe('path-join on the canvas', () => {
     assert.equal(svgCanvas.canJoinPaths([a]), false) // now closed
   })
 
+  it('a lone straight line is not closed (it would run out and back over itself); a curved one is', () => {
+    const line = add('M0,0 L10,0')
+    assert.equal(svgCanvas.canJoinPaths([line]), false)
+    select(line)
+    assert.equal(svgCanvas.joinSelectedPaths(), null)
+    assert.equal(line.getAttribute('d'), 'M0,0 L10,0')
+    const arc = add('M0,0 C0,10 10,10 10,0')
+    assert.ok(svgCanvas.canJoinPaths([arc]))
+    // two lines still join end to end
+    assert.ok(svgCanvas.canJoinPaths([line, add('M20,0 L30,0')]))
+  })
+
   it('aligns the second path into the first when they carry different transforms', () => {
     const a = add('M0,0 L10,0')
     const b = add('M0,0 L10,0', { transform: 'translate(10 0)' })

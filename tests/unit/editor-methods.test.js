@@ -93,11 +93,12 @@ describe('Editor.loadFromURL', () => {
 })
 
 describe('Editor.cancelTool (Escape)', () => {
-  const run = (mode, edited = null) => {
+  const run = (mode, edited = null, inside = null) => {
     const clipMask = { editedMask: () => edited, endMaskEdit: vi.fn() }
-    const self = { svgCanvas: { getMode: () => mode, clipMask }, leftPanel: { clickSelect: vi.fn() } }
+    const drawInside = { active: () => inside, exit: vi.fn() }
+    const self = { svgCanvas: { getMode: () => mode, clipMask, drawInside }, leftPanel: { clickSelect: vi.fn() }, topPanel: { updateContextPanel: vi.fn() } }
     call('cancelTool', self)
-    return Object.assign(self.leftPanel.clickSelect, { endMaskEdit: clipMask.endMaskEdit })
+    return Object.assign(self.leftPanel.clickSelect, { endMaskEdit: clipMask.endMaskEdit, exitInside: drawInside.exit })
   }
 
   it('returns every tool to Select, the extension tools included', () => {
@@ -116,5 +117,13 @@ describe('Editor.cancelTool (Escape)', () => {
     const fromTool = run('ellipse', {})
     expect(fromTool).toHaveBeenCalledTimes(1)
     expect(fromTool.endMaskEdit).not.toHaveBeenCalled()
+  })
+
+  it('in Select, stops drawing inside a shape; a drawing tool returns to Select first and keeps drawing inside', () => {
+    expect(run('select', null, {}).exitInside).toHaveBeenCalledTimes(1)
+    expect(run('select').exitInside).not.toHaveBeenCalled()
+    const fromTool = run('rect', null, {})
+    expect(fromTool).toHaveBeenCalledTimes(1)
+    expect(fromTool.exitInside).not.toHaveBeenCalled()
   })
 })

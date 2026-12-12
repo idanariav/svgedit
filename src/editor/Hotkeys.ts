@@ -206,6 +206,7 @@ const GROUP_BY_ID: Record<string, string> = {
   // View toggles
   tool_frame: 'View',
   tool_wireframe: 'View',
+  tool_grayscale_view: 'View',
   tool_theme_toggle: 'View',
   // Undo / duplicate / delete
   tool_undo: 'Edit',
@@ -238,6 +239,7 @@ const GROUP_BY_ID: Record<string, string> = {
   clipmask_release: 'Mask',
   clipmask_edit: 'Mask',
   clipmask_make: 'Mask',
+  draw_inside: 'Mask',
   clipmask_luminance: 'Mask',
   clipmask_invert: 'Mask',
   clipmask_view: 'Mask',

@@ -13,9 +13,10 @@
  *     outline: { width, color, opacity } | null,
  *     glow:    { outer: { blur, color, opacity } | null,
  *                inner: { blur, color, opacity, source: 'edge' | 'centre' } | null },
- *     shadow:  { dx, dy, blur, color, opacity } | null }
+ *     shadow:  { dx, dy, blur, color, opacity } | null,
+ *     grayscale: { amount } | null }
  *
- * (`glow` and `feather` may be omitted by callers: they read as "off".) ext-outline,
+ * (`glow`, `feather` and `grayscale` may be omitted by callers: they read as "off".) ext-outline,
  * ext-glow and ext-shadow all funnel through it: each reads the current
  * combined spec, mutates only its own slice, and writes the whole spec back.
  * Effect blocks are identified by primitive type / `result` name (no marker
@@ -52,10 +53,13 @@
  *               feComposite(col in SourceAlpha)      → fx_iglow
  *               feMerge[ <stack so far>, fx_iglow ]  → fx_iglowed   (over)
  *   feDropShadow(in=<last result>, ...)
+ *   grayscale:  feColorMatrix(saturate, 1 − amount)  → fx_gray   (last: greys the
+ *               whole result, glow and shadow included; `in` left out = the
+ *               previous primitive's result, or SourceGraphic when it is alone)
  * Each block is dropped when its effect is off; with no outline or glow the
  * feDropShadow takes its default `in="SourceGraphic"`. Every glow primitive has
  * a distinct `result` so reading the filter back never confuses the glow's
- * flood/blur with the outline's. A filter with a glow or feather gets
+ * flood/blur with the outline's. A filter with a glow, feather or grayscale gets
  * `color-interpolation-filters="sRGB"` (it changes blur falloff, so existing
  * outline/shadow filters are left untouched). The shadow is cast by the whole
  * merged result, glow included. Glow follows VectorCraft's SVG export
@@ -77,10 +81,12 @@ export interface FxSpec {
   outline: { width: number, color: string, opacity: number } | null
   glow?: { outer?: OuterGlow | null, inner?: InnerGlow | null }
   shadow: { dx: number, dy: number, blur: number, color: string, opacity: number } | null
+  /** `amount`: 0..1 desaturation (1 = fully grey) */
+  grayscale?: { amount: number } | null
 }
-/** The combined effects of one element; a caller may leave out `feather` and `glow`. */
+/** The combined effects of one element; a caller may leave out `feather`, `glow` and `grayscale`. */
 /** what `readEffects` returns */
-export type FullFxSpec = FxSpec & { feather: { radius: number } | null, glow: { outer: OuterGlow | null, inner: InnerGlow | null } }
+export type FullFxSpec = FxSpec & { feather: { radius: number } | null, glow: { outer: OuterGlow | null, inner: InnerGlow | null }, grayscale: { amount: number } | null }
 
 /**
  * Build a shared filter composer bound to a canvas. A single instance must be
@@ -116,9 +122,11 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
 
   const featherOf = (spec: FxSpec) => (spec.feather && spec.feather.radius > 0 ? spec.feather : null)
 
+  const grayOf = (spec: FxSpec) => (spec.grayscale && spec.grayscale.amount > 0 ? { amount: Math.min(1, spec.grayscale.amount) } : null)
+
   const hasEffects = (spec: FxSpec) => {
     const { outer, inner } = glowOf(spec)
-    return !!(spec.outline || spec.shadow || outer || inner || featherOf(spec))
+    return !!(spec.outline || spec.shadow || outer || inner || featherOf(spec) || grayOf(spec))
   }
 
   /** A filter child by its `result` name. */
@@ -130,7 +138,7 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
 
   /** Read the combined effect spec off an element's referenced filter. */
   const readEffects = (elem: Element): FullFxSpec => {
-    const spec: FullFxSpec = { feather: null, outline: null, glow: { outer: null, inner: null }, shadow: null }
+    const spec: FullFxSpec = { feather: null, outline: null, glow: { outer: null, inner: null }, shadow: null, grayscale: null }
     if (!elem) return spec
     const filter = getRefFilter(elem)
     if (!filter) return spec
@@ -171,6 +179,11 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
         color: flood.getAttribute('flood-color') || '#000000',
         opacity: Number(flood.getAttribute('flood-opacity') ?? 1)
       }
+    }
+    const gray = byResult(filter, 'feColorMatrix', 'fx_gray')
+    if (gray) {
+      const amount = 1 - (Number(gray.getAttribute('values') ?? 1) || 0)
+      if (amount > 0) spec.grayscale = { amount: Math.min(1, amount) }
     }
     const ds = filter.querySelector('feDropShadow')
     if (ds) {
@@ -337,8 +350,14 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
       if (last) attr.in = last
       children.push({ element: 'feDropShadow', attr })
     }
+    const gray = grayOf(spec)
+    if (gray) {
+      // Desaturate everything above; no `in`, so it takes the previous result (the drop shadow has no result name).
+      children.push({ element: 'feColorMatrix', attr: { type: 'saturate', values: String(+(1 - gray.amount).toFixed(4)), result: 'fx_gray' } })
+    }
     const filterAttr: Record<string, string> = { id: filterId, 'data-fx': '1' }
-    if (outer || inner || feather) filterAttr['color-interpolation-filters'] = 'sRGB'
+    // sRGB also makes the desaturation match CSS `grayscale()` (a linearRGB saturate reads too light)
+    if (outer || inner || feather || gray) filterAttr['color-interpolation-filters'] = 'sRGB'
     const filter = svgCanvas.buildElementFromJson({
       element: 'filter',
       attr: filterAttr,

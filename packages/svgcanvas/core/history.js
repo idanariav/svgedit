@@ -281,6 +281,21 @@ export class UndoManager {
   }
 
   /**
+  * @returns {any} The command an undo would take back, or undefined
+  */
+  topCommand () {
+    return this.undoStack[this.undoStackPointer - 1]
+  }
+
+  /**
+  * Forget the commands that could be redone (a step taken back that should leave no trace).
+  * @returns {void}
+  */
+  discardRedo () {
+    this.undoStack.length = this.undoStackPointer
+  }
+
+  /**
   * Performs an undo step.
   * @returns {void}
   */

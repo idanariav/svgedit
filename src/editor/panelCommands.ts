@@ -15,7 +15,7 @@
  * @module panelCommands
  */
 
-import { canDeleteLayer, canMoveLayerDown, canMoveLayerUp, canMakeMask, hasClipOrMask, hasMask, needsGroup, needsSelection, needsTwo, selectedOf } from './commandGates.ts'
+import { canDeleteLayer, canMoveLayerDown, canMoveLayerUp, canMakeMask, canDrawInside, hasClipOrMask, hasMask, needsGroup, needsSelection, needsTwo, selectedOf } from './commandGates.ts'
 import { BLEND_MODES, type BlendMode } from '@svgedit/svgcanvas/core/transparency.ts'
 
 export type CommandRegistry = import('./commands.ts').CommandRegistry
@@ -87,6 +87,7 @@ const LABELS: Record<string, string> = {
   clipmask_invert: 'tools.clipmask_invert',
   clipmask_luminance: 'tools.clipmask_luminance',
   clipmask_make: 'tools.clipmask_make',
+  draw_inside: 'tools.draw_inside',
   clipmask_release: 'tools.clip_release',
   clipmask_view: 'tools.clipmask_view',
   layer_delete: 'layers.del',
@@ -131,6 +132,7 @@ const LABELS: Record<string, string> = {
   tool_topath: 'tools.to_path',
   tool_unlink_use: 'tools.tool_unlink_use',
   tool_wireframe: 'tools.wireframe_mode',
+  tool_grayscale_view: 'tools.grayscale_view',
   view_tray_toggle: 'tools.view_tray_toggle'
 }
 
@@ -152,6 +154,7 @@ const MODE_BUTTONS = [
 const TOP_PANEL: Array<[string, string, string, { enabled?: (editor: EditorInstance) => true | string, interactive?: boolean }?]> = [
   ['tool_frame', 'View', 'clickFrame'],
   ['tool_wireframe', 'View', 'clickWireframe'],
+  ['tool_grayscale_view', 'View', 'clickGrayscaleView'],
   ['view_tray_toggle', 'View', 'toggleViewTray'],
   ['tool_ratio_lock', 'Transform', 'clickRatioLock'],
   ['tool_topath', 'Path', 'convertToPath', { enabled: convertible }],
@@ -166,6 +169,7 @@ const TOP_PANEL: Array<[string, string, string, { enabled?: (editor: EditorInsta
   ['tool_mask_set', 'Mask', 'clickMaskSet', { enabled: needsTwo }],
   ['clipmask_release', 'Mask', 'clickClipRelease', { enabled: hasClipOrMask }],
   ['clipmask_make', 'Mask', 'clickMakeMask', { enabled: canMakeMask }],
+  ['draw_inside', 'Mask', 'toggleDrawInside', { enabled: canDrawInside }],
   ['clipmask_edit', 'Mask', 'toggleMaskEdit', { enabled: hasMask }],
   ['clipmask_luminance', 'Mask', 'toggleMaskLuminance', { enabled: hasMask }],
   ['clipmask_invert', 'Mask', 'toggleMaskInvert', { enabled: hasMask }],

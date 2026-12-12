@@ -67,6 +67,13 @@ export const canMakeMask: Gate = (editor) => {
   return el.length === 1 && !el[0].hasAttribute('mask') ? true : 'Select one object without a mask'
 }
 
+/** Draw Inside: one shape art can be drawn inside, or the mode is on (the command then leaves it) */
+export const canDrawInside: Gate = (editor) => {
+  const el = selectedOf(editor)
+  const { drawInside } = editor.svgCanvas
+  return drawInside.active() || (el.length === 1 && drawInside.canDrawInside(el[0])) ? true : 'Select one shape or text to draw inside'
+}
+
 /** Delete also removes nodes while a path is being edited */
 export const canDelete: Gate = (editor) => {
   if (editor.svgCanvas.getMode() === 'pathedit') {

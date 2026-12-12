@@ -133,7 +133,7 @@ describe('fx-filter glow', () => {
 
   it('outline + outer glow + inner glow + shadow all read back, in chain order', () => {
     const rect = addRect('r')
-    const spec = { feather: null, outline: OUTLINE, shadow: SHADOW, glow: { outer: OUTER, inner: INNER_EDGE } }
+    const spec = { feather: null, outline: OUTLINE, shadow: SHADOW, glow: { outer: OUTER, inner: INNER_EDGE }, grayscale: null }
     write(rect, spec)
     const filter = filterOf(rect)
     assert.deepEqual(fx.readEffects(rect), spec)
@@ -162,7 +162,7 @@ describe('fx-filter glow', () => {
     const spec = fx.readEffects(rect)
     spec.shadow = SHADOW
     write(rect, spec)
-    assert.deepEqual(fx.readEffects(rect), { feather: null, outline: null, shadow: SHADOW, glow: { outer: OUTER, inner: INNER_CENTRE } })
+    assert.deepEqual(fx.readEffects(rect), { feather: null, outline: null, shadow: SHADOW, glow: { outer: OUTER, inner: INNER_CENTRE }, grayscale: null })
     const again = fx.readEffects(rect)
     again.shadow = null
     write(rect, again)
@@ -209,7 +209,7 @@ describe('fx-filter glow', () => {
 
     it('the outline, glows and shadow follow the feathered shape', () => {
       const rect = addRect('r')
-      const spec = { feather: FEATHER, outline: OUTLINE, shadow: SHADOW, glow: { outer: OUTER, inner: INNER_EDGE } }
+      const spec = { feather: FEATHER, outline: OUTLINE, shadow: SHADOW, glow: { outer: OUTER, inner: INNER_EDGE }, grayscale: null }
       write(rect, spec)
       const filter = filterOf(rect)
       assert.deepEqual(fx.readEffects(rect), spec)
@@ -242,6 +242,54 @@ describe('fx-filter glow', () => {
       assert.ok(Math.abs(rect.getBBox().x - Number(filterOf(rect).getAttribute('x'))) < 1e-9)
       assert.ok(svgCanvas.setSvgString(svgCanvas.getSvgString()))
       assert.deepEqual(fx.readEffects(svgCanvas.getElement('r')).feather, FEATHER)
+    })
+  })
+
+  describe('grayscale', () => {
+    it('desaturates with one feColorMatrix (sRGB, like CSS grayscale())', () => {
+      const rect = addRect('r')
+      write(rect, { outline: null, shadow: null, grayscale: { amount: 1 } })
+      const filter = filterOf(rect)
+      assert.deepEqual(results(filter), ['feColorMatrix:fx_gray'])
+      assert.equal(filter.children[0].getAttribute('type'), 'saturate')
+      assert.equal(filter.children[0].getAttribute('values'), '0')
+      assert.equal(filter.children[0].hasAttribute('in'), false) // SourceGraphic when alone
+      assert.equal(filter.getAttribute('color-interpolation-filters'), 'sRGB')
+      assert.deepEqual(fx.readEffects(rect).grayscale, { amount: 1 })
+    })
+
+    it('a partial amount keeps some colour; 0 or missing is off', () => {
+      const rect = addRect('r')
+      write(rect, { outline: null, shadow: null, grayscale: { amount: 0.6 } })
+      assert.equal(filterOf(rect).children[0].getAttribute('values'), '0.4')
+      assert.deepEqual(fx.readEffects(rect).grayscale, { amount: 0.6 })
+      write(rect, { outline: null, shadow: SHADOW, grayscale: { amount: 0 } })
+      assert.equal(fx.readEffects(rect).grayscale, null)
+      assert.equal(filterOf(rect).querySelector('feColorMatrix'), null)
+      write(rect, { outline: null, shadow: null })
+      assert.equal(rect.hasAttribute('filter'), false)
+    })
+
+    it('comes last, so the glows and the shadow are grey too, and every slice reads back', () => {
+      const rect = addRect('r')
+      const spec = { feather: { radius: 4 }, outline: OUTLINE, shadow: SHADOW, glow: { outer: OUTER, inner: INNER_EDGE }, grayscale: { amount: 0.5 } }
+      write(rect, spec)
+      const filter = filterOf(rect)
+      assert.equal(filter.lastElementChild.getAttribute('result'), 'fx_gray')
+      assert.equal(filter.lastElementChild.previousElementSibling.tagName, 'feDropShadow')
+      assert.deepEqual(fx.readEffects(rect), spec)
+    })
+
+    it('editing another effect keeps it, and it survives save and reload', () => {
+      const rect = addRect('r')
+      write(rect, { outline: null, shadow: null, grayscale: { amount: 1 } })
+      const spec = fx.readEffects(rect)
+      spec.shadow = SHADOW
+      write(rect, spec)
+      assert.ok(svgCanvas.setSvgString(svgCanvas.getSvgString()))
+      const again = fx.readEffects(svgCanvas.getElement('r'))
+      assert.deepEqual(again.grayscale, { amount: 1 })
+      assert.deepEqual(again.shadow, SHADOW)
     })
   })
 
@@ -310,7 +358,7 @@ describe('fx-filter glow', () => {
     apply({ outline: null, shadow: SHADOW, glow: { outer: OUTER, inner: null } }) // replaces the filter
     assert.ok(fx.readEffects(rect).glow.outer)
     svgCanvas.undoMgr.undo()
-    assert.deepEqual(fx.readEffects(rect), { feather: null, outline: null, shadow: SHADOW, glow: { outer: null, inner: null } })
+    assert.deepEqual(fx.readEffects(rect), { feather: null, outline: null, shadow: SHADOW, glow: { outer: null, inner: null }, grayscale: null })
     apply({ outline: null, shadow: null, glow: { outer: null, inner: null } }) // removes it
     assert.equal(rect.hasAttribute('filter'), false)
     svgCanvas.undoMgr.undo()
@@ -321,7 +369,7 @@ describe('fx-filter glow', () => {
     const text = svgCanvas.addSVGElementsFromJson({ element: 'text', attr: { id: 't', x: 10, y: 30 } })
     text.textContent = 'Neon'
     const rect = addRect('r')
-    const spec = { feather: null, outline: OUTLINE, shadow: SHADOW, glow: { outer: OUTER, inner: INNER_EDGE } }
+    const spec = { feather: null, outline: OUTLINE, shadow: SHADOW, glow: { outer: OUTER, inner: INNER_EDGE }, grayscale: null }
     write(rect, spec)
     write(text, { outline: null, shadow: null, glow: { outer: OUTER, inner: null } })
     const svg = svgCanvas.getSvgString()

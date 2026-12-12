@@ -398,7 +398,8 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
       const canvas = topPanel.editor.svgCanvas
       // while a mask is edited the row stays, for the masked element, whatever is selected in the mask
       const edited = canvas.clipMask.editedMask()
-      if (edited) topPanel.setSidepanelVisible('clipmask_panel', true)
+      // and while drawing inside a shape, for its Draw Inside button (pressed)
+      if (edited || canvas.drawInside.active()) topPanel.setSidepanelVisible('clipmask_panel', true)
       updateClipMaskRow(canvas, $id, edited ?? (elem && canvas.getSelectedElements().filter(Boolean).length === 1 ? elem : null))
     }],
     ['historyButtons', () => {

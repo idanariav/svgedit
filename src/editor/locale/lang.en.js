@@ -284,6 +284,8 @@ export default {
     tool_source: 'Edit Source',
     tool_frame: 'Frame (export region)',
     wireframe_mode: 'Wireframe Mode',
+    draw_inside: 'Draw Inside: new art lands inside this shape, clipped to it, under its outline (again or Esc to stop)',
+    grayscale_view: 'Grayscale Preview (view only, to check values)',
     view_tray_toggle: 'Show / hide the view settings',
     clone: 'Duplicate Element(s)',
     del: 'Delete Element(s)',

@@ -42,6 +42,11 @@ export const updateClipMaskRow = (canvas: SvgCanvas, $id: (id: string) => HTMLEl
   }
   const make = $id('clipmask_make')?.parentElement
   if (make) make.style.display = elem && !clipped ? '' : 'none'
+  const inside = !!canvas.drawInside.active()
+  const drawInside = $id('draw_inside')
+  if (drawInside?.parentElement) drawInside.parentElement.style.display = inside || canvas.drawInside.canDrawInside(elem) ? '' : 'none'
+  drawInside?.toggleAttribute('pressed', inside)
+  canvas.drawInside.refreshView()
   if (!elem || !mask) return
 
   const luminance = $id('clipmask_luminance') as HTMLInputElement | null

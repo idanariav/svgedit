@@ -36,7 +36,7 @@ export interface ClassPreset {
   attrs: Record<string, string>
   shadow?: { angle: number, length: number, blur: number, opacity: number, color: string }
   outline?: { width: number, color: string, opacity: number }
-  glow?: { outer: { blur: number, color: string, opacity: number } | null, inner: { blur: number, color: string, opacity: number, source: string } | null, feather?: { radius: number } | null }
+  glow?: { outer: { blur: number, color: string, opacity: number } | null, inner: { blur: number, color: string, opacity: number, source: string } | null, feather?: { radius: number } | null, grayscale?: { amount: number } | null }
 }
 /** One preset (see the shape above). */
 
