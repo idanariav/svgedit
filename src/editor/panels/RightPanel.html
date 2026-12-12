@@ -329,6 +329,14 @@
             </div>
             <div id="clipmask_panel" class="sidepanel_section" style="display:none">
                 <div class="sidepanel_section_label">Clip &amp; Mask</div>
+                <div id="clipmask_mask_row" class="clipmask_mask_row" style="display:none">
+                    <svg id="clipmask_thumb_object" class="clipmask_thumb" aria-hidden="true"></svg>
+                    <svg id="clipmask_thumb_mask" class="clipmask_thumb clipmask_thumb_mask" role="button" tabindex="0"></svg>
+                    <div class="clipmask_mask_opts">
+                        <label><input type="checkbox" id="clipmask_luminance" /> Luminance</label>
+                        <label><input type="checkbox" id="clipmask_invert" /> Invert</label>
+                    </div>
+                </div>
                 <div class="sidepanel_section_grid">
                     <se-spin-input id="clipmask_feather" class="span2" size="3" min="-50" max="50" step="1" label="Feather"
                         title="properties.feather" src="feather.svg"></se-spin-input>

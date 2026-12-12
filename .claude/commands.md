@@ -121,7 +121,11 @@
 
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
+| `clipmask_disable` | Disable Clip/Mask: show the object without its clip or mask, for a before/after; Shift-click the mask thumbnail |  |  |  |
+| `clipmask_invert` | Invert Mask: hide where the mask shows and show where it hides |  |  |  |
+| `clipmask_luminance` | Luminance: the mask shows by its brightness |  |  |  |
 | `clipmask_release` | Release Clip/Mask: drop the clip/mask from the selected shape |  |  |  |
+| `clipmask_view` | View Mask: show only the mask on the canvas |  |  |  |
 | `tool_clip_set` | Set Clip: trim the top shape to the bottom shape’s silhouette |  |  |  |
 | `tool_mask_set` | Set Mask: mask the top shape with the bottom shape’s silhouette |  |  |  |
 

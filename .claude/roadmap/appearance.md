@@ -160,3 +160,32 @@ Done: outer and inner (edge / centre) glow and feather in the shared composer, o
 - **Glow cannot coexist with the Blur slider** (same limit as shadow / outline: a foreign filter is saved and restored, the blur filter is a separate `{id}_blur`).
 - **The shadow is cast by shape + outer glow** (it is fed from the newest merge). Deliberate, matches the plan; a shadow of the bare shape would need the shadow placed before the glow blocks.
 - Fixed on the way: the composer built `RemoveElementCommand(existing, existing.parentNode)` (parent passed as `oldNextSibling`), so undoing any shadow / outline edit that replaced or removed the filter threw; it now passes `(existing, existing.nextSibling, existing.parentNode)`.
+
+## Masks (`core/clip-mask.ts`, `panels/clipMaskRow.ts`): editing a mask's content
+
+Done (2026-12-12): a new mask is an alpha silhouette that keeps its paint, with Luminance, Invert, the mask view, the display
+switch-off and the Layers-tree underlines (`tools.md` › `#clipmask_panel`). What remains is authoring the mask itself: its
+content is a clone in `<defs>` that can't be selected or edited (found redrawing a shaded sphere whose soft terminator is a
+white rect plus a blurred black ellipse in a `<mask>`).
+
+- **Mask-editing mode** (decided 2026-12-12: **in place**, not by lifting the shapes out onto the canvas, so an autosave
+  mid-edit stores a correct file and the editor's state stays off the drawing, R11). Clicking the mask thumbnail enters it
+  (today a click views the mask). The `<mask>` becomes the drawing target, Esc leaves, and the normal tools draw into it.
+  It needs a **mask space**: probed in Chromium, shapes inside a `<mask>` can be measured (`getBBox`, `isPointInFill`), but a
+  press never lands on them (`elementsFromPoint` skips them) and their `getScreenCTM` ignores the masked object's
+  transform. So the press target (`press-target.ts`), the selector boxes, `frames` / the group-context helpers and the
+  placement of a move must take the masked object's matrix (`frames.localToDoc(maskedEl)`) for a mask's content. Show
+  the mask while editing (the mask view's overlay, or the artwork with the mask applied, as Illustrator does). Undo through
+  `transact` as usual. Size: M–L.
+- **Make Mask from one object**: an empty mask (`<mask mask-type="alpha">` with nothing, the object hidden) and straight
+  into mask-editing mode, so no second shape is needed. Needs the mode above.
+
+How VectorCraft does it (`~/GitProjects/vectorcraft`, headless `vectorcraft-cli mcp --headless`, `docs/mcp.md` §
+Transparency and opacity masks / § Clipping masks): the opacity mask lives on the object, and the Transparency panel
+(`crates/ui-egui/src/panels/transparency.rs`) shows the object and mask thumbnails with a link toggle, Make Mask / Release,
+Clip and Invert Mask. Clicking the mask thumbnail enters mask-editing mode, Alt-click views the mask
+(`transparency.viewOpacityMask`) and Shift-click disables it (`transparency.disableOpacityMask`). Making a mask from one
+object gives an empty mask in editing mode. Probing it headless: the SVG importer drops `data-name` and layer titles,
+`transparency.info` doesn't report a mask (probe with `transparency.disableOpacityMask {id}`), and ids shift with the
+commands run before.
+

@@ -15,7 +15,7 @@
  * @module panelCommands
  */
 
-import { canDeleteLayer, canMoveLayerDown, canMoveLayerUp, hasClipOrMask, needsSelection, needsTwo, selectedOf } from './commandGates.ts'
+import { canDeleteLayer, canMoveLayerDown, canMoveLayerUp, hasClipOrMask, hasMask, needsSelection, needsTwo, selectedOf } from './commandGates.ts'
 
 export type CommandRegistry = import('./commands.ts').CommandRegistry
 
@@ -81,7 +81,11 @@ const traceable = (editor: EditorInstance): true | string => {
 
 /** i18n keys of the buttons' titles (the live `title` of the button wins once it is rendered). */
 const LABELS: Record<string, string> = {
+  clipmask_disable: 'tools.clipmask_disable',
+  clipmask_invert: 'tools.clipmask_invert',
+  clipmask_luminance: 'tools.clipmask_luminance',
   clipmask_release: 'tools.clip_release',
+  clipmask_view: 'tools.clipmask_view',
   layer_delete: 'layers.del',
   layer_down: 'layers.move_down',
   layer_locate: 'layers.locate',
@@ -158,6 +162,10 @@ const TOP_PANEL: Array<[string, string, string, { enabled?: (editor: EditorInsta
   ['tool_clip_set', 'Mask', 'clickClipSet', { enabled: needsTwo }],
   ['tool_mask_set', 'Mask', 'clickMaskSet', { enabled: needsTwo }],
   ['clipmask_release', 'Mask', 'clickClipRelease', { enabled: hasClipOrMask }],
+  ['clipmask_luminance', 'Mask', 'toggleMaskLuminance', { enabled: hasMask }],
+  ['clipmask_invert', 'Mask', 'toggleMaskInvert', { enabled: hasMask }],
+  ['clipmask_view', 'Mask', 'toggleMaskView', { enabled: hasMask }],
+  ['clipmask_disable', 'Mask', 'toggleClipMaskDisable', { enabled: hasClipOrMask }],
   ['tool_node_smooth', 'Path', 'smoothPathNode', { enabled: inPathEdit }],
   ['tool_node_clone', 'Path', 'clonePathNode', { enabled: inPathEdit }],
   ['tool_node_delete', 'Path', 'deletePathNode', {

@@ -1,6 +1,6 @@
 /**
- * Clip & mask creation: confine the top selected object to the silhouette of the
- * object below it, and release an existing clip/mask.
+ * Clip & mask: confine the top selected object to the silhouette of the object below it, release it, feather, read a mask
+ * by brightness or coverage, invert it, and the display-only mask view and switch-off.
  *
  * Set operations require exactly 2 selected shapes. The lower shape (earlier in
  * DOM order) is the silhouette — it is cloned into a `<clipPath>`/`<mask>` and
@@ -9,16 +9,24 @@
  * Release operates on a single element carrying a `clip-path` or `mask` attribute
  * and simply drops the reference and its definition.
  *
+ * A new mask is `mask-type="alpha"` (a silhouette: where its content is opaque, whatever its paint); Luminance drops that,
+ * so the content's brightness counts (greys, gradients, blurred black shapes). Invert wraps the silhouettes in one
+ * `<g data-mask-invert="true" filter="…">` whose filter flips the mask. The mask view (an overlay beside `#svgcontent`) and the
+ * switch-off (an interaction-style mark) are editor state and never reach the drawing.
+ *
  * Undo/redo is fully supported via the history BatchCommand system.
  *
  * @module clip-mask
  * @license MIT
  */
 
-import { removeIds } from './model/edit.ts'
+import { addDefinition, pathOfId, removeIds, setAttrsById, withChildren } from './model/edit.ts'
+import { element } from './model/node.ts'
+import type { Attr, ModelElement, ModelNode } from './model/node.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BatchCommand } from './history.js'
 import { warn } from '../common/logger.ts'
+import { createMaskView } from './mask-view.ts'
 import { getTransformList, transformListToTransform } from './math.ts'
 
 // Stateless helpers (no per-instance state) stay at module scope and are shared.
@@ -40,19 +48,19 @@ const stripIds = (el: Element): void => {
 const refId = (val: string): string => val.replace(/^url\(["']?#/, '').replace(/["']?\)$/, '')
 
 /**
- * Paint an element fully opaque white so it reads as a full-strength silhouette
- * inside a mask. Forced via inline style so it wins over the element's own paint
- * (attribute or style) and any host CSS.
+ * Prepare a clone to be a silhouette in an alpha mask (`mask-type="alpha"`): only where it is opaque counts, so it keeps
+ * its own paint (a Luminance mask shows it) and loses what would thin the silhouette: its opacities and its stroke (a clip
+ * ignores the stroke too). A shape with no fill gets a white one, so it still covers its area.
  */
-const whiten = (el: SVGElement): void => {
-  el.removeAttribute('fill-opacity')
-  el.removeAttribute('opacity')
-  el.setAttribute('fill', '#ffffff')
+const toSilhouette = (el: Element): void => {
+  for (const a of ['opacity', 'fill-opacity', 'stroke-opacity', 'stroke', 'stroke-width']) el.removeAttribute(a)
+  for (const p of ['opacity', 'fill-opacity', 'stroke-opacity', 'stroke', 'stroke-width']) (el as SVGElement).style?.removeProperty(p)
   el.setAttribute('stroke', 'none')
-  el.style.setProperty('fill', '#ffffff', 'important')
-  el.style.setProperty('fill-opacity', '1', 'important')
-  el.style.setProperty('opacity', '1', 'important')
-  el.style.setProperty('stroke', 'none', 'important')
+  const fill = (el as SVGElement).style?.getPropertyValue('fill') || el.getAttribute('fill')
+  if (fill === 'none' || fill === 'transparent') {
+    ;(el as SVGElement).style?.removeProperty('fill')
+    el.setAttribute('fill', '#ffffff')
+  }
 }
 
 /**
@@ -71,35 +79,64 @@ const compensateTransform = (clone: Element, topElem: Element, bottomElem: Eleme
   clone.setAttribute('transform', `matrix(${m.a},${m.b},${m.c},${m.d},${m.e},${m.f})`)
 }
 
-// Interior luminance for an inverse feather — the masked shape stays partly
-// visible inside (soft) while the rim is full white (strong).
-const INVERSE_INTERIOR = '#666666'
+// How much an inverse feather's interior shows: the masked shape stays partly visible inside (soft) while the rim is full
+// strength. As an opacity of white it reads the same in an alpha mask and a luminance one.
+const INVERSE_INTERIOR = '0.4'
+
+/** The forced paint a feather puts on a silhouette (as `!important` inline style). */
+const FORCED = ['fill', 'fill-opacity', 'opacity', 'stroke', 'stroke-width']
 
 /**
- * Paint a mask silhouette for a given (signed) feather amount.
- *   px > 0 : soft edge — solid white silhouette, blurred so it fades out at the rim.
- *   px < 0 : inverse rim — grey interior (soft) with a blurred white edge band (strong).
- *   px = 0 : plain hard-edged white silhouette.
+ * Shape a mask silhouette for a given (signed) feather amount.
+ *   px > 0 : soft edge, the silhouette blurred so it fades out at the rim; its paint is its own.
+ *   px < 0 : inverse rim, a faint white interior (soft) with a blurred white edge band (strong).
+ *   px = 0 : the silhouette as it is.
  */
 const applyFeatherTo = (child: SVGElement, px: number): void => {
-  child.style.setProperty('fill-opacity', '1', 'important')
-  child.style.setProperty('opacity', '1', 'important')
+  for (const p of FORCED) child.style.removeProperty(p)
   if (px < 0) {
     const a = Math.abs(px)
-    child.style.setProperty('fill', INVERSE_INTERIOR, 'important')
+    child.style.setProperty('fill', '#ffffff', 'important')
+    child.style.setProperty('fill-opacity', INVERSE_INTERIOR, 'important')
+    child.style.setProperty('opacity', '1', 'important')
     child.style.setProperty('stroke', '#ffffff', 'important')
     child.style.setProperty('stroke-width', String(a), 'important')
     child.style.setProperty('filter', `blur(${(a * 0.6).toFixed(1)}px)`)
+  } else if (px > 0) {
+    child.style.setProperty('filter', `blur(${px}px)`)
+  // a reload turned an earlier feather into a `filter` attribute (sanitize.ts): the style has to say there is none
+  } else if (child.hasAttribute('filter')) {
+    child.style.setProperty('filter', 'none')
   } else {
-    child.style.setProperty('fill', '#ffffff', 'important')
-    child.style.setProperty('stroke', 'none', 'important')
-    child.style.removeProperty('stroke-width')
-    if (px > 0) child.style.setProperty('filter', `blur(${px}px)`)
-    // a reload turned an earlier feather into a `filter` attribute (sanitize.ts): the style has to say there is none
-    else if (child.hasAttribute('filter')) child.style.setProperty('filter', 'none')
-    else child.style.removeProperty('filter')
+    child.style.removeProperty('filter')
   }
 }
+
+/** The attribute that marks the group an inverted mask wraps its silhouettes in. */
+const INVERT_ATTR = 'data-mask-invert'
+
+/** The wrapper group of an inverted mask, or null. */
+const invertWrapper = (mask: Element): Element | null => {
+  const first = mask.firstElementChild
+  return mask.children.length === 1 && first?.hasAttribute(INVERT_ATTR) ? first : null
+}
+
+const attrs = (o: Record<string, string>): Attr[] => Object.entries(o).map(([name, value]) => ({ name, value }))
+
+/**
+ * The primitives of an invert filter, as model nodes. In an alpha mask the alpha flips (empty → opaque). In a luminance mask
+ * the silhouettes go over black and the colours flip, so empty reads white and white reads black.
+ */
+const invertPrimitives = (alpha: boolean): ModelElement[] => alpha
+  ? [element('feComponentTransfer', [], [element('feFuncA', attrs({ type: 'table', tableValues: '1 0' }))])]
+  : [
+      element('feFlood', attrs({ 'flood-color': '#000000', result: 'bg' })),
+      element('feComposite', attrs({ in: 'SourceGraphic', in2: 'bg', operator: 'over' })),
+      element('feColorMatrix', attrs({ type: 'matrix', values: '-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0' }))
+    ]
+
+/** The region of an invert filter: large enough to cover any masked object (the mask's own region trims it). */
+const INVERT_REGION = { x: '-100000', y: '-100000', width: '200000', height: '200000' }
 
 /** Current (signed) feather amount of the selected clipped/masked element, or 0. */
 const getFeather = (elem: Element | null | undefined): number => {
@@ -108,13 +145,13 @@ const getFeather = (elem: Element | null | undefined): number => {
 }
 
 /** What the clip / mask operations read from their canvas. */
-type Host = Pick<SvgCanvas, 'getElement' | 'getSvgContent' | 'getNextId' | 'addSVGElementsFromJson' | 'findDefs' | 'history' | 'clearSelection' | 'addCommandToHistory' | 'transact' | 'insertLooseElements' | 'buildElementFromJson' | 'setElementAttributes' | 'snapshotHistory' | 'selectOnly' | 'getSelectedElements'>
+type Host = Pick<SvgCanvas, 'getElement' | 'getSvgContent' | 'getNextId' | 'addSVGElementsFromJson' | 'findDefs' | 'history' | 'clearSelection' | 'addCommandToHistory' | 'transact' | 'insertLooseElements' | 'buildElementFromJson' | 'setElementAttributes' | 'snapshotHistory' | 'selectOnly' | 'getSelectedElements' | 'getSvgRoot' | 'frames' | 'interactionStyle'>
 
 /** The clip / mask / feather operations of one canvas (`svgCanvas.clipMask`). */
 export interface ClipMask {
   /** Confine the top of two selected shapes to the silhouette of the bottom one (a `<clipPath>`). */
   setClip (): void
-  /** Same, with a `<mask>` (the silhouette can be feathered). */
+  /** Same, with a `<mask>` (the silhouette can be feathered, read by its brightness, inverted). */
   setMask (): void
   /** Drop the clip / mask reference of the selected element and its definition. */
   releaseClipMask (): void
@@ -122,6 +159,26 @@ export interface ClipMask {
   setFeather (px: number): void
   /** Current (signed) feather amount of an element, or 0. */
   getFeather (elem: Element): number
+  /** The `<mask>` an element refers to, or null. */
+  maskOf (elem: Element): Element | null
+  /** Whether the element's mask reads its content's brightness (luminance) rather than its coverage (alpha). */
+  isLuminance (elem: Element): boolean
+  /** Read the selected element's mask by brightness (true) or by coverage (false), as one undo step. */
+  setLuminance (on: boolean): void
+  /** Whether the element's mask is inverted. */
+  isInverted (elem: Element): boolean
+  /** Invert the selected element's mask (or put it back), as one undo step. */
+  setInverted (on: boolean): void
+  /** Show only `elem`'s mask on the canvas, white = shown (display only, never saved); null ends the view. */
+  viewMask (elem: Element | null): void
+  /** The element whose mask is being viewed, or null. */
+  viewedMask (): Element | null
+  /** Redraw the mask view (the zoom or the drawing changed). */
+  refreshView (): void
+  /** Show `elem` without its clip / mask (display only, never saved), or with it again. */
+  setDisabled (elem: Element, off: boolean): void
+  /** Whether `elem`'s clip / mask is switched off for display. */
+  isDisabled (elem: Element): boolean
 }
 
 /**
@@ -136,7 +193,14 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     const ref = elem.getAttribute('mask')
     if (!ref) return []
     const mask = svgCanvas.getElement(refId(ref))
-    return mask ? [...mask.children] as SVGElement[] : []
+    if (!mask) return []
+    return [...(invertWrapper(mask) ?? mask).children] as SVGElement[]
+  }
+
+  const maskOf = (elem: Element): Element | null => {
+    const ref = elem.getAttribute('mask')
+    const mask = ref ? svgCanvas.getElement(refId(ref)) : null
+    return mask?.tagName === 'mask' ? mask : null
   }
 
   /**
@@ -165,7 +229,8 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
         // defaults to userSpaceOnUse so the silhouette clone stays in user space.
         // Setting maskUnits=userSpaceOnUse without an explicit region is fragile
         // across renderers (the region can collapse and hide everything).
-        : { element: 'mask', attr: { id } }
+        // mask-type alpha: the silhouette counts by its coverage, whatever its paint (Luminance switches it to brightness).
+        : { element: 'mask', attr: { id, 'mask-type': 'alpha' } }
     )
     // addSVGElementsFromJson() can return null (e.g. no live document yet).
     // Appending that straight into <defs> wouldn't throw — Element.append()
@@ -179,11 +244,7 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     // Clone the bottom shape as the silhouette; it stays visible on the canvas
     const clone = bottomElem.cloneNode(true) as SVGElement
     stripIds(clone)
-    if (type === 'mask') {
-      // A mask uses luminance: paint the silhouette white so the overlay shows at
-      // full strength inside it (and soft/feathered once the clone is blurred).
-      whiten(clone)
-    }
+    if (type === 'mask') toSilhouette(clone)
     compensateTransform(clone, topElem, bottomElem)
     container.append(clone)
 
@@ -192,19 +253,22 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
       svgCanvas.clearSelection()
       svgCanvas.transact(type === 'clip' ? 'Set clip' : 'Set mask', () => {
         svgCanvas.insertLooseElements([{ parent: svgCanvas.findDefs(), el: container }])
-        svgCanvas.setElementAttributes('Set reference', topElem, { [refAttr]: `url(#${id})` })
+        // a new mask's silhouette is not feathered: the feather of the mask it replaces goes (checkDrawing's `mask-feather-lost`)
+        svgCanvas.setElementAttributes('Set reference', topElem, { [refAttr]: `url(#${id})`, ...(type === 'mask' ? { 'data-feather': null } : {}) })
       })
       svgCanvas.selectOnly([topElem], true)
       return
     }
     svgCanvas.findDefs().append(container)
     const oldRefValue = topElem.getAttribute(refAttr)
+    const oldFeather = topElem.getAttribute('data-feather')
     topElem.setAttribute(refAttr, `url(#${id})`)
+    if (type === 'mask') topElem.removeAttribute('data-feather')
 
     const { BatchCommand, InsertElementCommand, ChangeElementCommand } = svgCanvas.history
     const batchCmd = new BatchCommand(type === 'clip' ? 'Set clip' : 'Set mask')
     batchCmd.addSubCommand(new InsertElementCommand(container))
-    batchCmd.addSubCommand(new ChangeElementCommand(topElem, { [refAttr]: oldRefValue }))
+    batchCmd.addSubCommand(new ChangeElementCommand(topElem, { [refAttr]: oldRefValue, 'data-feather': oldFeather }))
 
     svgCanvas.clearSelection()
     svgCanvas.addCommandToHistory(batchCmd)
@@ -233,6 +297,8 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
       return
     }
 
+    // a switched-off clip / mask is gone: a later one on this element shows
+    setDisabled(elem, false)
     const refValue = elem.getAttribute(refAttr)
     const id = (refValue as string).replace(/^url\(["']?#/, '').replace(/["']?\)$/, '')
     const container = svgCanvas.getElement(id)
@@ -241,9 +307,12 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
       // The reference goes, and the definition with it unless something else uses it: one step, through the model
       const stillUsed = container && svgCanvas.getSvgContent()
         .querySelector(`[clip-path="url(#${id})"]:not([id="${elem.id}"]), [mask="url(#${id})"]:not([id="${elem.id}"])`)
+      // an inverted mask's filter goes with it
+      const invertFilter = container && invertWrapper(container)?.getAttribute('filter')
+      const ids = container?.id && !stillUsed ? [container.id, ...(invertFilter ? [refId(invertFilter)] : [])] : []
       svgCanvas.transact('Release clip/mask', () => {
         svgCanvas.setElementAttributes('Release', elem, { [refAttr]: null })
-        if (container?.id && !stillUsed) svgCanvas.snapshotHistory.edit('Release', (root) => removeIds(root, [container.id]))
+        if (ids.length) svgCanvas.snapshotHistory.edit('Release', (root) => removeIds(root, ids))
       })
       svgCanvas.selectOnly([elem], true)
       return
@@ -276,7 +345,7 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
 
   /**
    * Convert a hard clip on `elem` into an equivalent mask, so it can be feathered.
-   * The clip's silhouette children are whitened and moved into a new `<mask>`.
+   * The clip's silhouette children are made alpha silhouettes and moved into a new `<mask>`.
    */
   const convertClipToMask = (elem: Element, batchCmd: BatchCommand): void => {
     const { InsertElementCommand, RemoveElementCommand, MoveElementCommand, ChangeElementCommand } =
@@ -284,7 +353,7 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     const clipEl = svgCanvas.getElement(refId(elem.getAttribute('clip-path') as string))
 
     const maskId = svgCanvas.getNextId()
-    const mask = svgCanvas.addSVGElementsFromJson({ element: 'mask', attr: { id: maskId } })
+    const mask = svgCanvas.addSVGElementsFromJson({ element: 'mask', attr: { id: maskId, 'mask-type': 'alpha' } })
     // See performSet()'s matching guard: addSVGElementsFromJson() can return
     // null, and appending that would silently corrupt <defs> with a literal
     // "undefined" text node rather than throw.
@@ -302,11 +371,13 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
         const oldPaint = {
           fill: child.getAttribute('fill'),
           stroke: child.getAttribute('stroke'),
+          'stroke-width': child.getAttribute('stroke-width'),
+          'stroke-opacity': child.getAttribute('stroke-opacity'),
           'fill-opacity': child.getAttribute('fill-opacity'),
           opacity: child.getAttribute('opacity'),
           style: child.getAttribute('style')
         }
-        whiten(child)
+        toSilhouette(child)
         mask.append(child)
         batchCmd.addSubCommand(new ChangeElementCommand(child, oldPaint))
         batchCmd.addSubCommand(new MoveElementCommand(child, oldNext, oldParent))
@@ -363,11 +434,103 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     svgCanvas.selectOnly([elem], true)
   }
 
+  /** The selected element and its mask, or null (with a warning) when it has none. */
+  const selectedMask = (): { elem: Element, mask: Element } | null => {
+    const elem = svgCanvas.getSelectedElements().filter(Boolean)[0]
+    const mask = elem ? maskOf(elem) : null
+    if (!elem || !mask?.id) {
+      warn('Select a masked object', null, 'clip-mask')
+      return null
+    }
+    return { elem, mask }
+  }
+
+  const isLuminance = (elem: Element): boolean => {
+    const mask = maskOf(elem)
+    return !!mask && mask.getAttribute('mask-type') !== 'alpha'
+  }
+
+  const isInverted = (elem: Element): boolean => {
+    const mask = maskOf(elem)
+    return !!mask && !!invertWrapper(mask)
+  }
+
+  /** The id of the invert filter of `mask`'s wrapper, or null. */
+  const invertFilterId = (mask: Element): string | null => {
+    const ref = invertWrapper(mask)?.getAttribute('filter')
+    return ref ? refId(ref) : null
+  }
+
+  /** `root` with the children of the element at `path` replaced (unchanged when there is no such element). */
+  const replaceKids = (root: ModelElement, id: string, kids: (old: readonly ModelNode[]) => readonly ModelNode[]): ModelElement => {
+    const path = pathOfId(root, id)
+    return path ? withChildren(root, path, kids) : root
+  }
+
+  const setLuminance = (on: boolean): void => {
+    const sel = selectedMask()
+    if (!sel || isLuminance(sel.elem) === on) return
+    const { elem, mask } = sel
+    const filterId = invertFilterId(mask)
+    svgCanvas.snapshotHistory.edit(on ? 'Mask by brightness' : 'Mask by coverage', (root) => {
+      const out = setAttrsById(root, mask.id, { 'mask-type': on ? null : 'alpha' })
+      // an inverted mask's filter flips what the new type reads
+      return filterId ? replaceKids(out, filterId, () => invertPrimitives(!on)) : out
+    })
+    svgCanvas.selectOnly([elem], true)
+  }
+
+  const setInverted = (on: boolean): void => {
+    const sel = selectedMask()
+    if (!sel || isInverted(sel.elem) === on) return
+    const { elem, mask } = sel
+    const oldFilter = invertFilterId(mask)
+    const newFilter = on ? svgCanvas.getNextId() : null
+    const alpha = mask.getAttribute('mask-type') === 'alpha'
+    svgCanvas.snapshotHistory.edit(on ? 'Invert mask' : 'Uninvert mask', (root) => {
+      if (!newFilter) {
+        // the wrapper's children back into the mask, and its filter gone
+        const out = replaceKids(root, mask.id, (kids) => kids.flatMap((k) => k.kind === 'element' && k.attrs.some((a) => a.name === INVERT_ATTR) ? k.children : [k]))
+        return oldFilter ? removeIds(out, [oldFilter]) : out
+      }
+      const filter = element('filter', attrs({
+        id: newFilter, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB', ...INVERT_REGION
+      }), invertPrimitives(alpha))
+      // an empty attribute value is not saved (svg-exec.ts): the marker says `true`
+      const wrap = (kids: readonly ModelNode[]): ModelNode[] => [element('g', attrs({ [INVERT_ATTR]: 'true', filter: `url(#${newFilter})` }), kids)]
+      return replaceKids(addDefinition(root, filter), mask.id, wrap)
+    })
+    svgCanvas.selectOnly([elem], true)
+  }
+
+  // ── Display-only state: the mask view (core/mask-view.ts) and switched-off clips / masks (never saved, never an undo step) ──
+
+  const view = createMaskView(svgCanvas, maskOf)
+  const disabled = new Set<Element>()
+  svgCanvas.interactionStyle?.mark('clipmask-off', () => [...disabled].filter((el) => el.isConnected),
+    'mask: none !important; clip-path: none !important')
+
+  const setDisabled = (elem: Element, off: boolean): void => {
+    if (off) disabled.add(elem)
+    else disabled.delete(elem)
+    svgCanvas.interactionStyle?.refresh()
+  }
+
   return {
     setClip: () => performSet('clip'),
     setMask: () => performSet('mask'),
     releaseClipMask,
     setFeather,
-    getFeather
+    getFeather,
+    maskOf,
+    isLuminance,
+    setLuminance,
+    isInverted,
+    setInverted,
+    viewMask: view.show,
+    viewedMask: view.current,
+    refreshView: view.refresh,
+    setDisabled,
+    isDisabled: (elem) => disabled.has(elem)
   }
 }

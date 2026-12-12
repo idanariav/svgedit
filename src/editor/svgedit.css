@@ -840,6 +840,35 @@ hr {
 .ext-live-effects-btn:hover { background: var(--icon-hover-bg); }
 .ext-live-effects-btn-primary { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
 
+/* ── Clip & Mask: the mask row (object thumbnail, mask thumbnail, switches) ── */
+.clipmask_mask_row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.clipmask_thumb {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+}
+.clipmask_thumb_mask { cursor: pointer; }
+.clipmask_thumb_mask:hover { border-color: var(--accent-border); }
+.clipmask_thumb_mask.pressed { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.clipmask_thumb_mask:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.clipmask_mask_opts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--fg);
+}
+.clipmask_mask_opts label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+
 /* ── Shadow / Clip-Mask footers ───────────────────────────────────── */
 .shadow_panel_footer,
 .clipmask_panel_footer {
@@ -1119,6 +1148,9 @@ hr {
   background: var(--canvas-bg);
 }
 #layerlist .objlabel { vertical-align: middle; }
+/* A clipped object's name is underlined, a masked one's dashed (as in VectorCraft's Layers panel). */
+#layerlist tr.objclipped .objlabel { text-decoration: underline; text-underline-offset: 2px; }
+#layerlist tr.objmasked .objlabel { text-decoration: underline dashed; text-underline-offset: 2px; }
 #layerlist .objrename {
   width: 70%;
   font-size: 12px;

@@ -279,11 +279,12 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
 
     // mask-feather-lost: a feathered mask whose silhouette lost its blur. Saving once dropped every `style` that began with the
     // editor's `pointer-events` state, and the feather is appended to exactly that style (clip-mask.ts `applyFeatherTo`; a load
-    // turns it into a `filter` attribute).
+    // turns it into a `filter` attribute). An inverted mask holds its silhouettes in one `data-mask-invert` group.
     const feather = Number(el.getAttribute('data-feather') || 0)
     if (feather && el.hasAttribute('mask')) {
       const mask = svgContent.querySelector(`mask[id="${refOf(el.getAttribute('mask') as string)}"]`)
-      if (mask && Array.from(mask.children).some((child) => !/blur\(/.test(`${child.getAttribute('style') ?? ''} ${child.getAttribute('filter') ?? ''}`))) {
+      const holder = mask?.children.length === 1 && mask.firstElementChild?.hasAttribute('data-mask-invert') ? mask.firstElementChild : mask
+      if (holder && Array.from(holder.children).some((child) => !/blur\(/.test(`${child.getAttribute('style') ?? ''} ${child.getAttribute('filter') ?? ''}`))) {
         add('mask-feather-lost', `<${tag}> has data-feather="${feather}" but its mask silhouette is not blurred`, el)
       }
     }

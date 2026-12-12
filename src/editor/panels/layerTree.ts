@@ -205,7 +205,7 @@ export class LayerTree {
     const sig = plan.map(({ layer, open, rows }) =>
       `${layer ? this.uid(layer) : '-'}${open ? '+' : '.'}` + rows.map((r) => 'more' in r
         ? `M${r.hidden}`
-        : `${this.uid(r.el)}:${r.depth}${r.group ? 'g' : ''}${r.expanded ? '+' : ''}${isObjectHidden(r.el) ? 'h' : ''}${hasLockMark(r.el) ? 'l' : ''}${isObjectLocked(r.el) ? 'L' : ''}:${r.el.getAttribute('data-name') ?? ''}`
+        : `${this.uid(r.el)}:${r.depth}${r.group ? 'g' : ''}${r.expanded ? '+' : ''}${isObjectHidden(r.el) ? 'h' : ''}${hasLockMark(r.el) ? 'l' : ''}${isObjectLocked(r.el) ? 'L' : ''}${r.el.hasAttribute('clip-path') ? 'c' : ''}${r.el.hasAttribute('mask') ? 'm' : ''}:${r.el.getAttribute('data-name') ?? ''}`
       ).join(',')
     ).join('|')
     if (sig !== this.sig) {
@@ -261,7 +261,8 @@ export class LayerTree {
     tr._depth = depth
     const hidden = isObjectHidden(el)
     const locked = hasLockMark(el)
-    tr.className = 'object' + (isObjectLocked(el) ? ' objlockedtree' : '') + (hidden ? ' objhidden' : '')
+    tr.className = 'object' + (isObjectLocked(el) ? ' objlockedtree' : '') + (hidden ? ' objhidden' : '') +
+      (el.hasAttribute('clip-path') ? ' objclipped' : '') + (el.hasAttribute('mask') ? ' objmasked' : '')
     tr.setAttribute('role', 'row')
     if (group) tr.setAttribute('aria-expanded', String(expanded))
 

@@ -1,0 +1,36 @@
+<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg">
+ <!-- Created with SVG-edit - https://github.com/SVG-Edit/svgedit-->
+ <defs>
+  <radialGradient id="svg_2">
+   <stop offset="0.3" stop-color="#ffffff"/>
+   <stop offset="1" stop-color="#000000"/>
+  </radialGradient>
+  <mask id="svg_5">
+   <g data-mask-invert="true" filter="url(#svg_6)">
+    <ellipse cx="160" cy="160" fill="url(#svg_2)" rx="110" ry="90" style="filter: blur(6px);"/>
+   </g>
+  </mask>
+  <filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="200000" id="svg_6" width="200000" x="-100000" y="-100000">
+   <feFlood flood-color="#000000" result="bg"/>
+   <feComposite in="SourceGraphic" in2="bg" operator="over"/>
+   <feColorMatrix type="matrix" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0"/>
+  </filter>
+  <mask id="svg_10" mask-type="alpha">
+   <g data-mask-invert="true" filter="url(#svg_11)">
+    <circle cx="460" cy="160" fill="#3366ff" r="70"/>
+   </g>
+  </mask>
+  <filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="200000" id="svg_11" width="200000" x="-100000" y="-100000">
+   <feComponentTransfer>
+    <feFuncA tableValues="1 0" type="table"/>
+   </feComponentTransfer>
+  </filter>
+ </defs>
+ <g class="layer" id="layer_1">
+  <title>Layer 1</title>
+  <ellipse cx="160" cy="160" fill="url(#svg_2)" id="svg_3" rx="110" ry="90"/>
+  <rect data-feather="6" fill="#e33333" height="200" id="svg_4" mask="url(#svg_5)" width="240" x="40" y="60"/>
+  <circle cx="460" cy="160" fill="#3366ff" id="svg_7" r="70"/>
+  <rect fill="#2ecc71" height="200" id="svg_8" mask="url(#svg_10)" width="200" x="360" y="60"/>
+ </g>
+</svg>

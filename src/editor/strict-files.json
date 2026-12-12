@@ -206,6 +206,7 @@
   "src/editor/panels/MobileShell.ts",
   "src/editor/panels/TabletShell.ts",
   "src/editor/panels/TopPanel.ts",
+  "src/editor/panels/clipMaskRow.ts",
   "src/editor/panels/layerGestures.ts",
   "src/editor/panels/layerKeyboard.ts",
   "src/editor/panels/layerTree.ts",

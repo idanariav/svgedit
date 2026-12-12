@@ -31,6 +31,11 @@ describe('placement policy', () => {
     expect(move(e)).toEqual(expected)
   })
 
+  it('a masked shape moved by nothing (align: the one already on the line) gets no transform, not an identity matrix', () => {
+    expect(move(el('rect', { id: 'r', width: 1, height: 1, mask: 'url(#m)' }), 0, 0)).toEqual({ transform: null })
+    expect(move(el('rect', { id: 'r', width: 1, height: 1, 'clip-path': 'url(#c)', transform: 'translate(4 2)' }), -4, -2)).toEqual({ transform: null })
+  })
+
   it('a shape with feature data is planned to be baked on a copy', () => {
     expect(planPlacement(el('path', { id: 'p', d: 'M0 0L1 1', 'se:fx': 'x' }))).toMatchObject({ scratch: true })
   })

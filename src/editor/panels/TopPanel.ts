@@ -441,6 +441,44 @@ class TopPanel {
     this.editor.svgCanvas.clipMask.setFeather(Number(targetValue(e)))
   }
 
+  /** the one selected element, for the Clip & Mask toggles (their commands are gated on it) */
+  private clipMaskTarget (): Element | null {
+    return this.editor.svgCanvas.getSelectedElements().filter(Boolean)[0] ?? null
+  }
+
+  toggleMaskLuminance (): void {
+    const el = this.clipMaskTarget()
+    const clipMask = this.editor.svgCanvas.clipMask
+    if (el) clipMask.setLuminance(!clipMask.isLuminance(el))
+  }
+
+  toggleMaskInvert (): void {
+    const el = this.clipMaskTarget()
+    const clipMask = this.editor.svgCanvas.clipMask
+    if (el) clipMask.setInverted(!clipMask.isInverted(el))
+  }
+
+  toggleMaskView (): void {
+    const el = this.clipMaskTarget()
+    const clipMask = this.editor.svgCanvas.clipMask
+    clipMask.viewMask(el && clipMask.viewedMask() !== el ? el : null)
+    this.updateContextPanel()
+  }
+
+  toggleClipMaskDisable (): void {
+    const el = this.clipMaskTarget()
+    const clipMask = this.editor.svgCanvas.clipMask
+    if (el) clipMask.setDisabled(el, !clipMask.isDisabled(el))
+    this.updateContextPanel()
+  }
+
+  /** The mask thumbnail: Shift-click switches the mask off for display; a click or Alt-click views only the mask. */
+  private pressMaskThumb (evt: MouseEvent | KeyboardEvent): void {
+    if (evt instanceof KeyboardEvent && evt.key !== 'Enter' && evt.key !== ' ') return
+    evt.preventDefault()
+    this.editor.commands.tryRun(evt.shiftKey ? 'clipmask_disable' : 'clipmask_view', {}, 'button')
+  }
+
   clickAlignEle (evt: Event): void {
     this.editor.svgCanvas.alignSelectedElements(detailValue(evt), 'page')
   }
@@ -880,6 +918,16 @@ class TopPanel {
     $req('tool_select_same').addEventListener('change', this.clickSelectSame.bind(this))
     $req('tool_bool_ops').addEventListener('change', this.clickBoolOps.bind(this))
     $req('clipmask_feather').addEventListener('change', this.changeFeather.bind(this))
+    $req('clipmask_luminance').addEventListener('change', () => this.editor.commands.tryRun('clipmask_luminance', {}, 'button'))
+    $req('clipmask_invert').addEventListener('change', () => this.editor.commands.tryRun('clipmask_invert', {}, 'button'))
+    $req('clipmask_luminance').parentElement?.setAttribute('title', i18next.t('tools.clipmask_luminance'))
+    $req('clipmask_invert').parentElement?.setAttribute('title', i18next.t('tools.clipmask_invert'))
+    const maskThumb = $req('clipmask_thumb_mask')
+    maskThumb.setAttribute('aria-label', i18next.t('tools.clipmask_thumb_mask'))
+    maskThumb.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'title')).textContent = i18next.t('tools.clipmask_thumb_mask')
+    maskThumb.addEventListener('click', (e) => this.pressMaskThumb(e))
+    maskThumb.addEventListener('keydown', (e) => this.pressMaskThumb(e))
+    $req('clipmask_thumb_object').appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'title')).textContent = i18next.t('tools.clipmask_thumb_object')
     $req('tool_position').addEventListener('change', evt =>
       this.clickAlignEle.bind(this)(evt)
     )

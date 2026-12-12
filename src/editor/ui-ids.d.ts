@@ -41,6 +41,9 @@ interface ElementIdMap {
   circle_cy: HTMLElementTagNameMap['se-spin-input']
   circle_r: HTMLElementTagNameMap['se-spin-input']
   clipmask_feather: HTMLElementTagNameMap['se-spin-input']
+  clipmask_invert: HTMLInputElement
+  clipmask_luminance: HTMLInputElement
+  clipmask_mask_row: HTMLDivElement
   clipmask_panel: HTMLDivElement
   clipmask_release: HTMLElementTagNameMap['se-button']
   cmenu_canvas: HTMLUListElement

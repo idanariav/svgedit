@@ -6,6 +6,7 @@
 
 import { runSteps } from '../runSteps.ts'
 import { refreshToolOptions } from './toolOptionsBar.ts'
+import { updateClipMaskRow } from './clipMaskRow.ts'
 import { LIVE_ATTRS } from '@svgedit/svgcanvas/core/path-join.ts'
 
 // Position/dimension fields read straight off drag math (move/resize) can
@@ -389,6 +390,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
   if (skipTail) return
 
   runSteps([
+    ['clipMaskRow', () => updateClipMaskRow(topPanel.editor.svgCanvas, $id, elem && topPanel.editor.svgCanvas.getSelectedElements().filter(Boolean).length === 1 ? elem : null)],
     ['historyButtons', () => {
       // Undo/redo (and every other `command=` control) follow their command's
       // `enabled` check; see CommandRegistry.refreshEnablement.

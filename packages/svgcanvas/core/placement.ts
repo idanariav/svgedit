@@ -286,6 +286,8 @@ const round6 = (v: number): number => Number(v.toFixed(6))
 export const moveEdit = (node: Element | ModelElement, entry: DragEntry, dx: number, dy: number): Record<string, string | null> | null => {
   if (entry.matrix) {
     const m = multiply([1, 0, 0, 1, dx, dy], entry.matrix).map(round6)
+    // an identity (a clipped shape moved by 0: align, the one already on the line) is no transform at all
+    if (!entry.rot && m.every((v, i) => v === [1, 0, 0, 1, 0, 0][i])) return { transform: null }
     const matrix = `matrix(${m.join(' ')})`
     return { transform: entry.rot ? `rotate(${entry.rot.angle} ${round6(entry.rot.cx + dx)} ${round6(entry.rot.cy + dy)}) ${matrix}` : matrix }
   }

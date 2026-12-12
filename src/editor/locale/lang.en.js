@@ -340,7 +340,15 @@ export default {
     bool_divide_label: 'Divide',
     clip_set: 'Set Clip: trim the top shape to the bottom shape’s silhouette (bottom stays visible)',
     mask_set: 'Set Mask: mask the top shape with the bottom shape’s silhouette (bottom stays visible)',
-    clip_release: 'Release Clip/Mask: drop the clip/mask from the selected shape'
+    clip_release: 'Release Clip/Mask: drop the clip/mask from the selected shape',
+    clipmask_luminance: 'Luminance: the mask shows by its brightness (white shows, black hides, greys and blurs fade) instead of its silhouette',
+    clipmask_luminance_label: 'Luminance',
+    clipmask_invert: 'Invert Mask: hide where the mask shows and show where it hides',
+    clipmask_invert_label: 'Invert',
+    clipmask_view: 'View Mask: show only the mask on the canvas (white = shown); Alt-click the mask thumbnail',
+    clipmask_disable: 'Disable Clip/Mask: show the object without its clip or mask, for a before/after; Shift-click the mask thumbnail',
+    clipmask_thumb_object: 'The masked object',
+    clipmask_thumb_mask: 'The mask (white = shown). Click or Alt-click: view only the mask. Shift-click: disable it'
   },
   layers: {
     layer: 'Layer',
