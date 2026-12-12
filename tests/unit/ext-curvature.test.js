@@ -121,6 +121,25 @@ describe('ext-curvature', () => {
     expect(layer.querySelector('#curvature_preview').getAttribute('d')).toContain('80,40')
   })
 
+  it('the preview traces the curve in the outline colour and width', () => {
+    svgCanvas.getColor = (type) => type === 'stroke' ? '#c00' : '#fff'
+    svgCanvas.getStrokeWidth = () => 4
+    click(10, 10)
+    const preview = layer.querySelector('#curvature_preview')
+    expect(preview.getAttribute('stroke')).toBe('#c00')
+    expect(preview.getAttribute('stroke-width')).toBe('4')
+  })
+
+  it('with no outline the preview still traces the curve, as a thin dark line', () => {
+    svgCanvas.getColor = (type) => type === 'stroke' ? 'none' : '#fff'
+    svgCanvas.getStrokeWidth = () => 4
+    svgCanvas.getZoom = () => 2
+    click(10, 10)
+    const preview = layer.querySelector('#curvature_preview')
+    expect(preview.getAttribute('stroke')).toBe('#000')
+    expect(preview.getAttribute('stroke-width')).toBe('0.5') // one screen pixel at 200%
+  })
+
   it('the preview and anchor dots are ephemeral scaffolding (not recorded, not saved)', () => {
     click(10, 10)
     expect(layer.querySelector('#curvature_preview').hasAttribute('data-se-ephemeral')).toBe(true)

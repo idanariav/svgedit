@@ -287,8 +287,11 @@ export default defineFeature({
       const zoom = svgCanvas.getZoom()
       el.setAttribute('d', `M ${x},${y}`)
       el.setAttribute('fill', 'none')
-      el.setAttribute('stroke', svgCanvas.getColor('stroke') || '#000')
-      el.setAttribute('stroke-width', String(svgCanvas.getStrokeWidth() || 1))
+      // The trace shows the outline the path will get; with no outline it still has to show the curve, as a hairline.
+      const stroke = svgCanvas.getColor('stroke')
+      const unstroked = !stroke || stroke === 'none'
+      el.setAttribute('stroke', unstroked ? '#000' : stroke)
+      el.setAttribute('stroke-width', String(unstroked ? 1 / zoom : (svgCanvas.getStrokeWidth() || 1)))
       el.setAttribute('stroke-dasharray', `${6 / zoom},${3 / zoom}`)
       el.setAttribute('opacity', '0.75')
       el.setAttribute('pointer-events', 'none')
