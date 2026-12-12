@@ -1,5 +1,11 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.35
+- UI: **blend modes**. A Blend list under Opacity (Stroke & Opacity) gives the selection one of Illustrator's 16 modes (Multiply, Screen, Overlay, Darken, Lighten, Color Burn / Dodge, Soft / Hard Light, Difference, Exclusion, Hue, Saturation, Color, Luminosity) in one undo step; a selected group gets an **Isolate blending** toggle, so the modes inside it blend with the group only. Modes in imported Illustrator, Inkscape and Figma files are kept. A drawing that uses a mode blends with itself only, never with the note or theme it is shown on. Copy style, Select Same, the Magic Wand, booleans, Offset and Stroke to Path keep the mode.
+- UI: **masks keep their paint**. The Clip & Mask panel has Luminance (the mask shows by its brightness: gradients, greys, blurs fade) and Invert, and a row with the object and its mask as thumbnails. Click the mask thumbnail to edit the mask's shapes in place (select, move, draw into it; Escape leaves), Alt-click to view only the mask, Shift-click to switch it off for display. **Make Mask** gives one object an empty mask and enters it. The Layers panel underlines clipped names and dashes masked ones.
+- Fix: aligning a clipped or masked shape without moving it wrote an identity transform; Set Mask over a feathered mask kept a feather the new mask lacked.
+- Debug log: a click on a layer row is logged from the press through to the layer switch, so a click that does not switch layers shows where it stopped.
+
 ## 7.4.1-fork.34
 - Fix: the Curvature tool's dashed trace was invisible when the outline colour was blank (only the anchor dots showed). With no outline it is now a thin black line, so the curve shows while you place points; the finished path still has no outline.
 - Debug log: folding or unfolding a layer or group in the Layers panel logs what the panel then shows (arrow state, rows listed, whether its row is on screen) and why it did not redraw, if it did not.
