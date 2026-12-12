@@ -1,5 +1,11 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.36
+- UI: **Draw Inside** (Shift+D, or the button in the Clip & Mask panel). Select one shape or text and what you draw, paste or duplicate next lands inside it, clipped to it, under its outline. The shape stays editable; its clip and outline follow it, and undo brings them back together. Escape, Shift+D again or a click outside stops it; leaving without drawing anything leaves no trace. Ungroup releases it.
+- UI: **Grayscale**. An amount in the Glow panel (Effects tab) greys one object together with its glow, outline and shadow; on a group, everything in it. A **Grayscale Preview** button in the view tray greys the whole canvas to check values, without changing the drawing.
+- UI: **Smooth Path on more paths**. It now works on a selected group (a tracing: every path in it), on a multi-selection (a Smooth button in the Combine row), and on tapered strokes, live effects and rounded corners, which keep their taper, effect or corners. The popover shows the anchors before and after.
+- Fix: Close Path is no longer offered on a single straight line (it folded the line back over itself).
+
 ## 7.4.1-fork.35
 - UI: **blend modes**. A Blend list under Opacity (Stroke & Opacity) gives the selection one of Illustrator's 16 modes (Multiply, Screen, Overlay, Darken, Lighten, Color Burn / Dodge, Soft / Hard Light, Difference, Exclusion, Hue, Saturation, Color, Luminosity) in one undo step; a selected group gets an **Isolate blending** toggle, so the modes inside it blend with the group only. Modes in imported Illustrator, Inkscape and Figma files are kept. A drawing that uses a mode blends with itself only, never with the note or theme it is shown on. Copy style, Select Same, the Magic Wand, booleans, Offset and Stroke to Path keep the mode.
 - UI: **masks keep their paint**. The Clip & Mask panel has Luminance (the mask shows by its brightness: gradients, greys, blurs fade) and Invert, and a row with the object and its mask as thumbnails. Click the mask thumbnail to edit the mask's shapes in place (select, move, draw into it; Escape leaves), Alt-click to view only the mask, Shift-click to switch it off for display. **Make Mask** gives one object an empty mask and enters it. The Layers panel underlines clipped names and dashes masked ones.
