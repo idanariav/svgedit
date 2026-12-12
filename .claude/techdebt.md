@@ -125,23 +125,10 @@ field rather than moving rigidly as drawn; the next drag of the group recomputes
 Moving the whole group is unaffected (its own transform). The proper fix is a geometry-remap hook that composes the
 frame with the remap's inverse when the remap is affine (`registerGeometryRemap`).
 
-## The effect filter region is computed in two places (2026-11-24)
-
-`fx-filter.ts` `setRegion` (editor) pads an effect filter's absolute region for outline, glows, feather and shadow; the
-load-time realignment in the core (`convertDropShadowFilters`, `core/svg-defs.ts`) has its own copy that knows only drop
-shadows and outlines, so a loaded glow came back clipped. The composer now re-derives every region it owns on
-`sourcechanged`, which makes the result right when the effect extensions are loaded; the core copy is left as the
-fallback (and for its legacy `objectBoundingBox` migration). The proper fix is one pure region function in the core that
-reads the filter's primitives (by `result` name, as `readEffects` does) and both callers use.
-
 ## Editor state still on the drawing after R11 (2026-11-25)
 
 Roadmap R11 moved the layers' pointer events, the in-group dimming and Layer mode's fade onto the canvas's interaction sheet
-(`core/interaction-style.ts`). Two pieces of editor state still live on drawing elements:
-
-- **Previews are nodes inside the layers** (`data-se-ephemeral`): the snapshot, the serializer, `checkDrawing` and the
-  history's patching filter them out or lift them away. Moving them into an overlay outside `#svgcontent` needs their
-  coordinates mapped into the layer's frame (R12 territory). Medium.
-- **Layer mode locks the other layers** through the drawing's own lock state (`setLayerLocked`), restored on exit, so an
-  autosave during the mode writes them locked. A lock that is only the mode's would need a second, display-only lock the
-  selection code reads. Small to medium.
+(`core/interaction-style.ts`), and Layer mode's locks are view locks (`Drawing.setLayerViewLocks`). One piece of editor
+state still lives on drawing elements: **previews are nodes inside the layers** (`data-se-ephemeral`). The snapshot, the
+serializer, `checkDrawing` and the history's patching filter them out or lift them away. Moving them into an overlay
+outside `#svgcontent` needs their coordinates mapped into the layer's frame (R12 territory). Medium.

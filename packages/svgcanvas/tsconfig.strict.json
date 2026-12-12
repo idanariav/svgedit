@@ -124,6 +124,7 @@
   "core/shape-recognize.ts",
   "core/smart-guides.ts",
   "core/split-grid.ts",
+  "core/fx-region.ts",
   "core/svg-defs.ts",
   "core/svg-exec.ts",
   "core/svgroot.ts",

@@ -10,6 +10,7 @@
 import type SvgCanvas from '../svgcanvas.ts'
 import { getHref, walkTree } from './dom-utils.ts'
 import { getBBox as utilsGetBBox } from './bbox-utils.ts'
+import { effectRegion } from './fx-region.ts'
 import {
   transformPoint,
   transformListToTransform,
@@ -336,23 +337,16 @@ export const createSvgDefs = (canvas: SvgCanvas): SvgDefsApi => {
     })
   }
   /**
- * Re-derive the region of every effect filter (built by fx-filter: an
- * `<feDropShadow>` for the shadow slice and/or an `<feMorphology>` for the
- * outline slice) from the referencing element's current bounding box, in
- * absolute `userSpaceOnUse` units. Effect filters use an absolute region (a
- * bbox-relative region collapses to nothing for axis-aligned lines, whose bbox
- * is zero in one dimension, hiding the line); re-deriving on load realigns a
- * filter to wherever its element now sits and migrates any legacy
- * `objectBoundingBox` shadow filter to the absolute scheme. Padding mirrors
- * fx-filter's setRegion (half the stroke plus whichever effect reaches
- * furthest).
+ * Re-derive the region of every effect filter (built by the editor's fx-filter composer: outline, glows, drop shadow…)
+ * from the referencing element's current bounding box, with the composer's own formula (`fx-region.ts`). Re-deriving on
+ * load realigns a filter to wherever its element now sits and migrates any legacy `objectBoundingBox` shadow filter to
+ * the absolute scheme.
  */
   const convertDropShadowFiltersMethod = (elem: Element): void => {
     const filters = elem.querySelectorAll('filter')
     filters.forEach(filter => {
-      const ds = filter.querySelector('feDropShadow')
-      const morph = filter.querySelector('feMorphology')
-      if (!ds && !morph) {
+      // an effect filter: the editor's (stamped `data-fx`), or a legacy shadow / outline saved before the stamp
+      if (!filter.hasAttribute('data-fx') && !filter.querySelector('feDropShadow, feMorphology')) {
         return
       }
       // Locate the element wearing this filter so the region can be based on its
@@ -361,27 +355,7 @@ export const createSvgDefs = (canvas: SvgCanvas): SvgDefsApi => {
       if (!ref) { return }
       const bb = utilsGetBBox(ref)
       if (!bb) { return }
-      // Pad for whichever effect reaches furthest (mirrors fx-filter setRegion).
-      // A missing stroke-width means the SVG initial value of 1, not 0 — cleanupElement
-      // strips the attribute at that value.
-      const swAttr = ref.getAttribute('stroke-width')
-      const sw = swAttr === null ? 1 : (Number(swAttr) || 0)
-      let pad = 0
-      if (ds) {
-        const dx = Number(ds.getAttribute('dx')) || 0
-        const dy = Number(ds.getAttribute('dy')) || 0
-        const blur = Number(ds.getAttribute('stdDeviation')) || 0
-        pad = Math.max(pad, Math.hypot(dx, dy) + blur * 3)
-      }
-      if (morph) {
-        pad = Math.max(pad, Math.abs(Number(morph.getAttribute('radius')) || 0))
-      }
-      pad += sw / 2
-      filter.setAttribute('filterUnits', 'userSpaceOnUse')
-      filter.setAttribute('x', String(bb.x - pad))
-      filter.setAttribute('y', String(bb.y - pad))
-      filter.setAttribute('width', String(bb.width + pad * 2))
-      filter.setAttribute('height', String(bb.height + pad * 2))
+      for (const [name, value] of Object.entries(effectRegion(filter, ref, bb))) filter.setAttribute(name, value)
       // Stamp the ownership marker fx-filter's isOurFilter() looks for, so a
       // legacy filter saved before that marker existed is still recognized as
       // "ours" (and gets its region live-refreshed on move) without relying on

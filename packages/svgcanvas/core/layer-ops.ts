@@ -40,6 +40,8 @@ export interface LayerOpsApi {
   // Layers
   setLayerLocked(layerName: string, locked: boolean): void
   getLayerLocked(layerName: string): boolean
+  /** Hold a view's own layer locks (Layer mode's Focus), never saved, or drop them (`null`); see `Drawing.setLayerViewLocks`. */
+  setLayerViewLocks(locks: Record<string, boolean> | null): void
   setLayersVisibility(states: Record<string, boolean>): boolean
   setLayersLocked(states: Record<string, boolean>): boolean
   setLayerTemplate(layerName: string, template: boolean): boolean
@@ -248,6 +250,10 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     return svgCanvas.getCurrentDrawing().getLayerLocked(layerName)
   }
 
+  const setLayerViewLocks = (locks: Record<string, boolean> | null): void => {
+    svgCanvas.getCurrentDrawing().setLayerViewLocks(locks)
+  }
+
   /**
    * Sets the comment-layer state of the layer. Returns `true` if applied. Not
    * undo-able.
@@ -412,6 +418,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     setLayerVisibility,
     setLayerLocked,
     getLayerLocked,
+    setLayerViewLocks,
     setLayersVisibility,
     setLayersLocked,
     setLayerTemplate,

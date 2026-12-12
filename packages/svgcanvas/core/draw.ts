@@ -85,6 +85,11 @@ export class Drawing {
   current_layer: Layer
   /** When true, every layer accepts pointer events (selectable), not just the current layer. Drives `refreshLayerPointerEvents`. */
   allLayersMode: boolean
+  /**
+   * A view's own layer locks (Layer mode's Focus), by layer group, read before the saved `se:locked`; null when no view
+   * holds any. They decide where new objects land as a saved lock does, but are never written to the drawing.
+   */
+  viewLocks: Map<Element, boolean> | null
   /** The nonce to use to uniquely identify elements across drawings. */
   nonce_: string
   /** The element type of the latest `getNextId()` call, so `getId()` returns a matching id. */
@@ -158,6 +163,8 @@ export class Drawing {
      * the current layer. Drives `refreshLayerPointerEvents`.
      */
     this.allLayersMode = false
+
+    this.viewLocks = null
 
     /**
      * The nonce to use to uniquely identify elements across drawings.
@@ -798,7 +805,29 @@ export class Drawing {
    */
   getLayerLocked (layerName: string): boolean {
     const layer = this.layer_map[layerName]
-    return layer ? layer.isLocked() : false
+    return layer ? this.isLocked_(layer) : false
+  }
+
+  /** `layer`'s lock: a view lock if one is held, else its saved one. */
+  isLocked_ (layer: Layer): boolean {
+    return this.viewLocks?.get(layer.getGroup()) ?? layer.isLocked()
+  }
+
+  /**
+   * Hold view locks (layer name -> locked) in place of the saved ones, or drop them all (`null`). While a layer has a view
+   * lock, `setLayerLocked` changes the view lock, so the drawing's own locks come back as they were when the view ends.
+   * @param locks the locks by layer name; layers not named keep their saved lock
+   */
+  setLayerViewLocks (locks: Record<string, boolean> | null): void {
+    if (!locks) {
+      this.viewLocks = null
+      return
+    }
+    this.viewLocks = new Map()
+    for (const [name, locked] of Object.entries(locks)) {
+      const layer = this.layer_map[name]
+      if (layer) this.viewLocks.set(layer.getGroup(), locked)
+    }
   }
 
   /**
@@ -818,7 +847,8 @@ export class Drawing {
     if (!layer) {
       return null
     }
-    layer.setLocked(bLocked)
+    if (this.viewLocks?.has(layer.getGroup())) this.viewLocks.set(layer.getGroup(), bLocked)
+    else layer.setLocked(bLocked)
     return layer.getGroup()
   }
 
@@ -896,17 +926,17 @@ export class Drawing {
     if (!this.current_layer) {
       return this.getCurrentLayer()
     }
-    if (!this.current_layer.isLocked()) {
+    if (!this.isLocked_(this.current_layer)) {
       return this.current_layer.getGroup()
     }
     const idx = this.indexCurrentLayer()
     for (let i = idx - 1; i >= 0; i--) {
-      if (!this.all_layers[i].isLocked()) {
+      if (!this.isLocked_(this.all_layers[i])) {
         return this.all_layers[i].getGroup()
       }
     }
     for (let i = idx + 1; i < this.all_layers.length; i++) {
-      if (!this.all_layers[i].isLocked()) {
+      if (!this.isLocked_(this.all_layers[i])) {
         return this.all_layers[i].getGroup()
       }
     }

@@ -621,8 +621,9 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       svgCanvas.leaveContext()
     }
 
+    // any layer, not only the current one: All Layers mode selects on every layer
     if ((parent.tagName !== 'g' && parent.tagName !== 'a') ||
-    parent === svgCanvas.getCurrentDrawing().getCurrentLayer() ||
+    Layer.isLayer(parent) ||
     mouseTarget === svgCanvas.selectorManager.selectorParentGroup
     ) {
     // Escape from in-group edit

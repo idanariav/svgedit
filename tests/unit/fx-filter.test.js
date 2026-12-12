@@ -132,4 +132,16 @@ describe('fx-filter', () => {
     svgCanvas.convertDropShadowFilters(svgCanvas.getSvgContent())
     expect(legacyFilter.getAttribute('data-fx')).toBe('1')
   })
+
+  it('the load-time realignment gives a glow the region the composer gives it', () => {
+    const rect = addRect('rect1', { 'stroke-width': 2 })
+    fx.writeEffects(rect, { outline: { width: 2, color: '#000', opacity: 1 }, glow: { outer: { blur: 6, color: '#ff0', opacity: 1, spread: 1 }, inner: null }, shadow: null })
+    const filter = svgCanvas.getElement(/url\(#([^)]+)\)/.exec(rect.getAttribute('filter'))[1])
+    const region = () => ['x', 'y', 'width', 'height'].map((a) => Number(filter.getAttribute(a)))
+    const written = region()
+    expect(written[0]).toBeCloseTo(rect.getBBox().x - (1 + 2 + 9 + 1))
+    for (const a of ['x', 'y', 'width', 'height']) filter.setAttribute(a, '0')
+    svgCanvas.convertDropShadowFilters(svgCanvas.getSvgContent())
+    region().forEach((v, i) => expect(v).toBeCloseTo(written[i]))
+  })
 })

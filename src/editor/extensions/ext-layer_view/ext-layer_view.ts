@@ -7,7 +7,8 @@
  *   - "Layer" (default): Focus mode — isolates the current layer to make
  *     working on it easier:
  *       1. every other layer is locked (new/pasted objects can only land on
- *          the focused layer — same lock semantics as the per-layer padlock);
+ *          the focused layer — same lock semantics as the per-layer padlock),
+ *          with a view lock that is never saved with the drawing;
  *       2. every other layer is dimmed so the focused layer stands out;
  *       3. layer-navigation hotkeys are enabled:
  *            [ / ]              switch the focused layer down / up the stack
@@ -43,9 +44,6 @@ export default defineFeature({
     const { $id, $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
 
-    // Lock state of every layer captured when focus mode is enabled, so exiting
-    // restores exactly what the user had rather than blanket-unlocking.
-    let savedLocks: Record<string, boolean> | null = null
     // The document keydown listener installed only while the mode is active.
     let keyHandler: ((e: KeyboardEvent) => void) | null = null
     // The on-canvas "current layer" badge (created lazily, reused thereafter).
@@ -180,14 +178,14 @@ export default defineFeature({
     // Reflect the active sub-mode onto every layer. Idempotent, so it can be
     // re-run on every layer switch / layers change / sub-mode switch.
     //   'current' (Focus): dim + lock everything but the current layer.
-    //   'all' (All Layers): no dim, real lock state restored (nothing forced),
+    //   'all' (All Layers): no dim, the drawing's own locks (nothing forced),
     //     and every layer becomes selectable via setAllLayersMode.
+    // Focus's locks are view locks (`setLayerViewLocks`): never written to the drawing, so a save during the mode keeps
+    // the layers' own locks, and they are back as they were when it ends.
     const applyFocus = () => {
       if (subMode === 'all') {
         dimmed = []
-        eachLayer((lname) => {
-          svgCanvas.setLayerLocked(lname, savedLocks?.[lname] ?? false)
-        })
+        svgCanvas.setLayerViewLocks(null)
         svgCanvas.interactionStyle.refresh()
         svgCanvas.setAllLayersMode(true)
         updateBadge()
@@ -196,33 +194,29 @@ export default defineFeature({
       svgCanvas.setAllLayersMode(false)
       const cur = svgCanvas.getCurrentDrawing().getCurrentLayerName()
       dimmed = []
+      const locks: Record<string, boolean> = {}
       eachLayer((lname) => {
         const isCur = lname === cur
         if (!isCur) dimmed.push(lname)
         // Focused layer stays unlocked so new objects land on it; others locked.
-        svgCanvas.setLayerLocked(lname, !isCur)
+        locks[lname] = !isCur
       })
+      svgCanvas.setLayerViewLocks(locks)
       svgCanvas.interactionStyle.refresh()
       updateBadge()
     }
 
     const enterFocus = () => {
       subMode = 'current'
-      const locks = {} as Record<string, boolean>
-      savedLocks = locks
-      eachLayer((lname, drawing) => { locks[lname] = drawing.getLayerLocked(lname) })
       applyFocus()
       addKeys()
     }
 
     const exitFocus = () => {
       dimmed = []
-      eachLayer((lname) => {
-        svgCanvas.setLayerLocked(lname, savedLocks?.[lname] ?? false)
-      })
+      svgCanvas.setLayerViewLocks(null)
       svgCanvas.interactionStyle.refresh()
       svgCanvas.setAllLayersMode(false)
-      savedLocks = null
       subMode = 'current'
       updateBadge()
       removeKeys()

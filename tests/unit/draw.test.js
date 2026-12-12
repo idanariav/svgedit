@@ -455,6 +455,29 @@ describe('draw.Drawing', function () {
     cleanupSVG(svg)
   })
 
+  it('view locks decide the target layer without writing se:locked, and the saved locks come back', function () {
+    const drawing = new draw.Drawing(svg)
+    setupSVGWith3Layers(svg)
+    drawing.identifyLayers()
+    drawing.setLayerLocked(LAYER1, true) // a lock the user saved
+    drawing.setLayerViewLocks({ [LAYER1]: false, [LAYER2]: true, [LAYER3]: true })
+    assert.equal(drawing.getLayerLocked(LAYER1), false)
+    assert.equal(drawing.getLayerLocked(LAYER3), true)
+    assert.equal(drawing.getTargetLayerGroup(), drawing.all_layers[0].getGroup())
+    // a padlock click during the view changes the view lock only
+    drawing.setLayerLocked(LAYER2, false)
+    assert.equal(drawing.getLayerLocked(LAYER2), false)
+    const saved = drawing.all_layers.map((l) => l.getGroup().getAttribute('se:locked'))
+    assert.deepEqual(saved, ['true', null, null])
+    // a rename keeps the view lock (held by the layer's group, not its name)
+    drawing.setCurrentLayerName('Renamed') // LAYER3 is current
+    assert.equal(drawing.getLayerLocked('Renamed'), true)
+
+    drawing.setLayerViewLocks(null)
+    assert.deepEqual(drawing.all_layers.map((l) => drawing.getLayerLocked(l.getName())), [true, false, false])
+    cleanupSVG(svg)
+  })
+
   it('Test layer locking and getTargetLayerGroup()', function () {
     const drawing = new draw.Drawing(svg)
     setupSVGWith3Layers(svg)

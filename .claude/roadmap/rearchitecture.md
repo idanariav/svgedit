@@ -533,10 +533,8 @@ on `svgedit:layeractivation` (`Drawing.refreshLayerPointerEvents`, which now onl
     `pointer-events:inherit` stamp outranked that rule until a click's release wiped the style, so its interior was
     pressable until its first click.
 - **Not done:**
-  - previews are still `data-se-ephemeral` nodes inside the layers, filtered by the snapshot and the serializer;
-  - Layer mode locks the other layers through the drawing's own lock state, which an autosave during the mode writes.
-
-  These are listed in `techdebt.md`.
+  - previews are still `data-se-ephemeral` nodes inside the layers, filtered by the snapshot and the serializer (listed in
+    `techdebt.md`).
 
 ### R12. One placement policy, one set of coordinate frames
 

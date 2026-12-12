@@ -9,6 +9,9 @@ describe('ext-layer_view', () => {
   let editorPanel
   let svgEditorRoot
   let marks
+  let viewLocks
+  /** the lock a layer shows: Layer mode's view lock, else its saved one */
+  const locked = (i) => viewLocks?.[layers[i].name] ?? layers[i].locked
   let layers
   let currentIndex
 
@@ -29,6 +32,7 @@ describe('ext-layer_view', () => {
     document.body.append(svgEditorRoot)
 
     marks = {}
+    viewLocks = null
     layers = [
       { name: 'Layer 1', locked: false, comment: false },
       { name: 'Layer 2', locked: false, comment: false }
@@ -59,6 +63,7 @@ describe('ext-layer_view', () => {
         const l = layers.find((x) => x.name === lname)
         if (l) l.locked = locked
       }),
+      setLayerViewLocks: vi.fn((locks) => { viewLocks = locks }),
       setAllLayersMode: vi.fn(),
       getAllLayersMode: vi.fn(() => false),
       indexCurrentLayer: () => currentIndex,
@@ -123,7 +128,7 @@ describe('ext-layer_view', () => {
     // Focus follows the pick: the other layer is now the dimmed, locked one
     expect(dimmed(0)).toBe(false)
     expect(dimmed(1)).toBe(true)
-    expect(layers[1].locked).toBe(true)
+    expect(locked(1)).toBe(true)
     expect(activeSegment()).toBe('current')
   })
 
@@ -146,8 +151,13 @@ describe('ext-layer_view', () => {
     // Focus dims/locks every layer but the current one ("Layer 2").
     expect(dimmed(0)).toBe(true)
     expect(dimmed(1)).toBe(false)
-    expect(layers[0].locked).toBe(true)
-    expect(layers[1].locked).toBe(false)
+    expect(locked(0)).toBe(true)
+    expect(locked(1)).toBe(false)
+    // view locks only: the drawing's own (saved) locks are never written
+    expect(layers[0].locked).toBe(false)
+    expect(svgCanvas.setLayerLocked).not.toHaveBeenCalled()
+    document.getElementById('tool_layerView').click()
+    expect(viewLocks).toBeNull()
   })
 
   it('excludes comment layers from Focus dim/lock and All Layers reset', () => {
@@ -157,11 +167,8 @@ describe('ext-layer_view', () => {
     // Focus mode dims/locks every non-current layer except comment layers —
     // Layer 1 is never touched, so its group element is never even created.
     expect(layers[0].el).toBeUndefined()
-    expect(layers[0].locked).toBe(false)
-
-    clickSegment('all')
-    // All-Layers mode's lock reset also skips comment layers.
-    expect(svgCanvas.setLayerLocked).not.toHaveBeenCalledWith('Layer 1', expect.anything())
+    expect(locked(0)).toBe(false)
+    expect(viewLocks).not.toHaveProperty('Layer 1')
   })
 
   it('switches to All Layers mode from the badge and clears dim/lock', () => {
@@ -175,8 +182,8 @@ describe('ext-layer_view', () => {
     // No forced dim/lock in All Layers mode.
     expect(dimmed(0)).toBe(false)
     expect(dimmed(1)).toBe(false)
-    expect(layers[0].locked).toBe(false)
-    expect(layers[1].locked).toBe(false)
+    expect(locked(0)).toBe(false)
+    expect(locked(1)).toBe(false)
   })
 
   it('switching back to Layer restores Focus dim/lock and All Layers off', () => {
@@ -188,7 +195,7 @@ describe('ext-layer_view', () => {
     expect(badgeText()).toBe('Layer 2')
     expect(svgCanvas.setAllLayersMode).toHaveBeenLastCalledWith(false)
     expect(dimmed(0)).toBe(true)
-    expect(layers[1].locked).toBe(false)
+    expect(locked(1)).toBe(false)
   })
 
   it('the [ / ] layer-nav hotkey works in Focus sub-mode but not in All Layers sub-mode', () => {

@@ -29,8 +29,8 @@
  *
  * The region uses absolute userSpaceOnUse units (not objectBoundingBox) so that
  * axis-aligned lines — whose bounding box is zero in one dimension — are not
- * clipped to invisibility; {@link createFxComposer}'s `refreshRegion` re-derives
- * it after a move.
+ * clipped to invisibility (`core/fx-region.ts`, shared with the load-time
+ * realignment); {@link createFxComposer}'s `refreshRegion` re-derives it after a move.
  *
  * Composed chain when every effect is active:
  *   feather:    feGaussianBlur(SourceAlpha, σ=radius/2)  → fx_feather_soft
@@ -70,6 +70,8 @@
  * a box kernel, so corners/ends are mildly squared-off at large widths. This is
  * intentional and visually negligible for thin lines/arrows — not a bug.
  */
+
+import { effectRegion } from '@svgedit/svgcanvas/core/fx-region.ts'
 
 export type OuterGlow = { blur: number, color: string, opacity: number, spread?: number }
 
@@ -199,38 +201,13 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
   }
 
   /**
-   * Set the filter region in absolute userSpaceOnUse units, padded for whichever
-   * effect reaches furthest plus half the stroke width. objectBoundingBox can't
-   * be used here: an axis-aligned line has a zero-width or zero-height bounding
-   * box, which collapses a bbox-relative region to nothing and renders the
-   * filtered line invisible — and lines are this feature's whole point. The
-   * tradeoff is that an absolute region does not follow the element on its own;
-   * {@link refreshRegion} re-derives it on move (see the extensions' `gestureEnded` /
-   * elementChanged handlers). Must be called after the element has layout.
+   * Set the filter region (absolute, padded for whichever effect reaches furthest: `core/fx-region.ts`, the same function the
+   * load-time realignment uses). An absolute region does not follow the element on its own; {@link refreshRegion}
+   * re-derives it on move (see the extensions' `gestureEnded` / elementChanged handlers). Must be called after the element
+   * has layout.
    */
-  const setRegion = (filter: Element, elem: Element, spec: FxSpec) => {
-    const bbox = (elem as SVGGraphicsElement).getBBox()
-    // A missing stroke-width means the SVG initial value of 1, not 0 —
-    // cleanupElement strips the attribute at that value.
-    const swAttr = elem.getAttribute('stroke-width')
-    const sw = swAttr === null ? 1 : (Number(swAttr) || 0)
-    const outlinePad = spec.outline ? Math.abs(spec.outline.width) : 0
-    const shadowPad = spec.shadow
-      ? Math.hypot(spec.shadow.dx, spec.shadow.dy) + spec.shadow.blur * 3
-      : 0
-    // Glow reaches 3σ = 1.5 × blur past what it is blurred from (the outlined
-    // shape for an outer glow); an edge-sourced inner glow blurs the *inverted*
-    // alpha, which needs that much room outside the shape too. The shadow is
-    // cast by the shape plus its outer glow.
-    const { outer, inner } = glowOf(spec)
-    const outerPad = outer ? outer.blur * 1.5 + (outer.spread || 0) : 0
-    const innerPad = inner && inner.source === 'edge' ? inner.blur * 1.5 : 0
-    const pad = sw / 2 + Math.max(outlinePad + outerPad, innerPad, shadowPad + outerPad)
-    filter.setAttribute('filterUnits', 'userSpaceOnUse')
-    filter.setAttribute('x', String(bbox.x - pad))
-    filter.setAttribute('y', String(bbox.y - pad))
-    filter.setAttribute('width', String(bbox.width + pad * 2))
-    filter.setAttribute('height', String(bbox.height + pad * 2))
+  const setRegion = (filter: Element, elem: Element) => {
+    for (const [name, value] of Object.entries(effectRegion(filter, elem, (elem as SVGGraphicsElement).getBBox()))) filter.setAttribute(name, value)
   }
 
   /**
@@ -245,15 +222,8 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
     if (!filter || !isOurFilter(elem, filter)) return
     const spec = readEffects(elem)
     if (!hasEffects(spec)) return
-    setRegion(filter, elem, spec)
+    setRegion(filter, elem)
   }
-
-  // A loaded drawing gets every effect region from this formula, as part of the load: the load-time realignment in the core
-  // (`convertDropShadowFilters`, svg-defs.ts) pads only for drop shadows and outlines, so a glow came back clipped until
-  // the shape was selected, and that selection then rewrote the drawing outside any step.
-  svgCanvas.bind('sourcechanged', () => {
-    for (const el of Array.from(svgCanvas.getSvgContent().querySelectorAll('[filter]'))) refreshRegion(el)
-  })
 
   /** Assemble a fresh <filter> (with children) from the spec. Detached. */
   const buildFilter = (elem: Element, spec: FxSpec, filterId: string) => {
@@ -363,7 +333,7 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
       attr: filterAttr,
       children
     })
-    if (filter) setRegion(filter, elem, spec)
+    if (filter) setRegion(filter, elem)
     return filter
   }
 
