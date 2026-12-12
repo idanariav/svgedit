@@ -1,5 +1,13 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.37
+- Fix: in Layer mode's **All** view, a text on another layer than the current one can be edited again (the cursor showed but typing did nothing, or ran shortcuts), and a double-click on a shape there no longer dims everything else as if it had entered a group.
+- Fix: Layer mode no longer saves the other layers as locked. Its locks are the mode's own; a save while it is on keeps the layers' own locks.
+- Fix: **Snap to grid** (grid settings) takes effect at once; before, it only did after a reload.
+- Fix: a glow on a reopened drawing is no longer clipped.
+- Fix: Cmd/Ctrl+C with text selected in the note beside the drawing copies that text, not the selected shapes.
+- Fix: saving while a live effect is being previewed no longer saves its shape as hidden.
+
 ## 7.4.1-fork.36
 - UI: **Draw Inside** (Shift+D, or the button in the Clip & Mask panel). Select one shape or text and what you draw, paste or duplicate next lands inside it, clipped to it, under its outline. The shape stays editable; its clip and outline follow it, and undo brings them back together. Escape, Shift+D again or a click outside stops it; leaving without drawing anything leaves no trace. Ungroup releases it.
 - UI: **Grayscale**. An amount in the Glow panel (Effects tab) greys one object together with its glow, outline and shadow; on a group, everything in it. A **Grayscale Preview** button in the view tray greys the whole canvas to check values, without changing the drawing.
