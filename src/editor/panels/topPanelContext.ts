@@ -8,7 +8,7 @@ import { runSteps } from '../runSteps.ts'
 import { refreshToolOptions } from './toolOptionsBar.ts'
 import { updateClipMaskRow } from './clipMaskRow.ts'
 import { updateBlendModeRow } from './blendModeRow.ts'
-import { LIVE_ATTRS } from '@svgedit/svgcanvas/core/path-join.ts'
+import { smoothTargets } from '@svgedit/svgcanvas/core/path-simplify.ts'
 
 // Position/dimension fields read straight off drag math (move/resize) can
 // carry long floating-point tails (e.g. 200.00000596046448) — round for
@@ -152,10 +152,9 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
           } else {
             topPanel.hideTool('tool_path_offset')
           }
-          // Smoothing refits the path's own nodes and keeps its corners (core/path-fit.js), so it
-          // fits any plain path. A path whose geometry is derived from a source attribute (live
-          // effects, corner radius, taper) would be rewritten out from under that source.
-          if (elname === 'path' && !LIVE_ATTRS.some((attr) => elem.hasAttribute(attr))) {
+          // Smoothing refits the path's own nodes and keeps its corners (core/path-fit.js): any path,
+          // a live one at its source (corners, effects, width), or the paths in a group (a tracing).
+          if (smoothTargets([elem]).length) {
             topPanel.displayTool('tool_smooth_path')
           } else {
             topPanel.hideTool('tool_smooth_path')
@@ -375,6 +374,8 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
         }
 
         topPanel.displayTool('multiselected_panel')
+        if (smoothTargets(selElems).length) topPanel.displayTool('tool_smooth_path_multi')
+        else topPanel.hideTool('tool_smooth_path_multi')
         showSelectionSize(topPanel, selElems.filter(Boolean))
         // Switch Layers only applies to exactly two selected elements
         $req('arrange_switch').style.display =

@@ -66,6 +66,10 @@ Done: the pencil commit and Smooth Path run on the corner-keeping fit (no paper.
 - **`pencilFidelity` is in screen pixels** (the fit gets `fidelity / zoom`; the same as user units at 100%), so a stroke fits the same way at any zoom. The preferences field says so ("px").
 - **Closed pencil strokes:** a stroke whose last point lands within 2 × fidelity of its first, and that encloses some area (not an out-and-back line), is committed as a closed path (`fitFreehand(pts, tol, { closeLoops: true })`; the seam is smooth unless it turns more than a corner). Only the plain pencil commit asks for it: continuing a path (`continueFreehand`) and centerline tracing still get open results, so a traced ring is two ends, not a closed path. Fill stays `none`. The stabiliser's lag applies (the last captured point trails the pointer), so end the loop with a short pause on the start.
 - `simplifyWith` has no "straight lines only" mode (VectorCraft's Convert to Straight Lines); add it with the first caller.
+- **Smooth Path on many paths and live paths** (2026-12-12): it takes a group (a tracing) or a multi-selection in one step,
+  smooths a live path at its source (corners, effects, width), and the popover shows the anchors before and after. Open: a
+  puppet-warped path (`se:puppet-rest-d`) is smoothed in its warped `d`, so its rest pose no longer matches (as before);
+  an arrow-aligned path is not offered; no "whole layer" entry besides Select All; not in the tablet shell.
 
 ## Pen continue / join (`core/pen-continue.js`): follow-ups from T2.3
 

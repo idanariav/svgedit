@@ -116,13 +116,14 @@ test.describe('Pencil and Smooth Path fit', () => {
     expect((await anchors(page)).d).toBe(original)
   })
 
-  test('Smooth Path is not offered on a path with live geometry', async ({ page }) => {
-    await page.evaluate(() => {
+  test('Smooth Path is offered on a path with live geometry (it smooths the source), not on an arrow-aligned one', async ({ page }) => {
+    const shown = (attr) => page.evaluate((attr) => {
       const c = window.svgEditor.svgCanvas
-      const el = c.addSVGElementsFromJson({ element: 'path', curStyles: true, attr: { id: c.getNextId(), d: 'M10,10 L100,10 L100,90', 'se:orig-d': 'M10,10 L100,10 L100,90', fill: 'none', stroke: '#000' } })
+      const el = c.addSVGElementsFromJson({ element: 'path', curStyles: true, attr: { id: c.getNextId(), d: 'M10,10 L100,10 L100,90', [attr]: 'M10,10 L100,10 L100,90', fill: 'none', stroke: '#000' } })
       c.selectOnly([el], true)
-    })
-    const shown = await page.evaluate(() => getComputedStyle(document.querySelector('.tool_smooth_path')).display !== 'none')
-    expect(shown).toBe(false)
+      return getComputedStyle(document.querySelector('.tool_smooth_path')).display !== 'none'
+    }, attr)
+    expect(await shown('se:orig-d')).toBe(true)
+    expect(await shown('se:arrow-d')).toBe(false)
   })
 })

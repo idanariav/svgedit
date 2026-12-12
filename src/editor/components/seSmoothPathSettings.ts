@@ -62,6 +62,14 @@ const TEMPLATE_HTML = `
     color: var(--muted, #6B7280);
     line-height: 1.4;
   }
+  .stats {
+    font-size: 12px;
+    color: var(--fg, #0F172A);
+    font-variant-numeric: tabular-nums;
+  }
+  .stats:empty {
+    display: none;
+  }
   .actions {
     display: flex;
   }
@@ -87,7 +95,8 @@ const TEMPLATE_HTML = `
   </button>
   <div id="options-container" role="dialog" aria-label="Smooth path" style="display:none">
     <se-spin-input id="smooth_strength" label="Strength %" min="0" max="100" step="5" value="40"></se-spin-input>
-    <div class="hint">Removes jitter and refits smooth curves. Previews live; adjust freely before applying.</div>
+    <div class="stats" id="smooth_stats"></div>
+    <div class="hint">Removes jitter and spare anchors, keeping corners. Previews live; adjust freely before applying.</div>
     <div class="actions">
       <button class="apply">Apply</button>
     </div>
@@ -108,6 +117,7 @@ class SeSmoothPathSettings extends SeSettingsPopover {
   _applied: boolean
   $strength: SESpinInput
   $apply: HTMLButtonElement
+  $stats: HTMLElement
 
   constructor () {
     super(TEMPLATE_HTML)
@@ -115,6 +125,7 @@ class SeSmoothPathSettings extends SeSettingsPopover {
 
     this.$strength = (this._shadowRoot.querySelector('#smooth_strength') as HTMLElementTagNameMap['se-spin-input'])
     this.$apply = (this._shadowRoot.querySelector('.apply') as HTMLButtonElement)
+    this.$stats = (this._shadowRoot.querySelector('#smooth_stats') as HTMLElement)
     this.$strength.addEventListener('change', () => this._preview())
     this.$apply.addEventListener('click', () => this.apply())
   }
@@ -122,7 +133,10 @@ class SeSmoothPathSettings extends SeSettingsPopover {
   _preview () {
     const strength = parseFloat(this.$strength.value)
     if (!Number.isFinite(strength)) return
-    requireOwnerEditor(this).svgCanvas.previewSmoothPath?.(Math.max(0, Math.min(100, strength)) / 100)
+    const stats = requireOwnerEditor(this).svgCanvas.previewSmoothPath?.(Math.max(0, Math.min(100, strength)) / 100)
+    this.$stats.textContent = stats?.paths
+      ? `${stats.paths > 1 ? `${stats.paths} paths · ` : ''}Anchors ${stats.before} → ${stats.after}`
+      : ''
   }
 
   open () {

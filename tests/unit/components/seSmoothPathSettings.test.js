@@ -33,6 +33,21 @@ describe('se-smooth-path-settings', () => {
     expect(el.isOpen).toBe(true)
   })
 
+  it('shows the anchors before and after the preview, and how many paths when there are several', () => {
+    const previewSmoothPath = vi.fn(() => ({ paths: 1, before: 120, after: 14 }))
+    installMockSvgEditor({ svgCanvas: { previewSmoothPath } })
+    const el = mountElement('se-smooth-path-settings')
+    el.open()
+    expect(el.$stats.textContent).toBe('Anchors 120 → 14')
+    previewSmoothPath.mockReturnValue({ paths: 3, before: 300, after: 40 })
+    el.$strength.value = '60'
+    el.$strength.dispatchEvent(new Event('change'))
+    expect(el.$stats.textContent).toBe('3 paths · Anchors 300 → 40')
+    previewSmoothPath.mockReturnValue(null)
+    el.$strength.dispatchEvent(new Event('change'))
+    expect(el.$stats.textContent).toBe('')
+  })
+
   it('changing the strength field previews live at the new value', () => {
     const previewSmoothPath = vi.fn()
     installMockSvgEditor({ svgCanvas: { previewSmoothPath } })
