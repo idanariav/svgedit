@@ -65,6 +65,16 @@ describe('ConfigObj', () => {
     })
   })
 
+  it('passes a change after start-up on to the canvas, which keeps its own copy of the config', () => {
+    const editor = stubEditor()
+    const cfg = new ConfigObj(editor)
+    cfg.setupCurConfig()
+    cfg.setConfig({ gridSnapping: false }) // before the canvas exists: nothing to tell
+    editor.svgCanvas = { setConfig: vi.fn() }
+    cfg.setConfig({ gridSnapping: true, snappingStep: 10 })
+    expect(editor.svgCanvas.setConfig).toHaveBeenCalledWith(expect.objectContaining({ gridSnapping: true, snappingStep: 10 }))
+  })
+
   it('merges defaults and respects allowInitialUserOverride', () => {
     const editor = stubEditor()
     const cfg = new ConfigObj(editor)

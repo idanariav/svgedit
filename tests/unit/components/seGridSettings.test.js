@@ -19,6 +19,7 @@ function installGridMock (curConfigOverrides = {}) {
       },
       pref: (key, value, ...rest) => { prefCalls.push([key, value, ...rest]) }
     },
+    svgCanvas: { setConfig: vi.fn() },
     _prefCalls: prefCalls
   })
 }
@@ -113,6 +114,7 @@ describe('se-grid-settings', () => {
     el.$snap.dispatchEvent(new Event('change'))
     expect(mock.configObj.curConfig.gridSnapping).toBe(true)
     expect(mock._prefCalls).toContainEqual(['grid_snapping', 'true', true])
+    expect(mock.svgCanvas.setConfig).toHaveBeenCalledWith({ gridSnapping: true }) // the canvas snaps from its own copy
   })
 
   it('committing the shape select writes gridShape', () => {

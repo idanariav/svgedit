@@ -118,6 +118,31 @@ describe('HotkeyManager over the command registry', () => {
       expect(e.defaultPrevented).toBe(true)
     })
 
+    it('leaves copy and cut to the browser while text is selected in the page outside the drawing', () => {
+      const container = document.createElement('div')
+      const note = document.createElement('p')
+      note.textContent = 'some note text'
+      document.body.append(container, note)
+      editor.$container = container
+      const copy = vi.fn()
+      const other = vi.fn()
+      hk.ingestEditorShortcuts([
+        { id: 'copy', group: 'Edit', label: 'l', key: 'c', fn: copy },
+        { id: 'sc', group: 'Edit', label: 'l', key: ['x', true], fn: other }
+      ])
+      hk.register()
+      const range = document.createRange()
+      range.selectNodeContents(note)
+      document.getSelection().addRange(range)
+      press('c')
+      expect(copy).not.toHaveBeenCalled()
+      press('x')
+      expect(other).toHaveBeenCalledTimes(1) // only copy / cut yield
+      document.getSelection().removeAllRanges()
+      press('c')
+      expect(copy).toHaveBeenCalledTimes(1)
+    })
+
     it('does nothing -- and does not preventDefault -- when the command is disabled', () => {
       const el = document.createElement('div')
       const click = vi.fn()

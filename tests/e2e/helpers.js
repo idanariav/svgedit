@@ -10,16 +10,7 @@ export async function visitAndApproveStorage (page) {
   })
   await page.reload()
   await page.waitForSelector('#svgroot', { timeout: 20000 })
-  await enableGridSnapping(page)
-}
-
-export async function enableGridSnapping (page) {
-  await page.waitForFunction(() => window.svgEditor && window.svgEditor.setConfig, null, { timeout: 20000 })
-  await page.evaluate(() => {
-    window.svgEditor.setConfig({
-      gridSnapping: true
-    })
-  })
+  await page.waitForFunction(() => window.svgEditor?.setConfig, null, { timeout: 20000 })
 }
 
 export async function openMainMenu (page) {

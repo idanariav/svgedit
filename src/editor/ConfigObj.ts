@@ -420,6 +420,8 @@ have been read.
         }
       }
     })
+    // The canvas keeps its own copy of the config (made when it was built): a change after start-up must reach it too.
+    this.editor.svgCanvas?.setConfig(this.curConfig)
   }
 
   /**

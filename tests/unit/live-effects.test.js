@@ -321,17 +321,20 @@ describe('live-effects', function () {
       const clone = rect.nextElementSibling
       assert.equal(clone.tagName, 'path')
       assert.ok(clone.getAttribute('d').startsWith('M50,20'))
-      assert.equal(rect.getAttribute('visibility'), 'hidden')
+      assert.equal(rect.hasAttribute('visibility'), false) // hidden by the interaction sheet, not on the drawing
+      assert.match(svgCanvas.interactionStyle.text(), /\/\* live-effect-source \*\/ .* \{ visibility: hidden !important \}/)
+      assert.ok(!svgCanvas.getSvgString().includes('hidden'))
       assert.equal(clone.hasAttribute('id'), false)
       svgCanvas.previewLiveEffects([{ name: 'fxshift', params: { dx: 60 } }])
       assert.ok(clone.getAttribute('d').startsWith('M70,20'))
       svgCanvas.cancelLiveEffectsPreview()
       assert.equal(clone.isConnected, false)
       assert.equal(rect.hasAttribute('visibility'), false)
+      assert.ok(!svgCanvas.interactionStyle.text().includes('live-effect-source'))
       assert.equal(svgCanvas.undoMgr.getUndoStackSize(), before)
     })
 
-    it('restores a pre-existing visibility value on cancel and on apply', function () {
+    it('leaves a pre-existing visibility value as it was on cancel and on apply', function () {
       const rect = addRect()
       rect.setAttribute('visibility', 'visible')
       select(rect)

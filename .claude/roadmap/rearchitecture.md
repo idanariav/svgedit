@@ -534,7 +534,6 @@ on `svgedit:layeractivation` (`Drawing.refreshLayerPointerEvents`, which now onl
     pressable until its first click.
 - **Not done:**
   - previews are still `data-se-ephemeral` nodes inside the layers, filtered by the snapshot and the serializer;
-  - a live-effect session hides the source shape with `visibility="hidden"` (`live-effects.ts`);
   - Layer mode locks the other layers through the drawing's own lock state, which an autosave during the mode writes.
 
   These are listed in `techdebt.md`.

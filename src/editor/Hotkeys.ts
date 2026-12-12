@@ -20,11 +20,13 @@
  * @module Hotkeys
  */
 import { isMac } from '@svgedit/svgcanvas/common/browser'
-import { isActiveEditor, ownsKeyEvent } from './domScope.ts'
+import { isActiveEditor, ownsKeyEvent, pageTextSelectedOutside } from './domScope.ts'
 import { getUserDataAdapter } from './userDataAdapter.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 
 const STORAGE_KEY = 'svg-edit-hotkeys'
+// Commands whose key does nothing while text is selected in the page outside the drawing (that text is what is copied).
+const YIELD_TO_PAGE_TEXT = new Set(['copy', 'cut'])
 // Canonical physical-modifier order (matches the legacy editor handler order).
 const MOD_ORDER = ['alt', 'shift', 'meta', 'ctrl']
 const MODIFIER_KEYS = new Set(['control', 'shift', 'alt', 'meta'])
@@ -542,6 +544,8 @@ export default class HotkeyManager {
       if (!a) return
       // A disabled command does nothing and leaves the key to the browser.
       if (this.editor.commands.isEnabled(id) !== true) return
+      // Text selected in the page beside the drawing is what Cmd/Ctrl+C / X copies: leave the key to the browser.
+      if (YIELD_TO_PAGE_TEXT.has(id) && pageTextSelectedOutside(this.editor.$container)) return
       this.editor.commands.tryRun(id, {}, 'hotkey')
       if (a.pd) e.preventDefault()
     }

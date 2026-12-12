@@ -84,6 +84,22 @@ test.describe('Keyboard copy and paste between two editors', () => {
     await expect.poll(() => reds(page, 'editorB')).toBe(1)
   })
 
+  test('Cmd/Ctrl+C with text selected in the page outside the drawing does not copy the shapes', async ({ page }) => {
+    await page.evaluate(async () => {
+      await navigator.clipboard.writeText('before')
+      const c = window.editorA.svgCanvas
+      c.selectOnly([c.getElement('src')])
+      window.editorA.$container.focus()
+      const range = document.createRange()
+      range.selectNodeContents(document.getElementById('note'))
+      document.getSelection().removeAllRanges()
+      document.getSelection().addRange(range)
+    })
+    await page.keyboard.press(`${mod}+c`)
+    expect(await clipboardText(page)).not.toMatch(/"element"/)
+    expect(await page.evaluate(() => window.editorA.hasStoredClipboard())).toBe(false)
+  })
+
   /** dispatch a native-like copy event at the page; what the drawing's listener did with it */
   const nativeCopy = (page, { pageText }) => page.evaluate((withText) => {
     const c = window.editorA.svgCanvas

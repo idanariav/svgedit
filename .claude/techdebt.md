@@ -28,14 +28,6 @@ fallback or a hand-built list. It is guarded now: the resize folds rotation-firs
 and its anchor-free checks (its box is the font's, not a linear map of it). The proper fix is the same: a *scale* entry
 in the policy.
 
-## Cmd/Ctrl+C with text selected in the page beside the drawing still copies the shapes
-
-The `copy` hotkey runs `copySelectedElements`, whose async `navigator.clipboard.writeText` puts the shapes' JSON on the system
-clipboard even when the user meant the text selected next to the drawing (focus on `<body>`, shapes selected). The native
-`copy` listener in `EditorStartup.ts` (`onNativeCopy`) already stands back in that case; the hotkey does not. The fix is to skip
-the hotkey copy (or just its `writeText`) when `document.getSelection()` holds text outside the editor's container, which
-needs the hotkey command to know it came from the keyboard. Small; pre-existing, found with the cross-drawing paste fix.
-
 ## Model bounds: arcs are approximated, markers and text are not covered
 
 `core/model/bounds.ts` expands an arc into cubics with `svgpath`'s `unarc()`, so an arc's box can be off the browser's `getBBox`
@@ -145,23 +137,11 @@ reads the filter's primitives (by `result` name, as `readEffects` does) and both
 ## Editor state still on the drawing after R11 (2026-11-25)
 
 Roadmap R11 moved the layers' pointer events, the in-group dimming and Layer mode's fade onto the canvas's interaction sheet
-(`core/interaction-style.ts`). Three pieces of editor state still live on drawing elements:
+(`core/interaction-style.ts`). Two pieces of editor state still live on drawing elements:
 
 - **Previews are nodes inside the layers** (`data-se-ephemeral`): the snapshot, the serializer, `checkDrawing` and the
   history's patching filter them out or lift them away. Moving them into an overlay outside `#svgcontent` needs their
   coordinates mapped into the layer's frame (R12 territory). Medium.
-- **A live-effect session hides its source** with `visibility="hidden"` on the shape (`live-effects.ts`), restored on exit; a
-  save mid-session writes it. A `visibility: hidden !important` mark would do. Small.
 - **Layer mode locks the other layers** through the drawing's own lock state (`setLayerLocked`), restored on exit, so an
   autosave during the mode writes them locked. A lock that is only the mode's would need a second, display-only lock the
   selection code reads. Small to medium.
-
-## The e2e suite runs with grid snapping off (2026-11-25)
-
-`enableGridSnapping` (`tests/e2e/helpers.js`, called by `visitAndApproveStorage`) calls `svgEditor.setConfig({ gridSnapping:
-true })` after start-up, which does not reach the canvas's config, so every e2e test has run with the grid off. Setting
-`svgCanvas.getCurConfig().gridSnapping` as well (tried in R12) fails 14 tests that expect exact coordinates: draw-snap (8),
-measure (2), distort corners in a transformed group (2), the 3 × 3 px drag in entry-points, ruler guides, node snap. None of
-them are placement tests. Either fix the helper and give those tests `gridSnapping: false`, or drop the helper and turn the
-grid on where a test wants it. Small; R12's grid tests (`placement.spec.js`) set the canvas config themselves.
-

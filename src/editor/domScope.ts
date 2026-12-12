@@ -107,6 +107,15 @@ export const ownsKeyEvent = (container: Element, target: EventTarget | null): bo
 }
 
 /**
+ * Text is selected in the page outside `container` (a note beside the drawing): a Cmd/Ctrl+C or X is then the user
+ * copying that text, so the hotkey and the native copy listener both leave it to the browser.
+ */
+export const pageTextSelectedOutside = (container: Element): boolean => {
+  const sel = document.getSelection()
+  return !!sel && !sel.isCollapsed && !container.contains(sel.anchorNode)
+}
+
+/**
  * Resolve the `.svg_editor` root of the currently active editor, for helpers
  * that operate on "the" editor when no explicit instance is given (see
  * `themeUtil.applyTheme` / `uiMode.applyUiMode`). With 2+ editors mounted, a

@@ -16,6 +16,8 @@ const angleOf = ({ a, b }) => Math.atan2(b, a) * 180 / Math.PI
 test.describe('Group transform preservation', () => {
   test.beforeEach(async ({ page }) => {
     await visitAndApproveStorage(page)
+    // the moves below are counted in grid steps (an arrow press moves one 10px step)
+    await page.evaluate(() => window.svgEditor.setConfig({ gridSnapping: true }))
   })
 
   test('preserve group translate transform on click, move, and rotate', async ({ page }) => {

@@ -13,7 +13,7 @@ import { applyTheme } from './themeUtil.ts'
 import { applyUiMode } from './uiMode.ts'
 import { cursorForMode } from './toolCursors.ts'
 import { getExtension } from './extensions/extensionRegistry.ts'
-import { setActiveEditor, isActiveEditor, ownsKeyEvent, registerEditorRoot } from './domScope.ts'
+import { setActiveEditor, isActiveEditor, ownsKeyEvent, pageTextSelectedOutside, registerEditorRoot } from './domScope.ts'
 import { createPasteFallbackArmer } from './pasteFallbackArmer.ts'
 import { classifyClipboardText } from './pasteClipboardText.ts'
 import { NEW_LAYER_OPTION_VALUE } from './panels/RightPanel.ts'
@@ -724,8 +724,7 @@ class EditorStartup {
       const fromKey = performance.now() - this.clipboardKeyAt < 1000
       this.clipboardKeyAt = -Infinity
       // text selected in the page outside the drawing (a note beside it) is what the user is copying
-      const text = document.getSelection()
-      if (text && !text.isCollapsed && !this.$container.contains(text.anchorNode)) return
+      if (pageTextSelectedOutside(this.$container)) return
       const hasSelection = this.svgCanvas.getSelectedElements().some(Boolean)
       if (e.type === 'copy') {
         if (!hasSelection) return // nothing selected: leave the browser's copy alone

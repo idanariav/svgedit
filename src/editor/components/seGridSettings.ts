@@ -175,14 +175,16 @@ class SeGridSettings extends SeSettingsPopover {
   }
 
   /**
-   * Write a value to both the runtime config and the persisted preference,
-   * then notify listeners (ext-grid) to re-render.
+   * Write a value to the runtime config (the editor's and the canvas's) and the
+   * persisted preference, then notify listeners (ext-grid) to re-render.
  * @param cfgKey curConfig key
  * @param prefKey persisted preference key
    */
   _commit (cfgKey: string, prefKey: string, value: boolean | string | number): void {
-    requireOwnerEditor(this).configObj.curConfig[cfgKey] = value
-    requireOwnerEditor(this).configObj.pref(prefKey, String(value), true)
+    const editor = requireOwnerEditor(this)
+    editor.configObj.curConfig[cfgKey] = value
+    editor.configObj.pref(prefKey, String(value), true)
+    editor.svgCanvas?.setConfig({ [cfgKey]: value }) // the canvas snaps from its own copy of the config
     this._updateTriggerState()
     this.dispatchEvent(new CustomEvent('change', { detail: { key: cfgKey, value } }))
   }

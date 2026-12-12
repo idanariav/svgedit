@@ -147,6 +147,21 @@ test.describe('Snapping while drawing', () => {
     expect(await num(rect, 'x')).toBe(200)
     expect(await num(rect, 'y')).toBe(200)
   })
+  test('the grid settings\' Snap to grid takes effect at once, without a reload', async ({ page }) => {
+    await page.evaluate(() => {
+      const settings = document.querySelector('#grid_settings')
+      settings.$step.value = '10'
+      settings.$step.dispatchEvent(new Event('change'))
+      settings.$snap.checked = true
+      settings.$snap.dispatchEvent(new Event('change'))
+    })
+    await tool(page, 'tool_rect')
+    // far from #ref and #tri: only the grid can move these points
+    await drag(page, { x: 43, y: 57 }, { x: 128, y: 134 })
+    const rect = last(page, 'rect:not(#ref)')
+    expect([await num(rect, 'x'), await num(rect, 'y'), await num(rect, 'width'), await num(rect, 'height')]).toEqual([40, 60, 90, 70])
+  })
+
   test.describe('hovering before the press', () => {
     const hover = (page, x, y) => page.evaluate(([px, py]) => window.svgEditor.automation.pointer([{ kind: 'move', x: px, y: py }]), [x, y])
 

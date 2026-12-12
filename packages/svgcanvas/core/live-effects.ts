@@ -475,15 +475,18 @@ export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
   // --- preview session (no undo) -----------------------------------------
   // The selected element is hidden and a throwaway <path> clone shows the
   // result, so previewing never touches the real element (a rect can't hold
-  // a baked `d`) and cancelling is just removing the clone.
-  let session: { elem: Element, clone: Element, visibility: string | null } | null = null
+  // a baked `d`) and cancelling is just removing the clone. The hiding is a
+  // mark on the interaction sheet (roadmap R11), so a save mid-preview never
+  // writes it.
+  let session: { elem: Element, clone: Element } | null = null
+  svgCanvas.interactionStyle.mark('live-effect-source',
+    () => session?.elem.isConnected ? [session.elem] : [], 'visibility: hidden !important')
 
   const endPreview = () => {
     if (!session) return
     session.clone.remove()
-    if (session.visibility === null) session.elem.removeAttribute('visibility')
-    else session.elem.setAttribute('visibility', session.visibility)
     session = null
+    svgCanvas.interactionStyle.refresh()
   }
 
   /**
@@ -507,8 +510,8 @@ export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
       clone.setAttribute('pointer-events', 'none')
       clone.setAttribute(EPHEMERAL_ATTR, '')
       elem.after(clone)
-      session = { elem, clone, visibility: elem.getAttribute('visibility') }
-      elem.setAttribute('visibility', 'hidden')
+      session = { elem, clone }
+      svgCanvas.interactionStyle.refresh()
     }
     session.clone.setAttribute('d', d)
     const paint = strokeOutputOf(sanitizeFxStack(stack))
