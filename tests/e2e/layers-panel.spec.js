@@ -304,6 +304,18 @@ test.describe('Layers panel', () => {
       await expect.poll(() => objectLabels(page)).toEqual(['Ellipse', 'Pair', 'Rectangle', 'Rectangle', 'Rectangle'])
     })
 
+    test('a click on a layer row logs the press, the release, the switch and the click', async ({ page }) => {
+      await page.evaluate(() => {
+        window.__rowLog = []
+        window.svgEditor.svgCanvas.setDebugEventSink((event, detail) => { if (event === 'layer-row') window.__rowLog.push(detail) })
+      })
+      await page.locator('#layerlist tr.layer td.layername', { hasText: 'Layer 1' }).click()
+      const log = await page.evaluate(() => window.__rowLog)
+      expect(log.map((e) => e.phase)).toEqual(['pointerdown', 'mouseup', 'select', 'click'])
+      expect(log[0]).toMatchObject({ layer: 'Layer 1', target: 'td.layername', button: 0, pointerType: 'mouse', defaultPrevented: false })
+      expect(log[2]).toMatchObject({ layer: 'Layer 1', ok: true, current: 'Layer 1' })
+    })
+
     test('a fold or unfold logs what the panel then shows', async ({ page }) => {
       await page.evaluate(() => {
         window.__treeLog = []

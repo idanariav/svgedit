@@ -335,7 +335,8 @@ class RightPanel {
   selectLayerRow (cell: HTMLElement): void {
     this.editor.$req('layerlist').querySelectorAll('tr.layer').forEach((tr) => tr.classList.remove('layersel'))
     ;(cell.parentNode as HTMLElement).classList.add('layersel')
-    this.editor.svgCanvas.setCurrentLayer(String(cell.textContent))
+    const ok = this.editor.svgCanvas.setCurrentLayer(String(cell.textContent))
+    this.editor.svgCanvas.logDebugEvent?.('layer-row', { phase: 'select', layer: cell.textContent, ok, current: this.editor.svgCanvas.getCurrentDrawing().getCurrentLayerName() })
     this.layerTree.invalidate()
     // run extension when different layer is selected from listener
     this.editor.svgCanvas.call('layersChanged')

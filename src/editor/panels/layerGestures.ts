@@ -73,6 +73,28 @@ export class LayerGestures {
     // Capture, so an Alt-click never reaches the cells' own (plain click) handlers.
     table.addEventListener('click', (evt) => this.onAltClick(evt), true)
     table.addEventListener('pointerdown', (evt: PointerEvent) => this.onPointerDown(evt))
+    // The debug log's view of a click on a layer row, in the capture phase so a handler deeper down can't hide it
+    for (const type of ['pointerdown', 'mouseup', 'click']) {
+      table.addEventListener(type, (evt) => this.logRowEvent(evt as MouseEvent), true)
+    }
+  }
+
+  /** Log a press / release / click on a layer row: what was hit, and whether it is the name cell that switches layers. */
+  logRowEvent (evt: MouseEvent): void {
+    const target = evt.target as Element
+    const tr = target.closest?.('tr.layer')
+    if (!tr) return
+    const describe = (el: Element | null) => el ? `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.classList?.[0] ? '.' + el.classList[0] : ''}` : null
+    const hit = document.elementFromPoint(evt.clientX, evt.clientY)
+    this.canvas.logDebugEvent?.('layer-row', {
+      phase: evt.type,
+      layer: this.nameOf(tr),
+      target: describe(target),
+      ...(hit !== target ? { hit: describe(hit) } : {}),
+      button: evt.button,
+      ...(evt.type === 'pointerdown' ? { pointerType: (evt as PointerEvent).pointerType, defaultPrevented: evt.defaultPrevented } : {}),
+      current: this.canvas.getCurrentDrawing().getCurrentLayerName()
+    })
   }
 
   /** @returns the name a layer row stands for */
@@ -177,6 +199,7 @@ export class LayerGestures {
   swallowNext (...types: string[]) {
     const table = this.table
     const stop = (e: { stopPropagation: () => void; preventDefault: () => void; }) => { e.stopPropagation(); e.preventDefault() }
+    this.canvas.logDebugEvent?.('layer-row', { phase: 'swallow', types })
     for (const type of types) {
       table.addEventListener(type, stop, true)
       setTimeout(() => table.removeEventListener(type, stop, true), 0)
@@ -239,6 +262,7 @@ export class LayerGestures {
     const clear = () => this.table.querySelectorAll('.drop-above, .drop-below').forEach((r) =>
       r.classList.remove('drop-above', 'drop-below'))
     this.track(evt, () => {
+      this.canvas.logDebugEvent?.('layer-row', { phase: 'drag', layer: name })
       tr.classList.add('layerdragging')
       this.table.classList.add('tree-dragging')
     }, (e) => {
