@@ -1,5 +1,9 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.34
+- Fix: the Curvature tool's dashed trace was invisible when the outline colour was blank (only the anchor dots showed). With no outline it is now a thin black line, so the curve shows while you place points; the finished path still has no outline.
+- Debug log: folding or unfolding a layer or group in the Layers panel logs what the panel then shows (arrow state, rows listed, whether its row is on screen) and why it did not redraw, if it did not.
+
 ## 7.4.1-fork.33
 - Fix: a group whose shapes have different stroke widths shows a blank Stroke Width field; one step from it set every shape to 1 (or 0, hiding the strokes). A step now moves each shape's width from its own, in one undo step, in the panel and the quick-action menu. A key press that edited nothing in a number field (Tab, Shift) no longer writes its value onto the selection.
 - UI: the Layers panel's right-click menu has **Rename**, and it acts on the layer you right-clicked (it used to act on the current layer, so Delete, Duplicate or Merge could hit another layer).
