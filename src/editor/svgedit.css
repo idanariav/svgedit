@@ -859,6 +859,8 @@ hr {
 .clipmask_thumb_mask { cursor: pointer; }
 .clipmask_thumb_mask:hover { border-color: var(--accent-border); }
 .clipmask_thumb_mask.pressed { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+/* the mask is being edited: the thumbnail holds the accent ring, as a pressed tool button does */
+.clipmask_thumb_mask.editing { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 1px var(--accent); }
 .clipmask_thumb_mask:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .clipmask_mask_opts {
   display: flex;

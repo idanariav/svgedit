@@ -1189,6 +1189,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
 
   setCurrentGroup (cg: Element | null) {
     this.state.selection.currentGroup = cg
+    // leaving a mask's context ends its edit (core/mask-edit.ts)
+    this.clipMask?.contextChanged(cg)
     // the in-group dimming follows the current group, whoever changes it (draw.ts marks it)
     this.interactionStyle?.refresh()
   }

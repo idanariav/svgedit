@@ -245,6 +245,33 @@ export const getMatrix = (elem: Element): SVGMatrix => {
 }
 
 /**
+ * Containers whose content is drawn in another element's space. A `<mask>` (or its invert wrapper) holds its shapes in the
+ * masked element's user space, not in the space of the `<defs>` it sits in; while the mask is edited (`core/mask-edit.ts`)
+ * the container is lent that space, so `getMatrixToContent`, `frames` and the selection boxes place its shapes where they
+ * show. Keyed by the container node, so several editors share it safely.
+ */
+const borrowedSpaces = new WeakMap<Element, Element>()
+
+/** Draw `container`'s content in `host`'s own space (null takes the space back). */
+export const lendSpace = (container: Element, host: Element | null): void => {
+  if (host) borrowedSpaces.set(container, host)
+  else borrowedSpaces.delete(container)
+}
+
+/** The element whose space `container` borrows, or null. */
+export const spaceHostOf = (container: Element | null | undefined): Element | null =>
+  (container && borrowedSpaces.get(container)) || null
+
+/** The nearest container at or above `el` that borrows a space, with its host, or null. */
+export const borrowedSpaceAbove = (el: Element): { container: Element, host: Element } | null => {
+  for (let n: Element | null = el; n; n = n.parentElement) {
+    const host = borrowedSpaces.get(n)
+    if (host) return { container: n, host }
+  }
+  return null
+}
+
+/**
  * Accumulates the transform matrices of an element and its ancestor
  * `<g>`/`<a>` containers up to (but not including) the element whose `id`
  * matches `stopId` (the SVG content root by default). The result maps a point
@@ -257,6 +284,9 @@ export const getMatrixToContent = (elem: Element, stopId = 'svgcontent'): SVGMat
   let m = getScratchSvg().createSVGMatrix() // identity
   let el = elem as (Element & { transform?: SVGAnimatedTransformList }) | null
   while (el && el.id !== stopId && el.tagName !== 'svg') {
+    // a mask being edited: its content is drawn in the masked element's own space (its transform and the groups above it)
+    const host = borrowedSpaces.get(el)
+    if (host) return matrixMultiply(getMatrixToContent(host, stopId), transformListToTransform(getTransformList(host)).matrix, m)
     if ((el.tagName === 'g' || el.tagName === 'a') &&
         el.transform?.baseVal?.numberOfItems) {
       m = matrixMultiply(transformListToTransform(getTransformList(el)).matrix, m)

@@ -236,6 +236,8 @@ const GROUP_BY_ID: Record<string, string> = {
   tool_clip_set: 'Mask',
   tool_mask_set: 'Mask',
   clipmask_release: 'Mask',
+  clipmask_edit: 'Mask',
+  clipmask_make: 'Mask',
   clipmask_luminance: 'Mask',
   clipmask_invert: 'Mask',
   clipmask_view: 'Mask',

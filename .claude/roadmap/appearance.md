@@ -161,24 +161,17 @@ Done: outer and inner (edge / centre) glow and feather in the shared composer, o
 - **The shadow is cast by shape + outer glow** (it is fed from the newest merge). Deliberate, matches the plan; a shadow of the bare shape would need the shadow placed before the glow blocks.
 - Fixed on the way: the composer built `RemoveElementCommand(existing, existing.parentNode)` (parent passed as `oldNextSibling`), so undoing any shadow / outline edit that replaced or removed the filter threw; it now passes `(existing, existing.nextSibling, existing.parentNode)`.
 
-## Masks (`core/clip-mask.ts`, `panels/clipMaskRow.ts`): editing a mask's content
+## Masks (`core/clip-mask.ts`, `core/mask-edit.ts`, `panels/clipMaskRow.ts`)
 
 Done (2026-12-12): a new mask is an alpha silhouette that keeps its paint, with Luminance, Invert, the mask view, the display
-switch-off and the Layers-tree underlines (`tools.md` › `#clipmask_panel`). What remains is authoring the mask itself: its
-content is a clone in `<defs>` that can't be selected or edited (found redrawing a shaded sphere whose soft terminator is a
-white rect plus a blurred black ellipse in a `<mask>`).
+switch-off and the Layers-tree underlines; editing a mask's shapes in place (the mask thumbnail, `clipmask_edit`) and Make
+Mask from one object (`clipmask_make`). See `tools.md` › `#clipmask_panel`. Open:
 
-- **Mask-editing mode** (decided 2026-12-12: **in place**, not by lifting the shapes out onto the canvas, so an autosave
-  mid-edit stores a correct file and the editor's state stays off the drawing, R11). Clicking the mask thumbnail enters it
-  (today a click views the mask). The `<mask>` becomes the drawing target, Esc leaves, and the normal tools draw into it.
-  It needs a **mask space**: probed in Chromium, shapes inside a `<mask>` can be measured (`getBBox`, `isPointInFill`), but a
-  press never lands on them (`elementsFromPoint` skips them) and their `getScreenCTM` ignores the masked object's
-  transform. So the press target (`press-target.ts`), the selector boxes, `frames` / the group-context helpers and the
-  placement of a move must take the masked object's matrix (`frames.localToDoc(maskedEl)`) for a mask's content. Show
-  the mask while editing (the mask view's overlay, or the artwork with the mask applied, as Illustrator does). Undo through
-  `transact` as usual. Size: M–L.
-- **Make Mask from one object**: an empty mask (`<mask mask-type="alpha">` with nothing, the object hidden) and straight
-  into mask-editing mode, so no second shape is needed. Needs the mode above.
+- **Show the artwork while editing a mask**: the mode shows the mask's shapes as dashed outlines over a faint outline of the
+  masked element, not the result. Illustrator shows the mask's paint on the artwork; an option to switch to the mask view
+  (Alt-click) while editing would cover the luminance case, where the greys matter.
+- **Edit a clip path the same way**: `<clipPath>` content has the same hit-testing gap; `createMaskEdit` takes the container
+  from a function, so a clip needs its own entry point and thumbnail, not a new mode.
 
 How VectorCraft does it (`~/GitProjects/vectorcraft`, headless `vectorcraft-cli mcp --headless`, `docs/mcp.md` §
 Transparency and opacity masks / § Clipping masks): the opacity mask lives on the object, and the Transparency panel

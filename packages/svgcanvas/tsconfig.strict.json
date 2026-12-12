@@ -29,6 +29,7 @@
   "core/clip-mask.ts",
   "core/object-highlight.ts",
   "core/mask-view.ts",
+  "core/mask-edit.ts",
   "core/coords.ts",
   "core/copy-elem.ts",
   "core/corner-radius.ts",

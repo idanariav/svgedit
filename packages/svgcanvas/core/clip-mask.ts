@@ -27,6 +27,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import type { BatchCommand } from './history.js'
 import { warn } from '../common/logger.ts'
 import { createMaskView } from './mask-view.ts'
+import { createMaskEdit } from './mask-edit.ts'
 import { getTransformList, transformListToTransform } from './math.ts'
 
 // Stateless helpers (no per-instance state) stay at module scope and are shared.
@@ -52,10 +53,11 @@ const refId = (val: string): string => val.replace(/^url\(["']?#/, '').replace(/
  * its own paint (a Luminance mask shows it) and loses what would thin the silhouette: its opacities and its stroke (a clip
  * ignores the stroke too). A shape with no fill gets a white one, so it still covers its area.
  */
-const toSilhouette = (el: Element): void => {
+const toSilhouette = (el: Element, id?: string): void => {
   for (const a of ['opacity', 'fill-opacity', 'stroke-opacity', 'stroke', 'stroke-width']) el.removeAttribute(a)
   for (const p of ['opacity', 'fill-opacity', 'stroke-opacity', 'stroke', 'stroke-width']) (el as SVGElement).style?.removeProperty(p)
-  el.setAttribute('stroke', 'none')
+  // a clone gets a fresh id: the mask's shapes are edited by id (core/mask-edit.ts)
+  for (const [k, v] of Object.entries({ stroke: 'none', ...(id ? { id } : {}) })) el.setAttribute(k, v)
   const fill = (el as SVGElement).style?.getPropertyValue('fill') || el.getAttribute('fill')
   if (fill === 'none' || fill === 'transparent') {
     ;(el as SVGElement).style?.removeProperty('fill')
@@ -145,7 +147,7 @@ const getFeather = (elem: Element | null | undefined): number => {
 }
 
 /** What the clip / mask operations read from their canvas. */
-type Host = Pick<SvgCanvas, 'getElement' | 'getSvgContent' | 'getNextId' | 'addSVGElementsFromJson' | 'findDefs' | 'history' | 'clearSelection' | 'addCommandToHistory' | 'transact' | 'insertLooseElements' | 'buildElementFromJson' | 'setElementAttributes' | 'snapshotHistory' | 'selectOnly' | 'getSelectedElements' | 'getSvgRoot' | 'frames' | 'interactionStyle'>
+type Host = Pick<SvgCanvas, 'getElement' | 'getSvgContent' | 'getNextId' | 'addSVGElementsFromJson' | 'findDefs' | 'history' | 'clearSelection' | 'addCommandToHistory' | 'transact' | 'insertLooseElements' | 'buildElementFromJson' | 'setElementAttributes' | 'snapshotHistory' | 'selectOnly' | 'getSelectedElements' | 'getSvgRoot' | 'frames' | 'interactionStyle' | 'setContext' | 'leaveContext' | 'getCurrentGroup' | 'selectorManager'>
 
 /** The clip / mask / feather operations of one canvas (`svgCanvas.clipMask`). */
 export interface ClipMask {
@@ -179,6 +181,18 @@ export interface ClipMask {
   setDisabled (elem: Element, off: boolean): void
   /** Whether `elem`'s clip / mask is switched off for display. */
   isDisabled (elem: Element): boolean
+  /** Give the one selected element an empty mask and edit it (shapes drawn into it reveal the element); false when it can't. */
+  makeMask (): boolean
+  /** Edit the shapes of `elem`'s mask in place (core/mask-edit.ts); false when it has none. */
+  editMask (elem: Element): boolean
+  /** End the mask edit. */
+  endMaskEdit (): void
+  /** The element whose mask is being edited, or null. */
+  editedMask (): Element | null
+  /** The editing context changed (`setCurrentGroup`). */
+  contextChanged (group: Element | null): void
+  /** The mask shape a hit proxy of the mask edit stands for, or null. */
+  sourceOf (node: Element): Element | null
 }
 
 /**
@@ -244,7 +258,7 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     // Clone the bottom shape as the silhouette; it stays visible on the canvas
     const clone = bottomElem.cloneNode(true) as SVGElement
     stripIds(clone)
-    if (type === 'mask') toSilhouette(clone)
+    if (type === 'mask') toSilhouette(clone, svgCanvas.getNextId())
     compensateTransform(clone, topElem, bottomElem)
     container.append(clone)
 
@@ -434,9 +448,12 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     svgCanvas.selectOnly([elem], true)
   }
 
-  /** The selected element and its mask, or null (with a warning) when it has none. */
+  const view = createMaskView(svgCanvas, maskOf)
+  const maskEdit = createMaskEdit(svgCanvas, maskOf, (mask) => invertWrapper(mask) ?? mask)
+
+  /** The element whose mask is being edited, else the selected element, and its mask; null (with a warning) when it has none. */
   const selectedMask = (): { elem: Element, mask: Element } | null => {
-    const elem = svgCanvas.getSelectedElements().filter(Boolean)[0]
+    const elem = maskEdit.editing() ?? svgCanvas.getSelectedElements().filter(Boolean)[0]
     const mask = elem ? maskOf(elem) : null
     if (!elem || !mask?.id) {
       warn('Select a masked object', null, 'clip-mask')
@@ -477,7 +494,8 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
       // an inverted mask's filter flips what the new type reads
       return filterId ? replaceKids(out, filterId, () => invertPrimitives(!on)) : out
     })
-    svgCanvas.selectOnly([elem], true)
+    // while its mask is edited the selection is the mask's shapes
+    if (!maskEdit.editing()) svgCanvas.selectOnly([elem], true)
   }
 
   const setInverted = (on: boolean): void => {
@@ -500,12 +518,32 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
       const wrap = (kids: readonly ModelNode[]): ModelNode[] => [element('g', attrs({ [INVERT_ATTR]: 'true', filter: `url(#${newFilter})` }), kids)]
       return replaceKids(addDefinition(root, filter), mask.id, wrap)
     })
-    svgCanvas.selectOnly([elem], true)
+    // the shapes moved into (or out of) the wrapper: a mask being edited is entered again where they now are
+    if (maskEdit.editing() === elem) maskEdit.edit(elem)
+    else svgCanvas.selectOnly([elem], true)
+  }
+
+  const makeMask = (): boolean => {
+    const elems = svgCanvas.getSelectedElements().filter(Boolean)
+    const elem = elems.length === 1 ? elems[0] : null
+    if (!elem?.id || elem.hasAttribute('mask')) {
+      warn('Make Mask needs one object without a mask', null, 'clip-mask')
+      return false
+    }
+    const id = svgCanvas.getNextId()
+    // an empty silhouette mask: the element shows only where shapes are drawn into it
+    const mask = svgCanvas.buildElementFromJson({ element: 'mask', attr: { id, 'mask-type': 'alpha' } })
+    if (!mask) return false
+    svgCanvas.clearSelection()
+    svgCanvas.transact('Make mask', () => {
+      svgCanvas.insertLooseElements([{ parent: svgCanvas.findDefs(), el: mask }])
+      svgCanvas.setElementAttributes('Set reference', elem, { mask: `url(#${id})`, 'data-feather': null })
+    })
+    return maskEdit.edit(elem)
   }
 
   // ── Display-only state: the mask view (core/mask-view.ts) and switched-off clips / masks (never saved, never an undo step) ──
 
-  const view = createMaskView(svgCanvas, maskOf)
   const disabled = new Set<Element>()
   svgCanvas.interactionStyle?.mark('clipmask-off', () => [...disabled].filter((el) => el.isConnected),
     'mask: none !important; clip-path: none !important')
@@ -529,7 +567,16 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     setInverted,
     viewMask: view.show,
     viewedMask: view.current,
-    refreshView: view.refresh,
+    refreshView: () => {
+      view.refresh()
+      maskEdit.refresh()
+    },
+    makeMask,
+    editMask: maskEdit.edit,
+    endMaskEdit: maskEdit.end,
+    editedMask: maskEdit.editing,
+    contextChanged: maskEdit.contextChanged,
+    sourceOf: maskEdit.sourceOf,
     setDisabled,
     isDisabled: (elem) => disabled.has(elem)
   }

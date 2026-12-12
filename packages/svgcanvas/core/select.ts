@@ -10,7 +10,7 @@ import { isWebkit } from '../common/browser.ts'
 import { getRotationAngle } from './dom-utils.ts'
 import { getBBox } from './bbox-utils.ts'
 import { alignBoxChild, getAlignBox } from './align-box.ts'
-import { transformListToTransform, transformBox, transformPoint, matrixMultiply, getTransformList } from './math.ts'
+import { transformListToTransform, transformBox, transformPoint, matrixMultiply, getTransformList, getMatrixToContent } from './math.ts'
 import { NS } from './namespaces'
 import { warn } from '../common/logger.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -194,19 +194,11 @@ export const createSelect = (canvas: SvgCanvas): SelectApi => {
         offset += 2 / zoom
       }
 
-      // find the transformations applied to the parent of the selected element
-      const svg = document.createElementNS(NS.SVG, 'svg')
-      let parentTransformationMatrix = svg.createSVGMatrix()
-      let currentElt: Element = selected
-      while (currentElt.parentNode) {
-        const parent = currentElt.parentNode as SVGGElement
-        if (parent.tagName === 'g' && parent.transform) {
-          if (parent.transform.baseVal.numberOfItems) {
-            parentTransformationMatrix = matrixMultiply(transformListToTransform(getTransformList(parent)).matrix, parentTransformationMatrix)
-          }
-        }
-        currentElt = parent
-      }
+      // the transformations of the groups above the selected element (and, inside a mask being edited, of the masked
+      // element whose space the mask's content is in: math.ts `lendSpace`)
+      const parentTransformationMatrix = selected.parentElement
+        ? getMatrixToContent(selected.parentElement)
+        : document.createElementNS(NS.SVG, 'svg').createSVGMatrix()
 
       // loop and transform our bounding box until we reach our first rotation
       const tlist = getTransformList(selected)

@@ -9,6 +9,7 @@ import Layer from './layer.ts'
 import { createLayerOps } from './layer-ops.ts'
 
 import { NS } from './namespaces.ts'
+import { spaceHostOf } from './math.ts'
 import { copyElem as utilCopyElem } from './copy-elem.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type HistoryRecordingService from './historyrecording.js'
@@ -1029,7 +1030,11 @@ export const contextSiblings = (group: Element | null, content: Element | null):
 export const createDrawContext = (canvas: SvgCanvas): DrawContextApi => {
   const svgCanvas = canvas
   Object.assign(canvas, createLayerOps(canvas))
-  const dimmed = (): Element[] => contextSiblings(svgCanvas.getCurrentGroup(), svgCanvas.getSvgContent?.() ?? null)
+  // inside a mask being edited, everything but the masked element (whose space the mask borrows, math.ts `lendSpace`)
+  const dimmed = (): Element[] => {
+    const group = svgCanvas.getCurrentGroup()
+    return contextSiblings(spaceHostOf(group) ?? group, svgCanvas.getSvgContent?.() ?? null)
+  }
   svgCanvas.interactionStyle?.mark('context-dim', dimmed, CONTEXT_DIM)
 
   /**

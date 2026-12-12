@@ -198,7 +198,8 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
     }
     // (walks up the tree: a step past the top is null, which the checks below catch)
     type Target = Element & { correspondingUseElement?: Element }
-    let mouseTarget = node as Target
+    // a hit proxy of a mask being edited stands for its shape in the mask (core/mask-edit.ts)
+    let mouseTarget = (svgCanvas.clipMask?.sourceOf(node) ?? node) as Target
 
     // if it was a <use>, Opera and WebKit return the SVGElementInstance
     if (mouseTarget.correspondingUseElement) {

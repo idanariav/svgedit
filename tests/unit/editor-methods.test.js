@@ -93,10 +93,11 @@ describe('Editor.loadFromURL', () => {
 })
 
 describe('Editor.cancelTool (Escape)', () => {
-  const run = (mode) => {
-    const self = { svgCanvas: { getMode: () => mode }, leftPanel: { clickSelect: vi.fn() } }
+  const run = (mode, edited = null) => {
+    const clipMask = { editedMask: () => edited, endMaskEdit: vi.fn() }
+    const self = { svgCanvas: { getMode: () => mode, clipMask }, leftPanel: { clickSelect: vi.fn() } }
     call('cancelTool', self)
-    return self.leftPanel.clickSelect
+    return Object.assign(self.leftPanel.clickSelect, { endMaskEdit: clipMask.endMaskEdit })
   }
 
   it('returns every tool to Select, the extension tools included', () => {
@@ -107,5 +108,13 @@ describe('Editor.cancelTool (Escape)', () => {
 
   it('leaves Select, text editing and image crop (which cancels itself) alone', () => {
     for (const mode of ['select', 'textedit', 'imagecrop']) expect(run(mode), mode).not.toHaveBeenCalled()
+  })
+
+  it('in Select, leaves a mask being edited; a drawing tool returns to Select first and keeps the mask edit', () => {
+    expect(run('select', {}).endMaskEdit).toHaveBeenCalledTimes(1)
+    expect(run('select').endMaskEdit).not.toHaveBeenCalled()
+    const fromTool = run('ellipse', {})
+    expect(fromTool).toHaveBeenCalledTimes(1)
+    expect(fromTool.endMaskEdit).not.toHaveBeenCalled()
   })
 })

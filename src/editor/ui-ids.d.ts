@@ -43,6 +43,7 @@ interface ElementIdMap {
   clipmask_feather: HTMLElementTagNameMap['se-spin-input']
   clipmask_invert: HTMLInputElement
   clipmask_luminance: HTMLInputElement
+  clipmask_make: HTMLElementTagNameMap['se-button']
   clipmask_mask_row: HTMLDivElement
   clipmask_panel: HTMLDivElement
   clipmask_release: HTMLElementTagNameMap['se-button']

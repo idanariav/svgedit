@@ -10,7 +10,8 @@ import {
 } from './dom-utils.ts'
 import { getUnits } from './units.ts'
 import {
-  transformPoint
+  transformPoint,
+  spaceHostOf
 } from './math.ts'
 import * as hstry from './history.js'
 import { error as logError, warn as logWarn } from '../common/logger.ts'
@@ -818,9 +819,11 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     // "destroyed". Mirrors Excalidraw, where clicking outside clears
     // editingGroupId. Clicks on a child inside the group, on its selection grips,
     // or a Ctrl/Cmd drill-in (handled above) keep the context.
+    // A mask being edited is left by Escape or its thumbnail, not by a press beside its shapes: everything there is
+    // either the masked element (which takes no presses then) or dimmed, and the press deselects or starts a marquee.
     const curGroup = svgCanvas.getCurrentGroup()
     if (
-      curGroup && svgCanvas.getCurrentMode() === 'select' &&
+      curGroup && svgCanvas.getCurrentMode() === 'select' && !spaceHostOf(curGroup) &&
     !evt.metaKey && !evt.ctrlKey &&
     mouseTarget !== svgCanvas.selectorManager.selectorParentGroup &&
     mouseTarget !== curGroup && !curGroup.contains(mouseTarget)
@@ -842,7 +845,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       alt: evt.altKey,
       rightClick,
       probes: {
-        elementsAt: () => document.elementsFromPoint(evt.clientX, evt.clientY),
+        elementsAt: () => document.elementsFromPoint(evt.clientX, evt.clientY).map((n) => svgCanvas.clipMask.sourceOf(n) ?? n),
         stackAt: () => {
           const grips = svgCanvas.selectorManager.selectorParentGroup
           const stack: Element[] = []

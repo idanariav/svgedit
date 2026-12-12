@@ -217,7 +217,7 @@ describe('svgCanvas.clipMask (service)', () => {
   it('is one member per canvas, with no flat setClip / setMask / releaseClipMask / setFeather / getFeather left on it', () => {
     const a = new SvgCanvas(document.createElement('div'), { dimensions: [640, 480], initFill: { color: 'FF0000', opacity: 1 }, initStroke: { width: 5, color: '000000', opacity: 1 }, initOpacity: 1, imgPath: '', extensions: [], initTool: 'select' })
     const b = new SvgCanvas(document.createElement('div'), { dimensions: [640, 480], initFill: { color: 'FF0000', opacity: 1 }, initStroke: { width: 5, color: '000000', opacity: 1 }, initOpacity: 1, imgPath: '', extensions: [], initTool: 'select' })
-    expect(Object.keys(a.clipMask).sort()).toEqual(['getFeather', 'isDisabled', 'isInverted', 'isLuminance', 'maskOf', 'refreshView', 'releaseClipMask', 'setClip', 'setDisabled', 'setFeather', 'setInverted', 'setLuminance', 'setMask', 'viewMask', 'viewedMask'])
+    expect(Object.keys(a.clipMask).sort()).toEqual(['contextChanged', 'editMask', 'editedMask', 'endMaskEdit', 'getFeather', 'isDisabled', 'isInverted', 'isLuminance', 'makeMask', 'maskOf', 'refreshView', 'releaseClipMask', 'setClip', 'setDisabled', 'setFeather', 'setInverted', 'setLuminance', 'setMask', 'sourceOf', 'viewMask', 'viewedMask'])
     expect(a.clipMask).not.toBe(b.clipMask)
     for (const name of ['setClip', 'setMask', 'releaseClipMask', 'setFeather', 'getFeather']) expect(a[name]).toBeUndefined()
   })

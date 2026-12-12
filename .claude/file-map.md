@@ -87,6 +87,7 @@
 | `live-effects.ts` | Live (re-editable) path-geometry effects — the shared foundation for Roughen, Zig Zag, Warp, … Each effect is a pure function over anchor subpaths registered here; this module owns the attribute plumbing so an effect is… |
 | `live-stack.ts` | The live stack: how corner radius, live effects and a variable-width stroke combine on one element |
 | `load-image.ts` | Load an image href into an `HTMLImageElement`, ready for `drawImage` |
+| `mask-edit.ts` | Mask-editing mode: the shapes of an object's mask become the drawing target, in place |
 | `mask-view.ts` | The mask view: only one object's mask on the canvas, as greyscale (white = shown), so what a mask does can be seen without releasing it |
 | `math.ts` | Mathematical utilities |
 | `measure.ts` | Measure tool maths: the distance, angle and offsets between two points, the 45° constraint, and the readout lines |

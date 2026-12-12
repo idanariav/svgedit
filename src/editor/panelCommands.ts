@@ -15,7 +15,7 @@
  * @module panelCommands
  */
 
-import { canDeleteLayer, canMoveLayerDown, canMoveLayerUp, hasClipOrMask, hasMask, needsSelection, needsTwo, selectedOf } from './commandGates.ts'
+import { canDeleteLayer, canMoveLayerDown, canMoveLayerUp, canMakeMask, hasClipOrMask, hasMask, needsSelection, needsTwo, selectedOf } from './commandGates.ts'
 
 export type CommandRegistry = import('./commands.ts').CommandRegistry
 
@@ -82,8 +82,10 @@ const traceable = (editor: EditorInstance): true | string => {
 /** i18n keys of the buttons' titles (the live `title` of the button wins once it is rendered). */
 const LABELS: Record<string, string> = {
   clipmask_disable: 'tools.clipmask_disable',
+  clipmask_edit: 'tools.clipmask_edit',
   clipmask_invert: 'tools.clipmask_invert',
   clipmask_luminance: 'tools.clipmask_luminance',
+  clipmask_make: 'tools.clipmask_make',
   clipmask_release: 'tools.clip_release',
   clipmask_view: 'tools.clipmask_view',
   layer_delete: 'layers.del',
@@ -162,6 +164,8 @@ const TOP_PANEL: Array<[string, string, string, { enabled?: (editor: EditorInsta
   ['tool_clip_set', 'Mask', 'clickClipSet', { enabled: needsTwo }],
   ['tool_mask_set', 'Mask', 'clickMaskSet', { enabled: needsTwo }],
   ['clipmask_release', 'Mask', 'clickClipRelease', { enabled: hasClipOrMask }],
+  ['clipmask_make', 'Mask', 'clickMakeMask', { enabled: canMakeMask }],
+  ['clipmask_edit', 'Mask', 'toggleMaskEdit', { enabled: hasMask }],
   ['clipmask_luminance', 'Mask', 'toggleMaskLuminance', { enabled: hasMask }],
   ['clipmask_invert', 'Mask', 'toggleMaskInvert', { enabled: hasMask }],
   ['clipmask_view', 'Mask', 'toggleMaskView', { enabled: hasMask }],

@@ -10,6 +10,8 @@
  * @license MIT
  */
 
+import { borrowedSpaceAbove, getTransformList, transformListToTransform } from './math.ts'
+
 /** What the frames read of the canvas. */
 export interface FramesHost {
   getSvgContent(): Element | null | undefined
@@ -48,15 +50,26 @@ const at = (m: DOMMatrix | null, x: number, y: number): { x: number, y: number }
 export const createFrames = (canvas: FramesHost): Frames => {
   const docToScreen = (): DOMMatrix | null => invertible(ctm(canvas.getSvgContent()?.querySelector('g')))
   const screenToDoc = (): DOMMatrix | null => docToScreen()?.inverse() ?? null
-  const between = (from: Element, to: Element): DOMMatrix | null => {
-    const a = invertible(ctm(from))
-    const b = invertible(ctm(to))
-    return a && b ? b.inverse().multiply(a) : null
-  }
   const localToDoc = (el: Element): DOMMatrix | null => {
+    // inside a mask being edited the browser's CTM ignores the masked element: go through it (math.ts `lendSpace`)
+    const lent = borrowedSpaceAbove(el)
+    if (lent) {
+      const host = localToDoc(lent.host)
+      let within = new DOMMatrix()
+      for (let n: Element | null = el; n && n !== lent.container; n = n.parentElement) {
+        const t = transformListToTransform(getTransformList(n)).matrix
+        within = new DOMMatrix([t.a, t.b, t.c, t.d, t.e, t.f]).multiply(within)
+      }
+      return host ? new DOMMatrix([host.a, host.b, host.c, host.d, host.e, host.f]).multiply(within) : null
+    }
     const root = docToScreen()
     const own = invertible(ctm(el))
     return root && own ? root.inverse().multiply(own) : null
+  }
+  const between = (from: Element, to: Element): DOMMatrix | null => {
+    const a = invertible(localToDoc(from))
+    const b = invertible(localToDoc(to))
+    return a && b ? b.inverse().multiply(a) : null
   }
   const drawingSpace = (): Element | null => canvas.getCurrentGroup() ?? canvas.getCurrentDrawing()?.getCurrentLayer() ?? null
   return {

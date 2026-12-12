@@ -345,10 +345,12 @@ export default {
     clipmask_luminance_label: 'Luminance',
     clipmask_invert: 'Invert Mask: hide where the mask shows and show where it hides',
     clipmask_invert_label: 'Invert',
+    clipmask_make: 'Make Mask: give this object an empty mask and draw the shapes that reveal it',
+    clipmask_edit: 'Edit Mask: draw, select and change the mask’s own shapes in place (Esc or a click outside ends it); click the mask thumbnail',
     clipmask_view: 'View Mask: show only the mask on the canvas (white = shown); Alt-click the mask thumbnail',
     clipmask_disable: 'Disable Clip/Mask: show the object without its clip or mask, for a before/after; Shift-click the mask thumbnail',
     clipmask_thumb_object: 'The masked object',
-    clipmask_thumb_mask: 'The mask (white = shown). Click or Alt-click: view only the mask. Shift-click: disable it'
+    clipmask_thumb_mask: 'The mask (white = shown). Click: edit its shapes. Alt-click: view only the mask. Shift-click: disable it'
   },
   layers: {
     layer: 'Layer',

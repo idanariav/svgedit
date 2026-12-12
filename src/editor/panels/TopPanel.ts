@@ -441,9 +441,28 @@ class TopPanel {
     this.editor.svgCanvas.clipMask.setFeather(Number(targetValue(e)))
   }
 
-  /** the one selected element, for the Clip & Mask toggles (their commands are gated on it) */
+  /** the element whose mask is being edited, else the one selected, for the Clip & Mask toggles (their commands are gated on it) */
   private clipMaskTarget (): Element | null {
-    return this.editor.svgCanvas.getSelectedElements().filter(Boolean)[0] ?? null
+    const clipMask = this.editor.svgCanvas.clipMask
+    return clipMask.editedMask() ?? this.editor.svgCanvas.getSelectedElements().filter(Boolean)[0] ?? null
+  }
+
+  clickMakeMask (): void {
+    if (this.editor.svgCanvas.getMode() !== 'select') this.editor.leftPanel.clickSelect()
+    this.editor.svgCanvas.clipMask.makeMask()
+    this.updateContextPanel()
+  }
+
+  toggleMaskEdit (): void {
+    const clipMask = this.editor.svgCanvas.clipMask
+    const el = this.clipMaskTarget()
+    if (clipMask.editedMask()) clipMask.endMaskEdit()
+    else if (el) {
+      // editing happens in Select (the drawing tools draw into the mask from there)
+      if (this.editor.svgCanvas.getMode() !== 'select') this.editor.leftPanel.clickSelect()
+      clipMask.editMask(el)
+    }
+    this.updateContextPanel()
   }
 
   toggleMaskLuminance (): void {
@@ -472,11 +491,11 @@ class TopPanel {
     this.updateContextPanel()
   }
 
-  /** The mask thumbnail: Shift-click switches the mask off for display; a click or Alt-click views only the mask. */
+  /** The mask thumbnail: a click edits the mask's shapes, Alt-click views only the mask, Shift-click switches it off for display. */
   private pressMaskThumb (evt: MouseEvent | KeyboardEvent): void {
     if (evt instanceof KeyboardEvent && evt.key !== 'Enter' && evt.key !== ' ') return
     evt.preventDefault()
-    this.editor.commands.tryRun(evt.shiftKey ? 'clipmask_disable' : 'clipmask_view', {}, 'button')
+    this.editor.commands.tryRun(evt.shiftKey ? 'clipmask_disable' : evt.altKey ? 'clipmask_view' : 'clipmask_edit', {}, 'button')
   }
 
   clickAlignEle (evt: Event): void {

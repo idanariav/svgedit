@@ -1141,7 +1141,7 @@ class EditorStartup {
   }
 
   /**
-   * Listens for Esc key to be pressed to cancel active mode, sets mode to Select
+   * Listens for Esc key to be pressed to cancel active mode, sets mode to Select; in Select, ends a mask edit
    */
   cancelTool () {
     const mode = this.svgCanvas.getMode()
@@ -1150,6 +1150,9 @@ class EditorStartup {
     const keepModes = ['select', 'imagecrop', 'textedit']
     if (!keepModes.includes(mode)) {
       this.leftPanel.clickSelect()
+    } else if (mode === 'select' && this.svgCanvas.clipMask.editedMask()) {
+      // in Select, Escape leaves the mask being edited (core/mask-edit.ts)
+      this.svgCanvas.clipMask.endMaskEdit()
     }
   }
 }

@@ -18,7 +18,11 @@ const show = (svg: Element, nodes: Element[], box: { x: number, y: number, width
   svg.setAttribute('viewBox', `${box.x - pad} ${box.y - pad} ${box.width + 2 * pad} ${box.height + 2 * pad}`)
 }
 
-/** Bring the mask row up to date with `elem` (hidden when it has no mask). The views end when their object is not selected. */
+/**
+ * Bring the mask row up to date with `elem` (hidden when it has no mask): the masked element, or the one whose mask is being
+ * edited. The mask view ends when its object is no longer the row's. While a mask is edited, Feather and Release (which act
+ * on the selection, now a shape of the mask) are hidden.
+ */
 export const updateClipMaskRow = (canvas: SvgCanvas, $id: (id: string) => HTMLElement | null, elem: Element | null): void => {
   const clipMask = canvas.clipMask
   if (clipMask.viewedMask() && clipMask.viewedMask() !== elem) clipMask.viewMask(null)
@@ -28,7 +32,16 @@ export const updateClipMaskRow = (canvas: SvgCanvas, $id: (id: string) => HTMLEl
   const mask = elem ? clipMask.maskOf(elem) : null
   row.style.display = mask ? '' : 'none'
   const thumbMask = $id('clipmask_thumb_mask')
+  const editing = !!elem && clipMask.editedMask() === elem
+  thumbMask?.classList.toggle('editing', editing)
   thumbMask?.classList.toggle('pressed', !!elem && (clipMask.viewedMask() === elem || clipMask.isDisabled(elem)))
+  const clipped = !!elem && (elem.hasAttribute('clip-path') || elem.hasAttribute('mask'))
+  for (const id of ['clipmask_feather', 'clipmask_release']) {
+    const holder = $id(id)?.parentElement
+    if (holder) holder.style.display = clipped && !editing ? '' : 'none'
+  }
+  const make = $id('clipmask_make')?.parentElement
+  if (make) make.style.display = elem && !clipped ? '' : 'none'
   if (!elem || !mask) return
 
   const luminance = $id('clipmask_luminance') as HTMLInputElement | null

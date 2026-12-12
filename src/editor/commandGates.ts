@@ -52,10 +52,16 @@ export const hasClipOrMask: Gate = (editor) => {
     : 'Select a clipped or masked object'
 }
 
-/** Luminance, Invert and View Mask work on one element that has a mask */
+/** Edit Mask, Luminance, Invert and View Mask work on one element that has a mask, or on the mask being edited */
 export const hasMask: Gate = (editor) => {
   const el = selectedOf(editor)
-  return el.length === 1 && editor.svgCanvas.clipMask.maskOf(el[0]) ? true : 'Select a masked object'
+  return editor.svgCanvas.clipMask.editedMask() || (el.length === 1 && editor.svgCanvas.clipMask.maskOf(el[0])) ? true : 'Select a masked object'
+}
+
+/** Make Mask gives one object that has no mask an empty one */
+export const canMakeMask: Gate = (editor) => {
+  const el = selectedOf(editor)
+  return el.length === 1 && !el[0].hasAttribute('mask') ? true : 'Select one object without a mask'
 }
 
 /** Delete also removes nodes while a path is being edited */

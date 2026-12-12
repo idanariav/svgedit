@@ -1,4 +1,5 @@
 import SvgCanvas from '../../packages/svgcanvas/svgcanvas.ts'
+import { getMatrixToContent } from '../../packages/svgcanvas/core/math.ts'
 
 // clip-mask.ts: a new mask is an alpha silhouette that keeps its paint; Luminance, Invert and Release as undo steps; the
 // switch-off is a rule on the interaction sheet, never on the drawing. (Rendering is checked in tests/e2e/mask-luminance.spec.js.)
@@ -43,14 +44,14 @@ describe('clip-mask: mask type, invert and switch-off', () => {
     document.body.textContent = ''
   })
 
-  const masked = () => {
+  const masked = (topAttr = {}) => {
     const bottom = svgCanvas.addSVGElementsFromJson({
       element: 'rect',
       attr: { id: 'b', x: 10, y: 10, width: 100, height: 100, fill: '#00f', stroke: '#000', 'stroke-width': 3, opacity: 0.5 }
     })
     const top = svgCanvas.addSVGElementsFromJson({
       element: 'rect',
-      attr: { id: 't', x: 20, y: 20, width: 150, height: 150, fill: '#f00' }
+      attr: { id: 't', x: 20, y: 20, width: 150, height: 150, fill: '#f00', ...topAttr }
     })
     svgCanvas.selectOnly([bottom, top], true)
     svgCanvas.clipMask.setMask()
@@ -143,5 +144,62 @@ describe('clip-mask: mask type, invert and switch-off', () => {
     svgCanvas.selectOnly([top], true)
     svgCanvas.clipMask.releaseClipMask()
     expect(svgCanvas.clipMask.isDisabled(top)).toBe(false)
+  })
+
+  describe('mask editing in place (core/mask-edit.ts)', () => {
+    it('enters the mask as the editing context, lending it the masked element\'s space, and gives id-less shapes ids in one step', () => {
+      const top = masked({ transform: 'translate(30 40)' })
+      const mask = svgCanvas.clipMask.maskOf(top)
+      mask.firstElementChild.removeAttribute('id') // as a mask made before its shapes had ids
+      const steps = svgCanvas.undoMgr.getUndoStackSize()
+      expect(svgCanvas.clipMask.editMask(top)).toBe(true)
+      expect(svgCanvas.getCurrentGroup()).toBe(mask)
+      expect(svgCanvas.clipMask.editedMask()).toBe(top)
+      expect(mask.firstElementChild.id).toBeTruthy()
+      expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(steps + 1)
+      const m = getMatrixToContent(mask)
+      expect([m.e, m.f]).toEqual([30, 40])
+      // the masked element takes no presses meanwhile, and is not dimmed
+      const sheet = svgCanvas.interactionStyle.text()
+      expect(sheet).toMatch(/mask-edit-host[^{]*\{ pointer-events: none !important/)
+    })
+
+    it('ends when the context is left, and gives the space back', () => {
+      const top = masked({ transform: 'translate(30 40)' })
+      const mask = svgCanvas.clipMask.maskOf(top)
+      svgCanvas.clipMask.editMask(top)
+      svgCanvas.leaveContext()
+      expect(svgCanvas.clipMask.editedMask()).toBeNull()
+      const m = getMatrixToContent(mask)
+      expect([m.e, m.f]).toEqual([0, 0])
+      expect(svgCanvas.interactionStyle.text()).not.toMatch(/mask-edit-host/)
+    })
+
+    it('acts on the masked element, not the selected mask shape, while editing; Invert enters again inside the wrapper', () => {
+      const top = masked()
+      svgCanvas.clipMask.editMask(top)
+      svgCanvas.selectOnly([svgCanvas.clipMask.maskOf(top).firstElementChild], true)
+      svgCanvas.clipMask.setLuminance(true)
+      expect(svgCanvas.clipMask.isLuminance(top)).toBe(true)
+      svgCanvas.clipMask.setInverted(true)
+      expect(svgCanvas.clipMask.editedMask()).toBe(top)
+      expect(svgCanvas.getCurrentGroup().getAttribute('data-mask-invert')).toBe('true')
+    })
+
+    it('Make Mask gives one object an empty silhouette mask and edits it, as one step', () => {
+      const el = svgCanvas.addSVGElementsFromJson({ element: 'rect', attr: { id: 'solo', x: 0, y: 0, width: 50, height: 50, fill: '#0f0' } })
+      svgCanvas.selectOnly([el], true)
+      const steps = svgCanvas.undoMgr.getUndoStackSize()
+      expect(svgCanvas.clipMask.makeMask()).toBe(true)
+      const mask = svgCanvas.clipMask.maskOf(el)
+      expect(mask.getAttribute('mask-type')).toBe('alpha')
+      expect(mask.children.length).toBe(0)
+      expect(svgCanvas.clipMask.editedMask()).toBe(el)
+      expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(steps + 1)
+      // an object that already has a mask is refused
+      svgCanvas.leaveContext()
+      svgCanvas.selectOnly([el], true)
+      expect(svgCanvas.clipMask.makeMask()).toBe(false)
+    })
   })
 })

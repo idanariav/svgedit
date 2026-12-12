@@ -46,13 +46,13 @@ export const createMaskView = (canvas: Pick<SvgCanvas, 'frames' | 'getSvgRoot' |
     const content = canvas.getSvgContent()
     for (const attr of ['x', 'y', 'width', 'height', 'viewBox']) {
       const v = content.getAttribute(attr)
-      if (v !== null) overlay.setAttribute(attr, v)
+      if (v) overlay.setAttribute(attr, v) // (a load empties them for a moment)
     }
     overlay.innerHTML = '<rect x="-100000" y="-100000" width="200000" height="200000" fill="#000"/>' +
       `<g transform="matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})"><rect x="${box.x}" y="${box.y}" width="${box.width}" ` +
       `height="${box.height}" fill="#fff" mask="url(#${mask.id})"/></g>`
-    // last in #svgroot: above the drawing and the selection grips
-    if (overlay.parentNode !== canvas.getSvgRoot() || overlay.nextSibling) canvas.getSvgRoot().append(overlay)
+    // right above the drawing: under a mask edit's outlines and the selection grips
+    if (overlay.previousSibling !== content) content.after(overlay)
   }
 
   return {

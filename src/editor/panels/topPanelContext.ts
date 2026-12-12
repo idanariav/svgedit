@@ -91,8 +91,10 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
           topPanel.displayTool('selected_panel')
           topPanel.setSidepanelVisible('sidepanel_general', true)
           topPanel.setSidepanelVisible('sidepanel_advanced', true)
+          // Clip & Mask: Feather / Release and the mask row for a clipped or masked object, Make Mask for any other
+          // (clipMaskRow.ts shows which)
+          topPanel.setSidepanelVisible('clipmask_panel', true)
           if (elem.getAttribute('clip-path') || elem.getAttribute('mask')) {
-            topPanel.setSidepanelVisible('clipmask_panel', true)
             $req('clipmask_feather').value = topPanel.editor.svgCanvas.clipMask.getFeather(elem)
           }
           // Elements in this array already have coord fields
@@ -390,7 +392,13 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
   if (skipTail) return
 
   runSteps([
-    ['clipMaskRow', () => updateClipMaskRow(topPanel.editor.svgCanvas, $id, elem && topPanel.editor.svgCanvas.getSelectedElements().filter(Boolean).length === 1 ? elem : null)],
+    ['clipMaskRow', () => {
+      const canvas = topPanel.editor.svgCanvas
+      // while a mask is edited the row stays, for the masked element, whatever is selected in the mask
+      const edited = canvas.clipMask.editedMask()
+      if (edited) topPanel.setSidepanelVisible('clipmask_panel', true)
+      updateClipMaskRow(canvas, $id, edited ?? (elem && canvas.getSelectedElements().filter(Boolean).length === 1 ? elem : null))
+    }],
     ['historyButtons', () => {
       // Undo/redo (and every other `command=` control) follow their command's
       // `enabled` check; see CommandRegistry.refreshEnablement.
