@@ -1,25 +1,21 @@
-# Wireframe & SVG Source
+# Wireframe View
 
-*Peek under the hood — outlines only, or the raw code.*
+*Outlines only, to see the structure of a busy drawing.*
 
-![Wireframe & SVG Source in the editor](img/wireframe-and-source.png)
+<StepPlayer slug="wireframe-and-source" />
 
 ## Use case
 Wireframe mode strips everything to plain outlines, so you can see structure and
-overlaps without colors getting in the way — handy for untangling a busy drawing.
-The SVG source view shows the underlying code, where you can paste in artwork or
-make precise edits by hand.
+overlaps without colors getting in the way — handy for finding a shape hidden
+behind another, or untangling a busy drawing. Your drawing does not change.
 
 ## Relevant for
-- Reviewing the structure of a complex drawing (wireframe).
-- Advanced users who want to read or edit the raw SVG (source).
+- Reviewing the structure of a complex drawing.
+- Finding and selecting objects that are covered or invisible.
 
 ## How to test it
-1. Click the **Wireframe** toggle in the top toolbar — colors vanish, outlines remain.
+1. Click **Wireframe** in the top toolbar, or press **F** — colors vanish, outlines remain.
 2. Click it again to return to the normal view.
-3. Click **Edit SVG Source** — the raw code opens.
-4. Make a small change and apply it, or just close the view.
 
 ## Related properties
-- **Wireframe** — outline-only display toggle.
-- **Edit SVG Source** — view and edit the underlying SVG code.
+- **Wireframe** — outline-only display toggle (**F**).

@@ -2,7 +2,7 @@
 
 *Point, click, and rearrange your whole drawing.*
 
-![Select & Move in the editor](img/select-and-move.png)
+<StepPlayer slug="select-and-move" />
 
 ## Use case
 The Select tool is your home base. Use it to pick objects, drag them into place,
@@ -15,7 +15,7 @@ nudging a logo, lining up icons, or stretching a box to fit.
 - Switching out of any drawing tool to start editing instead of creating.
 
 ## How to test it
-1. Click the arrow (Select) tool in the left toolbar, or press **S**.
+1. Click the arrow (Select) tool in the left toolbar, or press **V**.
 2. Click an object — a box with handles appears around it.
 3. Drag the object to a new spot.
 4. Drag a corner handle to resize it.

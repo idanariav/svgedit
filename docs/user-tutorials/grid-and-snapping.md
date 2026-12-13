@@ -2,7 +2,7 @@
 
 *Line everything up perfectly with a guiding grid.*
 
-![Grid & Snapping in the editor](img/grid-and-snapping.png)
+<StepPlayer slug="grid-and-snapping" />
 
 ## Use case
 A grid gives you guidelines to draw against, and snapping locks objects to it so

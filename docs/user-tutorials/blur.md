@@ -2,7 +2,7 @@
 
 *Soften an object for depth, glow, or focus.*
 
-![Blur in the editor](img/blur.png)
+<StepPlayer slug="blur" />
 
 ## Use case
 Blur softens an object's edges. Use it to push a background out of focus, add a

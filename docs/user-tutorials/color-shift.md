@@ -2,7 +2,7 @@
 
 *Recolor objects fast without picking new colors.*
 
-![Color Shift in the editor](img/color-shift.png)
+<StepPlayer slug="color-shift" />
 
 ## Use case
 Color Shift nudges an object's existing colors all at once — change the hue, make

@@ -2,7 +2,7 @@
 
 *Give every shape its color — inside and outline.*
 
-![Fill & Stroke Color in the editor](img/fill-and-stroke-color.png)
+<StepPlayer slug="fill-and-stroke-color" />
 
 ## Use case
 Color is what brings a design to life. **Fill** colors the inside of a shape;
@@ -18,7 +18,7 @@ looks. Change the canvas background, or grab a color fast from the palette.
 2. Click the **Fill** swatch and pick a color — the inside changes.
 3. Click the **Stroke** swatch and pick a different color — the outline changes.
 4. Set Fill to **none** — only the outline remains.
-5. Click a swatch in the **palette** for a one-click color.
+5. Click a swatch in the **palette** for a one-click fill; **Shift-click** one to paint the outline.
 
 ## Related properties
 - **Fill** — inside color (or none).

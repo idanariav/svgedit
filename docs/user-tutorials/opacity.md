@@ -2,7 +2,7 @@
 
 *Make objects see-through for layering and subtle accents.*
 
-![Opacity in the editor](img/opacity.png)
+<StepPlayer slug="opacity" />
 
 ## Use case
 Opacity controls how see-through an object is. Lower it for soft overlays,

@@ -2,7 +2,7 @@
 
 *Bind objects together so they move and scale as one.*
 
-![Grouping in the editor](img/grouping.png)
+<StepPlayer slug="grouping" />
 
 ## Use case
 Group related objects so they behave like a single unit — move, resize, or rotate

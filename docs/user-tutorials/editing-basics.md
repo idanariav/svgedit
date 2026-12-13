@@ -2,7 +2,7 @@
 
 *Undo mistakes, duplicate objects, and delete what you don't need.*
 
-![Editing Basics in the editor](img/editing-basics.png)
+<StepPlayer slug="editing-basics" />
 
 ## Use case
 These everyday actions keep you moving. Undo and redo let you experiment without
@@ -16,7 +16,7 @@ removes anything you don't want. The essentials you'll reach for constantly.
 ## How to test it
 1. Draw a shape, then press **Ctrl+Z** to undo it.
 2. Press **Ctrl+Y** to redo it back.
-3. Select the shape and click **Clone** (or press **D**) — a copy appears.
+3. Select the shape and click **Duplicate** (or press **D**) — a copy appears.
 4. Select a shape and press **Delete** to remove it.
 
 ## Related properties

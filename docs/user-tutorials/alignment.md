@@ -2,7 +2,7 @@
 
 *Snap objects into tidy rows, columns, and centers.*
 
-![Alignment in the editor](img/alignment.png)
+<StepPlayer slug="alignment" />
 
 ## Use case
 Alignment makes a layout look professional. Line objects up by their edges or

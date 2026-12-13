@@ -1,0 +1,26 @@
+{
+  "width": 953,
+  "height": 623,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Draw two shapes, then pick the Line tool (L)."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Drag from one shape to the other: each end snaps to a shape’s edge."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Let go: the line is bound to both shapes."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Move a shape: the line follows it."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "It stays attached wherever the shapes go. Hold Alt while drawing for a free line instead."
+    }
+  ]
+}

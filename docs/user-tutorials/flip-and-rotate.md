@@ -2,7 +2,7 @@
 
 *Mirror and spin objects to any angle.*
 
-![Flip & Rotate in the editor](img/flip-and-rotate.png)
+<StepPlayer slug="flip-and-rotate" />
 
 ## Use case
 Flip an object to mirror it left-right or top-bottom — great for symmetrical

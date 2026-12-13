@@ -1,0 +1,26 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select two or more objects."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Press G, or click Group in the top bar."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "One box now surrounds them all."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Drag the group: every piece moves together."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Ungroup, in the top bar, makes them independent again."
+    }
+  ]
+}

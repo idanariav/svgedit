@@ -2,7 +2,7 @@
 
 *Tip your lines with arrows, dots, and diamonds.*
 
-![Markers & Arrowheads in the editor](img/markers-arrowheads.png)
+<StepPlayer slug="markers-arrowheads" />
 
 ## Use case
 Markers are the little symbols at the ends (and middle) of a line or path —
@@ -15,9 +15,9 @@ direction, or to mark measurements. Essential for diagrams, charts, and callouts
 
 ## How to test it
 1. Draw a line and keep it selected.
-2. Open the **End marker** dropdown and choose an arrowhead — it appears at the end.
-3. Add a **Start marker** for a double-ended arrow.
-4. For a multi-point path, add a **Mid marker** to mark each point.
+2. In the **Markers** section, pick an arrowhead under **End** — it appears at the end.
+3. Pick one under **Start** too for a double-ended arrow.
+4. For a multi-point path, pick one under **Mid** to mark each point.
 
 ## Related properties
 - **Start marker** — symbol at the beginning.

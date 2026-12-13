@@ -16,7 +16,7 @@ Pick a topic and start drawing.
 - [Insert Image](insert-image.md) — bring in photos and logos
 - [Shape Library](shape-library.md) — ready-made shapes
 - [Star & Polygon](star-and-polygon.md) — stars, badges, and many-sided shapes
-- [Connectors](connectors.md) — smart lines that link shapes
+- [Connectors](connectors.md) — lines that stay attached to shapes
 
 ## Arranging objects
 - [Alignment](alignment.md) — tidy rows, columns, and even spacing
@@ -49,9 +49,9 @@ Pick a topic and start drawing.
 ## Canvas & view
 - [Grid & Snapping](grid-and-snapping.md) — line everything up
 - [Canvas Settings](canvas-settings.md) — page size and background
-- [Wireframe & SVG Source](wireframe-and-source.md) — outlines and raw code
+- [Wireframe View](wireframe-and-source.md) — outlines only
 - [Overview Mini-Map](overview-minimap.md) — navigate large drawings
-- [Theme Toggle](theme-toggle.md) — light or dark editor
+- [Light & Dark Theme](theme-toggle.md) — light or dark editor
 
 ## Files & history
 - [Frame](frame.md) — mark a region to export on its own

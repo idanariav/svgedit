@@ -1,0 +1,26 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Click Frame in the top bar, or press U."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Drag around the part you want to export."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Let go: a dashed frame, selected."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Name it in the Frame section; Export can then crop to it."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Its name shows on the canvas."
+    }
+  ]
+}

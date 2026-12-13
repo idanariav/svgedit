@@ -2,7 +2,7 @@
 
 *Control what sits on top and what hides behind.*
 
-![Layering (Z-Order) in the editor](img/layering-z-order.png)
+<StepPlayer slug="layering-z-order" />
 
 ## Use case
 When objects overlap, layering decides which one shows in front. Bring a label

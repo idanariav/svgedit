@@ -1,0 +1,26 @@
+{
+  "width": 953,
+  "height": 623,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select the shape to cut."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Pick the Cutter, or press C."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Drag a line across the shape."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Let go: it splits into separate pieces."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Each piece moves on its own. Clicks instead of a drag cut along a zigzag; Enter finishes it."
+    }
+  ]
+}

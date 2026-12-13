@@ -1,0 +1,18 @@
+{
+  "width": 824,
+  "height": 567,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select an object."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "In the Effects tab, raise Blur Amount."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Soft and hazy; 0 makes it crisp again."
+    }
+  ]
+}

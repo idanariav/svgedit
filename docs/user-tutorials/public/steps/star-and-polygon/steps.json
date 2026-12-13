@@ -1,0 +1,26 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Open the shapes group and pick Star."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Press where its centre goes and drag outward."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Let go: a star. Points and Pointy in the options bar change it."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Eight points."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Polygon, in the same group, draws even sides; Sides sets how many."
+    }
+  ]
+}

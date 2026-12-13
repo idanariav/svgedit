@@ -2,7 +2,7 @@
 
 *Save a look once, reuse it everywhere.*
 
-![Style Presets in the editor](img/style-presets.png)
+<StepPlayer slug="style-presets" />
 
 ## Use case
 A style preset bundles a set of looks — fill, stroke, and more — under a name you
@@ -16,9 +16,8 @@ across a big drawing.
 
 ## How to test it
 1. Style an object the way you like it.
-2. In the right panel, open the **Style preset** picker and save it under a name.
-3. Select another object and choose that preset — it takes on the saved look.
-4. Update the preset and watch every object using it change together.
+2. In the Design tab, click **+** beside **Class** (Save class from object), name it, and save.
+3. Select another object and choose that class from the **Class** list — it takes on the saved look.
 
 ## Related properties
 - **Apply preset** — stamp a saved style onto the selection.

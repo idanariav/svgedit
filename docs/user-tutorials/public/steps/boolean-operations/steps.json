@@ -1,0 +1,38 @@
+{
+  "width": 824,
+  "height": 567,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Draw two overlapping shapes and select both."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Open the Boolean menu in the Combine section."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Click Union."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "The two fuse into one shape."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Undo, then choose Subtract."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "The top shape cuts its outline out of the bottom one."
+    },
+    {
+      "src": "07.jpg",
+      "caption": "Undo, then choose Intersect."
+    },
+    {
+      "src": "08.jpg",
+      "caption": "Only the overlap is kept."
+    }
+  ]
+}

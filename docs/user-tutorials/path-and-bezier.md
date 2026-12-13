@@ -2,7 +2,7 @@
 
 *Draw any shape you can imagine, point by point.*
 
-![Path & Bezier in the editor](img/path-and-bezier.png)
+<StepPlayer slug="path-and-bezier" />
 
 ## Use case
 The Path tool builds custom shapes from individual points — straight edges,

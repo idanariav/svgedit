@@ -1,0 +1,18 @@
+{
+  "width": 824,
+  "height": 567,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select an object."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Lower Opacity."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Whatever sits behind it shows through; 100 makes it solid again."
+    }
+  ]
+}

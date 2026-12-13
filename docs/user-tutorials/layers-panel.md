@@ -2,7 +2,7 @@
 
 *Organize complex drawings into stacked, named layers.*
 
-![Layers Panel in the editor](img/layers-panel.png)
+<StepPlayer slug="layers-panel" />
 
 ## Use case
 Layers keep big drawings manageable. Put the background on one layer, the content
@@ -16,9 +16,9 @@ stacked on top of each other.
 
 ## How to test it
 1. Open the **Layers** tab in the right panel.
-2. Click **New Layer** — a fresh layer appears in the list.
+2. Click **New Layer**, name it and press **Enter** — a fresh layer appears in the list.
 3. Draw something — it lands on the active layer.
-4. Toggle a layer's visibility to hide and show it.
+4. Click a layer's eye to hide and show it.
 5. Drag a layer up or down to change which one sits on top.
 
 ## Related properties

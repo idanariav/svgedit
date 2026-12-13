@@ -1,0 +1,34 @@
+{
+  "width": 824,
+  "height": 567,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Put the object to show on top of the shape that will be its window."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Select both."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Click Set Mask in the Combine section (Set Clip makes a hard cut instead)."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "The object now shows only through the window shape."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Raise Feather in the Effects tab to soften the edge."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "The edge fades softly."
+    },
+    {
+      "src": "07.jpg",
+      "caption": "Release takes the clip or mask off again."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select a shape."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Pick the Gradient tool from Additional tools."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Drag across the shape: the gradient runs along your drag."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Let go: a linear gradient, with its ends on the canvas to drag."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "The options bar switches between Fill and Stroke, or starts a new linear or radial gradient."
+    }
+  ]
+}

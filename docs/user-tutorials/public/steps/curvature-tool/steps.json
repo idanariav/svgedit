@@ -1,0 +1,22 @@
+{
+  "width": 953,
+  "height": 623,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Pick the Curvature tool, or press Y."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Click points across the canvas: a smooth curve threads through them."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Shift-click for a sharp corner instead of a bend."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Press Esc, or double-click the last point, to finish the curve."
+    }
+  ]
+}

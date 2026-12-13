@@ -1,0 +1,30 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Draw a shape."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Ctrl/Cmd + Z (or the Undo arrow) takes it back."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Ctrl/Cmd + Y (or Redo) puts it back."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Select it and click Duplicate, or press D: a copy appears beside it."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Delete (or the Delete key) removes the selection."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "The copy is gone; Undo would bring it back."
+    }
+  ]
+}

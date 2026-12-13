@@ -1,0 +1,30 @@
+{
+  "width": 960,
+  "height": 623,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Open the Layers tab."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Click New Layer."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Name it and press Enter."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "What you draw now lands on the new layer, the active one."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "The eye hides a layer and everything on it."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "Layer 1 is hidden until you click its eye again."
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 *Show an object only through a shape you choose.*
 
-![Clipping & Masking in the editor](img/clipping-and-masking.png)
+<StepPlayer slug="clipping-and-masking" />
 
 ## Use case
 Clipping and masking let one shape control what you can see of another. Crop a
@@ -11,18 +11,20 @@ A clip makes a hard cut; a mask allows soft, gradual fades. Feathering softens t
 edge for a gentle vignette or glow.
 
 ## Relevant for
-- Exactly two objects: the shape on top defines what shows through the one below.
+- Exactly two objects: the shape underneath is the window the object on top shows through.
 - Cropping photos, framed reveals, and soft-edged effects.
 
 ## How to test it
-1. Place a shape (the "window") on top of an image or object.
+1. Put the object to show (an image, a pattern, a gradient) on top of the shape that will be its "window".
 2. Select both.
-3. Click **Set Clip Path** — the lower object shows only inside the top shape.
-4. Undo and try **Set Mask** for a soft, see-through reveal.
-5. Adjust **Feather** to soften the edge, or click **Release** to undo the effect.
+3. Click **Set Mask** in the Combine section of the Design tab — the top object now shows only through the shape
+   below. **Set Clip** does the same with a hard cut.
+4. In the Effects tab, raise **Feather** to soften the edge.
+5. Click **Release** to take the clip or mask off again.
 
 ## Related properties
-- **Set Clip Path** — hard crop to the top shape.
-- **Set Mask** — soft, brightness-based reveal.
+- **Set Clip** — hard crop to the bottom shape's outline.
+- **Set Mask** — reveal through the bottom shape, which can fade (Feather) or, with **Luminance**, show by its brightness.
+- **Invert** — show the object everywhere except through the shape.
 - **Feather** — soften the edge (turns a clip into a mask automatically).
 - **Release** — remove the clip or mask.

@@ -1,0 +1,14 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Open the main menu and choose Export."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Pick a format, a scale and the region (the whole page, or a frame), then Export."
+    }
+  ]
+}

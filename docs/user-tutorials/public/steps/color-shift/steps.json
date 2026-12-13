@@ -1,0 +1,22 @@
+{
+  "width": 824,
+  "height": 567,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select one or more coloured shapes."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "In the Effects tab, move Hue: the colours rotate."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "New colours, same relationships between them."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Saturation and Lightness make them richer or softer; Reset brings the originals back."
+    }
+  ]
+}

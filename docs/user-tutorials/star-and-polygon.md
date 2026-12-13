@@ -2,7 +2,7 @@
 
 *Stars, gems, badges, and many-sided shapes in one tool.*
 
-![Star & Polygon in the editor](img/star-and-polygon.png)
+<StepPlayer slug="star-and-polygon" />
 
 ## Use case
 Draw stars and regular polygons with full control over their shape. Make a sharp
@@ -14,13 +14,13 @@ ratings, seals, and decorative accents.
 - Badges, ratings, callouts, and geometric patterns.
 
 ## How to test it
-1. Click the Star/Polygon tool, then drag on the canvas.
-2. Click and hold the tool to switch between **Star** and **Polygon**.
-3. For a star, change the **Points** count and the **Pointiness**.
-4. For a polygon, change the **Sides** count.
+1. Open the shapes group in the left toolbar and pick **Star** (or **Polygon**).
+2. Press where the centre should go and drag outward.
+3. For a star, change **Points** and **Pointy** in the options bar at the top.
+4. For a polygon, change the **Sides** count there.
 
 ## Related properties
 - **Points** — number of star tips.
-- **Pointiness** — how sharp or shallow the star's spikes are.
+- **Pointy** — how sharp or shallow the star's spikes are.
 - **Radial shift** — twists the inner points for a pinwheel look.
 - **Sides** — number of edges on a polygon.

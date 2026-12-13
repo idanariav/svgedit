@@ -2,7 +2,7 @@
 
 *Slice a shape into pieces along a straight line or a zigzag.*
 
-![Cutter (Knife) in the editor](img/cutter-knife.png)
+<StepPlayer slug="cutter-knife" />
 
 ## Use case
 The Cutter splits a shape into separate pieces by drawing a line across it. Use it

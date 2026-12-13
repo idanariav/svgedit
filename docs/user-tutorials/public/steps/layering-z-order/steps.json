@@ -1,0 +1,30 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select the shape at the back."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Open Arrange in the top bar."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Choose Bring to Front."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "It now sits above the other."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Send Backward moves it one step down again."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "Back underneath."
+    }
+  ]
+}

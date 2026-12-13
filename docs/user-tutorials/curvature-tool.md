@@ -2,7 +2,7 @@
 
 *Drop points and get a flowing, smooth curve automatically.*
 
-![Curvature Tool in the editor](img/curvature-tool.png)
+<StepPlayer slug="curvature-tool" />
 
 ## Use case
 The Curvature tool draws smooth, flowing curves through the points you click — no
@@ -14,10 +14,10 @@ organic lines. Mix in sharp corners wherever you want a crisp change of directio
 - Illustrations, flow shapes, and decorative lines.
 
 ## How to test it
-1. Click the Curvature tool in the left toolbar.
+1. Click the Curvature tool in the left toolbar, or press **Y**.
 2. Click several points across the canvas — a smooth curve threads through them.
 3. Hold **Shift** while clicking to make a sharp corner instead of a smooth bend.
-4. Finish the curve and switch to Select to style it.
+4. Press **Esc**, or double-click the last point, to finish the curve; then style it like any path.
 
 ## Related properties
 - Curves are drawn using Spiro (clothoid-based, curvature-continuous smoothing).

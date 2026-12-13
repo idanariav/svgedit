@@ -1,0 +1,22 @@
+{
+  "width": 824,
+  "height": 567,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select a text object."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Open Font family in the Text tab."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Pick a typeface: the text updates."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "The Font library button beside it finds more fonts, Google Fonts included."
+    }
+  ]
+}

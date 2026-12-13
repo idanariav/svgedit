@@ -1,26 +1,26 @@
 # Connectors
 
-*Link shapes with smart lines that follow them around.*
+*Lines that stay attached to the shapes they join.*
 
-![Connectors in the editor](img/connectors.png)
+<StepPlayer slug="connectors" />
 
 ## Use case
-Connectors draw lines between two shapes and stay attached as you move them —
-ideal for flowcharts, mind maps, org charts, and diagrams. Choose a straight line
-or a tidy right-angle "elbow" route, and add a leader-line preset for clean
-callouts.
+A line drawn from one shape to another binds to both: its ends sit on the shapes'
+edges and follow them when you move or resize them. That keeps flowcharts, mind
+maps, org charts and labelled diagrams connected while you rearrange them.
 
 ## Relevant for
 - Linking two shapes in a diagram.
 - Any layout where lines must stay connected when objects move.
 
 ## How to test it
-1. Pick the Connector tool and draw from one shape to another.
-2. Move one of the shapes — the connector follows and re-routes.
-3. With the connector selected, switch between **Straight** and **Elbow** routing.
-4. Apply the **Leader** preset for a thin line with a small dot at the end.
+1. Draw two shapes, then pick the **Line** tool (**L**).
+2. Drag from one shape to the other — each end snaps to a shape's edge when you let go
+   over it (or close to it).
+3. Switch to Select and move one of the shapes — the line follows.
+4. Hold **Alt** while you finish a line to leave that end free.
 
 ## Related properties
-- **Routing** — Straight (direct line) or Elbow (right-angle path).
-- **Leader preset** — thin stroke plus a small filled dot at the end.
-- **Markers / arrowheads** — add arrows to either end (see Markers & Arrowheads).
+- **Alt** while drawing — a free end that binds to nothing.
+- **Markers / arrowheads** — add arrows to either end (see Markers & Arrowheads); a bound
+  arrow keeps its tip on the shape's edge.

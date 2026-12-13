@@ -2,7 +2,7 @@
 
 *Bring photos and logos into your drawing.*
 
-![Insert Image in the editor](img/insert-image.png)
+<StepPlayer slug="insert-image" />
 
 ## Use case
 Drop a photo, logo, or screenshot into your canvas and build around it. Use it for

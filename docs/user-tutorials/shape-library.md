@@ -2,7 +2,7 @@
 
 *A drawer of ready-made shapes — drop them in and go.*
 
-![Shape Library in the editor](img/shape-library.png)
+<StepPlayer slug="shape-library" />
 
 ## Use case
 Skip drawing from scratch. The Shape Library offers ready-made shapes — arrows,
@@ -16,8 +16,8 @@ icons, decorations, and quick mockups.
 ## How to test it
 1. Click the Shape Library tool in the left toolbar.
 2. A pop-up shows shapes grouped into categories.
-3. Browse a category and click a shape.
-4. It drops onto the canvas, ready to move and resize.
+3. Browse a category (or search) and click a shape.
+4. Drag on the canvas to draw it at the size you want.
 
 ## Related properties
 - Once placed, a shape behaves like any drawn object: fill, stroke, transform, and

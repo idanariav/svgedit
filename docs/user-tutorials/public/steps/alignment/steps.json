@@ -1,0 +1,30 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select an object and open Align in the top bar."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Align Center moves it to the middle of the page."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Centred on the page."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "With several selected, open Align again."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Align Left lines up their left edges."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "Their left edges line up."
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "width": 953,
+  "height": 623,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Pick the Ellipse tool in the shapes group, or press E."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Press where its centre goes and drag outward."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Let go: the ellipse is drawn and selected."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Hold Shift while you drag for a perfect circle."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "A circle, as wide as it is tall."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "Lower its Arc below 360° to cut a pie slice."
+    },
+    {
+      "src": "07.jpg",
+      "caption": "A three-quarter pie."
+    }
+  ]
+}

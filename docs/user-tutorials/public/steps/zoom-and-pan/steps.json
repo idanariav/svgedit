@@ -1,0 +1,22 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "The zoom level is at the top right: click it to pick a level."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Ctrl/Cmd + ↑ (or Ctrl/Cmd + mouse wheel) zooms in."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Drag with the Hand tool, or hold Space and drag, to slide the view."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Fit to canvas brings the whole page back into view."
+    }
+  ]
+}

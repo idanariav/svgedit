@@ -1,0 +1,26 @@
+{
+  "width": 953,
+  "height": 623,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Pick the Image tool, or press M."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Choose a file, drop one on the dialog, or paste an image address."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Check the preview, then click Insert."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "The image is placed on the canvas, selected."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Drag a corner handle to resize it."
+    }
+  ]
+}

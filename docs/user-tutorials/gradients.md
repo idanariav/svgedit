@@ -2,7 +2,7 @@
 
 *Blend colors smoothly for depth and shine.*
 
-![Gradients in the editor](img/gradients.png)
+<StepPlayer slug="gradients" />
 
 ## Use case
 A gradient fades one color into another for a rich, polished look. Use linear
@@ -15,10 +15,12 @@ can't.
 - Backgrounds, buttons, badges, and glossy effects.
 
 ## How to test it
-1. Select a shape and open the **Fill** color picker.
-2. Switch the fill type to a gradient (linear or radial).
-3. Drag the color stops to change where colors blend.
-4. Click a stop to change its color, and add stops for more colors.
+1. Select a shape and pick the **Gradient** tool from Additional tools in the left toolbar.
+2. Drag across the shape — a linear gradient runs along your drag.
+3. Drag its ends on the canvas to change direction and length; the options bar switches
+   between **Fill** and **Stroke** or starts a radial gradient.
+4. Or open the **Fill** color picker and switch to its **Linear** or **Radial** tab to edit
+   the color stops.
 
 ## Related properties
 - **Gradient type** — linear (straight blend) or radial (from a center).

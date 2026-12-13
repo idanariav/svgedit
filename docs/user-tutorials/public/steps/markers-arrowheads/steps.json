@@ -1,0 +1,26 @@
+{
+  "width": 824,
+  "height": 567,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select a line or path."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Pick an arrowhead under End, in the Markers section."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "An arrow at the end."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Pick one under Start too for a double-ended arrow."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Arrows at both ends. Head position sets where the tip sits."
+    }
+  ]
+}

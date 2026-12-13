@@ -1,0 +1,30 @@
+{
+  "width": 953,
+  "height": 623,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Pick the Line tool, or press L."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Drag from the start point to the end point."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Let go: a straight line, its end points in the right panel."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Type exact end points for an exact length."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Pick an arrowhead under End, in the Markers section."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "The line ends in an arrow."
+    }
+  ]
+}

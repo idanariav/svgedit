@@ -1,0 +1,22 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Click Wireframe in the top bar, or press F."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Colours vanish and every outline shows, hidden ones included."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Click it again for the normal view."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Back to normal."
+    }
+  ]
+}

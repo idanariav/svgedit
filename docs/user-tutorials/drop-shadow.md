@@ -2,7 +2,7 @@
 
 *Lift objects off the page with a realistic shadow.*
 
-![Drop Shadow in the editor](img/drop-shadow.png)
+<StepPlayer slug="drop-shadow" />
 
 ## Use case
 A drop shadow makes an object look like it floats above the page. Use it for cards,
@@ -16,14 +16,14 @@ shadow. Control the direction, distance, softness, color, and strength.
 ## How to test it
 1. Select an object.
 2. Open the **Effects** tab in the right panel.
-3. Set a **Shadow length** above 0 — a shadow appears.
+3. Tick **On** beside **Drop Shadow** — a shadow appears and its settings open.
 4. Change the **Angle** to move the shadow around the object.
 5. Raise the **Blur** for a softer shadow, and tweak **Opacity** and **Color**.
 
 ## Related properties
 - **Angle** — direction of the shadow (clockwise from the top).
-- **Length** — how far the shadow is offset.
+- **Distance** — how far the shadow is offset.
 - **Blur** — how soft or sharp the shadow is.
 - **Opacity** — how strong the shadow looks.
 - **Color** — the shadow's tint.
-- **Remove** — delete the shadow.
+- **On** — turn the shadow on or off.

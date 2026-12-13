@@ -2,7 +2,7 @@
 
 *Mark a region of the canvas to export on its own.*
 
-![Frame in the editor](img/frame.png)
+<StepPlayer slug="frame" />
 
 ## Use case
 A frame is a named rectangle that marks an export region. Draw one around part of

@@ -2,7 +2,7 @@
 
 *Shape the outline — thickness, dashes, and corners.*
 
-![Stroke Properties in the editor](img/stroke-properties.png)
+<StepPlayer slug="stroke-properties" />
 
 ## Use case
 The stroke is an object's outline, and its details set the mood. A thick stroke

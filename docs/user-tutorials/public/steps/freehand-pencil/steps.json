@@ -1,0 +1,26 @@
+{
+  "width": 953,
+  "height": 623,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Pick the Pencil tool, or press Q."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Press and drag: the line follows the pointer."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Let go to finish the stroke."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "It becomes a smooth path: raise Stroke width to make it bolder."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "A bolder line."
+    }
+  ]
+}

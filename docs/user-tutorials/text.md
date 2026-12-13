@@ -2,7 +2,7 @@
 
 *Add headings, labels, and captions in any style.*
 
-![Text in the editor](img/text.png)
+<StepPlayer slug="text" />
 
 ## Use case
 Add words to your design — titles, labels, captions, callouts, and watermarks.
@@ -16,7 +16,7 @@ spacing for a polished, on-brand look. A perspective tilt can give text a 3D fee
 ## How to test it
 1. Click the Text tool, or press **T**.
 2. Click on the canvas and type.
-3. Click away to finish, then re-select the text.
+3. Press **Enter** to finish (**Shift+Enter** starts a new line); the text stays selected.
 4. In the right panel, toggle **Bold** and **Italic**, then change the **Font size**.
 5. Open the **Font family** dropdown and pick a different typeface.
 

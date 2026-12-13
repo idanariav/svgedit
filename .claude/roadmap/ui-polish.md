@@ -38,14 +38,15 @@ Done: view-first shell with Edit → Pan / Pencil / Text, colours, widths, undo 
 ### User guide (docs site and feature help)
 
 The guide (`docs/user-tutorials`, VitePress, GitHub Pages) predates many fork features and some pages are stale.
-- **Stale pages:** `overview-minimap.md` describes a mini-map the editor no longer has (kept out of `FEATURES`, listed
-  in `STALE_PAGES` of `tests/unit/features.test.js`); `connectors.md` describes a Connector tool, now line binding of
-  the Line tool. Review each page against its new screenshot and rewrite what drifted.
+- **Stale page:** `overview-minimap.md` describes a mini-map the editor no longer has (kept out of `FEATURES`, listed
+  in `STALE_PAGES` of `tests/unit/features.test.js`, and the only page without a step sequence). Delete it or rewrite it
+  for whatever replaces the mini-map.
 - **Missing pages:** the sections without a "?" have no page yet (Glow, Corner Style, Distort / live effects, Outline,
   Blend, Recolor, Art Brush, Text on Path, Layout, Markers' head position, the newer left-panel tools). A page plus a
   `FEATURES` entry gives the section its "?" and a search result.
-- **Pictures** are one generic screenshot per page; a hand-made before / after drawing would explain the abstract
-  ones (masks, booleans, cutter) better.
+- **Step sequences:** every page but `overview-minimap` has one (`scripts/docs-sequences.mjs`, played by
+  `<StepPlayer>`), and each page's text was checked against its frames. A new page gets a sequence the same way; a UI
+  change that moves a control means rerunning `npm run docs:screenshots -- <slug>` and checking the page's captions.
 - Feature labels, keywords and `needs` hints are English only, like the guide.
 
 ### Keyboard shortcuts

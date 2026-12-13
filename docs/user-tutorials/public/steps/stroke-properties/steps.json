@@ -1,0 +1,34 @@
+{
+  "width": 824,
+  "height": 567,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select a shape with an outline."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Raise Stroke width."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "The outline thickens."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Pick a dash style."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Dashed."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "Back to a solid line, set Cap and Join to round for soft ends and corners."
+    },
+    {
+      "src": "07.jpg",
+      "caption": "Rounded ends and corners."
+    }
+  ]
+}

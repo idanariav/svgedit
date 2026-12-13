@@ -1,0 +1,34 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Pick the Path tool, or press P."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Click to drop points one at a time."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Drag as you place a point to curve the segment."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Click the first point to close the shape."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Double-click the path to edit its points."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "Drag a point to reshape the path."
+    },
+    {
+      "src": "07.jpg",
+      "caption": "Link control points keeps a curve point smooth; turn it off to make a sharp corner."
+    }
+  ]
+}

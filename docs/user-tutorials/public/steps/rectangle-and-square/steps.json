@@ -1,0 +1,34 @@
+{
+  "width": 953,
+  "height": 623,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Click the Rectangle tool in the shapes group, or press R."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Drag on the canvas to draw it."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Let go: the rectangle is drawn and selected, its size in the right panel."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Raise Corner Radius to round the corners."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "The corners round off; 0 makes them sharp again."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "Hold Shift while you drag to keep it a perfect square."
+    },
+    {
+      "src": "07.jpg",
+      "caption": "A square, as wide as it is tall."
+    }
+  ]
+}

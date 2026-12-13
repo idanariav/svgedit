@@ -1,0 +1,34 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select an object."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Click Flip Horizontally."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "It mirrors left to right."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Click Flip Vertically."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "It mirrors top to bottom."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "Drag the round handle above the selection to rotate it."
+    },
+    {
+      "src": "07.jpg",
+      "caption": "Turned. For an exact angle, open Advanced in the Design tab and type it."
+    }
+  ]
+}

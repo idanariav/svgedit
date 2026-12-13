@@ -1,0 +1,18 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Open the main menu and choose Editor Preferences."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Pick Dark (or Light) under Theme, then OK."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "The editor switches to its dark look; your drawing does not change."
+    }
+  ]
+}

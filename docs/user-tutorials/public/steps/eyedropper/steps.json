@@ -1,0 +1,26 @@
+{
+  "width": 953,
+  "height": 623,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select the shape to restyle."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Pick the Eyedropper (Ctrl/Cmd + I) from Additional tools."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Click the shape whose look you want."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Choose Apply style to selection."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "The selected shape takes on that look."
+    }
+  ]
+}

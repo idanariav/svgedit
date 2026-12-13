@@ -1,0 +1,30 @@
+{
+  "width": 824,
+  "height": 567,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Select an object."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "In the Effects tab, turn the Drop Shadow on."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "A shadow appears; its settings open below."
+    },
+    {
+      "src": "04.jpg",
+      "caption": "Angle moves it around the object."
+    },
+    {
+      "src": "05.jpg",
+      "caption": "Blur softens it; Opacity and Color finish the look."
+    },
+    {
+      "src": "06.jpg",
+      "caption": "A soft shadow."
+    }
+  ]
+}

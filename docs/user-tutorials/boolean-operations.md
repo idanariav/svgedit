@@ -2,7 +2,7 @@
 
 *Merge and carve shapes to build new ones.*
 
-![Boolean Operations in the editor](img/boolean-operations.png)
+<StepPlayer slug="boolean-operations" />
 
 ## Use case
 Boolean operations combine overlapping shapes into brand-new forms. Fuse two

@@ -2,7 +2,7 @@
 
 *Sketch naturally, like drawing on paper.*
 
-![Freehand Pencil in the editor](img/freehand-pencil.png)
+<StepPlayer slug="freehand-pencil" />
 
 ## Use case
 The Pencil lets you draw freehand by dragging. Use it for signatures, sketches,

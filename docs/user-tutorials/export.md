@@ -2,7 +2,7 @@
 
 *Turn your drawing into a shareable image or document.*
 
-![Export in the editor](img/export.png)
+<StepPlayer slug="export" />
 
 ## Use case
 When your artwork is ready, export it as an image or document to use anywhere — a

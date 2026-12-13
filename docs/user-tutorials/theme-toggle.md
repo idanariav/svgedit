@@ -1,8 +1,8 @@
-# Theme Toggle
+# Light & Dark Theme
 
 *Switch the editor between light and dark.*
 
-![Theme Toggle in the editor](img/theme-toggle.png)
+<StepPlayer slug="theme-toggle" />
 
 ## Use case
 Work the way that's easiest on your eyes. Light theme suits bright rooms and print
@@ -13,9 +13,9 @@ The switch changes the editor's look, not your artwork.
 - Anyone using the editor — a personal comfort setting.
 
 ## How to test it
-1. Click the theme toggle in the top toolbar.
-2. The editor switches between light and dark.
-3. Click again to switch back.
+1. Open the main menu (the logo at the top left) and choose **Editor Preferences**.
+2. Under **Theme**, pick **Dark** or **Light**, then **OK**.
+3. The editor switches; your drawing's colors stay the same.
 
 ## Related properties
 - Affects the editor interface only; your drawing's colors stay the same.

@@ -67,8 +67,8 @@ export const FEATURES: Feature[] = [
   // Canvas & view
   { slug: 'grid-and-snapping', label: 'Grid & Snapping', keywords: ['grid', 'snap', 'isometric'], target: '#grid_settings' },
   { slug: 'canvas-settings', label: 'Canvas Settings', keywords: ['page size', 'background'], target: '#tool_canvas_settings' },
-  { slug: 'wireframe-and-source', label: 'Wireframe & SVG Source', keywords: ['outline view', 'code', 'xml'], target: '#tool_wireframe' },
-  { slug: 'theme-toggle', label: 'Theme Toggle', keywords: ['dark', 'light'], target: '#main_button' },
+  { slug: 'wireframe-and-source', label: 'Wireframe View', keywords: ['outline view', 'outlines'], target: '#tool_wireframe' },
+  { slug: 'theme-toggle', label: 'Light & Dark Theme', keywords: ['dark mode', 'light mode', 'theme'], target: '#main_button' },
   // Files & history
   { slug: 'frame', label: 'Frame', keywords: ['artboard', 'region'], target: '#tool_frame' },
   { slug: 'export', label: 'Export', keywords: ['png', 'jpg', 'pdf', 'webp'], target: '#main_button' },

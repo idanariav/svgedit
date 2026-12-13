@@ -1,0 +1,18 @@
+{
+  "width": 953,
+  "height": 680,
+  "frames": [
+    {
+      "src": "01.jpg",
+      "caption": "Save SVG (S) downloads the drawing as an SVG file."
+    },
+    {
+      "src": "02.jpg",
+      "caption": "Open SVG loads a file in place of the current drawing."
+    },
+    {
+      "src": "03.jpg",
+      "caption": "Import SVG adds a file on top of the current drawing. You can also drop an SVG on the canvas."
+    }
+  ]
+}
