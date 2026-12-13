@@ -2,6 +2,8 @@
 
 *Link shapes with smart lines that follow them around.*
 
+![Connectors in the editor](img/connectors.png)
+
 ## Use case
 Connectors draw lines between two shapes and stay attached as you move them —
 ideal for flowcharts, mind maps, org charts, and diagrams. Choose a straight line

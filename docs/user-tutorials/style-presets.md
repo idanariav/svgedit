@@ -2,6 +2,8 @@
 
 *Save a look once, reuse it everywhere.*
 
+![Style Presets in the editor](img/style-presets.png)
+
 ## Use case
 A style preset bundles a set of looks — fill, stroke, and more — under a name you
 choose. Apply it to any object in one click, and update the preset to restyle

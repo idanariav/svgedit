@@ -2,6 +2,8 @@
 
 *Turn your drawing into a shareable image or document.*
 
+![Export in the editor](img/export.png)
+
 ## Use case
 When your artwork is ready, export it as an image or document to use anywhere — a
 PNG for the web, a JPG for email, a WebP for small file sizes, or a PDF for print

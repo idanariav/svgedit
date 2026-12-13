@@ -164,9 +164,15 @@ export default {
   },
   command_search: {
     title: 'Command search',
-    search: 'Search actions and settings',
-    hint: '↑↓ navigate · ↵ select · Esc close',
-    no_results: 'No matches'
+    search: 'Search actions, settings and features',
+    hint: '↑↓ navigate · ↵ select · ⇧↵ docs · Esc close',
+    no_results: 'No matches',
+    features: 'Features'
+  },
+  feature_help: {
+    docs_for: 'How {{name}} works (opens the docs)',
+    learn_more: 'Learn more',
+    dismiss: 'Dismiss'
   },
   hotkeys: {
     title: 'Keyboard shortcuts',

@@ -2,6 +2,8 @@
 
 *Point, click, and rearrange your whole drawing.*
 
+![Select & Move in the editor](img/select-and-move.png)
+
 ## Use case
 The Select tool is your home base. Use it to pick objects, drag them into place,
 and resize them by their corner handles. It's how you build a clean layout —

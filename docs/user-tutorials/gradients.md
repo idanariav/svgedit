@@ -2,6 +2,8 @@
 
 *Blend colors smoothly for depth and shine.*
 
+![Gradients in the editor](img/gradients.png)
+
 ## Use case
 A gradient fades one color into another for a rich, polished look. Use linear
 gradients for backgrounds and buttons, radial gradients for glows and spheres, and

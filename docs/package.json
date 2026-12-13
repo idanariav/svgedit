@@ -1,0 +1,14 @@
+{
+  "name": "svgedit-user-docs",
+  "private": true,
+  "description": "The user guide website (VitePress over docs/user-tutorials), published to GitHub Pages",
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
+  }
+}

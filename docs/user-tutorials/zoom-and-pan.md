@@ -2,6 +2,8 @@
 
 *Get close for detail, pull back for the big picture, and move around.*
 
+![Zoom & Pan in the editor](img/zoom-and-pan.png)
+
 ## Use case
 Zoom in to place tiny details precisely, then zoom out to see the whole design.
 Pan to slide the canvas around when your drawing is bigger than the screen. The

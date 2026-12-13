@@ -2,6 +2,8 @@
 
 *Sketch naturally, like drawing on paper.*
 
+![Freehand Pencil in the editor](img/freehand-pencil.png)
+
 ## Use case
 The Pencil lets you draw freehand by dragging. Use it for signatures, sketches,
 handwritten notes, doodles, and loose organic lines that would be slow to build

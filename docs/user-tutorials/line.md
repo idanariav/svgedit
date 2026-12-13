@@ -2,6 +2,8 @@
 
 *Straight strokes for dividers, links, and connectors.*
 
+![Line in the editor](img/line.png)
+
 ## Use case
 Draw straight lines for dividers, underlines, axes, and simple connectors between
 shapes. Add arrowheads at either end to turn a line into a pointer or a flow arrow.

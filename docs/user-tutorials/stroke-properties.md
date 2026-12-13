@@ -2,6 +2,8 @@
 
 *Shape the outline — thickness, dashes, and corners.*
 
+![Stroke Properties in the editor](img/stroke-properties.png)
+
 ## Use case
 The stroke is an object's outline, and its details set the mood. A thick stroke
 feels bold; a dashed stroke suggests a cut line or a path; rounded joins and caps

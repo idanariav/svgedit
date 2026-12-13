@@ -2,6 +2,8 @@
 
 *Make objects see-through for layering and subtle accents.*
 
+![Opacity in the editor](img/opacity.png)
+
 ## Use case
 Opacity controls how see-through an object is. Lower it for soft overlays,
 watermarks, faded backgrounds, or to let a layer beneath show through. A subtle way

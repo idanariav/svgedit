@@ -50,6 +50,7 @@ export interface EditorConfig {
   showRulers: boolean
   hideTabletToggle: boolean
   hideTitle: boolean
+  docsBaseUrl: string
   dynamicOutput: boolean
   noDefaultExtensions: boolean
   disabledFeatures: string[]
@@ -231,6 +232,7 @@ export default class ConfigObj {
       showRulers: false,
       hideTabletToggle: false, // Hide the main menu's "Tablet mode" / "Mobile mode" toggles; for hosts that choose the UI mode themselves via `uiMode`
       hideTitle: false, // Hide the drawing-name (e.g. "untitled.svg") panel in the top bar; useful when the host UI already shows the filename
+      docsBaseUrl: 'https://idanariav.github.io/svgedit/', // User docs site: Command Search's "read the docs" and the panel sections' "?" buttons open `<docsBaseUrl><page>`; '' turns docs links off
 
       // SOURCE OUTPUT BEHAVIOR
       dynamicOutput: false,

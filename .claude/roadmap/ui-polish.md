@@ -35,6 +35,19 @@ Done: view-first shell with Edit → Pan / Pencil / Text, colours, widths, undo 
 - **Landscape phones and small tablets** get the portrait layout; there are no width tiers.
 - **The shells duplicate small helpers** (`makeBtn`, `setIcon`, swatches); a shared touch-UI module is worth it once a third consumer appears.
 
+### User guide (docs site and feature help)
+
+The guide (`docs/user-tutorials`, VitePress, GitHub Pages) predates many fork features and some pages are stale.
+- **Stale pages:** `overview-minimap.md` describes a mini-map the editor no longer has (kept out of `FEATURES`, listed
+  in `STALE_PAGES` of `tests/unit/features.test.js`); `connectors.md` describes a Connector tool, now line binding of
+  the Line tool. Review each page against its new screenshot and rewrite what drifted.
+- **Missing pages:** the sections without a "?" have no page yet (Glow, Corner Style, Distort / live effects, Outline,
+  Blend, Recolor, Art Brush, Text on Path, Layout, Markers' head position, the newer left-panel tools). A page plus a
+  `FEATURES` entry gives the section its "?" and a search result.
+- **Pictures** are one generic screenshot per page; a hand-made before / after drawing would explain the abstract
+  ones (masks, booleans, cutter) better.
+- Feature labels, keywords and `needs` hints are English only, like the guide.
+
 ### Keyboard shortcuts
 
 Done: Tab/Shift+Tab cycle, `V` select, Duplicate `D`, platform-formatted tooltips, default

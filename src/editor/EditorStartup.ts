@@ -24,6 +24,7 @@ import svgeditCss from './svgedit.css?inline'
 import { error as logError, warn as logWarn } from '@svgedit/svgcanvas/common/logger.ts'
 import type { IdLookup, IdRequire } from '@svgedit/svgcanvas/core/dom-utils.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
+import { addSectionHelpButtons } from './featureHelp.ts'
 
 /** @fires module:svgcanvas.SvgCanvas#event:svgEditorReady */
 const readySignal = (): void => {
@@ -1070,6 +1071,8 @@ class EditorStartup {
           // the same for the top panel's buttons (frame, wireframe, node tools, clone, flip…)
           const topPanel = this.$id('tools_top')
           if (topPanel) this.topShortcutBadges ??= initToolShortcutBadges(topPanel, this.hotkeys)
+          // the "?" docs button on each panel section a docs page covers (all sections exist now)
+          addSectionHelpButtons(this as unknown as EditorInstance)
           this.updateCanvas(true)
           this.settleStartingDrawing()
 

@@ -72,6 +72,16 @@ There are, however, some items set in the UI which are currently
 stored as config, whereas a few "preferences" are not meant to be set
 by the user. A future version may adjust these types.
 
+## Docs links (`docsBaseUrl`)
+
+Command Search's feature results and the "?" button on panel sections link to the user guide, at
+`<docsBaseUrl><page>` (default `https://idanariav.github.io/svgedit/`, the site built from `docs/user-tutorials`).
+Point it at your own copy of the guide, or set it to `''` to remove every docs link:
+
+```js
+svgEditor.setConfig({ docsBaseUrl: '' })
+```
+
 ## Preloading a file
 
 It is possible to start the editor with a preloaded SVG file.

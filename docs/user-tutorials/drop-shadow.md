@@ -2,6 +2,8 @@
 
 *Lift objects off the page with a realistic shadow.*
 
+![Drop Shadow in the editor](img/drop-shadow.png)
+
 ## Use case
 A drop shadow makes an object look like it floats above the page. Use it for cards,
 buttons, badges, and floating panels — or push the settings for a long, dramatic

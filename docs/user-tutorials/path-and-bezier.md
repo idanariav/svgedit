@@ -2,6 +2,8 @@
 
 *Draw any shape you can imagine, point by point.*
 
+![Path & Bezier in the editor](img/path-and-bezier.png)
+
 ## Use case
 The Path tool builds custom shapes from individual points — straight edges,
 smooth curves, or both. Use it for arrows, speech bubbles, organic blobs, logos,

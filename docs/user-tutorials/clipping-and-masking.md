@@ -2,6 +2,8 @@
 
 *Show an object only through a shape you choose.*
 
+![Clipping & Masking in the editor](img/clipping-and-masking.png)
+
 ## Use case
 Clipping and masking let one shape control what you can see of another. Crop a
 photo into a circle, reveal artwork through letters, or fade an image at its edges.

@@ -2,6 +2,8 @@
 
 *Stars, gems, badges, and many-sided shapes in one tool.*
 
+![Star & Polygon in the editor](img/star-and-polygon.png)
+
 ## Use case
 Draw stars and regular polygons with full control over their shape. Make a sharp
 five-point star, a soft burst, a hexagon tile, or a gem facet. Perfect for badges,

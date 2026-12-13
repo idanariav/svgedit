@@ -2,6 +2,8 @@
 
 *Control what sits on top and what hides behind.*
 
+![Layering (Z-Order) in the editor](img/layering-z-order.png)
+
 ## Use case
 When objects overlap, layering decides which one shows in front. Bring a label
 above its background, push a shadow behind a shape, or send a backdrop all the way

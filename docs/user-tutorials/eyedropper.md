@@ -2,6 +2,8 @@
 
 *Copy a look from one object to another in one click.*
 
+![Eyedropper in the editor](img/eyedropper.png)
+
 ## Use case
 The Eyedropper grabs the color and style from an object on the canvas and applies
 it where you want. Use it to match colors exactly, reuse a style you already

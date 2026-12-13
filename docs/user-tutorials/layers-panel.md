@@ -2,6 +2,8 @@
 
 *Organize complex drawings into stacked, named layers.*
 
+![Layers Panel in the editor](img/layers-panel.png)
+
 ## Use case
 Layers keep big drawings manageable. Put the background on one layer, the content
 on another, and labels on top. Hide a layer while you work, rename layers so you

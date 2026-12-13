@@ -2,6 +2,8 @@
 
 *Line everything up perfectly with a guiding grid.*
 
+![Grid & Snapping in the editor](img/grid-and-snapping.png)
+
 ## Use case
 A grid gives you guidelines to draw against, and snapping locks objects to it so
 everything lines up cleanly. Switch to an isometric or perspective grid for 3D-style

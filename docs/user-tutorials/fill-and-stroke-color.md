@@ -2,6 +2,8 @@
 
 *Give every shape its color — inside and outline.*
 
+![Fill & Stroke Color in the editor](img/fill-and-stroke-color.png)
+
 ## Use case
 Color is what brings a design to life. **Fill** colors the inside of a shape;
 **stroke** colors its outline. Set either to "none" for outline-only or fill-only

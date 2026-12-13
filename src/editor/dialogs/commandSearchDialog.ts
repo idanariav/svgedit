@@ -1,5 +1,6 @@
 // commandSearchDialog.ts — `<se-command-search-dialog>` — command search: type to find a command by name or key and run it
-import { buildCommandSearchCatalog, filterCommandCatalog, activateCommandSearchResult } from '../commandSearch.ts'
+import { buildCommandSearchCatalog, filterCommandCatalog, activateCommandSearchResult, FEATURE_PREFIX } from '../commandSearch.ts'
+import { featureDocsUrl, openFeatureDocs } from '../featureHelp.ts'
 import { formatHotkey } from '../Hotkeys.ts'
 import commandSearchDialogHTML from './commandSearchDialog.html'
 import { requireOwnerEditor } from '../domScope.ts'
@@ -17,6 +18,8 @@ const escapeHtml = (s: string) => String(s).replace(/[&<>"']/g, (c) => (
  * (`commandSearch.js`) by label; Enter/click activates the highlighted
  * result — running the action in place, or revealing the setting (switching
  * the Right Panel tab and/or opening its picker) when it's a value control.
+ * A feature row shows where the feature lives; its "?" (or Shift+Enter)
+ * opens the feature's docs page instead.
  * Opened via `open()` (bound to Ctrl/Cmd+K, see `Editor.js`, and to the
  * "Command search" Main Menu item).
  * @class SeCommandSearchDialog
@@ -94,13 +97,19 @@ export class SeCommandSearchDialog extends HTMLElement {
       this._render()
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      this._activate(this._flatIds[this._selectedIndex])
+      const id = this._flatIds[this._selectedIndex]
+      if (e.shiftKey && id.startsWith(FEATURE_PREFIX)) this._openDocs(id)
+      else this._activate(id)
     }
   }
 
   _onListClick (e: MouseEvent) {
     const row = (e.target as Element).closest('[data-id]')
     if (!row) return
+    if ((e.target as Element).closest('.cs-docs')) {
+      this._openDocs((row as HTMLElement).dataset.id ?? '')
+      return
+    }
     this._activate((row as HTMLElement).dataset.id ?? '')
   }
 
@@ -108,6 +117,10 @@ export class SeCommandSearchDialog extends HTMLElement {
     if (!id) return
     activateCommandSearchResult(requireOwnerEditor(this), id)
     this.close()
+  }
+
+  _openDocs (id: string) {
+    if (openFeatureDocs(requireOwnerEditor(this), id.slice(FEATURE_PREFIX.length))) this.close()
   }
 
   /** Build the grouped, filtered result list and keep `_flatIds` in sync. */
@@ -137,10 +150,14 @@ export class SeCommandSearchDialog extends HTMLElement {
   }
 
   _rowHtml (a: { id: string, label: string }, selected: boolean): string {
-    const key = requireOwnerEditor(this).hotkeys?.effectiveKeys(a.id)?.[0]
+    const editor = requireOwnerEditor(this)
+    const key = editor.hotkeys?.effectiveKeys(a.id)?.[0]
+    const docs = a.id.startsWith(FEATURE_PREFIX) && featureDocsUrl(editor, a.id.slice(FEATURE_PREFIX.length))
+    const docsTitle = escapeHtml(editor.i18next.t('feature_help.docs_for', { name: a.label }))
     return `<div class="cs-row${selected ? ' selected' : ''}" data-id="${escapeHtml(a.id)}">` +
       `<span class="cs-label">${escapeHtml(a.label)}</span>` +
       (key ? `<span class="cs-shortcut">${escapeHtml(formatHotkey(key))}</span>` : '') +
+      (docs ? `<button type="button" class="cs-docs" title="${docsTitle}" aria-label="${docsTitle}">?</button>` : '') +
       '</div>'
   }
 }

@@ -2,6 +2,8 @@
 
 *Tip your lines with arrows, dots, and diamonds.*
 
+![Markers & Arrowheads in the editor](img/markers-arrowheads.png)
+
 ## Use case
 Markers are the little symbols at the ends (and middle) of a line or path —
 arrowheads, dots, diamonds, boxes, and more. Use them to point, to label flow

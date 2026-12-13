@@ -2,6 +2,8 @@
 
 *Choose the perfect typeface, including Google Fonts.*
 
+![Fonts in the editor](img/fonts.png)
+
 ## Use case
 The right font sets the tone — elegant, playful, technical, or bold. Pick from the
 built-in typefaces, or browse the Font Library to add hundreds of Google Fonts.

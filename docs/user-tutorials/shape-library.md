@@ -2,6 +2,8 @@
 
 *A drawer of ready-made shapes — drop them in and go.*
 
+![Shape Library in the editor](img/shape-library.png)
+
 ## Use case
 Skip drawing from scratch. The Shape Library offers ready-made shapes — arrows,
 stars, banners, symbols, and more — organized by category. Great for flowcharts,

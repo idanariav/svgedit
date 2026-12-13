@@ -2,6 +2,8 @@
 
 *Set the size and shape of your drawing surface.*
 
+![Canvas Settings in the editor](img/canvas-settings.png)
+
 ## Use case
 The canvas is your page. Set its width and height to match where the artwork will
 go — a square for social posts, 16:9 for slides, or a custom size for print. Change

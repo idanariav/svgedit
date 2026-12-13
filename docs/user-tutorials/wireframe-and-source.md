@@ -2,6 +2,8 @@
 
 *Peek under the hood — outlines only, or the raw code.*
 
+![Wireframe & SVG Source in the editor](img/wireframe-and-source.png)
+
 ## Use case
 Wireframe mode strips everything to plain outlines, so you can see structure and
 overlaps without colors getting in the way — handy for untangling a busy drawing.

@@ -2,6 +2,8 @@
 
 *Bind objects together so they move and scale as one.*
 
+![Grouping in the editor](img/grouping.png)
+
 ## Use case
 Group related objects so they behave like a single unit — move, resize, or rotate
 them together without disturbing their arrangement. Perfect for a finished icon, a

@@ -2,6 +2,8 @@
 
 *Drop points and get a flowing, smooth curve automatically.*
 
+![Curvature Tool in the editor](img/curvature-tool.png)
+
 ## Use case
 The Curvature tool draws smooth, flowing curves through the points you click — no
 fiddling with handles. Use it for graceful arcs, rolling hills, ribbons, and clean

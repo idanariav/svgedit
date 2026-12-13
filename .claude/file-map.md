@@ -192,6 +192,7 @@
 | `check-ts-imports.mjs` | Fails when an import names a `.js` file that exists only as `.ts` |
 | `commands-doc.mjs` | Renders `.claude/commands.md` (every command id, label, default keys and params) from `editor.commands.list({ includeHidden: true })` |
 | `copy-static.mjs` | Postbuild: copies HTML entries + Playwright test harness to `dist/editor/` (CSS/images/extensions are now inlined into `Editor.js`, so they are not copied) |
+| `docs-screenshots.mjs` | Regenerate the user guide's pictures: one screenshot per feature (`docs/user-tutorials/img/<slug>.png`), with the control the feature lives in outlined |
 | `file-map.mjs` | Generates the code tables of `.claude/file-map.md` from each source file's header comment, and checks that every file has one (R7 in .claude/roadmap/rearchitecture.md: docs say what a thing is, the file says it first) |
 | `gen-ui-ids.mjs` | Generates `src/editor/ui-ids.d.ts`, the element type of every id in the editor's markup, so `svgCanvas.$id('angle')` and `$req('angle')` return `se-spin-input`'s class instead of a bare `HTMLElement` |
 | `html-template.mjs` | Compaction for the editor's HTML templates (panels, dialogs, editor shell), applied by the `svgedit-html-templates` plugin in `vite.config.mjs` when a template is imported as a string |
@@ -227,6 +228,8 @@
 | `EditorStartup.ts` | Async `init()` sequence: config → i18n → DOM → SvgCanvas → panels → extensions |
 | `favoriteActions.ts` | The catalog of favoritable actions and their execution |
 | `favorites.ts` | Persistence for the user's quick-action favorites |
+| `featureHelp.ts` | "show me where" and "read the docs" for the feature index (`features.ts`) |
+| `features.ts` | The feature index: one entry per user docs page (`docs/user-tutorials/<slug>.md`), naming where the feature lives in the editor |
 | `framedTarget.ts` | Framed effect targets: the shape or group a box-handled effect tool (Distort, 3D Rotate) edits, and how its effect entry is read and written |
 | `hostApi.check.ts` | Compile-time conformance check: fails `npm run typecheck` if `Editor` stops satisfying the declared host API |
 | `Hotkeys.ts` | Central keyboard-shortcut registry for the editor |

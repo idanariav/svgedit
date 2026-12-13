@@ -304,13 +304,17 @@ export const registerPanelCommands = (commands: CommandRegistry): void => {
     })
   }
 
-  // The "multi-selection" toolbar twins of clone / delete have ids of their own (persisted), but they are
-  // aliases: the keys belong to tool_clone / tool_delete alone.
-  for (const [id, target] of [['tool_clone_multi', 'tool_clone'], ['tool_delete_multi', 'tool_delete']]) {
+  // The "multi-selection" toolbar twins of clone / delete, and the top bar's search button, have ids of their own
+  // (persisted), but they are aliases: the keys belong to the command they run alone.
+  for (const [id, target, label, group] of [
+    ['tool_clone_multi', 'tool_clone', 'tools.clone', 'Edit'],
+    ['tool_delete_multi', 'tool_delete', 'tools.del', 'Edit'],
+    ['tool_search', 'tool_command_search', 'tools.command_search', 'Tools']
+  ]) {
     commands.register({
       id,
-      label: target === 'tool_clone' ? 'tools.clone' : 'tools.del',
-      group: 'Edit',
+      label,
+      group,
       pd: true,
       alias: true,
       enabled: (editor: EditorInstance) => commands.isEnabled(target),

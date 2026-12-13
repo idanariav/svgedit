@@ -2,6 +2,8 @@
 
 *Add headings, labels, and captions in any style.*
 
+![Text in the editor](img/text.png)
+
 ## Use case
 Add words to your design — titles, labels, captions, callouts, and watermarks.
 Style them bold or italic, underline them, change the font and size, and tune the

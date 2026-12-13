@@ -2,6 +2,8 @@
 
 *Switch the editor between light and dark.*
 
+![Theme Toggle in the editor](img/theme-toggle.png)
+
 ## Use case
 Work the way that's easiest on your eyes. Light theme suits bright rooms and print
 work; dark theme is gentler at night and helps when designing for dark interfaces.

@@ -2,6 +2,8 @@
 
 *Mirror and spin objects to any angle.*
 
+![Flip & Rotate in the editor](img/flip-and-rotate.png)
+
 ## Use case
 Flip an object to mirror it left-right or top-bottom — great for symmetrical
 designs, facing arrows, or reflections. Rotate to tilt text, angle an arrow, or

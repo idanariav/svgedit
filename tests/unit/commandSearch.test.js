@@ -14,6 +14,9 @@ vi.mock('../../src/editor/favoriteActions.ts', () => ({
 function makeEditor () {
   return {
     $id: (id) => document.getElementById(id),
+    $container: document.body,
+    i18next: { t: (key) => key },
+    configObj: { curConfig: { docsBaseUrl: 'https://docs.example/' } },
     hotkeys: { getAction: vi.fn(() => null) },
     rightPanel: { toggleSidePanel: vi.fn(), activateTab: vi.fn() }
   }
@@ -34,6 +37,32 @@ describe('commandSearch', () => {
     const result = buildCommandSearchCatalog(editor)
     expect(buildFavoritesCatalog).toHaveBeenCalledWith(editor)
     expect(result).toEqual([{ group: 'Tools', actions: [{ id: 'undo', label: 'Undo' }] }])
+  })
+
+  it('lists, after the actions, the features whose control this editor has', () => {
+    const mask = document.createElement('div')
+    mask.id = 'clipmask_panel'
+    document.body.append(mask)
+    const groups = buildCommandSearchCatalog(makeEditor())
+    expect(groups).toHaveLength(2)
+    expect(groups[1].group).toBe('command_search.features')
+    expect(groups[1].actions).toEqual([expect.objectContaining({ id: 'feature:clipping-and-masking', label: 'Clipping & Masking' })])
+  })
+
+  it('a feature result shows where the feature lives instead of running anything', () => {
+    const editor = makeEditor()
+    const tab = document.createElement('div')
+    tab.id = 'tab_effects'
+    tab.className = 'sidepanel_tabpanel'
+    const mask = document.createElement('div')
+    mask.id = 'clipmask_panel'
+    tab.append(mask)
+    document.body.append(tab)
+
+    activateCommandSearchResult(editor, 'feature:clipping-and-masking')
+
+    expect(editor.rightPanel.activateTab).toHaveBeenCalledWith('effects')
+    expect(runFavoriteTrigger).not.toHaveBeenCalled()
   })
 
   it('runs a trigger with no enclosing tab, without switching tabs', () => {
@@ -115,5 +144,17 @@ describe('filterCommandCatalog', () => {
     expect(out[1].actions.map((a) => a.id)).toEqual(['c', 'd'])
     const out2 = filterCommandCatalog(catalog, 'sna')
     expect(out2).toEqual([{ group: 'View', actions: [{ id: 'a', label: 'Smart snapping' }] }])
+  })
+})
+
+describe('filterCommandCatalog keywords', () => {
+  const catalog = [
+    { group: 'Effects', actions: [{ id: 'mask', label: 'Set Mask' }] },
+    { group: 'Features', actions: [{ id: 'feature:clipping-and-masking', label: 'Clipping & Masking', keywords: ['crop', 'feather'] }] }
+  ]
+  it('matches a feature by keyword, never ranked above a word-start label match', () => {
+    expect(filterCommandCatalog(catalog, 'crop').map((g) => g.group)).toEqual(['Features'])
+    const out = filterCommandCatalog([{ group: 'G', actions: [{ id: 'k', label: 'Other', keywords: ['crop'] }, { id: 'l', label: 'Crop image' }] }], 'crop')
+    expect(out[0].actions.map((a) => a.id)).toEqual(['l', 'k'])
   })
 })

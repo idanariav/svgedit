@@ -2,6 +2,8 @@
 
 *Merge and carve shapes to build new ones.*
 
+![Boolean Operations in the editor](img/boolean-operations.png)
+
 ## Use case
 Boolean operations combine overlapping shapes into brand-new forms. Fuse two
 circles into a cloud, punch a hole through a square, or keep only the overlap. The

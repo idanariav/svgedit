@@ -2,6 +2,8 @@
 
 *Bring photos and logos into your drawing.*
 
+![Insert Image in the editor](img/insert-image.png)
+
 ## Use case
 Drop a photo, logo, or screenshot into your canvas and build around it. Use it for
 backgrounds, product shots, reference images, and brand marks. Load from a file on

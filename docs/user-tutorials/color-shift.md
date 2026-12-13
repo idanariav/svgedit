@@ -2,6 +2,8 @@
 
 *Recolor objects fast without picking new colors.*
 
+![Color Shift in the editor](img/color-shift.png)
+
 ## Use case
 Color Shift nudges an object's existing colors all at once — change the hue, make
 it richer or duller, lighter or darker, or more transparent. Perfect for trying

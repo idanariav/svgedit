@@ -2,6 +2,8 @@
 
 *Soften an object for depth, glow, or focus.*
 
+![Blur in the editor](img/blur.png)
+
 ## Use case
 Blur softens an object's edges. Use it to push a background out of focus, add a
 soft glow behind a shape, create a frosted look, or draw the eye to the sharp parts

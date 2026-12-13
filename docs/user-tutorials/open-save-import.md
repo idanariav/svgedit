@@ -2,6 +2,8 @@
 
 *Keep editable copies and bring in other artwork.*
 
+![Open, Save & Import in the editor](img/open-save-import.png)
+
 ## Use case
 Save your work as an SVG file so you can reopen and keep editing it later — colors,
 shapes, and layers all stay editable (unlike an exported image). Open an existing

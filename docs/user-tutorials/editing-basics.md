@@ -2,6 +2,8 @@
 
 *Undo mistakes, duplicate objects, and delete what you don't need.*
 
+![Editing Basics in the editor](img/editing-basics.png)
+
 ## Use case
 These everyday actions keep you moving. Undo and redo let you experiment without
 fear. Clone copies an object instantly so you can build repeating elements. Delete

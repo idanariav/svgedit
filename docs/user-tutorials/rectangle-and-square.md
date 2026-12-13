@@ -2,6 +2,8 @@
 
 *Boxes, cards, frames, and buttons — the building blocks of any layout.*
 
+![Rectangle & Square in the editor](img/rectangle-and-square.png)
+
 ## Use case
 Draw rectangles for cards, panels, buttons, and frames. Round the corners for a
 soft, modern look, or keep them sharp for a technical feel. The Square option

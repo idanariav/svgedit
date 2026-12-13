@@ -2,6 +2,8 @@
 
 *Snap objects into tidy rows, columns, and centers.*
 
+![Alignment in the editor](img/alignment.png)
+
 ## Use case
 Alignment makes a layout look professional. Line objects up by their edges or
 centers, and spread them out with even gaps. Use it to center a logo on the page,

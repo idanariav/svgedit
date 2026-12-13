@@ -4,7 +4,7 @@ import neostandard from 'neostandard'
 // (ESLint 9 flat config); `ts: true` lints .ts and .d.ts with typescript-eslint.
 export default [
   // a standalone entry is a global ignore (ESLint does not read .gitignore the way `standard` did)
-  { ignores: ['**/dist/**', '**/coverage/**', '.nyc_output/**', '**/node_modules/**', 'test-results/**', 'playwright-report/**'] },
+  { ignores: ['**/dist/**', '**/.vitepress/cache/**', '**/coverage/**', '.nyc_output/**', '**/node_modules/**', 'test-results/**', 'playwright-report/**'] },
   ...neostandard({
     ts: true,
     env: ['browser'],

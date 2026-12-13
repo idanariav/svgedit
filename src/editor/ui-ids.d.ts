@@ -522,6 +522,7 @@ interface ElementIdMap {
   tool_rotate3d: HTMLElementTagNameMap['se-button']
   tool_save: HTMLElementTagNameMap['se-menu-item']
   tool_save_as: HTMLElementTagNameMap['se-menu-item']
+  tool_search: HTMLElementTagNameMap['se-button']
   tool_select: HTMLElementTagNameMap['se-button']
   tool_select_same: HTMLElementTagNameMap['se-list']
   tool_select_same_blendmode: HTMLElementTagNameMap['se-list-item']

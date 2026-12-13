@@ -17,3 +17,6 @@ coverage/coverage-summary.json
 
 # Playwright output
 test-results/
+
+# VitePress (docs site)
+docs/.vitepress/cache

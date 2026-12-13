@@ -2,6 +2,8 @@
 
 *Slice a shape into pieces along a straight line or a zigzag.*
 
+![Cutter (Knife) in the editor](img/cutter-knife.png)
+
 ## Use case
 The Cutter splits a shape into separate pieces by drawing a line across it. Use it
 to break a shape apart, create exploded views, cut a path in two, or carve custom

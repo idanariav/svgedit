@@ -2,6 +2,8 @@
 
 *Dots, bubbles, pies, and perfect circles.*
 
+![Ellipse & Circle in the editor](img/ellipse-and-circle.png)
+
 ## Use case
 Draw ellipses and circles for buttons, avatars, status dots, and bubbles. Turn a
 circle into a pie slice or arc by lowering its arc span — handy for charts,
