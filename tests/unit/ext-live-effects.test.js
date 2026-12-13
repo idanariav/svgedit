@@ -4,6 +4,7 @@ import '../../src/editor/components/seSpinInput.ts'
 import '../../src/editor/components/seSelect.ts'
 import extLiveEffects from '../../src/editor/extensions/ext-live-effects/ext-live-effects.ts'
 import { installMockSvgEditor, uninstallMockSvgEditor } from './components/testUtils.js'
+import { propertiesPanel } from './helpers/propertiesPanel.js'
 
 vi.mock('../../src/editor/locale.ts', () => ({ t: (key) => key }))
 
@@ -44,8 +45,7 @@ describe('ext-live-effects', function () {
     const workarea = document.createElement('div')
     workarea.id = 'workarea'
     workarea.append(canvasHost)
-    const tab = document.createElement('div')
-    tab.id = 'tab_effects'
+    const tab = propertiesPanel()
     document.body.append(workarea, tab)
     svgCanvas = new SvgCanvas(canvasHost, {
       canvas_expansion: 3,
@@ -96,8 +96,8 @@ describe('ext-live-effects', function () {
     }))
   })
 
-  it('injects a hidden section into the Effects tab', function () {
-    assert.equal($(`${P}-panel`).parentNode.id, 'tab_effects')
+  it('injects a hidden section into Properties › Effects', function () {
+    assert.equal($(`${P}-panel`).parentNode.dataset.slot, 'effects')
     assert.equal(display(`${P}-panel`), 'none')
   })
 

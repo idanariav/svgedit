@@ -2,35 +2,63 @@
     <se-text id="sidepanel_handle" title="ui.panel_action" text="ui.panel"></se-text>
     <div id="sidepanel_content">
         <div id="sidepanel_tabs">
-            <button type="button" class="sidepanel_tab active" data-tab="design">Design</button>
-            <button type="button" class="sidepanel_tab" data-tab="text">Text</button>
-            <button type="button" class="sidepanel_tab" data-tab="effects">Effects</button>
+            <button type="button" class="sidepanel_tab active" data-tab="properties">Properties</button>
             <button type="button" class="sidepanel_tab" data-tab="layers">Layers</button>
         </div>
 
-        <!-- ───────────────── DESIGN TAB ───────────────── -->
-        <div id="tab_design" class="sidepanel_tabpanel active">
-            <!-- General: class (frequently used). Position / rotation / id live in Advanced, below -->
-            <div id="sidepanel_general" class="sidepanel_section" style="display:none">
-                <div class="sidepanel_section_label">General</div>
+        <!-- ───────────────── PROPERTIES TAB ─────────────────
+             One scroll in a fixed order of slots; a section sits in its slot by data-order, and extensions add theirs with
+             placeSection (panelSections.ts). A click on a section's header folds it (kept in the panel_folds pref). -->
+        <div id="tab_properties" class="sidepanel_tabpanel active">
+            <div id="props_header" class="props_header"><span id="props_kind"></span></div>
+            <div class="props_slot" data-slot="document">
+            <!-- Nothing selected: the document itself (the defaults for new shapes follow, in Appearance) -->
+            <div id="sidepanel_document" class="sidepanel_section" data-order="10" data-fold="document">
+                <div class="sidepanel_section_label">Document</div>
                 <div class="sidepanel_section_grid">
-                    <se-class-select id="elem_class" class="span2" label="properties.class_label"
-                        title="properties.class"></se-class-select>
+                    <se-spin-input id="doc_width" size="5" min="1" max="20000" step="1" label="properties.w_label"
+                        title="properties.doc_width"></se-spin-input>
+                    <se-spin-input id="doc_height" size="5" min="1" max="20000" step="1" label="properties.h_label"
+                        title="properties.doc_height"></se-spin-input>
+                </div>
+                <p class="sidepanel_hint">The fill, stroke and opacity in the top bar, and the dash below, are the defaults for new shapes.</p>
+            </div>
+            </div>
+            <div class="props_slot" data-slot="transform">
+            <!-- Position and rotation of one object (a group or a multi-selection has Size below) -->
+            <div id="sidepanel_transform" class="sidepanel_section" data-order="10" data-fold="transform" style="display:none">
+                <div class="sidepanel_section_label">Transform</div>
+                <div class="sidepanel_section_grid">
+                    <se-spin-input id="selected_x" data-attr="x" size="4" type="text" label="properties.x_label"
+                        title="properties.pos_x"></se-spin-input>
+                    <se-spin-input id="selected_y" data-attr="y" size="4" type="text" label="properties.y_label"
+                        title="properties.pos_y"></se-spin-input>
+                    <se-spin-input id="angle" size="3" min="-180" max="180" step="5" label="Rotate"
+                        title="properties.angle"></se-spin-input>
                 </div>
             </div>
-
-            <!-- Frame name (export region; shown only for data-frame rects) -->
-            <div class="frame_panel sidepanel_section" style="display:none">
+            <div data-order="20" class="size_panel sidepanel_section" data-fold="size" style="display:none">
+                <div class="sidepanel_section_label">Size</div>
+                <div class="sidepanel_section_grid size_grid">
+                    <se-spin-input id="size_width" size="4" type="text" label="properties.w_label"
+                        title="properties.size_width"></se-spin-input>
+                    <se-spin-input id="size_height" size="4" type="text" label="properties.h_label"
+                        title="properties.size_height"></se-spin-input>
+                    <se-button id="tool_ratio_lock" command="tool_ratio_lock" size="small" title="properties.ratio_lock"
+                        src="ratio_lock.svg"></se-button>
+                </div>
+            </div>
+            </div>
+            <div class="props_slot" data-slot="shape">
+            <div data-order="10" class="frame_panel sidepanel_section" data-fold="frame" style="display:none">
                 <div class="sidepanel_section_label">Frame</div>
                 <div class="sidepanel_section_grid">
                     <se-input id="frame_name" class="span2" data-attr="title" size="10"
                         label="properties.frame_name" title="properties.frame_name"></se-input>
                 </div>
             </div>
-
-            <!-- Shape dimensions (contextual) -->
-            <div class="rect_panel sidepanel_section" style="display:none">
-                <div class="sidepanel_section_label">Dimensions</div>
+            <div data-order="20" class="rect_panel sidepanel_section" data-fold="rect" style="display:none">
+                <div class="sidepanel_section_label">Rectangle</div>
                 <div class="sidepanel_section_grid">
                     <se-spin-input id="rect_width" data-attr="width" size="4" label="properties.w_label"
                         title="properties.rect_width"></se-spin-input>
@@ -40,8 +68,8 @@
                         title="properties.corner_radius" data-attr="Corner Radius"></se-spin-input>
                 </div>
             </div>
-            <div class="image_panel sidepanel_section" style="display:none">
-                <div class="sidepanel_section_label">Dimensions</div>
+            <div data-order="20" class="image_panel sidepanel_section" data-fold="image" style="display:none">
+                <div class="sidepanel_section_label">Image</div>
                 <div class="sidepanel_section_grid">
                     <se-spin-input id="image_width" data-attr="width" size="4" type="text" label="properties.w_label"
                         title="properties.image_width"></se-spin-input>
@@ -55,20 +83,8 @@
                         src="trace.svg"></se-button>
                 </div>
             </div>
-            <!-- Size of a group or a multi-selection (its box, as X / Y read it) -->
-            <div class="size_panel sidepanel_section" style="display:none">
-                <div class="sidepanel_section_label">Size</div>
-                <div class="sidepanel_section_grid size_grid">
-                    <se-spin-input id="size_width" size="4" type="text" label="properties.w_label"
-                        title="properties.size_width"></se-spin-input>
-                    <se-spin-input id="size_height" size="4" type="text" label="properties.h_label"
-                        title="properties.size_height"></se-spin-input>
-                    <se-button id="tool_ratio_lock" command="tool_ratio_lock" size="small" title="properties.ratio_lock"
-                        src="ratio_lock.svg"></se-button>
-                </div>
-            </div>
-            <div class="circle_panel sidepanel_section" style="display:none">
-                <div class="sidepanel_section_label">Dimensions</div>
+            <div data-order="20" class="circle_panel sidepanel_section" data-fold="circle" style="display:none">
+                <div class="sidepanel_section_label">Circle</div>
                 <div class="sidepanel_section_grid">
                     <se-spin-input id="circle_cx" data-attr="cx" size="4" label="properties.cx_label"></se-spin-input>
                     <se-spin-input id="circle_cy" data-attr="cy" size="4" label="properties.cy_label"></se-spin-input>
@@ -84,8 +100,8 @@
                     </div>
                 </div>
             </div>
-            <div class="ellipse_panel sidepanel_section" style="display:none">
-                <div class="sidepanel_section_label">Dimensions</div>
+            <div data-order="20" class="ellipse_panel sidepanel_section" data-fold="ellipse" style="display:none">
+                <div class="sidepanel_section_label">Ellipse</div>
                 <div class="sidepanel_section_grid">
                     <se-spin-input id="ellipse_cx" data-attr="cx" size="4" title="properties.ellipse_cx"
                         label="properties.cx_label"></se-spin-input>
@@ -106,8 +122,8 @@
                     </div>
                 </div>
             </div>
-            <div class="line_panel sidepanel_section" style="display:none">
-                <div class="sidepanel_section_label">Dimensions</div>
+            <div data-order="20" class="line_panel sidepanel_section" data-fold="line" style="display:none">
+                <div class="sidepanel_section_label">Line</div>
                 <div class="sidepanel_section_grid">
                     <se-spin-input id="line_x1" data-attr="x1" size="4" title="properties.line_x1"
                         label="properties.x1_label"></se-spin-input>
@@ -119,147 +135,7 @@
                         label="properties.y2_label"></se-spin-input>
                 </div>
             </div>
-
-            <!-- Stroke & opacity (always available; sets defaults when nothing selected) -->
-            <div class="sidepanel_section">
-                <div class="sidepanel_section_label">Stroke &amp; Opacity</div>
-                <div class="sidepanel_section_grid">
-                    <se-spin-input id="stroke_width" min=0 max=99 step=1 label="Stroke Width"
-                        title="properties.stroke_width" src="stroke-width.svg"></se-spin-input>
-                    <se-spin-input id="opacity" min=0 max=100 step=5 label="Opacity"
-                        title="properties.opacity" src="opacity.svg"></se-spin-input>
-                </div>
-                <div class="sidepanel_subsection">
-                    <div class="sub_label">Blend</div>
-                    <div class="blend_row">
-                        <se-select id="blend_mode" title="properties.blend_mode"></se-select>
-                        <se-button id="transparency_isolate" command="transparency_isolate" title="tools.isolate_blending" src="isolate_blending.svg" size="small" style="display:none"></se-button>
-                    </div>
-                </div>
-                <div class="sidepanel_subsection">
-                    <div class="sub_label">Dash</div>
-                    <div class="dash_row">
-                        <se-select id="stroke_style" title="properties.stroke_style"
-                            options="&#8212;,...,- -,- .,- .." values="none::2,2::5,5::5,2,2,2::5,2,2,2,2,2">
-                        </se-select>
-                        <se-button id="tool_dash_fit" command="tool_dash_fit" title="tools.dash_fit" src="dash_fit.svg" size="small"></se-button>
-                    </div>
-                </div>
-                <div class="sidepanel_section_grid sidepanel_subsection">
-                    <div>
-                        <div class="sub_label">Join</div>
-                        <se-list id="stroke_linejoin" field title="properties.linejoin_miter" label="">
-                            <se-list-item id="linejoin_miter" value="miter" src="linejoin_miter.svg"
-                                title="properties.linejoin_miter" img-height="20px"></se-list-item>
-                            <se-list-item id="linejoin_round" value="round" src="linejoin_round.svg"
-                                title="properties.linejoin_round" img-height="20px"></se-list-item>
-                            <se-list-item id="linejoin_bevel" value="bevel" src="linejoin_bevel.svg"
-                                title="properties.linejoin_bevel" img-height="20px"></se-list-item>
-                        </se-list>
-                    </div>
-                    <div>
-                        <div class="sub_label">Cap</div>
-                        <se-list id="stroke_linecap" field title="properties.linecap_butt" label="">
-                            <se-list-item id="linecap_butt" value="butt" src="linecap_butt.svg"
-                                title="properties.linecap_butt" img-height="20px"></se-list-item>
-                            <se-list-item id="linecap_square" value="square" src="linecap_square.svg"
-                                title="properties.linecap_square" img-height="20px"></se-list-item>
-                            <se-list-item id="linecap_round" value="round" src="linecap_round.svg"
-                                title="properties.linecap_round" img-height="20px"></se-list-item>
-                        </se-list>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Convert / object actions (single element) -->
-            <div class="selected_panel sidepanel_section" style="display:none">
-                <div class="sidepanel_section_label">Object</div>
-                <div class="sidepanel_btn_group">
-                    <div class="sub_label">Path</div>
-                    <div class="sidepanel_btn_row">
-                        <se-button id="tool_topath" command="tool_topath" data-caption="To path" class="tool_topath" size="small" title="tools.to_path" src="to_path.svg"></se-button>
-                        <se-smooth-path-settings id="tool_smooth_path" data-caption="Smooth" class="tool_smooth_path" title="tools.smooth_path" src="smooth_path.svg"></se-smooth-path-settings>
-                        <se-offset-settings id="tool_path_offset" data-caption="Offset" class="tool_path_offset" title="tools.path_offset" src="path_offset.svg"></se-offset-settings>
-                        <se-button id="tool_stroke_to_path" command="tool_stroke_to_path" data-caption="Outline" class="tool_stroke_to_path" size="small" title="tools.stroke_to_path" src="stroke_to_path.svg"></se-button>
-                    </div>
-                </div>
-                <div class="sidepanel_btn_group">
-                    <div class="sub_label">Select and Link</div>
-                    <div class="sidepanel_btn_row">
-                        <se-list id="tool_select_same" src="select_same.svg" title="tools.select_same" label="" width="28px" height="28px">
-                            <se-list-item id="tool_select_same_fill" value="fill" title="tools.select_same_fill" src="fill.svg" img-height="22px"></se-list-item>
-                            <se-list-item id="tool_select_same_stroke" value="stroke" title="tools.select_same_stroke" src="stroke.svg" img-height="22px"></se-list-item>
-                            <se-list-item id="tool_select_same_type" value="type" title="tools.select_same_type" src="select_same.svg" img-height="22px"></se-list-item>
-                            <se-list-item id="tool_select_same_fillstroke" value="fillstroke" title="tools.select_same_fillstroke" src="fill.svg" img-height="22px"></se-list-item>
-                            <se-list-item id="tool_select_same_strokeweight" value="strokeweight" title="tools.select_same_strokeweight" src="stroke-width.svg" img-height="22px"></se-list-item>
-                            <se-list-item id="tool_select_same_opacity" value="opacity" title="tools.select_same_opacity" src="opacity.svg" img-height="22px"></se-list-item>
-                            <se-list-item id="tool_select_same_blendmode" value="blendmode" title="tools.select_same_blendmode" src="isolate_blending.svg" img-height="22px"></se-list-item>
-                        </se-list>
-                        <se-button id="tool_make_link" command="tool_make_link" class="tool_make_link" size="small" title="tools.make_link" src="globe_link.svg"></se-button>
-                    </div>
-                </div>
-                <div class="container_panel sidepanel_subsection" style="display:none">
-                    <se-input id="g_title" data-attr="title" size="8" label="properties.label"></se-input>
-                </div>
-                <div class="use_panel sidepanel_subsection" style="display:none">
-                    <se-button id="tool_unlink_use" command="tool_unlink_use" size="small" title="tools.tool_unlink_use" src="unlink_use.svg"></se-button>
-                </div>
-                <div class="a_panel sidepanel_subsection" style="display:none">
-                    <label id="tool_link_url">
-                        <span id="linkLabel" class="icon_label"></span>
-                        <input id="link_url" type="text" size="35" />
-                    </label>
-                </div>
-            </div>
-
-            <!-- Combine (multiple elements) -->
-            <div class="multiselected_panel sidepanel_section" style="display:none">
-                <div class="sidepanel_section_label">Combine</div>
-                <div class="sidepanel_subsection">
-                    <div class="sub_label">Boolean</div>
-                    <se-list id="tool_bool_ops" src="bool_ops.svg" title="tools.bool_ops" width="34px" height="34px">
-                        <se-list-item id="tool_bool_union" value="union" option="tools.bool_union_label"
-                            title="tools.bool_union" src="bool_union.svg" img-height="22px"></se-list-item>
-                        <se-list-item id="tool_bool_intersect" value="intersect" option="tools.bool_intersect_label"
-                            title="tools.bool_intersect" src="bool_intersect.svg" img-height="22px"></se-list-item>
-                        <se-list-item id="tool_bool_subtract" value="subtract" option="tools.bool_subtract_label"
-                            title="tools.bool_subtract" src="bool_subtract.svg" img-height="22px"></se-list-item>
-                        <se-list-item id="tool_bool_exclude" value="exclude" option="tools.bool_exclude_label"
-                            title="tools.bool_exclude" src="bool_exclude.svg" img-height="22px"></se-list-item>
-                        <se-list-item id="tool_bool_divide" value="divide" option="tools.bool_divide_label"
-                            title="tools.bool_divide" src="bool_divide.svg" img-height="22px"></se-list-item>
-                    </se-list>
-                </div>
-                <div class="sidepanel_btn_row sidepanel_subsection">
-                    <se-button id="tool_clip_set" command="tool_clip_set" size="small" title="tools.clip_set" src="clip_set.svg"></se-button>
-                    <se-button id="tool_mask_set" command="tool_mask_set" size="small" title="tools.mask_set" src="mask_set.svg"></se-button>
-                    <se-button id="tool_match_strokes" command="tool_match_strokes" size="small" title="tools.match_strokes" src="match_strokes.svg"></se-button>
-                    <se-smooth-path-settings id="tool_smooth_path_multi" class="tool_smooth_path_multi" title="tools.smooth_path" src="smooth_path.svg" style="display:none"></se-smooth-path-settings>
-                    <se-button id="tool_make_link_multi" command="tool_make_link_multi" class="tool_make_link_multi" size="small" title="tools.make_link" src="globe_link.svg"></se-button>
-                </div>
-            </div>
-
-            <!-- Advanced: position, rotation and identity fields most illustrators rarely touch; collapsed by default -->
-            <div id="sidepanel_advanced" class="sidepanel_section" style="display:none">
-                <details class="sidepanel_advanced">
-                    <summary class="sidepanel_section_label">Advanced</summary>
-                    <div class="sidepanel_section_grid">
-                        <se-spin-input id="selected_x" data-attr="x" size="4" type="text" label="properties.x_label"
-                            title="properties.pos_x"></se-spin-input>
-                        <se-spin-input id="selected_y" data-attr="y" size="4" type="text" label="properties.y_label"
-                            title="properties.pos_y"></se-spin-input>
-                        <se-spin-input id="angle" size="3" min="-180" max="180" step="5" label="Rotate"
-                            title="properties.angle"></se-spin-input>
-                        <se-input id="elem_id" class="span2" data-attr="id" size="10" label="properties.id_label"
-                            title="properties.id"></se-input>
-                    </div>
-                </details>
-            </div>
-        </div>
-
-        <!-- ───────────────── TEXT TAB ───────────────── -->
-        <div id="tab_text" class="sidepanel_tabpanel">
-            <div class="text_panel sidepanel_section" style="display:none">
+            <div data-order="40" class="text_panel sidepanel_section" data-fold="font" style="display:none">
                 <div class="sidepanel_section_label">Font</div>
                 <div class="sub_label">Font Family</div>
                 <div class="sidepanel_text_font">
@@ -306,7 +182,7 @@
                     </div>
                 </div>
             </div>
-            <div id="sidepanel_text" class="sidepanel_section" style="display:none">
+            <div data-order="50" id="sidepanel_text" class="sidepanel_section" data-fold="text_spacing" data-folded style="display:none">
                 <div class="sidepanel_section_label">Spacing &amp; Shape</div>
                 <div class="sidepanel_section_grid">
                     <se-spin-input size="2" id="tool_letter_spacing" min=0 max=100 step=1 label="Letter Spacing"
@@ -324,19 +200,61 @@
                         title="properties.text_perspective_y" src="perspective_y.svg"></se-spin-input>
                 </div>
             </div>
-            <p class="sidepanel_hint">Select a text object, or press T and click the canvas, to edit text.</p>
-        </div>
-
-        <!-- ───────────────── EFFECTS TAB ───────────────── -->
-        <div id="tab_effects" class="sidepanel_tabpanel">
-            <div class="selected_panel sidepanel_section" style="display:none">
+            </div>
+            <div class="props_slot" data-slot="appearance">
+            <div data-order="10" id="sidepanel_stroke" class="sidepanel_section" data-fold="stroke">
+                <div class="sidepanel_section_label">Stroke &amp; Blending</div>
+                <div class="sidepanel_subsection" id="blend_mode_row">
+                    <div class="sub_label">Blend mode</div>
+                    <div class="blend_row">
+                        <se-select id="blend_mode" title="properties.blend_mode"></se-select>
+                        <se-button id="transparency_isolate" command="transparency_isolate" title="tools.isolate_blending" src="isolate_blending.svg" size="small" style="display:none"></se-button>
+                    </div>
+                </div>
+                <div class="sidepanel_subsection">
+                    <div class="sub_label">Dash</div>
+                    <div class="dash_row">
+                        <se-select id="stroke_style" title="properties.stroke_style"
+                            options="&#8212;,...,- -,- .,- .." values="none::2,2::5,5::5,2,2,2::5,2,2,2,2,2">
+                        </se-select>
+                        <se-button id="tool_dash_fit" command="tool_dash_fit" title="tools.dash_fit" src="dash_fit.svg" size="small"></se-button>
+                    </div>
+                </div>
+                <div class="sidepanel_section_grid sidepanel_subsection">
+                    <div>
+                        <div class="sub_label">Join</div>
+                        <se-list id="stroke_linejoin" field title="properties.linejoin_miter" label="">
+                            <se-list-item id="linejoin_miter" value="miter" src="linejoin_miter.svg"
+                                title="properties.linejoin_miter" img-height="20px"></se-list-item>
+                            <se-list-item id="linejoin_round" value="round" src="linejoin_round.svg"
+                                title="properties.linejoin_round" img-height="20px"></se-list-item>
+                            <se-list-item id="linejoin_bevel" value="bevel" src="linejoin_bevel.svg"
+                                title="properties.linejoin_bevel" img-height="20px"></se-list-item>
+                        </se-list>
+                    </div>
+                    <div>
+                        <div class="sub_label">Cap</div>
+                        <se-list id="stroke_linecap" field title="properties.linecap_butt" label="">
+                            <se-list-item id="linecap_butt" value="butt" src="linecap_butt.svg"
+                                title="properties.linecap_butt" img-height="20px"></se-list-item>
+                            <se-list-item id="linecap_square" value="square" src="linecap_square.svg"
+                                title="properties.linecap_square" img-height="20px"></se-list-item>
+                            <se-list-item id="linecap_round" value="round" src="linecap_round.svg"
+                                title="properties.linecap_round" img-height="20px"></se-list-item>
+                        </se-list>
+                    </div>
+                </div>
+            </div>
+            </div>
+            <div class="props_slot" data-slot="effects">
+            <div data-order="10" class="selected_panel sidepanel_section" data-fold="blur" style="display:none">
                 <div class="sidepanel_section_label">Blur</div>
                 <div class="sidepanel_section_grid">
                     <se-spin-input id="blur" class="span2" size="2" min="0" max="100" step="5" label="Blur Amount"
                         title="properties.blur" src="blur.svg"></se-spin-input>
                 </div>
             </div>
-            <div id="clipmask_panel" class="sidepanel_section" style="display:none">
+            <div data-order="80" id="clipmask_panel" class="sidepanel_section" data-fold="clipmask" style="display:none">
                 <div class="sidepanel_section_label">Clip &amp; Mask</div>
                 <div id="clipmask_mask_row" class="clipmask_mask_row" style="display:none">
                     <svg id="clipmask_thumb_object" class="clipmask_thumb" aria-hidden="true"></svg>
@@ -362,7 +280,135 @@
                     <span class="shadow_panel_footer_label">Draw Inside</span>
                 </div>
             </div>
-            <!-- ext-shadow (#shadow_panel) and ext-color-shift (#color_shift_panel) inject here -->
+            </div>
+            <div class="props_slot" data-slot="actions">
+            <!-- Order, flip and align: any selection (they were the top bar's object trays) -->
+            <div id="sidepanel_arrange" class="sidepanel_section" data-order="5" data-fold="arrange" style="display:none">
+                <div class="sidepanel_section_label">Arrange</div>
+                <div class="sidepanel_btn_group">
+                    <div class="sub_label">Order</div>
+                    <div class="sidepanel_btn_row">
+                        <se-button id="arrange_to_front" command="move_to_front" size="small" title="tools.move_top" src="move_top.svg"></se-button>
+                        <se-button id="arrange_raise" command="raise" size="small" title="tools.move_forward" src="move_forward.svg"></se-button>
+                        <se-button id="arrange_lower" command="lower" size="small" title="tools.move_backward" src="move_backwards.svg"></se-button>
+                        <se-button id="arrange_to_back" command="move_to_back" size="small" title="tools.move_bottom" src="move_bottom.svg"></se-button>
+                        <se-button id="arrange_switch" command="switch_zorder" size="small" title="tools.switch_layers" src="switch_layer.svg"></se-button>
+                    </div>
+                </div>
+                <div class="sidepanel_btn_group">
+                    <div class="sub_label">Group</div>
+                    <div class="sidepanel_btn_row">
+                        <se-button id="tool_group_elements" command="tool_group_elements" size="small" title="tools.group_elements" src="group_elements.svg"></se-button>
+                        <se-button id="tool_ungroup" command="tool_ungroup" size="small" title="tools.ungroup" src="ungroup.svg"></se-button>
+                    </div>
+                </div>
+                <div class="sidepanel_btn_group">
+                    <div class="sub_label">Flip</div>
+                    <div class="sidepanel_btn_row">
+                        <se-button id="tool_flip_h" command="tool_flip_h" size="small" title="tools.flip_horizontal" src="flip_horizontal.svg"></se-button>
+                        <se-button id="tool_flip_v" command="tool_flip_v" size="small" title="tools.flip_vertical" src="flip_vertical.svg"></se-button>
+                    </div>
+                </div>
+                <div class="sidepanel_btn_group">
+                    <div class="sub_label">Align</div>
+                    <div class="sidepanel_btn_row">
+                        <se-button id="align_left_btn" command="align_left" size="small" title="tools.align_left" src="align_left.svg"></se-button>
+                        <se-button id="align_center_btn" command="align_center" size="small" title="tools.align_center" src="align_center.svg"></se-button>
+                        <se-button id="align_right_btn" command="align_right" size="small" title="tools.align_right" src="align_right.svg"></se-button>
+                        <se-button id="align_top_btn" command="align_top" size="small" title="tools.align_top" src="align_top.svg"></se-button>
+                        <se-button id="align_middle_btn" command="align_middle" size="small" title="tools.align_middle" src="align_middle.svg"></se-button>
+                        <se-button id="align_bottom_btn" command="align_bottom" size="small" title="tools.align_bottom" src="align_bottom.svg"></se-button>
+                    </div>
+                    <div class="sidepanel_btn_row align_more_row">
+                        <se-button id="distribute_h_btn" command="distribute_horizontal" size="small" title="tools.align_distrib_horiz" src="align_distrib_horiz.svg"></se-button>
+                        <se-button id="distribute_v_btn" command="distribute_vertical" size="small" title="tools.align_distrib_verti" src="align_distrib_verti.svg"></se-button>
+                        <se-list id="tool_align_relative" src="relative_to.svg" title="tools.relativeTo" width="28px" height="28px"
+                            track-selection>
+                            <se-list-item value="selected" option="tools.selected_objects"></se-list-item>
+                            <se-list-item value="largest" option="tools.largest_object"></se-list-item>
+                            <se-list-item value="smallest" option="tools.smallest_object"></se-list-item>
+                            <se-list-item value="page" option="tools.page"></se-list-item>
+                        </se-list>
+                    </div>
+                </div>
+            </div>
+            <div data-order="10" class="selected_panel sidepanel_section" data-fold="object" style="display:none">
+                <div class="sidepanel_section_label">Object</div>
+                <div class="sidepanel_btn_group">
+                    <div class="sub_label">Path</div>
+                    <div class="sidepanel_btn_row">
+                        <se-button id="tool_topath" command="tool_topath" data-caption="To path" class="tool_topath" size="small" title="tools.to_path" src="to_path.svg"></se-button>
+                        <se-smooth-path-settings id="tool_smooth_path" data-caption="Smooth" class="tool_smooth_path" title="tools.smooth_path" src="smooth_path.svg"></se-smooth-path-settings>
+                        <se-offset-settings id="tool_path_offset" data-caption="Offset" class="tool_path_offset" title="tools.path_offset" src="path_offset.svg"></se-offset-settings>
+                        <se-button id="tool_stroke_to_path" command="tool_stroke_to_path" data-caption="Outline" class="tool_stroke_to_path" size="small" title="tools.stroke_to_path" src="stroke_to_path.svg"></se-button>
+                    </div>
+                </div>
+                <div class="sidepanel_btn_group">
+                    <div class="sub_label">Select and Link</div>
+                    <div class="sidepanel_btn_row">
+                        <se-list id="tool_select_same" src="select_same.svg" title="tools.select_same" label="" width="28px" height="28px">
+                            <se-list-item id="tool_select_same_fill" value="fill" title="tools.select_same_fill" src="fill.svg" img-height="22px"></se-list-item>
+                            <se-list-item id="tool_select_same_stroke" value="stroke" title="tools.select_same_stroke" src="stroke.svg" img-height="22px"></se-list-item>
+                            <se-list-item id="tool_select_same_type" value="type" title="tools.select_same_type" src="select_same.svg" img-height="22px"></se-list-item>
+                            <se-list-item id="tool_select_same_fillstroke" value="fillstroke" title="tools.select_same_fillstroke" src="fill.svg" img-height="22px"></se-list-item>
+                            <se-list-item id="tool_select_same_strokeweight" value="strokeweight" title="tools.select_same_strokeweight" src="stroke-width.svg" img-height="22px"></se-list-item>
+                            <se-list-item id="tool_select_same_opacity" value="opacity" title="tools.select_same_opacity" src="opacity.svg" img-height="22px"></se-list-item>
+                            <se-list-item id="tool_select_same_blendmode" value="blendmode" title="tools.select_same_blendmode" src="isolate_blending.svg" img-height="22px"></se-list-item>
+                        </se-list>
+                        <se-button id="tool_make_link" command="tool_make_link" class="tool_make_link" size="small" title="tools.make_link" src="globe_link.svg"></se-button>
+                    </div>
+                </div>
+                <div class="container_panel sidepanel_subsection" style="display:none">
+                    <se-input id="g_title" data-attr="title" size="8" label="properties.label"></se-input>
+                </div>
+                <div class="use_panel sidepanel_subsection" style="display:none">
+                    <se-button id="tool_unlink_use" command="tool_unlink_use" size="small" title="tools.tool_unlink_use" src="unlink_use.svg"></se-button>
+                </div>
+                <div class="a_panel sidepanel_subsection" style="display:none">
+                    <label id="tool_link_url">
+                        <span id="linkLabel" class="icon_label"></span>
+                        <input id="link_url" type="text" size="35" />
+                    </label>
+                </div>
+            </div>
+            <div data-order="20" class="multiselected_panel sidepanel_section" data-fold="combine" style="display:none">
+                <div class="sidepanel_section_label">Combine</div>
+                <div class="sidepanel_subsection">
+                    <div class="sub_label">Boolean</div>
+                    <se-list id="tool_bool_ops" src="bool_ops.svg" title="tools.bool_ops" width="34px" height="34px">
+                        <se-list-item id="tool_bool_union" value="union" option="tools.bool_union_label"
+                            title="tools.bool_union" src="bool_union.svg" img-height="22px"></se-list-item>
+                        <se-list-item id="tool_bool_intersect" value="intersect" option="tools.bool_intersect_label"
+                            title="tools.bool_intersect" src="bool_intersect.svg" img-height="22px"></se-list-item>
+                        <se-list-item id="tool_bool_subtract" value="subtract" option="tools.bool_subtract_label"
+                            title="tools.bool_subtract" src="bool_subtract.svg" img-height="22px"></se-list-item>
+                        <se-list-item id="tool_bool_exclude" value="exclude" option="tools.bool_exclude_label"
+                            title="tools.bool_exclude" src="bool_exclude.svg" img-height="22px"></se-list-item>
+                        <se-list-item id="tool_bool_divide" value="divide" option="tools.bool_divide_label"
+                            title="tools.bool_divide" src="bool_divide.svg" img-height="22px"></se-list-item>
+                    </se-list>
+                </div>
+                <div class="sidepanel_btn_row sidepanel_subsection">
+                    <se-button id="tool_clip_set" command="tool_clip_set" size="small" title="tools.clip_set" src="clip_set.svg"></se-button>
+                    <se-button id="tool_mask_set" command="tool_mask_set" size="small" title="tools.mask_set" src="mask_set.svg"></se-button>
+                    <se-button id="tool_match_strokes" command="tool_match_strokes" size="small" title="tools.match_strokes" src="match_strokes.svg"></se-button>
+                    <se-smooth-path-settings id="tool_smooth_path_multi" class="tool_smooth_path_multi" title="tools.smooth_path" src="smooth_path.svg" style="display:none"></se-smooth-path-settings>
+                    <se-button id="tool_make_link_multi" command="tool_make_link_multi" class="tool_make_link_multi" size="small" title="tools.make_link" src="globe_link.svg"></se-button>
+                </div>
+            </div>
+            </div>
+            <div class="props_slot" data-slot="identity">
+            <!-- What names the object: its id and its CSS classes -->
+            <div id="sidepanel_identity" class="sidepanel_section" data-order="10" data-fold="identity" style="display:none">
+                <div class="sidepanel_section_label">Identity</div>
+                <div class="sidepanel_section_grid">
+                    <se-input id="elem_id" class="span2" data-attr="id" size="10" label="properties.id_label"
+                        title="properties.id"></se-input>
+                    <se-class-select id="elem_class" class="span2" label="properties.class_label"
+                        title="properties.class"></se-class-select>
+                </div>
+            </div>
+            </div>
         </div>
 
         <!-- ───────────────── LAYERS TAB ───────────────── -->

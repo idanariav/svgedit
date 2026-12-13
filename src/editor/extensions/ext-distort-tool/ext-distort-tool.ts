@@ -305,7 +305,7 @@ export default defineFeature({
           `<se-button id="tool_distort" command="tool_distort" title="${title}" src="distort-tool.svg"></se-button>`,
           5
         )
-        svgEditor.leftPanel.addModeCommand('tool_distort', 'distort', { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_distort', 'distort', { label: title, hint: 'hints.distort' })
       },
     }
   }

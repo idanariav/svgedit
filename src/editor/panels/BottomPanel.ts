@@ -231,28 +231,7 @@ class BottomPanel {
     }
     ;['changed', 'elementInserted', 'selected', 'updateCanvas'].forEach(ev =>
       this.editor.svgCanvas.bind(ev, refreshDocColors))
-    const { curConfig } = this.editor.configObj
-    $req('fill_color').setPaint(
-      new Paint({ alpha: 100, solidColor: curConfig.initFill.color })
-    )
-    $req('stroke_color').setPaint(
-      new Paint({
-        alpha: 100,
-        solidColor: curConfig.initStroke.color
-      })
-    )
-    $req('stroke_color').addEventListener('change', evt =>
-      this.handleColorPicker.bind(this)('stroke', evt)
-    )
-    $req('fill_color').addEventListener('change', evt =>
-      this.handleColorPicker.bind(this)('fill', evt)
-    )
-    // NOTE: zoom, stroke_width/style/linejoin/linecap and opacity now live in the
-    // top bar / right panel. Their `change` listeners are bound in TopPanel.init()
-    // (the last panel to initialise) so the elements exist by then; they still call
-    // back into these BottomPanel handlers.
-    $req('fill_color').init(i18next)
-    $req('stroke_color').init(i18next)
+    this.initPaint()
     $req('bg_color').init(i18next)
     // Initialize background color picker from saved preference
     const initBgColor = String(this.editor.configObj.curPrefs.bkgd_color || '#ffffff')
@@ -262,6 +241,18 @@ class BottomPanel {
     $req('bg_color').addEventListener('change', (evt) => {
       this.handleBgColorPicker(evt)
     })
+  }
+
+  /** Set up the fill and stroke pickers of the paint tray. */
+  initPaint () {
+    const { $req } = this.editor
+    const { curConfig } = this.editor.configObj
+    $req('fill_color').setPaint(new Paint({ alpha: 100, solidColor: curConfig.initFill.color }))
+    $req('stroke_color').setPaint(new Paint({ alpha: 100, solidColor: curConfig.initStroke.color }))
+    $req('stroke_color').addEventListener('change', evt => this.handleColorPicker('stroke', evt))
+    $req('fill_color').addEventListener('change', evt => this.handleColorPicker('fill', evt))
+    $req('fill_color').init(this.editor.i18next)
+    $req('stroke_color').init(this.editor.i18next)
   }
 
   updateColorpickers (apply?: boolean) {

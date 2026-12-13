@@ -3,7 +3,7 @@
  *
  * UI glue for the Segment tool (geometry + data model live in
  * `@svgedit/svgcanvas/core/segment.js`). Injects the `<se-segment-settings>`
- * popover button into the Design tab's Object section and shows it only
+ * popover button into the Object section (Properties › Actions) and shows it only
  * when the single selected element is path-convertible (or is/holds a
  * previous non-split segment result, so it can be re-edited).
  *

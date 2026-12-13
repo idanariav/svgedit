@@ -23,7 +23,7 @@ test.describe('Text tools', () => {
     await expect(firstText).toBeVisible()
 
     await firstText.click()
-    await page.locator('#tool_clone').click()
+    await page.locator('.action_bar button[data-command="tool_clone"]').click()
     await expect(page.locator('#svgcontent #svg_2')).toBeVisible()
 
     await firstText.click()

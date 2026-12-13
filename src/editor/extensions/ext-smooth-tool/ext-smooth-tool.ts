@@ -187,7 +187,7 @@ export default defineFeature({
           `<se-button id="tool_smooth" command="tool_smooth" title="${title}" src="smooth-tool.svg"></se-button>`,
           3
         )
-        svgEditor.leftPanel.addModeCommand('tool_smooth', 'smooth', { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_smooth', 'smooth', { label: title, hint: 'hints.smooth' })
       }
     }
   }

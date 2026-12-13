@@ -9,7 +9,7 @@
  *
  * It is the first tool with an options bar: `options()` / `setOption()` on the tool (see core/tool-registry.js)
  * give the spacing (a number of steps, a distance, or smooth colour). With a blend selected the bar shows and
- * changes that blend's; the values are also what new blends start with. The same fields are in the Design tab.
+ * changes that blend's; the values are also what new blends start with. The same fields are in Properties › Shape.
  *
  * Spine: the steps follow the straight line between the keys until a path is made the spine (select the blend and the
  * path, "Replace spine"): the keys move onto it, evenly spread by length, and the steps ride it. "Reverse spine" runs
@@ -27,6 +27,7 @@ import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import type { ToolContext } from '@svgedit/svgcanvas'
 import { createToolHint } from '../../toolHint.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 
 const name = 'blend'
 const P = 'ext-blend'
@@ -175,7 +176,7 @@ export default defineFeature({
       setOption: (id, value) => setSpacing({ [id]: value })
     })
 
-    // --- the Design tab ---------------------------------------------------
+    // --- the Properties panel (Shape slot) ---------------------------------------------------
 
     const refresh = () => {
       const panel = $id(`${P}-panel`)
@@ -232,7 +233,7 @@ export default defineFeature({
           `<se-button id="tool_blend" command="tool_blend" title="${title}" src="blend-tool.svg"></se-button>`,
           5
         )
-        svgEditor.leftPanel.addModeCommand('tool_blend', 'blend', { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_blend', 'blend', { label: title, hint: 'hints.blend' })
 
         const template = document.createElement('template')
         template.innerHTML = `
@@ -258,10 +259,8 @@ export default defineFeature({
             </div>
           </div>
         `
-        const designTab = $id('tab_design')
-        const objectPanel = designTab?.querySelector('.selected_panel')
-        if (designTab && objectPanel) designTab.insertBefore(template.content, objectPanel)
-        else (designTab || $req('tools_top')).appendChild(template.content)
+        // Properties › Shape: a blend's own settings
+        if (!placeSection($id('tab_properties'), template.content, 'shape', 70)) $req('tools_top').appendChild(template.content)
 
         for (const c of modeChoices()) $req(`${P}-mode`).addOption(c.value, c.label)
         const onChange = (id: string, read: (field: HTMLInputElement) => Record<string, unknown>) => $req(`${P}-${id}`).addEventListener('change', (e) => {

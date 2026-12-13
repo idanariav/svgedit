@@ -3,6 +3,7 @@ import path from 'node:path'
 import { CommandRegistry } from '../../src/editor/commands.ts'
 import { buildEditorShortcuts } from '../../src/editor/editorShortcuts.ts'
 import { registerCoreCommands } from '../../src/editor/coreCommands.ts'
+import { registerPanelCommands } from '../../src/editor/panelCommands.ts'
 import { CORNER_KINDS } from '../../packages/svgcanvas/core/corner-radius.ts'
 
 // Command ids are persisted user data: hotkey overrides (`svg-edit-hotkeys`) and
@@ -47,6 +48,8 @@ const TEMPLATED_IDS = [
 const currentIds = () => {
   const reg = new CommandRegistry({})
   registerCoreCommands(reg)
+  // the panels' commands: their ids outlive the buttons (the multi-selection clone / delete twins, Crop)
+  registerPanelCommands(reg)
   const ids = new Set([...reg.table.keys(), ...markupIds(), ...TEMPLATED_IDS])
   for (const sc of buildEditorShortcuts({})) ids.add(sc.id)
   return [...ids].sort()
@@ -71,13 +74,13 @@ describe('command id stability', () => {
     expect(corners).toContain('id="corner_kind_$' + '{k}"')
   })
 
-  it('the core (pilot) command ids are exactly the ids buttons / favorites already used, plus the object-state and alignment box commands', () => {
+  it('the core (pilot) command ids are exactly the ids buttons / favorites already used, plus the object-state, alignment box and Edit Points commands', () => {
     const reg = new CommandRegistry({})
     registerCoreCommands(reg)
     expect([...reg.table.keys()].sort()).toEqual([
       'group_align_box', 'group_align_box_clear',
       'object_hide_selection', 'object_lock_selection', 'object_show_all', 'object_unlock_all',
-      'paste', 'paste_in_place', 'tool_clone', 'tool_delete', 'tool_group_elements',
+      'paste', 'paste_in_place', 'path_edit_nodes', 'tool_clone', 'tool_delete', 'tool_group_elements',
       'tool_redo', 'tool_undo', 'tool_ungroup', 'zoom_fit'
     ])
   })

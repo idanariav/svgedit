@@ -45,9 +45,9 @@ test.describe('Feature help', () => {
   test('a feature whose section the selection hides shows a hint until the section appears', async ({ page }) => {
     const input = await search(page, 'clipping')
     await input.press('Enter')
-    const hint = page.locator('#tab_effects .feature_hint')
+    const hint = page.locator('#tab_properties .feature_hint')
     await expect(hint).toContainText('Select an object')
-    expect(await page.evaluate(() => document.querySelector('#tab_effects').classList.contains('active'))).toBe(true)
+    expect(await page.evaluate(() => document.querySelector('#tab_properties').classList.contains('active'))).toBe(true)
 
     await page.evaluate(() => {
       const c = window.svgEditor.svgCanvas
@@ -60,7 +60,7 @@ test.describe('Feature help', () => {
   test('a shown control is flashed, with no hint', async ({ page }) => {
     const input = await search(page, 'stroke properties')
     await input.press('Enter')
-    await expect(page.locator('#stroke_width.cmd-search-flash')).toHaveCount(1)
+    await expect(page.locator('#stroke_style.cmd-search-flash')).toHaveCount(1)
     await expect(page.locator('.feature_hint')).toHaveCount(0)
   })
 

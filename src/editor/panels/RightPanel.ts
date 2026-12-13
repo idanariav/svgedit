@@ -1,4 +1,4 @@
-// RightPanel.ts — Tabbed properties panel: `activateTab`/`autoSelectTab` + layer ops
+// RightPanel.ts — The right panel: the Properties tab (one scroll of sections, `panelSections.ts`) and the Layers tab with its layer ops
 /* globals seAlert, sePrompt */
 import SvgCanvas from '@svgedit/svgcanvas'
 import RightPanelHtml from './RightPanel.html'
@@ -7,6 +7,7 @@ import { fetchSvgEl } from '../components/svgIconLoader.ts'
 import { traceImageToSvg } from '../dialogs/traceImage.ts'
 import { LayerTree } from './layerTree.ts'
 import { LayerGestures } from './layerGestures.ts'
+import { kindKey, wireSectionFolds, type SectionFolds } from './panelSections.ts'
 
 const { $click } = SvgCanvas
 
@@ -29,19 +30,25 @@ class RightPanel {
   activeTab: string
   layerTree: LayerTree
   layerGestures: LayerGestures
+  /** the Properties tab's section folds (set in init) */
+  sections: SectionFolds | undefined
 
   /** the user group the Objects section names (see `updateObjectList`) */ _groupContext: Element | null = null
 
   constructor (editor: EditorInstance) {
     this.updateContextPanel = editor.topPanel.updateContextPanel.bind(editor.topPanel)
     this.editor = editor
-    this.activeTab = 'design'
+    this.activeTab = 'properties'
     this.layerTree = new LayerTree(editor)
     this.layerGestures = new LayerGestures(editor)
   }
 
-  /** Show one of the right-panel tabs (Design / Text / Effects / Layers). */
+  /**
+   * Show one of the right-panel tabs (Properties / Layers). The tabs it replaced (Design, Text, Effects) name the
+   * Properties tab, for a caller that still uses them.
+   */
   activateTab (name: string): void {
+    if (name === 'design' || name === 'text' || name === 'effects') name = 'properties'
     this.activeTab = name
     ;(this.editor.$qa('#sidepanel_tabs .sidepanel_tab') as HTMLElement[]).forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === name)
@@ -54,20 +61,26 @@ class RightPanel {
   }
 
   /**
-   * Pick the most relevant tab for the current selection: text elements open the
-   * Text tab; any other selection falls back to Design (only if the user was on
-   * Text). Other tabs are left as the user set them.
+   * Bring a control of the panel into view (a search result, a feature to show): open the panel and its tab, unfold
+   * its section and scroll to it.
+   * @returns whether the control is in the panel
    */
-  autoSelectTab (elem: Element | null, multiselected: boolean): void {
-    const sel = this.editor.svgCanvas.getSelectedElements().filter(Boolean)
-    const isText =
-      elem?.tagName === 'text' ||
-      (multiselected && sel.length > 0 && sel.every(/** @type {{ tagName: string; }} */ (e: { tagName: string; }) => e.tagName === 'text'))
-    if (isText) {
-      this.activateTab('text')
-    } else if ((elem || multiselected) && this.activeTab === 'text') {
-      this.activateTab('design')
-    }
+  reveal (el: Element | null | undefined): boolean {
+    const tabPanel = el?.closest?.('.sidepanel_tabpanel')
+    if (!el || !tabPanel) return false
+    this.toggleSidePanel(true)
+    this.activateTab(tabPanel.id.replace('tab_', ''))
+    this.sections?.reveal(el)
+    el.scrollIntoView?.({ block: 'nearest' })
+    return true
+  }
+
+  /** Name the selection at the top of the Properties panel ("Rectangle", "3 objects", "Document"). */
+  updateHeader (elem: Element | null, multiselected: boolean): void {
+    const label = this.editor.$id('props_kind')
+    if (!label) return
+    const count = multiselected ? this.editor.svgCanvas.getSelectedElements().filter(Boolean).length : elem ? 1 : 0
+    label.textContent = this.editor.i18next.t(`properties.kinds.${kindKey(elem, count)}`, { count })
   }
 
   /** @param e event */
@@ -149,11 +162,22 @@ class RightPanel {
         traceDialog.showError(err instanceof Error ? err.message : String(err))
       }
     })
-    // Tab bar (Design / Text / Effects / Layers)
+    // Tab bar (Properties / Layers)
     ;(this.editor.$qa('#sidepanel_tabs .sidepanel_tab') as HTMLElement[]).forEach((btn) => {
       $click(btn, () => this.activateTab(String(btn.dataset.tab)))
     })
     this.activateTab(this.activeTab)
+    const { configObj } = this.editor
+    this.sections = wireSectionFolds($req('tab_properties'), () => configObj.pref('panel_folds'), (raw) => { configObj.pref('panel_folds', raw) })
+    this.updateHeader(null, false)
+    // Document: the canvas size, with nothing selected
+    const setSize = () => {
+      const width = Number($req('doc_width').value)
+      const height = Number($req('doc_height').value)
+      if (width > 0 && height > 0) this.editor.commands.tryRun('canvas_set_size', { width, height }, 'panel')
+    }
+    $req('doc_width').addEventListener('change', setSize)
+    $req('doc_height').addEventListener('change', setSize)
     this.toggleSidePanel(this.editor.configObj.curConfig.showlayers)
     this.autoOpenOnFirstSelection()
 

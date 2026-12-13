@@ -5,6 +5,8 @@ import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { requireOwnerEditor } from '../domScope.ts'
 import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
 import { placeBeside } from './popoverPlacement.ts'
+import { OTHER_CATEGORY, TOOL_CATEGORIES } from '../toolCategories.ts'
+import { toolLabel } from './seFlyingButton.ts'
 
 /**
  * `<se-tool-overflow>` — the left panel's "Additional tools" drawer.
@@ -16,6 +18,9 @@ import { placeBeside } from './popoverPlacement.ts'
  * `se-flyingbutton` tools the user dragged in from the main row — see
  * `toolDragReorder.js` — each keeps working exactly as it did in the main
  * row (own click handler, own hotkey registration, own lock gesture).
+ * The drawer lists them under their category's heading: each tool's `slot`
+ * attribute (`cat-<key>`, set by `markToolGroups`) puts it in that category's
+ * block, and a block shows only while it holds a tool.
  * @class ToolOverflow
  */
 export class ToolOverflow extends HTMLElement {
@@ -43,7 +48,7 @@ export class ToolOverflow extends HTMLElement {
     this.$iconWrap = (this._shadowRoot.querySelector('.icon-wrap') as HTMLSpanElement)
     this.$menu = (this._shadowRoot.querySelector('.menu') as HTMLDivElement)
     this.$badge = (this._shadowRoot.querySelector('.badge') as HTMLSpanElement)
-    this._shadowRoot.querySelector('slot')?.addEventListener('slotchange', () => this._updateBadge())
+    this._shadowRoot.querySelectorAll('slot').forEach((slot) => slot.addEventListener('slotchange', () => this._updateBadge()))
   }
 
   /** Show how many tools the drawer holds on its button. */
@@ -51,6 +56,13 @@ export class ToolOverflow extends HTMLElement {
     const count = this.children.length
     this.$badge.textContent = String(count)
     this.$badge.hidden = count === 0
+    // each tool a row with its name (a flyout names the tool on its face itself)
+    for (const el of Array.from(this.children)) {
+      if (el.tagName !== 'SE-FLYINGBUTTON') el.setAttribute('data-label', toolLabel(el))
+    }
+    this._shadowRoot.querySelectorAll<HTMLElement>('.cat').forEach((block) => {
+      block.hidden = (block.querySelector('slot') as HTMLSlotElement).assignedElements().length === 0
+    })
   }
 
   /**
@@ -72,7 +84,8 @@ export class ToolOverflow extends HTMLElement {
           position: relative;
           display: inline-flex;
           align-items: center;
-          justify-content: center;
+          /* not centre: the menu's static position (it has no left) would centre on the button and cover it */
+          justify-content: flex-start;
         }
         .menu-button {
           width: 40px;
@@ -146,10 +159,29 @@ export class ToolOverflow extends HTMLElement {
         .open .menu {
           display: flex;
         }
+        .cat {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+        }
+        .cat[hidden] {
+          display: none;
+        }
+        .heading {
+          padding: 6px 6px 2px;
+          color: var(--muted, #6B7280);
+          font: 600 10px/1.2 sans-serif;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+        }
       </style>
 
       <div class="overall">
         <div class="menu">
+          ${[...TOOL_CATEGORIES.map((c) => c.key), OTHER_CATEGORY].map((key) => `<div class="cat" hidden>
+            <div class="heading">${t(`tools.categories.${key}`)}</div>
+            <slot name="cat-${key}"></slot>
+          </div>`).join('')}
           <slot></slot>
         </div>
         <div class="menu-button" title="">

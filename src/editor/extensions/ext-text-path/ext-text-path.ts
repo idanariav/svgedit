@@ -6,7 +6,7 @@
  *  - Combine section: `tool_text_on_path` button, shown only when exactly one
  *    `<text>` and one path-convertible shape are selected —
  *    `svgCanvas.attachTextToPath()`.
- *  - Text tab: a "Text path" section (`#textpath_panel`) shown for a selected
+ *  - Properties › Shape: a "Text path" section (`#textpath_panel`) shown for a selected
  *    text that flows on a path — `textpath_offset` spin input (startOffset %)
  *    and `tool_text_path_release` to detach back to plain text.
  *
@@ -14,6 +14,7 @@
  */
 
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 
 const name = 'text-path'
 
@@ -74,8 +75,8 @@ export default defineFeature({
           })
         }
 
-        // "Text path" section — Text tab, after the Text Style section.
-        const tab = $id('tab_text')
+        // "Text path" section — Properties › Shape, after the text's Font and Spacing sections.
+        const tab = $id('tab_properties')
         if (tab) {
           const section = document.createElement('div')
           section.id = 'textpath_panel'
@@ -88,9 +89,7 @@ export default defineFeature({
               <se-button id="tool_text_path_release" command="tool_text_path_release" size="small" title="${t('release')}" src="text_on_path_release.svg"></se-button>
             </div>
           `
-          const anchor = tab.querySelector('.text_panel')
-          if (anchor) anchor.after(section)
-          else tab.append(section)
+          placeSection(tab, section, 'shape', 60)
           $req('textpath_offset').addEventListener('change', (e) => {
             svgCanvas.textPathOffset(parseFloat((e.target as HTMLInputElement).value) || 0)
           })

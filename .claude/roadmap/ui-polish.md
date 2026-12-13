@@ -6,6 +6,32 @@ when you finish an item, delete it (git history keeps the record).
 
 *The UI sections below came out of a UI/UX review (2026-10-07: screenshots at 1440×900, 1024×700 and 800×600, light, dark and tablet modes, plus the live hotkey registry). Obsidian-only findings are in `../obsidian-svgedit-plugin/.claude/techdebt.md`.*
 
+### UI overhaul (from the 2026-12-13 review)
+
+The review and its evidence: [`../plans/ui-review-2026-12.md`](../plans/ui-review-2026-12.md) (our UI is laid out by where
+a feature's code lives, VectorCraft's by what the user is doing). Done: the quick fixes, the **action bar**
+(`actionBar.ts`, tools.md › Action bar) and the **ranked tool options bar** with brush previews (tools.md › Tool options
+bar; other tools still use the default rank: give their controls a `rank` / `detail` when touching them) and the
+**Properties panel** (tools.md › Right Side Panel: one scroll of sections in fixed slots, `placeSection`, folds kept in a
+pref, a header naming the selection, the document with nothing selected) and the **context bar + View menu** (tools.md ›
+Top Panel: View ▾ menu of labelled toggles, the selection box X / Y / W / H, Properties › Arrange; fill, stroke, stroke
+width and opacity are one paint tray in the bottom bar) and the **tool column in categories** (tools.md › Left Panel:
+flyout slots whose face follows the tool armed from them, named menu rows, right-click opens, drawer headings) and the
+**hint line** (tools.md › Hint line). The UI overhaul's steps are all done; what follows are its follow-ups:
+- Context bar follow-up: with a drawing tool and no options, the bar could show the paint defaults it will draw with.
+- Properties panel follow-ups: the Document section could take the background colour and grid (today in the Canvas
+  settings popover and the bottom bar); the tablet shell's bottom sheet is still its own list, not these sections.
+- Tool column follow-ups: the drawer lists the tools tucked away or folded under their headings, not *every* tool (an
+  "Edit toolbar" view that lists all of them and lets one be moved between slots); a long press to open a slot for pen
+  input (the column is hidden on the tablet shell, which has its own lists); Shape builder as a tool in Modify once it
+  can start from no selection.
+- Hint line follow-ups: hints that change with what is under the pointer (a grip, a path's end, a selected shape) as
+  VectorCraft's do for some tools; the other languages' `hints.*` (English falls back today); a touch wording for the
+  tablet shell (the line is hidden there).
+- Action bar follow-ups: favorites that are value controls (fill, stroke, stroke width) as compact widgets on the bar; a
+  key to move focus to the bar; on the tablet shell, check it never sits under the options strip; whether Corner style
+  should keep a plain rect a `<rect>` (setting `rx`) so the Dimensions **Corner radius** field can go.
+
 ### Toolbars: left column folds into "…" automatically
 
 Done: narrow-pane work (top bar two-tier collapse + "⋯" tray, tablet command bar shedding by

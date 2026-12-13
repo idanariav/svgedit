@@ -18,7 +18,7 @@ function makeEditor () {
     i18next: { t: (key) => key },
     configObj: { curConfig: { docsBaseUrl: 'https://docs.example/' } },
     hotkeys: { getAction: vi.fn(() => null) },
-    rightPanel: { toggleSidePanel: vi.fn(), activateTab: vi.fn() }
+    rightPanel: { toggleSidePanel: vi.fn(), activateTab: vi.fn(), reveal: vi.fn((el) => Boolean(el?.closest?.('.sidepanel_tabpanel'))) }
   }
 }
 
@@ -52,7 +52,7 @@ describe('commandSearch', () => {
   it('a feature result shows where the feature lives instead of running anything', () => {
     const editor = makeEditor()
     const tab = document.createElement('div')
-    tab.id = 'tab_effects'
+    tab.id = 'tab_properties'
     tab.className = 'sidepanel_tabpanel'
     const mask = document.createElement('div')
     mask.id = 'clipmask_panel'
@@ -61,11 +61,11 @@ describe('commandSearch', () => {
 
     activateCommandSearchResult(editor, 'feature:clipping-and-masking')
 
-    expect(editor.rightPanel.activateTab).toHaveBeenCalledWith('effects')
+    expect(editor.rightPanel.reveal).toHaveBeenCalledWith(mask)
     expect(runFavoriteTrigger).not.toHaveBeenCalled()
   })
 
-  it('runs a trigger with no enclosing tab, without switching tabs', () => {
+  it('runs a trigger with no enclosing tab: the panel has nothing to reveal', () => {
     const editor = makeEditor()
     const button = document.createElement('button')
     button.id = 'tool_undo'
@@ -73,15 +73,14 @@ describe('commandSearch', () => {
 
     activateCommandSearchResult(editor, 'tool_undo')
 
-    expect(editor.rightPanel.activateTab).not.toHaveBeenCalled()
-    expect(editor.rightPanel.toggleSidePanel).not.toHaveBeenCalled()
+    expect(editor.rightPanel.reveal).toHaveReturnedWith(false)
     expect(runFavoriteTrigger).toHaveBeenCalledWith(editor, 'tool_undo')
   })
 
-  it('switches to the enclosing Right Panel tab before running a trigger inside it', () => {
+  it('reveals a trigger in the Right Panel before running it', () => {
     const editor = makeEditor()
     const tab = document.createElement('div')
-    tab.id = 'tab_design'
+    tab.id = 'tab_properties'
     tab.className = 'sidepanel_tabpanel'
     const button = document.createElement('button')
     button.id = 'tool_trace_image'
@@ -90,16 +89,15 @@ describe('commandSearch', () => {
 
     activateCommandSearchResult(editor, 'tool_trace_image')
 
-    expect(editor.rightPanel.toggleSidePanel).toHaveBeenCalledWith(true)
-    expect(editor.rightPanel.activateTab).toHaveBeenCalledWith('design')
+    expect(editor.rightPanel.reveal).toHaveBeenCalledWith(button)
     expect(runFavoriteTrigger).toHaveBeenCalledWith(editor, 'tool_trace_image')
   })
 
-  it('reveals stroke_width in place after switching to the Design tab, without running a trigger', () => {
+  it('reveals stroke_width in place in the Properties panel, without running a trigger', () => {
     mockIsValueControl = (id) => id === 'stroke_width'
     const editor = makeEditor()
     const tab = document.createElement('div')
-    tab.id = 'tab_design'
+    tab.id = 'tab_properties'
     tab.className = 'sidepanel_tabpanel'
     const field = document.createElement('input')
     field.id = 'stroke_width'
@@ -108,7 +106,7 @@ describe('commandSearch', () => {
 
     activateCommandSearchResult(editor, 'stroke_width')
 
-    expect(editor.rightPanel.activateTab).toHaveBeenCalledWith('design')
+    expect(editor.rightPanel.reveal).toHaveBeenCalledWith(field)
     expect(field.classList.contains('cmd-search-flash')).toBe(true)
     expect(field.scrollIntoView).toHaveBeenCalled()
     expect(runFavoriteTrigger).not.toHaveBeenCalled()
@@ -124,7 +122,7 @@ describe('commandSearch', () => {
 
     activateCommandSearchResult(editor, 'fill_color')
 
-    expect(editor.rightPanel.activateTab).not.toHaveBeenCalled()
+    expect(editor.rightPanel.reveal).toHaveReturnedWith(false)
     expect(swatch.openColorDialog).toHaveBeenCalledTimes(1)
     expect(runFavoriteTrigger).not.toHaveBeenCalled()
   })

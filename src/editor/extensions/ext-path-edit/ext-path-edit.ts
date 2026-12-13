@@ -7,7 +7,7 @@
  * - **Average** and **Add anchor points** buttons in the top bar's node-editing
  *   tray (`.path_node_panel`, visible in pathedit mode) →
  *   `svgCanvas.pathActions.averageSelectedNodes(axis)` / `addAnchorPoints()`.
- * - **Join** in the Design tab: a "Close" button in the Object → Path cluster
+ * - **Join** in Properties › Actions: a "Close" button in the Object → Path cluster
  *   for one selected open path, and a "Join" button in the Combine row for two
  *   selected open paths → `svgCanvas.joinSelectedPaths()`. Shown only when the
  *   selection is eligible (`svgCanvas.canJoinPaths`).

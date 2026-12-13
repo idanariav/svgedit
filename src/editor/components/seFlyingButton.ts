@@ -8,6 +8,22 @@ import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
 import { placeBeside } from './popoverPlacement.ts'
 
 /**
+ * A tool's name for a menu row: its command's label, else its title, without the usage hint some carry (a bracketed
+ * key, or the instructions after a colon).
+ * @param el a tool button
+ */
+export const toolLabel = (el: Element): string => {
+  const editor = ownerEditor(el)
+  const rec = el.id ? editor?.commands?.get(el.id) : undefined
+  const label = rec ? editor!.commands.labelFor(rec) : t(el.getAttribute('title') ?? '')
+  return label.replace(/\s*\[[^\]]*\]\s*$/, '').replace(/:\s.*$/, '')
+}
+
+/**
+ * A tool button with its variants in a flyout. The face stands for one variant (`activeSlot`: the one picked or pressed
+ * last, else the first) and shows its icon and name unless the flyout has a fixed `src`; it shows pressed while any
+ * variant is. The menu lists the variants with their names; the corner triangle, a click on the pressed face or a
+ * right-click opens it. A generated category slot (`data-tool-slot`, toolCategories.ts) is no command of its own.
  * @class FlyingButton
  */
 export class FlyingButton extends HTMLElement {
@@ -23,6 +39,7 @@ export class FlyingButton extends HTMLElement {
   $elements: Element[]
   _unsubscribeHotkeys: (() => void) | undefined
   _globalAbort: AbortController | undefined
+  _observer: MutationObserver | undefined
 
   /** the sub-tool the button stands for (the first until one is picked) */ activeSlot: Element | undefined
 
@@ -68,7 +85,8 @@ export class FlyingButton extends HTMLElement {
           position: relative;
           display: inline-flex;
           align-items: center;
-          justify-content: center;
+          /* not centre: the menu's static position (it has no left) would centre on the button and cover it */
+          justify-content: flex-start;
         }
         .menu-button {
           width: 40px;
@@ -121,22 +139,26 @@ export class FlyingButton extends HTMLElement {
         }
         .handle {
           position: absolute;
-          bottom: 4px;
-          right: 3px;
+          top: 50%;
+          right: 0;
           width: 6px;
-          height: 6px;
+          height: 14px;
+          margin-top: -7px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
           pointer-events: all;
           cursor: pointer;
         }
-        /* triangle handle indicator */
+        /* triangle handle indicator: on the right edge, pointing where the menu opens (the key badge has the corner) */
         .handle::after {
           content: '';
           display: block;
           width: 0;
           height: 0;
           border-style: solid;
-          border-width: 0 0 6px 6px;
-          border-color: transparent transparent var(--icon, #4B5563) transparent;
+          border-width: 3px 0 3px 4px;
+          border-color: transparent transparent transparent var(--icon, #4B5563);
         }
         .menu {
           position: fixed;
@@ -156,6 +178,7 @@ export class FlyingButton extends HTMLElement {
         .open {
           display: flex;
         }
+
       </style>
 
       <div class="overall">
@@ -298,31 +321,59 @@ export class FlyingButton extends HTMLElement {
     }
   }
 
-  /** The tooltip: name + the key the action is bound to now (the authored `shortcut` until the Hotkey Manager knows it). */
+  /**
+   * The tooltip: name + the key the action is bound to now (the authored `shortcut` until the Hotkey Manager knows it).
+   * A flyout whose face follows its variants says the face's variant.
+   */
   _syncTooltip (): void {
+    const face = this.staticIcon ? null : this.activeSlot
+    if (face) {
+      this.$button.setAttribute('title', boundTooltipText(toolLabel(face), face.getAttribute('shortcut'), ownerEditor(this)?.hotkeys, face.id))
+      return
+    }
     const title = this.getAttribute('title')
     if (title === null) return
     this.$button.setAttribute('title', boundTooltipText(t(title), this.getAttribute('shortcut'), ownerEditor(this)?.hotkeys, this.id))
   }
 
+  /**
+   * Follow the variants: the face takes the pressed one (a key or a command can arm it, not only a pick from the menu),
+   * the host shows pressed while one is, and every variant carries its name for its menu row (`data-label`).
+   */
+  _follow (): void {
+    const variants = (this._shadowRoot.querySelector('slot') as HTMLSlotElement).assignedElements()
+    variants.forEach((v) => v.setAttribute('data-label', toolLabel(v)))
+    const pressed = variants.find((v) => v.hasAttribute('pressed'))
+    const face = pressed ?? (this.activeSlot && variants.includes(this.activeSlot) ? this.activeSlot : variants[0])
+    if (face && face !== this.activeSlot) {
+      this.activeSlot = face
+      const src = face.getAttribute('src')
+      if (src && !this.staticIcon) this._loadIcon(src)
+    }
+    if (pressed && !this.hasAttribute('pressed')) this.setAttribute('pressed', 'pressed')
+    this.setAttribute('data-label', this.staticIcon || !this.activeSlot ? t(this.getAttribute('title') ?? '') : toolLabel(this.activeSlot))
+    this._syncTooltip()
+  }
+
   disconnectedCallback () {
     this._globalAbort?.abort()
+    this._observer?.disconnect()
     this._unsubscribeHotkeys?.()
     this._unsubscribeHotkeys = undefined
   }
 
   connectedCallback () {
     // Like se-button: a hotkey-able action (clicking the flyout re-arms its last tool), so the Hotkey Manager can bind it.
-    if (this.id) {
+    if (this.id && !this.hasAttribute('data-tool-slot')) {
       ownerEditor(this)?.hotkeys?.registerEl({
         id: this.id,
         el: this,
         label: this.getAttribute('title'),
         rawKey: this.getAttribute('shortcut')
       })
-      this._unsubscribeHotkeys ??= ownerEditor(this)?.hotkeys?.onChange(() => this._syncTooltip())
-      this._syncTooltip()
     }
+    this._unsubscribeHotkeys ??= ownerEditor(this)?.hotkeys?.onChange(() => this._syncTooltip())
+    this._syncTooltip()
     // Closes opened menu on click
     this._globalAbort = new AbortController()
     document.addEventListener('click', e => {
@@ -337,6 +388,21 @@ export class FlyingButton extends HTMLElement {
       const initialSrc = this.activeSlot?.getAttribute('src')
       if (initialSrc) this._loadIcon(initialSrc)
     }
+    // variants arrive late (extensions, a generated slot filled after it is connected) and are armed from elsewhere
+    const slot = this._shadowRoot.querySelector('slot') as HTMLSlotElement
+    slot.addEventListener('slotchange', () => this._follow(), { signal: this._globalAbort.signal })
+    this._observer?.disconnect()
+    this._observer = new MutationObserver((records) => {
+      if (records.some((r) => r.target !== this)) this._follow()
+    })
+    this._observer.observe(this, { subtree: true, attributes: true, attributeFilter: ['pressed'] })
+    // a right-click opens the variants: a bigger target than the corner triangle
+    this.addEventListener('contextmenu', (ev) => {
+      ev.preventDefault()
+      ev.stopPropagation()
+      this.setAttribute('opened', 'opened')
+      placeBeside(this.$menu, this, this.closest('.svg_editor'), true)
+    }, { signal: this._globalAbort.signal })
 
     // capture click event on the button to manage the logic
     const onClickHandler = (ev: Event) => {
@@ -356,6 +422,8 @@ export class FlyingButton extends HTMLElement {
           if (newSrc && !this.staticIcon) this._loadIcon(newSrc)
           this.activeSlot = target
           this.setAttribute('pressed', 'pressed')
+          if (!this.staticIcon) this.setAttribute('data-label', toolLabel(target))
+          this._syncTooltip()
           this.$menu.classList.remove('open')
           break
         }

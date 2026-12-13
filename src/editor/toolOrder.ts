@@ -2,8 +2,9 @@
  * toolOrder.ts — persistence for the left panel's user-customized tool order.
  *
  * Stores which tool ids (the direct children of `#tools_left` — plain
- * `se-button`s and `se-flyingbutton` groups alike) sit in the main visible
- * row versus the "Additional tools" overflow bucket, and in what order.
+ * `se-button`s and `se-flyingbutton` groups alike, the category slots of
+ * `toolCategories.ts` among them) sit in the main visible row versus the
+ * "Additional tools" overflow bucket, and in what order (`planToolOrder`).
  * Persists through the host `userDataAdapter` when it implements
  * `getToolOrder`/`setToolOrder`, else falls back to `localStorage` under
  * `svg-edit-tool-order` (the same pattern as favorites/hotkey persistence).
@@ -12,6 +13,10 @@
  */
 import { getUserDataAdapter } from './userDataAdapter.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
+import { TOOL_CATEGORIES, categoryOf, categoryOrder, slotIdOf } from './toolCategories.ts'
+
+/** A saved order: the column's items and the drawer's, in order; `v` is absent in an order saved before categories. */
+export interface StoredToolOrder { v?: number, main: string[], overflow: string[] }
 
 const STORAGE_KEY = 'svg-edit-tool-order'
 
@@ -19,11 +24,11 @@ const STORAGE_KEY = 'svg-edit-tool-order'
  * Read the persisted `{ main, overflow }` tool order, or `null` when nothing
  * has been customized yet (the caller should fall back to natural DOM order).
  */
-export const loadToolOrder = (): { main: string[], overflow: string[] } | null => {
+export const loadToolOrder = (): StoredToolOrder | null => {
   try {
     const adapter = getUserDataAdapter()
     if (adapter && typeof adapter.getToolOrder === 'function') {
-      return (adapter.getToolOrder() as { main: string[], overflow: string[] } | undefined) || null
+      return (adapter.getToolOrder() as StoredToolOrder | undefined) || null
     }
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(STORAGE_KEY)
@@ -38,7 +43,7 @@ export const loadToolOrder = (): { main: string[], overflow: string[] } | null =
 /** Persist the current tool order. */
 export const saveToolOrder = ({ main, overflow }: { main: string[], overflow: string[] }): void => {
   try {
-    const value = { main: [...main], overflow: [...overflow] }
+    const value = { v: TOOL_ORDER_VERSION, main: [...main], overflow: [...overflow] }
     const adapter = getUserDataAdapter()
     if (adapter && typeof adapter.setToolOrder === 'function') {
       adapter.setToolOrder(value)
@@ -58,7 +63,7 @@ export const saveToolOrder = ({ main, overflow }: { main: string[], overflow: st
  *   `main`, appended at the end, preserving everyone else's relative order.
  * @param currentIds ids in today's natural/default order
  */
-export const reconcileToolOrder = (currentIds: string[], stored: { main: string[], overflow: string[] } | null): { main: string[], overflow: string[] } => {
+export const reconcileToolOrder = (currentIds: string[], stored: StoredToolOrder | null): { main: string[], overflow: string[] } => {
   const known = new Set(currentIds)
   const storedMain = (stored?.main ?? []).filter((id) => known.has(id))
   const storedOverflow = (stored?.overflow ?? []).filter((id) => known.has(id))
@@ -67,60 +72,52 @@ export const reconcileToolOrder = (currentIds: string[], stored: { main: string[
   return { main: [...storedMain, ...fresh], overflow: storedOverflow }
 }
 
-/**
- * Default grouping of the left toolbar, in display order. Tools in the same
- * group sit together; a divider is drawn wherever the group changes (see
- * `groupOf`). Within a group the listed order is the default order. Ids not
- * listed (third-party extensions) fall into the trailing "other" group.
- */
-export const TOOL_GROUPS = [
-  ['tool_select', 'ext-panning'],
-  ['tool_fhpath', 'tool_brush', 'tool_path', 'tool_curvature', 'tool_line'],
-  ['tools_shapes', 'tool_shapelib'],
-  ['tool_text', 'tool_image'],
-  ['tool_cutter', 'tool_puppet_warp', 'tool_eyedropper']
-]
+/** The version of the saved order: 2 since the column is built of category slots (toolCategories.ts). */
+export const TOOL_ORDER_VERSION = 2
 
-/** @returns index into TOOL_GROUPS, or TOOL_GROUPS.length for "other" */
-export const groupOf = (id: string): number => {
-  const i = TOOL_GROUPS.findIndex((g) => g.includes(id))
-  return i === -1 ? TOOL_GROUPS.length : i
+/** The column item a tool is in: its slot's flyout when that was built, else the tool itself. */
+export const homeOf = (id: string, currentIds: string[]): string => {
+  for (const cat of TOOL_CATEGORIES) {
+    for (const slot of cat.slots) {
+      if (slot.includes(id) && currentIds.includes(slotIdOf(slot))) return slotIdOf(slot)
+    }
+  }
+  return id
 }
 
 /**
- * Canonical default order: grouped, then the listed order within each group;
- * unlisted ids keep their relative (DOM) order at the end.
- * @param currentIds ids in natural DOM order
+ * The column's order to apply: a saved order of this version, reconciled; else (nothing saved, or an order saved
+ * before the categories, one tool per item) the category order, keeping in the drawer what the user had tucked away
+ * there: an item goes to the drawer when its tools were all in the old drawer.
+ * @param currentIds the column's items (after `buildToolSlots`), in DOM order
  */
-export const defaultToolOrder = (currentIds: string[]): string[] => {
-  const listed = TOOL_GROUPS.flat()
-  const known = listed.filter((id) => currentIds.includes(id))
-  return [...known, ...currentIds.filter((id) => !listed.includes(id))]
+export const planToolOrder = (currentIds: string[], stored: StoredToolOrder | null): { main: string[], overflow: string[] } => {
+  const order = categoryOrder(currentIds)
+  if (stored?.v === TOOL_ORDER_VERSION) return reconcileToolOrder(order, stored)
+  const homes = (ids: string[] | undefined) => new Set((ids ?? []).map((id) => homeOf(id, currentIds)))
+  const kept = homes(stored?.main)
+  const tucked = homes(stored?.overflow)
+  const overflow = order.filter((id) => tucked.has(id) && !kept.has(id))
+  return { main: order.filter((id) => !overflow.includes(id)), overflow }
 }
 
 /**
- * True when a stored order is just a snapshot of the natural DOM order saved
- * by an earlier version (nothing moved to overflow, nothing reordered), i.e.
- * the user never customised it and may adopt the new grouped default.
- */
-export const isUncustomisedOrder = (currentIds: string[], stored: { main: string[], overflow: string[] } | null): boolean =>
-  !stored || (
-    (stored.overflow ?? []).length === 0 &&
-    stored.main.length === currentIds.length &&
-    stored.main.every((id, i) => id === currentIds[i])
-  )
-
-/**
- * Flag the first tool of each group so CSS can draw a divider above it. Derived
- * from the current order (not stored), so it stays right after any reorder.
+ * Flag the first item of each category so CSS can draw a divider above it, and name each item's category for the
+ * drawer's headings (`slot="cat-<key>"`, see `se-tool-overflow`). Derived from the current order (not stored), so it
+ * stays right after any reorder.
  * @param container `#tools_left`
  */
 export const markToolGroups = (container: Element): void => {
-  let prev: number | null = null
+  let prev: string | null = null
   Array.from(container.children).forEach((el) => {
     if (!el.id || el.id === 'tools_overflow') return
-    const g = groupOf(el.id)
-    el.classList.toggle('tool-group-start', prev !== null && g !== prev)
-    prev = g
+    const cat = categoryOf(el.id)
+    el.classList.toggle('tool-group-start', prev !== null && cat !== prev)
+    el.setAttribute('slot', `cat-${cat}`)
+    prev = cat
+  })
+  container.querySelector(':scope > #tools_overflow')?.querySelectorAll(':scope > [id]').forEach((el) => {
+    el.classList.remove('tool-group-start')
+    el.setAttribute('slot', `cat-${categoryOf(el.id)}`)
   })
 }

@@ -144,4 +144,16 @@ describe('se-tool-overflow', () => {
     await Promise.resolve()
     expect(badge.hidden).toBe(true)
   })
+
+  it('lists its tools under their category headings; a heading shows only with a tool under it', async () => {
+    const el = mountToolOverflow('', `
+      <se-button id="tool_gradient" slot="cat-color" title="G" src="g.svg"></se-button>
+      <se-button id="tool_text" slot="cat-insert" title="T" src="t.svg"></se-button>`)
+    await new Promise((resolve) => setTimeout(resolve, 0)) // slotchange
+    const shown = [...el.shadowRoot.querySelectorAll('.cat')].filter((b) => !b.hidden)
+      .map((b) => b.querySelector('.heading').textContent)
+    expect(shown).toEqual(['tools.categories.insert', 'tools.categories.color'])
+    // each tool is a named row
+    expect(el.querySelector('#tool_text').getAttribute('data-label')).toBe('T')
+  })
 })

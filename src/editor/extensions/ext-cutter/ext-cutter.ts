@@ -323,7 +323,7 @@ export default defineFeature({
           11
         )
 
-        svgEditor.leftPanel.addModeCommand('tool_cutter', 'cutter', { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_cutter', 'cutter', { label: title, hint: 'hints.cutter' })
 
         // Finish a multi-point line via double-click.
         svgEditor.workarea?.addEventListener('dblclick', () => {

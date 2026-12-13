@@ -5,6 +5,7 @@ import extCornerRadius from '../../src/editor/extensions/ext-corner-radius/ext-c
 import { installMockSvgEditor, uninstallMockSvgEditor } from './components/testUtils.js'
 import { mockCommands } from './helpers/commands.js'
 import en from '../../src/editor/extensions/ext-corner-radius/locale/en.js'
+import { propertiesPanel } from './helpers/propertiesPanel.js'
 
 vi.mock('../../src/editor/locale.ts', () => ({ t: (key) => key }))
 
@@ -37,11 +38,7 @@ describe('ext-corner-radius', function () {
     const workarea = document.createElement('div')
     workarea.id = 'workarea'
     workarea.append(canvasHost)
-    const tab = document.createElement('div')
-    tab.id = 'tab_design'
-    const objectPanel = document.createElement('div')
-    objectPanel.className = 'selected_panel'
-    tab.append(objectPanel)
+    const tab = propertiesPanel({ shape: '<div class="rect_panel" data-order="20"></div><div class="text_panel" data-order="40"></div>' })
     document.body.append(workarea, tab)
     svgCanvas = new SvgCanvas(canvasHost, {
       canvas_expansion: 3,
@@ -71,8 +68,9 @@ describe('ext-corner-radius', function () {
     document.body.textContent = ''
   })
 
-  it('injects a hidden Corners section before the Object section', function () {
-    assert.equal($('corner_panel').nextElementSibling.className, 'selected_panel')
+  it('injects a hidden Corners section in Properties › Shape, after the shape\'s own section', function () {
+    assert.equal($('corner_panel').previousElementSibling.className, 'rect_panel')
+    assert.equal($('corner_panel').nextElementSibling.className, 'text_panel')
     assert.equal($('corner_panel').style.display, 'none')
     for (const k of ['r', 'i', 'c']) assert.ok($(`corner_kind_${k}`))
   })

@@ -3,7 +3,7 @@
  *
  * UI glue for live (re-editable) path effects — the engine, `se:fx` format and
  * effect registry live in `@svgedit/svgcanvas/core/live-effects.js`. Injects a
- * "Distort" section into the right panel's Effects tab: the current effect
+ * "Distort" section into Properties › Effects: the current effect
  * stack as rows (name, edit, remove), an "Add effect" select, an "Expand"
  * button, and an inline parameter editor with live preview (preview without an
  * undo step, one undo step on Apply, nothing on Cancel).
@@ -17,6 +17,7 @@
  */
 
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 
 const name = 'live-effects'
 const P = 'ext-live-effects'
@@ -258,8 +259,7 @@ export default defineFeature({
             </div>
           </div>
         `
-        const host = $id('tab_effects') || $id('sidepanel_content') || $req('tools_top')
-        host.appendChild(panelTemplate.content)
+        if (!placeSection($id('tab_properties'), panelTemplate.content, 'effects', 20)) $req('tools_top').appendChild(panelTemplate.content)
         refillAddSelect()
 
         $req(`${P}-add`).addEventListener('change', (e) => {

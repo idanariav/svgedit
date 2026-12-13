@@ -44,7 +44,7 @@ export default defineFeature({
         <se-button id="ext-panning" command="ext-panning" title="${btitle}" src="panning.svg"></se-button>
         `
         insertAfter($req('tool_select'), buttonTemplate.content.cloneNode(true))
-        svgEditor.leftPanel.addModeCommand('ext-panning', 'ext-panning', { label: btitle })
+        svgEditor.leftPanel.addModeCommand('ext-panning', 'ext-panning', { label: btitle, hint: 'hints.panning' })
       }
     }
   }

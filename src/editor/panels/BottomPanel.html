@@ -1,6 +1,13 @@
 <div id="tools_bottom">
-    <se-colorpicker id="fill_color" src="fill.svg" label="properties.fill_color" type="fill"></se-colorpicker>
-    <se-colorpicker id="stroke_color" src="stroke.svg" label="properties.stroke_color" type="stroke"></se-colorpicker>
+    <!-- Paint: the selection's (or, with nothing selected, new shapes') fill, stroke, stroke width and opacity -->
+    <div id="paint_tray" class="quick_tray">
+        <se-colorpicker id="fill_color" src="fill.svg" label="properties.fill_color" type="fill"></se-colorpicker>
+        <se-colorpicker id="stroke_color" src="stroke.svg" label="properties.stroke_color" type="stroke"></se-colorpicker>
+        <se-spin-input id="stroke_width" min=0 max=99 step=1 size="2"
+            title="properties.stroke_width" src="stroke-width.svg"></se-spin-input>
+        <se-spin-input id="opacity" min=0 max=100 step=5 size="3"
+            title="properties.opacity" src="opacity.svg"></se-spin-input>
+    </div>
     <se-colorpicker id="bg_color" src="canvas_bg.svg" label="Background Color" type="background"></se-colorpicker>
     <se-palette id="palette"></se-palette>
   </div>

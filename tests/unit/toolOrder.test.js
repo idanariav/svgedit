@@ -56,14 +56,14 @@ describe('toolOrder persistence (localStorage fallback)', () => {
 
   it('saveToolOrder writes a value readable back via loadToolOrder', () => {
     saveToolOrder({ main: ['a', 'b'], overflow: ['c'] })
-    expect(loadToolOrder()).toEqual({ main: ['a', 'b'], overflow: ['c'] })
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))).toEqual({ main: ['a', 'b'], overflow: ['c'] })
+    expect(loadToolOrder()).toEqual({ v: 2, main: ['a', 'b'], overflow: ['c'] })
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))).toEqual({ v: 2, main: ['a', 'b'], overflow: ['c'] })
   })
 
   it('saveToolOrder overwrites the previous value', () => {
     saveToolOrder({ main: ['a'], overflow: [] })
     saveToolOrder({ main: ['b'], overflow: ['a'] })
-    expect(loadToolOrder()).toEqual({ main: ['b'], overflow: ['a'] })
+    expect(loadToolOrder()).toEqual({ v: 2, main: ['b'], overflow: ['a'] })
   })
 })
 
@@ -82,8 +82,8 @@ describe('toolOrder persistence (host adapter)', () => {
 
     expect(loadToolOrder()).toBeNull()
     saveToolOrder({ main: ['a'], overflow: ['b'] })
-    expect(adapter.setToolOrder).toHaveBeenCalledWith({ main: ['a'], overflow: ['b'] })
-    expect(loadToolOrder()).toEqual({ main: ['a'], overflow: ['b'] })
+    expect(adapter.setToolOrder).toHaveBeenCalledWith({ v: 2, main: ['a'], overflow: ['b'] })
+    expect(loadToolOrder()).toEqual({ v: 2, main: ['a'], overflow: ['b'] })
     expect(adapter.getToolOrder).toHaveBeenCalled()
   })
 })

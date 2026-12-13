@@ -23,6 +23,7 @@
 import { createFxComposer } from '../fx-filter.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 
 const name = 'outline'
 
@@ -136,7 +137,7 @@ export default defineFeature({
       name: svgEditor.i18next.t(`${name}:name`),
 
       callback () {
-        // Inject the outline panel into the Effects tab, after the shadow panel.
+        // The outline panel: Properties › Effects, after the shadow panel.
         const panelTemplate = document.createElement('template')
         panelTemplate.innerHTML = `
           <div id="outline_panel" class="sidepanel_section" style="display:none">
@@ -157,13 +158,7 @@ export default defineFeature({
           </div>
         `
         const node = panelTemplate.content.cloneNode(true)
-        const shadowPanel = $id('shadow_panel')
-        if (shadowPanel) {
-          shadowPanel.after(node)
-        } else {
-          const host = $id('tab_effects') || $id('sidepanel_content') || $id('tools_top')
-          ;(host as Element).appendChild(node)
-        }
+        if (!placeSection($id('tab_properties'), node, 'effects', 40)) $req('tools_top').appendChild(node)
 
         // Wire event listeners
         ;['outline_width', 'outline_opacity'].forEach((id) => {

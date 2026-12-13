@@ -1,7 +1,7 @@
 /**
  * @file ext-recolor.ts
  *
- * Recolor Artwork: a "Recolor" button in the Effects tab (command `tool_recolor`) opens `se-recolor-dialog`, which
+ * Recolor Artwork: a "Recolor" button in Properties › Effects (command `tool_recolor`) opens `se-recolor-dialog`, which
  * lists the distinct colours of the selection (fills, strokes, gradient stops, filter flood colours) as rows
  * "current → new". The dialog is only a view; this extension runs the colour maths from
  * `packages/svgcanvas/core/recolor.js`.
@@ -13,6 +13,7 @@
  */
 import { collectColors, applyColors } from '@svgedit/svgcanvas/core/recolor.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 
 const name = 'recolor'
 const DIALOG_LABELS = [
@@ -82,19 +83,24 @@ export default defineFeature({
           run: open
         })
 
-        // The Effects tab, next to the colour shift; fall back to the panel root.
-        const sidepanel = $id('tab_effects') || $id('sidepanel_content')
-        if (!sidepanel) return
+        // Properties › Effects, before the colour shift
+        const panel = $id('tab_properties')
+        if (!panel) return
         const tpl = document.createElement('template')
         tpl.innerHTML = `
-          <div id="recolor_panel" class="sidepanel_section">
+          <div id="recolor_panel" class="sidepanel_section" style="display:none">
             <div class="sidepanel_section_label">${tr('panelTitle')}</div>
             <div class="sidepanel_btn_row">
               <se-button id="tool_recolor" command="tool_recolor" size="small" title="${tr('button.title')}"
                 src="recolor-tool.svg"></se-button>
             </div>
           </div>`
-        sidepanel.appendChild(tpl.content.cloneNode(true))
+        placeSection(panel, tpl.content.cloneNode(true), 'effects', 60)
+        // it recolours the selection: with nothing selected the panel shows the document instead
+        svgCanvas.bind('selectedChanged', () => {
+          const section = $id('recolor_panel')
+          if (section) section.style.display = selection().length ? '' : 'none'
+        })
       }
     }
   }

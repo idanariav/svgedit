@@ -1,7 +1,7 @@
 /**
  * @file ext-corner-radius.ts
  *
- * "Corners" section in the right-panel Design tab (Live Corners): cuts the
+ * "Corners" section in Properties › Shape (Live Corners): cuts the
  * corners of the selected `<path>` / `<polygon>` / `<polyline>` / `<rect>` —
  * every anchor where two straight sides meet, even on a path that curves
  * elsewhere — with a radius and a kind (round, inverted round, chamfer).
@@ -25,6 +25,7 @@ import {
 } from '@svgedit/svgcanvas/core/corner-radius.ts'
 
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 
 const name = 'corner-radius'
 const KIND_ICONS = { r: 'round', i: 'inverted', c: 'chamfer' }
@@ -118,15 +119,8 @@ export default defineFeature({
             </div>
           </div>
         `
-        // Inject into the Design tab right before the Object section (same
-        // placement contract as ext-markers' panel).
-        const designTab = $id('tab_design')
-        const objectPanel = designTab?.querySelector('.selected_panel')
-        if (designTab && objectPanel) {
-          designTab.insertBefore(panelTemplate.content, objectPanel)
-        } else {
-          (designTab || $req('tools_top')).appendChild(panelTemplate.content)
-        }
+        // Properties › Shape, after the shape's own section
+        if (!placeSection($id('tab_properties'), panelTemplate.content, 'shape', 30)) $req('tools_top').appendChild(panelTemplate.content)
         $req('corner_radius_value').addEventListener('change', (e) => {
           const r = Math.max(0, parseFloat((e.target as HTMLInputElement).value) || 0)
           const [elem] = svgCanvas.getSelectedElements().filter(Boolean)

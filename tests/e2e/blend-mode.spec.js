@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures.js'
 import { visitAndApproveStorage } from './helpers.js'
 
-// Blend modes and Isolate Blending (core/transparency.ts, panels/blendModeRow.ts): the Blend list of Stroke & Opacity writes
+// Blend modes and Isolate Blending (core/transparency.ts, panels/blendModeRow.ts): the Blend list of Stroke & Blending writes
 // `mix-blend-mode` in the selection's style (one undo step), a load keeps it, the saved root is isolated while a mode is
 // used (so the drawing never blends with the page a host shows it on), and the browser draws the modes as the W3C formulas
 // say. A group's Isolate toggle stops its children's modes at the group.
@@ -82,7 +82,7 @@ test.describe('Blend modes', () => {
     expect(undone.isolated).toBe('auto')
   })
 
-  test('a mixed selection shows a blank list; a pick sets every element; nothing selected disables the list', async ({ page }) => {
+  test('a mixed selection shows a blank list; a pick sets every element; nothing selected hides the row', async ({ page }) => {
     const [bottom, top] = await page.evaluate(setup)
     await page.evaluate(({ bottom, top }) => {
       const c = window.svgEditor.svgCanvas
@@ -96,6 +96,9 @@ test.describe('Blend modes', () => {
       .toEqual(['mix-blend-mode: overlay', 'mix-blend-mode: overlay'])
     await page.evaluate(() => window.svgEditor.svgCanvas.clearSelection())
     expect(await page.evaluate(() => document.getElementById('blend_mode').$select.disabled)).toBe(true)
+    expect(await page.evaluate(() => document.getElementById('blend_mode_row').style.display)).toBe('none')
+    await page.evaluate((id) => window.svgEditor.svgCanvas.selectOnly([document.getElementById(id)]), top)
+    expect(await page.evaluate(() => document.getElementById('blend_mode_row').style.display)).toBe('')
   })
 
   test('Normal removes the mode, and the saved root is isolated only while a mode is used', async ({ page }) => {

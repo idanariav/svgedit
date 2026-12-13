@@ -29,6 +29,7 @@
  */
 
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 
 const name = 'color-shift'
 
@@ -400,6 +401,8 @@ export default defineFeature({
       const hint = $id('color_shift_hint')
       const body = $id('color_shift_body')
       if (!panel) return
+      // nothing selected: the Properties panel shows the document, not this section's "select shapes" hint
+      panel.style.display = svgCanvas.getSelectedElements().some(Boolean) ? '' : 'none'
       const hasPaintable = paintableSelection().length > 0
       if (hint) hint.style.display = hasPaintable ? 'none' : ''
       if (body) body.style.display = hasPaintable ? '' : 'none'
@@ -416,13 +419,13 @@ export default defineFeature({
       name: t('name'),
 
       callback () {
-        // Prefer the right-panel "Effects" tab; fall back to the panel root.
-        const sidepanel = $id('tab_effects') || $id('sidepanel_content')
-        if (!sidepanel) return
+        // Properties › Effects, last of the colour effects
+        const panel = $id('tab_properties')
+        if (!panel) return
 
         const tpl = document.createElement('template')
         tpl.innerHTML = `
-          <div id="color_shift_panel">
+          <div id="color_shift_panel" style="display:none">
             <div id="color_shift_label">${t('panelTitle')}</div>
             <div id="color_shift_hint">${t('hint')}</div>
             <div id="color_shift_body" style="display:none">
@@ -453,7 +456,7 @@ export default defineFeature({
             </div>
           </div>
         `
-        sidepanel.appendChild(tpl.content.cloneNode(true))
+        placeSection(panel, tpl.content.cloneNode(true), 'effects', 70)
 
         ;['color_shift_h', 'color_shift_s', 'color_shift_l', 'color_shift_t']
           .forEach((id) => $id(id)?.addEventListener('change', applyShift))

@@ -351,7 +351,7 @@ export default defineFeature({
           `<se-button id="tool_width" command="tool_width" title="${title}" src="width-tool.svg"></se-button>`,
           4
         )
-        svgEditor.leftPanel.addModeCommand('tool_width', 'width', { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_width', 'width', { label: title, hint: 'hints.width' })
       }
     }
   }

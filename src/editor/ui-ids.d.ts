@@ -12,21 +12,24 @@ interface ElementIdMap {
   _asl_ok: HTMLButtonElement
   _asl_vault_link: HTMLInputElement
   _asl_vault_menu: HTMLUListElement
+  align_bottom_btn: HTMLElementTagNameMap['se-button']
+  align_center_btn: HTMLElementTagNameMap['se-button']
+  align_left_btn: HTMLElementTagNameMap['se-button']
+  align_middle_btn: HTMLElementTagNameMap['se-button']
+  align_right_btn: HTMLElementTagNameMap['se-button']
+  align_top_btn: HTMLElementTagNameMap['se-button']
   angle: HTMLElementTagNameMap['se-spin-input']
-  arrange_back: HTMLElementTagNameMap['se-list-item']
-  arrange_back_multi: HTMLElementTagNameMap['se-list-item']
-  arrange_backward: HTMLElementTagNameMap['se-list-item']
-  arrange_backward_multi: HTMLElementTagNameMap['se-list-item']
-  arrange_forward: HTMLElementTagNameMap['se-list-item']
-  arrange_forward_multi: HTMLElementTagNameMap['se-list-item']
-  arrange_front: HTMLElementTagNameMap['se-list-item']
-  arrange_front_multi: HTMLElementTagNameMap['se-list-item']
-  arrange_switch: HTMLElementTagNameMap['se-list-item']
+  arrange_lower: HTMLElementTagNameMap['se-button']
+  arrange_raise: HTMLElementTagNameMap['se-button']
+  arrange_switch: HTMLElementTagNameMap['se-button']
+  arrange_to_back: HTMLElementTagNameMap['se-button']
+  arrange_to_front: HTMLElementTagNameMap['se-button']
   'arrow-down': HTMLDivElement
   'arrow-up': HTMLDivElement
   base_unit: HTMLSelectElement
   bg_color: HTMLElementTagNameMap['se-colorpicker']
   blend_mode: HTMLElementTagNameMap['se-select']
+  blend_mode_row: HTMLDivElement
   block: HTMLDivElement
   blur: HTMLElementTagNameMap['se-spin-input']
   caniuse: HTMLDivElement
@@ -79,6 +82,10 @@ interface ElementIdMap {
   dialog_buttons: HTMLDivElement
   dialog_container: HTMLDivElement
   dialog_content: HTMLDivElement
+  distribute_h_btn: HTMLElementTagNameMap['se-button']
+  distribute_v_btn: HTMLElementTagNameMap['se-button']
+  doc_height: HTMLElementTagNameMap['se-spin-input']
+  doc_width: HTMLElementTagNameMap['se-spin-input']
   down: HTMLDivElement
   'down-icon': HTMLSpanElement
   draw_inside: HTMLElementTagNameMap['se-button']
@@ -269,6 +276,7 @@ interface ElementIdMap {
   outline_panel: HTMLDivElement
   outline_remove: HTMLElementTagNameMap['se-button']
   outline_width: HTMLElementTagNameMap['se-spin-input']
+  paint_tray: HTMLDivElement
   palette: HTMLElementTagNameMap['se-palette']
   palette_holder: HTMLDivElement
   pct: HTMLSpanElement
@@ -288,6 +296,8 @@ interface ElementIdMap {
   polygon_panel: HTMLDivElement
   polySides: HTMLElementTagNameMap['se-spin-input']
   popupToggle: HTMLButtonElement
+  props_header: HTMLDivElement
+  props_kind: HTMLSpanElement
   radialShift: HTMLElementTagNameMap['se-spin-input']
   RadiusMultiplier: HTMLElementTagNameMap['se-spin-input']
   rc_black: HTMLInputElement
@@ -331,6 +341,10 @@ interface ElementIdMap {
   ruler_x: HTMLDivElement
   ruler_y: HTMLDivElement
   save_output_btns: HTMLDivElement
+  sb_h: HTMLElementTagNameMap['se-spin-input']
+  sb_w: HTMLElementTagNameMap['se-spin-input']
+  sb_x: HTMLElementTagNameMap['se-spin-input']
+  sb_y: HTMLElementTagNameMap['se-spin-input']
   scrub_fields: HTMLInputElement
   'se-content-alert': HTMLDivElement
   'se-dupe': HTMLAnchorElement
@@ -355,6 +369,7 @@ interface ElementIdMap {
   selected_y: HTMLElementTagNameMap['se-spin-input']
   'selected-value': HTMLDivElement
   selectedPredefined: HTMLOptionElement
+  selection_bar: HTMLDivElement
   selLayerNames: HTMLElementTagNameMap['se-select']
   shadow_angle: HTMLElementTagNameMap['se-spin-input']
   shadow_blur: HTMLElementTagNameMap['se-spin-input']
@@ -364,12 +379,15 @@ interface ElementIdMap {
   shadow_opacity: HTMLElementTagNameMap['se-spin-input']
   shadow_panel: HTMLDivElement
   show_rulers: HTMLInputElement
-  sidepanel_advanced: HTMLDivElement
+  sidepanel_arrange: HTMLDivElement
   sidepanel_content: HTMLDivElement
-  sidepanel_general: HTMLDivElement
+  sidepanel_document: HTMLDivElement
   sidepanel_handle: HTMLElementTagNameMap['se-text']
+  sidepanel_identity: HTMLDivElement
+  sidepanel_stroke: HTMLDivElement
   sidepanel_tabs: HTMLDivElement
   sidepanel_text: HTMLDivElement
+  sidepanel_transform: HTMLDivElement
   sidepanels: HTMLDivElement
   size_height: HTMLElementTagNameMap['se-spin-input']
   size_width: HTMLElementTagNameMap['se-spin-input']
@@ -405,10 +423,8 @@ interface ElementIdMap {
   svginfo_unit: HTMLSpanElement
   svginfo_width: HTMLSpanElement
   swatch: HTMLDivElement
-  tab_design: HTMLDivElement
-  tab_effects: HTMLDivElement
   tab_layers: HTMLDivElement
-  tab_text: HTMLDivElement
+  tab_properties: HTMLDivElement
   taper_end: HTMLElementTagNameMap['se-spin-input']
   taper_preset: HTMLElementTagNameMap['se-select']
   taper_start: HTMLElementTagNameMap['se-spin-input']
@@ -429,10 +445,7 @@ interface ElementIdMap {
   theme_select: HTMLSelectElement
   title_panel: HTMLDivElement
   tool_add_subpath: HTMLElementTagNameMap['se-button']
-  tool_align_multi: HTMLElementTagNameMap['se-list']
   tool_align_relative: HTMLElementTagNameMap['se-list']
-  tool_arrange: HTMLElementTagNameMap['se-list']
-  tool_arrange_multi: HTMLElementTagNameMap['se-list']
   tool_blend: HTMLElementTagNameMap['se-button']
   tool_bold: HTMLElementTagNameMap['se-button']
   tool_bool_divide: HTMLElementTagNameMap['se-list-item']
@@ -445,15 +458,11 @@ interface ElementIdMap {
   tool_canvas_settings: HTMLElementTagNameMap['se-canvas-settings']
   tool_clear: HTMLElementTagNameMap['se-menu-item']
   tool_clip_set: HTMLElementTagNameMap['se-button']
-  tool_clone: HTMLElementTagNameMap['se-button']
-  tool_clone_multi: HTMLElementTagNameMap['se-button']
   tool_command_search: HTMLElementTagNameMap['se-menu-item']
   tool_corners: HTMLElementTagNameMap['se-button']
   tool_curvature: HTMLElementTagNameMap['se-button']
   tool_cutter: HTMLElementTagNameMap['se-button']
   tool_dash_fit: HTMLElementTagNameMap['se-button']
-  tool_delete: HTMLElementTagNameMap['se-button']
-  tool_delete_multi: HTMLElementTagNameMap['se-button']
   tool_distort: HTMLElementTagNameMap['se-button']
   tool_docprops_back: HTMLDivElement
   tool_docprops_cancel: HTMLButtonElement
@@ -472,9 +481,9 @@ interface ElementIdMap {
   tool_gradient: HTMLElementTagNameMap['se-button']
   tool_grayscale_view: HTMLElementTagNameMap['se-button']
   tool_group_elements: HTMLElementTagNameMap['se-button']
+  tool_hints_view: HTMLElementTagNameMap['se-button']
   tool_hotkeys: HTMLElementTagNameMap['se-menu-item']
   tool_image: HTMLElementTagNameMap['se-button']
-  tool_image_crop: HTMLElementTagNameMap['se-button']
   tool_image_crop_apply: HTMLElementTagNameMap['se-button']
   tool_image_crop_cancel: HTMLElementTagNameMap['se-button']
   tool_import: HTMLElementTagNameMap['se-menu-item']
@@ -502,15 +511,6 @@ interface ElementIdMap {
   tool_perspective_x: HTMLElementTagNameMap['se-spin-input']
   tool_perspective_y: HTMLElementTagNameMap['se-spin-input']
   tool_polygon: HTMLElementTagNameMap['se-button']
-  tool_posbottom: HTMLElementTagNameMap['se-list-item']
-  tool_poscenter: HTMLElementTagNameMap['se-list-item']
-  tool_poshoriz: HTMLElementTagNameMap['se-list-item']
-  tool_position: HTMLElementTagNameMap['se-list']
-  tool_posleft: HTMLElementTagNameMap['se-list-item']
-  tool_posmiddle: HTMLElementTagNameMap['se-list-item']
-  tool_posright: HTMLElementTagNameMap['se-list-item']
-  tool_postop: HTMLElementTagNameMap['se-list-item']
-  tool_posverti: HTMLElementTagNameMap['se-list-item']
   tool_prefs_back: HTMLDivElement
   tool_prefs_cancel: HTMLButtonElement
   tool_prefs_save: HTMLButtonElement
@@ -565,7 +565,6 @@ interface ElementIdMap {
   tool_undo: HTMLElementTagNameMap['se-button']
   tool_ungroup: HTMLElementTagNameMap['se-button']
   tool_unlink_use: HTMLElementTagNameMap['se-button']
-  tool_view_tray_toggle: HTMLElementTagNameMap['se-button']
   tool_wand: HTMLElementTagNameMap['se-button']
   tool_width: HTMLElementTagNameMap['se-button']
   tool_wireframe: HTMLElementTagNameMap['se-button']
@@ -606,6 +605,8 @@ interface ElementIdMap {
   ts_tool_options: HTMLDivElement
   ts_toolgroup: HTMLDivElement
   ts_zoom: HTMLDivElement
+  view_menu: HTMLDivElement
+  view_menu_button: HTMLButtonElement
   workarea: HTMLDivElement
   zoom: HTMLElementTagNameMap['se-zoom']
   zoom_panel: HTMLDivElement

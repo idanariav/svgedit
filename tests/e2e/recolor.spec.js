@@ -51,10 +51,10 @@ test.describe('Recolor Artwork', () => {
   })))
   const click = (page, id) => dialog(page, (root, i) => root.getElementById(i).click(), id)
 
-  test('the Effects tab has a Recolor button wired to the command', async ({ page }) => {
+  test('Properties › Effects has a Recolor button wired to the command', async ({ page }) => {
     expect(await page.evaluate(() => {
       const btn = document.querySelector('#tool_recolor')
-      return Boolean(btn && document.querySelector('#tab_effects')?.contains(btn))
+      return Boolean(btn && document.querySelector('#tab_properties [data-slot="effects"]')?.contains(btn))
     })).toBe(true)
     // nothing selected: the command explains why it is unavailable
     const info = await page.evaluate(() => window.svgEditor.commands.list().find((c) => c.id === 'tool_recolor'))

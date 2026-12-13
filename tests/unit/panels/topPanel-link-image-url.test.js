@@ -22,7 +22,8 @@ const buildContainer = () => {
   const container = document.createElement('div')
   const ids = [
     'se-cmenu_canvas', 'angle', 'blur', 'selected_x', 'selected_y',
-    'tool_undo', 'tool_redo', 'selLayerNames', 'link_url', 'g_title'
+    'tool_undo', 'tool_redo', 'selLayerNames', 'link_url', 'g_title', 'arrange_switch',
+    'selection_bar', 'sb_x', 'sb_y', 'sb_w', 'sb_h'
   ]
   ids.forEach((id) => {
     const el = document.createElement('div')
@@ -69,6 +70,7 @@ const makeTopPanel = (container, elem, extraSvgCanvas = {}) => {
       getMode: () => 'select',
       getSelectedElements: () => [],
       getStrokedBBox: () => ({ x: 0, y: 0, width: 0, height: 0 }),
+      getStrokedBBoxDefaultVisible: () => ({ x: 0, y: 0, width: 0, height: 0 }),
       hasVisibleStroke: () => false,
       getHref: () => null,
       getTitle: () => '',

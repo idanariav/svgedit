@@ -267,7 +267,7 @@ export default defineFeature({
           `<se-button id="tool_rotate3d" command="tool_rotate3d" title="${title}" src="rotate3d-tool.svg"></se-button>`,
           6
         )
-        svgEditor.leftPanel.addModeCommand('tool_rotate3d', 'rotate3d', { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_rotate3d', 'rotate3d', { label: title, hint: 'hints.rotate3d' })
       },
     }
   }

@@ -18,7 +18,7 @@ export const round1 = (n: number) => Number(Number(n).toFixed(1))
 // Panel classes hidden at the start of every updateContextPanel() pass,
 // before the current selection decides which (if any) to show again.
 const STANDARD_CONTEXT_PANELS = [
-  'selected_panel', 'multiselected_panel', 'g_panel', 'frame_panel',
+  'selected_panel', 'multiselected_panel', 'frame_panel',
   'rect_panel', 'circle_panel', 'ellipse_panel', 'line_panel',
   'text_panel', 'image_panel', 'container_panel', 'use_panel', 'a_panel', 'size_panel'
 ]
@@ -37,6 +37,27 @@ const showSelectionSize = (topPanel: import('./TopPanel.ts').default, elems: Ele
   $req('size_width').value = round1(Number(unit ? svgCanvas.convertUnit(box.width) : box.width))
   $req('size_height').value = round1(Number(unit ? svgCanvas.convertUnit(box.height) : box.height))
   $req('tool_ratio_lock').pressed = topPanel.ratioLocked
+}
+
+/**
+ * The top bar's selection box: X / Y / W / H of what is selected (any selection, as the Size fields read it), hidden
+ * with nothing selected and while editing nodes.
+ * @param topPanel The owning TopPanel
+ * @param isNode whether the path is being node-edited
+ */
+const updateSelectionBar = (topPanel: import('./TopPanel.ts').default, isNode: boolean): void => {
+  const { svgCanvas, $req } = topPanel.editor
+  const bar = $req('selection_bar')
+  const selected = svgCanvas.getSelectedElements().filter(Boolean)
+  const box = !isNode && selected.length ? svgCanvas.getStrokedBBoxDefaultVisible(selected) : null
+  bar.style.display = box ? '' : 'none'
+  if (!box) return
+  const unit = topPanel.editor.configObj.curConfig.baseUnit !== 'px'
+  const show = (n: number) => round1(Number(unit ? svgCanvas.convertUnit(n) : n))
+  $req('sb_x').value = show(box.x)
+  $req('sb_y').value = show(box.y)
+  $req('sb_w').value = show(box.width)
+  $req('sb_h').value = show(box.height)
 }
 
 /**
@@ -72,8 +93,10 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
   runSteps([
     ['resetPanels', () => {
       STANDARD_CONTEXT_PANELS.forEach(panel => topPanel.hideTool(panel))
-      topPanel.setSidepanelVisible('sidepanel_general', false)
-      topPanel.setSidepanelVisible('sidepanel_advanced', false)
+      topPanel.setSidepanelVisible('sidepanel_transform', false)
+      topPanel.setSidepanelVisible('sidepanel_identity', false)
+      topPanel.setSidepanelVisible('sidepanel_document', false)
+      topPanel.setSidepanelVisible('sidepanel_arrange', false)
       topPanel.setSidepanelVisible('sidepanel_text', false)
       topPanel.setSidepanelVisible('clipmask_panel', false)
     }],
@@ -90,8 +113,10 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
 
         if (!isNode && currentMode !== 'pathedit') {
           topPanel.displayTool('selected_panel')
-          topPanel.setSidepanelVisible('sidepanel_general', true)
-          topPanel.setSidepanelVisible('sidepanel_advanced', true)
+          topPanel.setSidepanelVisible('sidepanel_transform', true)
+          topPanel.setSidepanelVisible('sidepanel_identity', true)
+          topPanel.setSidepanelVisible('sidepanel_arrange', true)
+          $req('arrange_switch').style.display = 'none'
           // Clip & Mask: Feather / Release and the mask row for a clipped or masked object, Make Mask for any other
           // (clipMaskRow.ts shows which)
           topPanel.setSidepanelVisible('clipmask_panel', true)
@@ -206,7 +231,6 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
         let linkHref = null
         if (tagName === 'a') {
           linkHref = topPanel.editor.svgCanvas.getHref(elem)
-          topPanel.displayTool('g_panel')
         }
         // siblings
         if (elem.parentNode) {
@@ -246,11 +270,6 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
             }
             ;(($req(`${tagName}_${item}`) as unknown) as { value: unknown }).value = attrVal ? round1(Number(attrVal)) : 0
           })
-
-          if (tagName === 'image') {
-            $req('tool_image_crop').style.display =
-              topPanel.editor.svgCanvas.imageCrop.isEligible(elem) ? '' : 'none'
-          }
 
           if (tagName === 'circle') {
             $req('circle_arc').value = 360
@@ -377,12 +396,18 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
         if (smoothTargets(selElems).length) topPanel.displayTool('tool_smooth_path_multi')
         else topPanel.hideTool('tool_smooth_path_multi')
         showSelectionSize(topPanel, selElems.filter(Boolean))
+        topPanel.setSidepanelVisible('sidepanel_arrange', true)
         // Switch Layers only applies to exactly two selected elements
         $req('arrange_switch').style.display =
           selElems.filter(Boolean).length === 2 ? '' : 'none'
         menuItems?.setAttribute('enablemenuitems', '#group,#add_to_shape_library')
         menuItems?.setAttribute('disablemenuitems', '#ungroup')
       } else {
+        // Nothing selected: the Properties panel shows the document (its size; the defaults for new shapes follow)
+        topPanel.setSidepanelVisible('sidepanel_document', true)
+        const res = topPanel.editor.svgCanvas.getResolution()
+        $req('doc_width').value = res.w
+        $req('doc_height').value = res.h
         menuItems?.setAttribute(
           'disablemenuitems',
           '#delete,#cut,#copy,#group,#ungroup,#move_front,#move_up,#move_down,#move_back,#add_to_shape_library'
@@ -394,6 +419,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
   if (skipTail) return
 
   runSteps([
+    ['selectionBar', () => updateSelectionBar(topPanel, isNode)],
     ['blendModeRow', () => updateBlendModeRow(topPanel.editor.svgCanvas, $id)],
     ['clipMaskRow', () => {
       const canvas = topPanel.editor.svgCanvas

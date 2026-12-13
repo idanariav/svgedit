@@ -375,10 +375,12 @@ export default defineFeature({
         // handler
         svgEditor.leftPanel.addModeCommand('tool_star', 'star', {
           label: titleStar,
+          hint: 'hints.star',
           onEnter: () => { showPanel(true, 'star'); showPanel(false, 'polygon') }
         })
         svgEditor.leftPanel.addModeCommand('tool_polygon', 'polygon', {
           label: titlePolygon,
+          hint: 'hints.polygon',
           onEnter: () => { showPanel(true, 'polygon'); showPanel(false, 'star') }
         })
         // Hide each context panel when the canvas leaves its drawing mode.

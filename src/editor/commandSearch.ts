@@ -109,11 +109,7 @@ export const activateCommandSearchResult = (editor: EditorInstance, id: string):
   // getElementById: svgedit's chrome ids repeat across every open editor
   // instance, so a global lookup could resolve to another pane's element.
   const el = editor.$id(id) ?? editor.hotkeys.getAction(id)?.el
-  const tabPanel = el?.closest?.('.sidepanel_tabpanel')
-  if (tabPanel) {
-    editor.rightPanel.toggleSidePanel(true)
-    editor.rightPanel.activateTab(tabPanel.id.replace('tab_', ''))
-  }
+  editor.rightPanel.reveal(el)
 
   if (isValueControl(id)) {
     if (COLOR_VALUE_CONTROLS.has(id)) {

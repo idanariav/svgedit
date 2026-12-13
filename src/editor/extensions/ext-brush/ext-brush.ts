@@ -116,7 +116,7 @@ export default defineFeature({
           <se-button id="tool_brush" command="tool_brush" title="Brush" src="brush.svg" shortcut="W"></se-button>
         `
         svgCanvas.insertChildAtIndex($req('tools_left'), buttonTemplate, 11)
-        svgEditor.leftPanel.addModeCommand('tool_brush', 'brush', { label: 'Brush' })
+        svgEditor.leftPanel.addModeCommand('tool_brush', 'brush', { label: 'Brush', hint: 'hints.brush' })
         // Double-click to lock, matching the other drawing tools (LeftPanel.js's
         // `lockable` list) — added dynamically here since #tool_brush doesn't
         // exist yet when LeftPanel.js wires up its own static lockable buttons.

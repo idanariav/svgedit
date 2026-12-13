@@ -52,7 +52,7 @@ describe('se-flyingbutton', () => {
   })
 
   it('reflects the title attribute (with shortcut) onto the inner button title', () => {
-    const el = mountFlyingButton()
+    const el = mountFlyingButton('src="shapes.svg"')
     el.setAttribute('shortcut', 'R')
     el.setAttribute('title', 'tools.square_rect_tool')
     expect(el.$button.getAttribute('title')).toBe('tools.square_rect_tool [R]')
@@ -70,7 +70,7 @@ describe('se-flyingbutton', () => {
         onChange: (fn) => { listeners.push(fn); return unsubscribe }
       }
     })
-    const el = mountFlyingButton('id="tools_rect" title="tools.square_rect_tool" shortcut="r"')
+    const el = mountFlyingButton('id="tools_rect" src="shapes.svg" title="tools.square_rect_tool" shortcut="r"')
     expect(el.$button.getAttribute('title')).toBe('tools.square_rect_tool [R]')
     keys = ['w']
     listeners.forEach((fn) => fn())
@@ -80,7 +80,7 @@ describe('se-flyingbutton', () => {
   })
 
   it('reflects the title attribute without a shortcut', () => {
-    const el = mountFlyingButton()
+    const el = mountFlyingButton('src="shapes.svg"')
     el.setAttribute('title', 'tools.square_rect_tool')
     expect(el.$button.getAttribute('title')).toBe('tools.square_rect_tool')
   })
@@ -236,5 +236,49 @@ describe('se-flyingbutton', () => {
     installMockSvgEditor({ hotkeys: { registerEl: (opts) => ids.push(opts.id), getAction: () => undefined, onChange: () => () => {} } })
     mountFlyingButton()
     expect(ids).toEqual(['tool_rect', 'tool_square']) // only the slotted buttons
+  })
+
+  it('a category slot is no hotkey action of its own', () => {
+    const ids = []
+    installMockSvgEditor({ hotkeys: { registerEl: (opts) => ids.push(opts.id), getAction: () => undefined, effectiveKeys: () => [], onChange: () => () => {} } })
+    mountFlyingButton('id="slot-tool_rect" data-tool-slot')
+    expect(ids).toEqual(['tool_rect', 'tool_square'])
+  })
+
+  it('the face follows the variant armed from elsewhere (a key): pressed, its icon and its name', async () => {
+    const el = mountFlyingButton()
+    const square = el.querySelector('#tool_square')
+    square.pressed = true
+    await new Promise((resolve) => setTimeout(resolve, 0)) // the MutationObserver
+    expect(el.activeSlot).toBe(square)
+    expect(el.hasAttribute('pressed')).toBe(true)
+    expect(el.getAttribute('data-label')).toBe('tools.mode_square')
+    expect(el.$button.getAttribute('title')).toBe('tools.mode_square')
+    // every variant carries its name for its menu row
+    expect([...el.children].map((c) => c.getAttribute('data-label'))).toEqual(['tools.mode_rect', 'tools.mode_square'])
+  })
+
+  it('a fixed-icon flyout keeps its own name on the face', async () => {
+    const el = mountFlyingButton('src="shapes.svg" title="tools.shapes_tool"')
+    el.querySelector('#tool_square').pressed = true
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(el.getAttribute('data-label')).toBe('tools.shapes_tool')
+    expect(el.$button.getAttribute('title')).toBe('tools.shapes_tool')
+  })
+
+  it('a variant filled in after connect (a generated slot) becomes the face', async () => {
+    const el = document.createElement('se-flyingbutton')
+    document.body.append(el)
+    el.innerHTML = '<se-button id="tool_a" title="A" src="a.svg"></se-button><se-button id="tool_b" title="B" src="b.svg"></se-button>'
+    await new Promise((resolve) => setTimeout(resolve, 0)) // slotchange
+    expect(el.activeSlot.id).toBe('tool_a')
+  })
+
+  it('a right-click opens the variants and is not the browser menu', () => {
+    const el = mountFlyingButton()
+    const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    el.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    expect(el.hasAttribute('opened')).toBe(true)
   })
 })

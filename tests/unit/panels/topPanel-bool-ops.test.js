@@ -29,8 +29,7 @@ const makeTopPanel = () => {
 
 // The `tool_bool_ops` right-panel dropdown (RightPanel.html) replaced five
 // separate se-buttons with one se-list; `clickBoolOps` routes its `change`
-// event's `detail.value` to the matching boolean-op call, mirroring
-// `clickArrange`'s switch-based dispatch for the `tool_arrange` dropdown.
+// event's `detail.value` to the matching boolean-op call.
 describe('TopPanel: boolean ops dropdown dispatch', () => {
   it.each([
     ['union', 'union'],

@@ -2,10 +2,23 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { installMockSvgEditor, uninstallMockSvgEditor } from './components/testUtils.js'
 import '../../src/editor/components/seSelect.ts'
 import '../../src/editor/components/seSpinInput.ts'
-import { refreshToolOptions } from '../../src/editor/panels/toolOptionsBar.ts'
+import { refreshToolOptions, foldOrder, fitToolOptions } from '../../src/editor/panels/toolOptionsBar.ts'
 
 // The bar is drawn from the current tool's options(); controls are kept while the visible set stays the same.
 vi.mock('../../src/editor/locale.ts', () => ({ t: (key) => key }))
+
+/** The option ids on the bar itself (not the "⋯" button or its popover). */
+const controls = (tray) => [...tray.children].filter((c) => c.dataset.option).map((c) => c.dataset.option)
+/** The option ids in the tray's "⋯" popover. */
+const folded = (tray) => [...tray.querySelector('.tool-options-pop').children].map((c) => c.dataset.option)
+
+describe('foldOrder', () => {
+  it('lowest rank first, of equal ranks the later one; details are never in it', () => {
+    expect(foldOrder([
+      { id: 'a', rank: 9 }, { id: 'b' }, { id: 'c' }, { id: 'd', rank: 2 }, { id: 'e', detail: true, rank: 1 }
+    ])).toEqual(['d', 'c', 'b', 'a'])
+  })
+})
 
 describe('tool options bar', () => {
   let tray
@@ -44,7 +57,7 @@ describe('tool options bar', () => {
   it('shows the visible options and hides the bar when there are none', () => {
     refreshToolOptions(editor)
     expect(tray.style.display).toBe('')
-    expect([...tray.children].map((c) => c.dataset.option)).toEqual(['mode', 'steps', 'flag'])
+    expect(controls(tray)).toEqual(['mode', 'steps', 'flag'])
     options = []
     refreshToolOptions(editor)
     expect(tray.style.display).toBe('none')
@@ -65,7 +78,7 @@ describe('tool options bar', () => {
     const steps = tray.querySelector('[data-option="steps"]')
     options = options.map((o) => ({ ...o, hidden: o.id === 'steps' ? true : o.id === 'distance' ? false : o.hidden }))
     refreshToolOptions(editor)
-    expect([...tray.children].map((c) => c.dataset.option)).toEqual(['mode', 'distance', 'flag'])
+    expect(controls(tray)).toEqual(['mode', 'distance', 'flag'])
     expect(steps.isConnected).toBe(false)
   })
 
@@ -88,8 +101,8 @@ describe('tool options bar', () => {
     document.body.insertAdjacentHTML('beforeend', '<div id="ts_tool_options" style="display:none"></div>')
     const strip = document.getElementById('ts_tool_options')
     refreshToolOptions(editor)
-    expect([...tray.children].map((c) => c.dataset.option)).toEqual(['mode', 'steps', 'flag'])
-    expect([...strip.children].map((c) => c.dataset.option)).toEqual(['mode', 'steps', 'flag'])
+    expect(controls(tray)).toEqual(['mode', 'steps', 'flag'])
+    expect(controls(strip)).toEqual(['mode', 'steps', 'flag'])
     expect(strip.style.display).toBe('')
     // a change made in the strip reaches the tool, and both trays are read again
     const flag = strip.querySelector('[data-option="flag"] input')
@@ -130,5 +143,64 @@ describe('tool options bar', () => {
     refreshToolOptions(editor)
     expect(tray.querySelector('[data-option="slot"]')).toBe(row)
     expect([a.dataset.state, b.textContent, b.dataset.state]).toEqual(['modified', 'Pen', 'active'])
+  })
+
+  it('details go in the "⋯" popover; the button shows only while it holds something', () => {
+    refreshToolOptions(editor)
+    const more = tray.querySelector('.tool-options-more')
+    expect(more.hidden).toBe(true)
+    options = [...options, { id: 'fine', type: 'number', label: 'Fine', value: 1, detail: true }]
+    refreshToolOptions(editor)
+    expect(controls(tray)).toEqual(['mode', 'steps', 'flag'])
+    expect(folded(tray)).toEqual(['fine'])
+    expect(tray.querySelector('.tool-options-more').hidden).toBe(false)
+  })
+
+  it('fitToolOptions folds by rank while the bar overflows, keeps the popover in bar order, and unfolds when there is room', () => {
+    options = [
+      { id: 'a', type: 'number', label: 'A', value: 1, rank: 9 },
+      { id: 'b', type: 'number', label: 'B', value: 1, rank: 2 },
+      { id: 'c', type: 'number', label: 'C', value: 1 },
+      { id: 'd', type: 'number', label: 'D', value: 1, rank: 1 }
+    ]
+    refreshToolOptions(editor)
+    let room = 2 // how many controls fit
+    const overflows = () => controls(tray).length > room
+    fitToolOptions(tray, overflows)
+    expect(controls(tray)).toEqual(['a', 'c'])
+    expect(folded(tray)).toEqual(['b', 'd'])
+    room = 4
+    fitToolOptions(tray, overflows)
+    expect(controls(tray)).toEqual(['a', 'b', 'c', 'd'])
+    expect(tray.querySelector('.tool-options-more').hidden).toBe(true)
+  })
+
+  it('a folded control still gets its value refreshed', () => {
+    options = [{ id: 'a', type: 'number', label: 'A', value: 1, detail: true }]
+    refreshToolOptions(editor)
+    options = [{ id: 'a', type: 'number', label: 'A', value: 7, detail: true }]
+    refreshToolOptions(editor)
+    expect(tray.querySelector('.tool-options-pop [data-option="a"]').value).toBe('7')
+  })
+
+  it('a choice with a preview draws it, with its label after', () => {
+    options = [{
+      id: 'slot',
+      type: 'buttons',
+      label: 'Brushes',
+      value: '0',
+      choices: [
+        { value: '0', label: 'Ink', state: 'active', preview: { d: 'M0 0 L10 0 L10 2 Z', viewBox: '0 0 48 16', opacity: 0.5 } },
+        { value: '1', label: '+', state: 'empty' }
+      ]
+    }]
+    refreshToolOptions(editor)
+    const [a, b] = tray.querySelector('[data-option="slot"]').children
+    expect(a.classList.contains('has-preview')).toBe(true)
+    expect(a.querySelector('svg path').getAttribute('d')).toBe('M0 0 L10 0 L10 2 Z')
+    expect(a.querySelector('svg path').getAttribute('fill-opacity')).toBe('0.5')
+    expect(a.textContent).toBe('Ink')
+    expect(b.querySelector('svg')).toBe(null)
+    expect(b.textContent).toBe('+')
   })
 })

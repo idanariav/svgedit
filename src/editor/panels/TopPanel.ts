@@ -6,6 +6,8 @@ import SvgCanvas from '@svgedit/svgcanvas'
 import topPanelHTML from './TopPanel.html'
 import { localizePanelFragment } from '../panelI18n.ts'
 import { initBlendModeRow } from './blendModeRow.ts'
+import { fitToolOptions, unfoldToolOptions } from './toolOptionsBar.ts'
+import { initViewMenu, type ViewMenu } from './viewMenu.ts'
 import { runSteps } from '../runSteps.ts'
 import { updateContextPanel, round1 } from './topPanelContext.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
@@ -30,6 +32,10 @@ const targetValue = (e: Event): string => (e.target as HTMLInputElement).value
  */
 class TopPanel {
   editor: EditorInstance
+  /** fit the bar to its width again: the narrow-pane tiers, then the tool options' fold (set by `init`) */
+  fitTopBar: (() => void) | undefined
+  /** the View menu (set in init) */
+  viewMenu: ViewMenu | undefined
   /** The Size fields keep the selection's proportions (`tool_ratio_lock`). */
   ratioLocked = false
 
@@ -293,10 +299,9 @@ class TopPanel {
   }
 
   /** Toggle wireframe mode. */
-  /** Fold the view tray down to its toggle button, or open it again; remembered as a pref. */
-  toggleViewTray (collapsed = !this.editor.$req('editor_panel').classList.contains('collapsed')): void {
-    this.editor.$req('editor_panel').classList.toggle('collapsed', collapsed)
-    this.editor.configObj.pref('view_tray_collapsed', collapsed, true)
+  /** Open or close the View menu (the `view_tray_toggle` command, named for the tray it replaced). */
+  toggleViewTray (open?: boolean): void {
+    this.viewMenu?.toggle(open)
   }
 
   clickWireframe (): void {
@@ -525,23 +530,16 @@ class TopPanel {
     this.editor.commands.tryRun(evt.shiftKey ? 'clipmask_disable' : evt.altKey ? 'clipmask_view' : 'clipmask_edit', {}, 'button')
   }
 
-  clickAlignEle (evt: Event): void {
-    this.editor.svgCanvas.alignSelectedElements(detailValue(evt), 'page')
-  }
-
-  /** @param pos indicate the alignment relative to top, bottom, middle etc.. */
+  /**
+   * Align (l c r t m b) or distribute (dh dv) the selection, relative to what the Arrange section's "Relative to" says;
+   * one object has nothing to align against, so it aligns to the page.
+   * @param pos the alignment
+   */
   clickAlign (pos: string): void {
-    const { $req } = this.editor // container-scoped lookups (see EditorStartup constructor)
-    let value = $req('tool_align_relative').value
-    if (!value) {
-      value = 'selected'
-    }
-    this.editor.svgCanvas.alignSelectedElements(pos, value)
-  }
-
-  /** Align multiple selected elements via the align dropdown. */
-  clickAlignMulti (evt: Event): void {
-    this.clickAlign(detailValue(evt))
+    const { $req, svgCanvas } = this.editor // container-scoped lookups (see EditorStartup constructor)
+    let value = $req('tool_align_relative').value || 'selected'
+    if (svgCanvas.getSelectedElements().filter(Boolean).length === 1) value = 'page'
+    svgCanvas.alignSelectedElements(pos, value)
   }
 
   attrChanger (e: Event): boolean {
@@ -598,15 +596,16 @@ class TopPanel {
    * Set the size of a group or a multi-selection from the Size fields; with the ratio lock on, the other side follows.
    * @param changed the field the user edited
    */
-  changeSelectionSize (changed: 'width' | 'height'): void {
+  changeSelectionSize (changed: 'width' | 'height', fields: 'size_' | 'sb_' = 'size_'): void {
     const { svgCanvas, $req } = this.editor
     const selected = svgCanvas.getSelectedElements().filter(Boolean)
     const box = selected.length ? svgCanvas.getStrokedBBoxDefaultVisible(selected) : null
     if (!box?.width || !box.height) return
     const unit = this.editor.configObj.curConfig.baseUnit
     const toPx = unit !== 'px' ? getTypeMap()[unit] : 1
-    let width = parseFloat(String($req('size_width').value)) * toPx
-    let height = parseFloat(String($req('size_height').value)) * toPx
+    const [wId, hId] = fields === 'sb_' ? ['sb_w', 'sb_h'] as const : ['size_width', 'size_height'] as const
+    let width = parseFloat(String($req(wId).value)) * toPx
+    let height = parseFloat(String($req(hId).value)) * toPx
     if (this.ratioLocked) {
       if (changed === 'width') height = width * box.height / box.width
       else width = height * box.width / box.height
@@ -616,6 +615,25 @@ class TopPanel {
       return
     }
     svgCanvas.stretch.setSelectionSize(width, height)
+  }
+
+  /** Move the selection so its box's top-left is where the top bar's X / Y fields say (one undo step). */
+  moveSelectionTo (): void {
+    const { svgCanvas, $req } = this.editor
+    const selected = svgCanvas.getSelectedElements().filter(Boolean)
+    const box = selected.length ? svgCanvas.getStrokedBBoxDefaultVisible(selected) : null
+    if (!box) return
+    const unit = this.editor.configObj.curConfig.baseUnit
+    const toPx = unit !== 'px' ? getTypeMap()[unit] : 1
+    const x = parseFloat(String($req('sb_x').value)) * toPx
+    const y = parseFloat(String($req('sb_y').value)) * toPx
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      this.updateContextPanel()
+      return
+    }
+    const zoom = svgCanvas.getZoom()
+    // moveSelectedElements takes screen units
+    if (x !== box.x || y !== box.y) svgCanvas.moveSelectedElements((x - box.x) * zoom, (y - box.y) * zoom)
   }
 
   convertToPath (): void {
@@ -720,27 +738,6 @@ class TopPanel {
   deleteSelected (): void {
     if (this.editor.selectedElement || this.editor.multiselected) {
       this.editor.svgCanvas.deleteSelectedElements()
-    }
-  }
-
-  /** Handle a selection from the Arrange (z-order) dropdown. */
-  clickArrange (evt: Event): void {
-    switch (detailValue(evt)) {
-      case 'front':
-        this.editor.svgCanvas.moveToTopSelectedElement()
-        break
-      case 'back':
-        this.editor.svgCanvas.moveToBottomSelectedElement()
-        break
-      case 'forward':
-        this.editor.moveUpDownSelected('Up')
-        break
-      case 'backward':
-        this.editor.moveUpDownSelected('Down')
-        break
-      case 'switch':
-        this.editor.svgCanvas.switchSelectedZorder()
-        break
     }
   }
 
@@ -944,7 +941,7 @@ class TopPanel {
       const titlePanel = $id('title_panel')
       if (titlePanel) titlePanel.style.display = 'none'
     }
-    if (String(this.editor.configObj.pref('view_tray_collapsed')) === 'true') this.toggleViewTray(true)
+    this.viewMenu = initViewMenu(this.editor)
     // svg editor source dialoag added to DOM
     const newSeEditorDialog = document.createElement(
       'se-svg-source-editor-dialog'
@@ -959,8 +956,6 @@ class TopPanel {
     // tool_undo / tool_redo / tool_clone(_multi) / tool_delete(_multi) /
     // tool_group_elements / tool_ungroup are views of registry commands
     // (`command=` in TopPanel.html, see coreCommands.js) -- no direct binding.
-    $req('tool_arrange').addEventListener('change', this.clickArrange.bind(this))
-    $req('tool_arrange_multi').addEventListener('change', this.clickArrange.bind(this))
     $req('tool_select_same').addEventListener('change', this.clickSelectSame.bind(this))
     $req('tool_bool_ops').addEventListener('change', this.clickBoolOps.bind(this))
     $req('clipmask_feather').addEventListener('change', this.changeFeather.bind(this))
@@ -974,10 +969,6 @@ class TopPanel {
     maskThumb.addEventListener('click', (e) => this.pressMaskThumb(e))
     maskThumb.addEventListener('keydown', (e) => this.pressMaskThumb(e))
     $req('clipmask_thumb_object').appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'title')).textContent = i18next.t('tools.clipmask_thumb_object')
-    $req('tool_position').addEventListener('change', evt =>
-      this.clickAlignEle.bind(this)(evt)
-    )
-    $req('tool_align_multi').addEventListener('change', this.clickAlignMulti.bind(this))
     $req('angle').addEventListener('change', this.changeRotationAngle.bind(this))
     $req('blur').addEventListener('change', this.changeBlur.bind(this))
     $req('rect_rx').addEventListener('change', this.changeRectRadius.bind(this))
@@ -1029,17 +1020,16 @@ class TopPanel {
     // initialises last) and delegate to the BottomPanel handlers.
     const bp = this.editor.bottomPanel
     $req('zoom').addEventListener('change', e => bp.changeZoom(detailValue(e)))
-    // Narrow panes, two tiers. When the bar overflows: (1) drop the low-priority
+    // Narrow panes, in tiers. When the bar overflows: (1) drop the low-priority
     // items (file-name chip, theme toggle — also in Preferences) → `tt-compact`;
-    // (2) if it still overflows, fold the object trays (clone/arrange/align…)
-    // behind a "more" button that shows them as a floating panel → `tt-tight`.
+    // (2) if it still overflows, fold the selection box (X / Y / W / H) behind a
+    // "more" button that shows it as a floating panel → `tt-tight`.
     // Always re-measured from the full state, whenever the bar or a child changes
     // size, or a tray is shown/hidden (selection change).
     const bar = $req('tools_top')
     const more = $req('top_more')
-    const OBJECT_TRAYS = '.selected_panel, .multiselected_panel, .g_panel, .image_panel'
+    const OBJECT_TRAYS = '#selection_bar'
     const pop = $req('top_more_pop')
-    const topEnd = $req('top_end')
     const setMoreOpen = (open: boolean) => {
       bar.classList.toggle('tt-more-open', open)
       more.setAttribute('aria-expanded', String(open))
@@ -1048,8 +1038,11 @@ class TopPanel {
     // (`#top_more_pop`, shown by `tt-more-open`) while tight. Always start a
     // measurement from the full state (trays back in the bar).
     const trays = () => (Array.from(bar.querySelectorAll(OBJECT_TRAYS)) as HTMLElement[])
+    // each foldable tray's place in the bar, so it goes back where it was
+    const homes = new Map(trays().map(t => [t, t.parentNode!.insertBefore(document.createComment(t.id), t)]))
     const fitBar = () => {
-      trays().forEach(t => { if (t.parentNode !== bar) bar.insertBefore(t, topEnd) })
+      unfoldToolOptions($req('tool_options_panel'))
+      homes.forEach((home, t) => { if (t.parentNode !== bar) home.after(t) })
       bar.classList.remove('tt-compact', 'tt-tight')
       const overflows = () => bar.scrollWidth > bar.clientWidth + 1
       if (overflows()) {
@@ -1057,10 +1050,19 @@ class TopPanel {
         if (overflows()) bar.classList.add('tt-tight')
       }
       const tight = bar.classList.contains('tt-tight')
-      if (tight) trays().forEach(t => pop.appendChild(t))
-      more.hidden = !(tight && trays().some(el => el.style.display !== 'none'))
+      // one tray at a time, in the order of OBJECT_TRAYS, until the bar fits
+      if (tight) {
+        for (const t of trays()) {
+          if (!overflows()) break
+          pop.appendChild(t)
+        }
+      }
+      more.hidden = !(tight && trays().some(el => el.parentNode === pop && el.style.display !== 'none'))
       if (more.hidden) setMoreOpen(false)
+      // (3) still too wide while a tool shows its options: they fold into their own "⋯", least used first
+      fitToolOptions($req('tool_options_panel'), overflows)
     }
+    this.fitTopBar = fitBar
     more.addEventListener('click', (e) => {
       e.stopPropagation()
       setMoreOpen(!bar.classList.contains('tt-more-open'))
@@ -1128,6 +1130,11 @@ class TopPanel {
     )
     $req('size_width').addEventListener('change', () => this.changeSelectionSize('width'))
     $req('size_height').addEventListener('change', () => this.changeSelectionSize('height'))
+    // the top bar's selection box
+    $req('sb_w').addEventListener('change', () => this.changeSelectionSize('width', 'sb_'))
+    $req('sb_h').addEventListener('change', () => this.changeSelectionSize('height', 'sb_'))
+    $req('sb_x').addEventListener('change', () => this.moveSelectionTo())
+    $req('sb_y').addEventListener('change', () => this.moveSelectionTo())
   }
 }
 

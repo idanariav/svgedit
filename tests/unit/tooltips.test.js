@@ -51,6 +51,19 @@ describe('tooltips', () => {
     expect(btn.getAttribute('title')).toBe('Rectangle (R)')
   })
 
+  it('a flyout row whose name is written out gets no tooltip over that name', () => {
+    const fly = document.createElement('se-flyingbutton')
+    const row = document.createElement('span')
+    row.setAttribute('title', 'tools.mode_path')
+    row.setAttribute('data-label', 'Pen')
+    fly.append(row)
+    root.append(fly)
+    over(row)
+    vi.advanceTimersByTime(400)
+    expect(visible()).toBe(false)
+    expect(row.getAttribute('title')).toBe('tools.mode_path')
+  })
+
   it('a press cancels a pending bubble', () => {
     over(btn)
     btn.dispatchEvent(new Event('pointerdown', { bubbles: true }))

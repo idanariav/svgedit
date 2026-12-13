@@ -127,11 +127,26 @@ export interface ToolOption {
    * a double click `setOption(id, 'dblclick:' + value)`; `state` is drawn on the button (`active`, `modified`, `filled`, `empty`).
    * `button` is one action button: a click calls `setOption(id, true)`.
    */
-  choices?: Array<{ value: string, label: string, title?: string, state?: 'active' | 'modified' | 'filled' | 'empty' }>
+  choices?: Array<{ value: string, label: string, title?: string, state?: 'active' | 'modified' | 'filled' | 'empty', preview?: ToolOptionPreview }>
   /** tooltip */
   title?: string
   /** the control is not relevant right now (e.g. the distance while spacing is by step count) */
   hidden?: boolean
+  /**
+   * How long the control stays on the bar when it is too narrow, 1-9 (default 5): the lowest rank moves into the bar's
+   * "⋯" popover first (of two equal ranks, the later one). Give the control the user reaches for on every use the highest.
+   */
+  rank?: number
+  /** a setting made once rather than on every use: it always lives in the bar's "⋯" popover */
+  detail?: boolean
+}
+
+/** A small picture drawn on a preset button (a brush's stroke): one filled path in the text colour. */
+export interface ToolOptionPreview {
+  d: string
+  viewBox: string
+  /** 0-1 */
+  opacity?: number
 }
 
 export interface ToolDef {

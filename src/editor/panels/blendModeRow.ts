@@ -1,5 +1,5 @@
 /**
- * The Blend row of the Stroke & Opacity section: the blend-mode list (the 16 modes, grouped with dividers as Illustrator's
+ * The Blend mode row of the Stroke & Blending section: the blend-mode list (the 16 modes, grouped with dividers as Illustrator's
  * Transparency panel groups them) and, for a selected group, the Isolate Blending toggle. A pick runs
  * `transparency_blend_mode`; `topPanelContext.ts` calls `updateBlendModeRow` on every context-panel refresh.
  */
@@ -22,10 +22,13 @@ export const initBlendModeRow = (editor: EditorInstance): void => {
   })
 }
 
-/** Show the selection's common mode (blank when they differ or nothing is selected) and, for groups, whether they isolate. */
+/** Show the selection's common mode (blank when they differ) and, for groups, whether they isolate; with nothing selected the row
+ * hides (a blend mode belongs to an object: unlike stroke width and opacity it is no default for new shapes). */
 export const updateBlendModeRow = (canvas: SvgCanvas, $id: (id: string) => HTMLElement | null): void => {
   const select = $id('blend_mode') as SeSelect | null
   const any = canvas.getSelectedElements().some(Boolean)
+  const row = $id('blend_mode_row')
+  if (row) row.style.display = any ? '' : 'none'
   if (select) {
     select.value = canvas.transparency.blendMode()
     if (any) select.$select.removeAttribute('disabled')

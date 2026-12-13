@@ -10,7 +10,7 @@
  * every handler acts on the given editor instance.
  */
 
-import { canAlign, canDelete, canRotate, hasObjects, needsSelection, needsTwoShapes, needsTwoSiblings } from './commandGates.ts'
+import { canAlign, canDelete, canDistribute, canRotate, hasObjects, needsSelection, needsTwoShapes, needsTwoSiblings } from './commandGates.ts'
 
 /** @returns node editing needs the path editor open */
 const inPathEdit = (editor: EditorInstance): true | string => editor.svgCanvas.getMode() === 'pathedit' ? true : 'Edit a path’s nodes first'
@@ -29,6 +29,8 @@ const GATES: Record<string, (editor: EditorInstance) => true | string> = {
     .map((id) => [id, needsSelection])),
   ...Object.fromEntries(['align_left', 'align_center', 'align_right', 'align_top', 'align_middle', 'align_bottom']
     .map((id) => [id, canAlign])),
+  distribute_horizontal: canDistribute,
+  distribute_vertical: canDistribute,
   ...Object.fromEntries(['bool_union', 'bool_intersect', 'bool_subtract', 'bool_exclude', 'bool_divide']
     .map((id) => [id, needsTwoShapes])),
   delete_selected: canDelete,
@@ -436,6 +438,22 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
     label: 'tools.align_bottom',
     fn: () => {
       editor.topPanel.clickAlign('b')
+    }
+  },
+  {
+    id: 'distribute_horizontal',
+    group: 'Align',
+    label: 'tools.align_distrib_horiz',
+    fn: () => {
+      editor.topPanel.clickAlign('dh')
+    }
+  },
+  {
+    id: 'distribute_vertical',
+    group: 'Align',
+    label: 'tools.align_distrib_verti',
+    fn: () => {
+      editor.topPanel.clickAlign('dv')
     }
   },
   {

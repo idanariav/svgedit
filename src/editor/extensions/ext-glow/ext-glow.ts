@@ -4,7 +4,7 @@
  * @license Apache-2.0
  *
  * Outer and inner glow, and feather, for any selected element, text included,
- * in the Effects tab. An outer glow is a blurred, coloured copy of the silhouette painted
+ * in Properties › Effects. An outer glow is a blurred, coloured copy of the silhouette painted
  * under the shape; an inner glow is colour painted inside the shape, from the
  * edge inward or from the centre outward. Controls per glow: blur (0 = no
  * glow), opacity, colour; the inner glow also has its source. Feather (radius,
@@ -24,6 +24,7 @@ import { createFxComposer } from '../fx-filter.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { wireDisclosures, resetDisclosures, syncDisclosure } from '../fxDisclosure.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 
 const name = 'glow'
 
@@ -237,13 +238,7 @@ export default defineFeature({
           </div>
         `
         const node = panelTemplate.content.cloneNode(true)
-        const anchor = $id('outline_panel') || $id('shadow_panel')
-        if (anchor) {
-          anchor.after(node)
-        } else {
-          const host = $id('tab_effects') || $id('sidepanel_content') || $id('tools_top')
-          ;(host as Element).appendChild(node)
-        }
+        if (!placeSection($id('tab_properties'), node, 'effects', 50)) $req('tools_top').appendChild(node)
 
         wireDisclosures($req('glow_panel'))
         const source = $req('glow_inner_source') as HTMLElementTagNameMap['se-select']

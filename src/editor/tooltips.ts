@@ -16,12 +16,15 @@ const GAP = 8
 const MARGIN = 6
 
 /**
- * The element under the pointer (shadow DOM included) that carries a tooltip, innermost first.
+ * The element under the pointer (shadow DOM included) that carries a tooltip, innermost first; none over the name of a
+ * flyout or drawer row, which is written out.
  * @param root where to stop looking
  */
 const tooltipOwner = (e: Event, root: Element): Element | null => {
   for (const node of e.composedPath()) {
     if (node === root) break
+    // a menu row whose name is written out (`data-label`) needs no tooltip over that name
+    if (node instanceof Element && node.hasAttribute('data-label') && node.closest('se-flyingbutton > *, #tools_overflow > *') === node) return null
     if (node instanceof Element && node.getAttribute('title')) return node
   }
   return null

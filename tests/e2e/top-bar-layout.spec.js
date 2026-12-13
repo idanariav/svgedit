@@ -28,7 +28,7 @@ const barState = (page) => page.evaluate(() => {
     open: bar.classList.contains('tt-more-open'),
     overflow: bar.scrollWidth - bar.clientWidth,
     moreHidden: document.querySelector('#top_more').hidden,
-    trayInBar: bar.querySelectorAll(':scope > .selected_panel, :scope > .multiselected_panel').length
+    trayInBar: bar.querySelectorAll(':scope > #selection_bar').length
   }
 })
 
@@ -69,8 +69,8 @@ test.describe('Top bar layout', () => {
     expect(bar).toBeLessThanOrEqual(editor + 0.5)
   })
 
-  test('tight pane: object trays fold behind "⋯" and still work from the floating panel', async ({ page }) => {
-    await desktop(page, 800, 600)
+  test('tight pane: the selection box folds behind "⋯" and still works from the floating panel', async ({ page }) => {
+    await desktop(page, 640, 600)
     await addAndSelect(page, 1)
     await expect(page.locator('#top_more')).toBeVisible()
     const s = await barState(page)
@@ -79,45 +79,49 @@ test.describe('Top bar layout', () => {
     expect(s.trayInBar).toBe(0)
     expect(s.overflow).toBeLessThanOrEqual(1)
 
-    // Panel is closed until asked for; opening shows the single-selection tray.
-    await expect(page.locator('#tool_clone')).toBeHidden()
+    // Panel is closed until asked for; opening shows the selection box.
+    await expect(page.locator('#sb_w')).toBeHidden()
     await page.locator('#top_more').click()
-    await expect(page.locator('#tool_clone')).toBeVisible()
+    await expect(page.locator('#sb_w')).toBeVisible()
     expect((await barState(page)).open).toBe(true)
 
-    const before = await page.evaluate(() => document.querySelectorAll('#svgcontent rect').length)
-    await page.locator('#tool_clone').click()
-    await expect.poll(() => page.evaluate(() => document.querySelectorAll('#svgcontent rect').length)).toBe(before + 1)
+    const before = await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements()[0].getBoundingClientRect().width)
+    await page.evaluate(() => {
+      const w = document.querySelector('#sb_w')
+      w.value = Number(w.value) * 2
+      w.dispatchEvent(new Event('change'))
+    })
+    await expect.poll(() => page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements()[0].getBoundingClientRect().width)).toBeGreaterThan(before * 1.5)
 
-    // Escape closes the panel (focus is inside the bar after the click).
+    // Escape closes the panel.
     await page.locator('#top_more').focus()
     await page.keyboard.press('Escape')
     expect((await barState(page)).open).toBe(false)
-    await expect(page.locator('#tool_clone')).toBeHidden()
+    await expect(page.locator('#sb_w')).toBeHidden()
   })
 
   test('tight pane: "⋯" disappears when nothing is selected and returns for a multi-selection', async ({ page }) => {
-    await desktop(page, 800, 600)
+    await desktop(page, 640, 600)
     await addAndSelect(page, 1)
     await expect(page.locator('#top_more')).toBeVisible()
     await page.evaluate(() => window.svgEditor.svgCanvas.clearSelection())
     await expect(page.locator('#top_more')).toBeHidden()
-    // Nothing to fold: the (hidden) trays return to the bar and tight mode ends.
+    // Nothing to fold: the (hidden) box returns to the bar and tight mode ends.
     expect((await barState(page)).tight).toBe(false)
     await addAndSelect(page, 2)
     await expect(page.locator('#top_more')).toBeVisible()
     await page.locator('#top_more').click()
-    await expect(page.locator('#tool_clone_multi')).toBeVisible()
+    await expect(page.locator('#sb_x')).toBeVisible()
   })
 
-  test('a light-width pane only compacts (no "⋯") when nothing needs folding', async ({ page }) => {
+  test('a light-width pane keeps the selection box in the bar (no "⋯")', async ({ page }) => {
     await desktop(page, 1024, 700)
     await addAndSelect(page, 1)
     await page.waitForTimeout(300)
     const s = await barState(page)
     expect(s.overflow).toBeLessThanOrEqual(1)
     expect(s.moreHidden).toBe(true)
-    await expect(page.locator('#tool_clone')).toBeVisible()
+    await expect(page.locator('#sb_x')).toBeVisible()
   })
 })
 
@@ -161,21 +165,19 @@ test.describe('Left toolbar', () => {
     expect(rect.height).toBeGreaterThan(0)
   })
 
-  test('tools are grouped with dividers and the drawing tools sit together', async ({ page }) => {
-    await desktop(page, 1440, 900)
-    const { order, starts } = await page.evaluate(() => {
+  test('tools are in categories with dividers; the drawing tools sit together, Pen and Curvature in one slot', async ({ page }) => {
+    await desktop(page, 1440, 1100)
+    const { order, starts, pen } = await page.evaluate(() => {
       const kids = [...document.querySelector('#tools_left').children].filter((e) => e.id && e.id !== 'tools_overflow')
       return {
         order: kids.map((e) => e.id),
-        starts: kids.filter((e) => e.classList.contains('tool-group-start')).map((e) => e.id)
+        starts: kids.filter((e) => e.classList.contains('tool-group-start')).map((e) => e.id),
+        pen: [...document.querySelector('#slot-tool_path').children].map((e) => e.id)
       }
     })
     const i = (id) => order.indexOf(id)
-    expect(i('tool_fhpath')).toBeLessThan(i('tool_brush'))
-    expect(i('tool_brush')).toBeLessThan(i('tool_path'))
-    expect(i('tool_path')).toBeLessThan(i('tool_curvature'))
-    expect(i('tool_curvature')).toBeLessThan(i('tool_line'))
-    expect(i('tool_line') - i('tool_fhpath')).toBe(4)
-    expect(starts).toEqual(expect.arrayContaining(['tool_fhpath', 'tools_shapes', 'tool_text']))
+    expect(order.slice(i('slot-tool_fhpath'), i('slot-tool_fhpath') + 4)).toEqual(['slot-tool_fhpath', 'tool_brush', 'slot-tool_path', 'tool_cutter'])
+    expect(pen).toEqual(['tool_path', 'tool_curvature'])
+    expect(starts).toEqual(['slot-tool_fhpath', 'tools_shapes', 'slot-tool_width', 'tool_text', 'slot-tool_gradient', 'slot-ext-panning'])
   })
 })

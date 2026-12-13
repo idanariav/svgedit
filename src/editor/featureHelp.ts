@@ -1,9 +1,9 @@
 /**
  * featureHelp.ts — "show me where" and "read the docs" for the feature index (`features.ts`).
  *
- * `revealFeature` switches the Right Panel to the tab holding a feature's control and flashes it; when the control is
+ * `revealFeature` switches the Right Panel to the tab holding a feature's control (or opens the View menu holding it) and flashes it; when the control is
  * hidden because the selection does not suit it, it shows the feature's `needs` hint at the top of that tab instead
- * (the Design tab for controls outside the panel), and the hint removes itself once the control appears.
+ * (the Properties tab for controls outside the panel), and the hint removes itself once the control appears.
  * `addSectionHelpButtons` puts a "?" docs button on every panel section header that holds a feature's control.
  * Docs open in a new window (a host such as Obsidian hands it to the system browser); `docsBaseUrl: ''` turns
  * every docs link off.
@@ -19,10 +19,15 @@ const HELP_CLASS = 'section_help'
 /** Shown: laid out, and not inside a `display: none` ancestor. */
 const isShown = (el: Element): boolean => (el as HTMLElement).getClientRects().length > 0
 
-/** The shown flyout (shape group, "Additional tools") a hidden tool button is folded into: the way to reach it. */
+/**
+ * The shown flyout (a tool slot, "Additional tools") a hidden tool button is folded into: the way to reach it. A slot
+ * can itself be in the drawer, so the nearest one that shows.
+ */
 const shownFlyout = (el: Element): Element | null => {
-  const host = el.parentElement?.closest('se-flyingbutton, se-tool-overflow')
-  return host && isShown(host) ? host : null
+  for (let host = el.parentElement?.closest('se-flyingbutton, se-tool-overflow'); host; host = host.parentElement?.closest('se-flyingbutton, se-tool-overflow')) {
+    if (isShown(host)) return host
+  }
+  return null
 }
 
 const flash = (el: Element): void => {
@@ -97,9 +102,12 @@ export const revealFeature = (editor: EditorInstance, feature: Feature): boolean
   const target = editor.$container.querySelector(feature.target)
   if (!target) return false
   const tabPanel = target.closest('.sidepanel_tabpanel')
-  if (tabPanel) {
-    editor.rightPanel.toggleSidePanel(true)
-    editor.rightPanel.activateTab(tabPanel.id.replace('tab_', ''))
+  editor.rightPanel.reveal(target)
+  // a view toggle: open the View menu and flash its row
+  if (target.closest('#editor_panel')) {
+    editor.topPanel.toggleViewTray(true)
+    flash(target.closest('.vm-row') ?? target)
+    return true
   }
   const shown = isShown(target) ? target : shownFlyout(target)
   if (shown) {
@@ -107,11 +115,11 @@ export const revealFeature = (editor: EditorInstance, feature: Feature): boolean
     return true
   }
   if (!feature.needs) return true
-  const hintPanel = tabPanel ?? editor.$container.querySelector('#tab_design')
+  const hintPanel = tabPanel ?? editor.$container.querySelector('#tab_properties')
   if (!hintPanel) return true
   if (!tabPanel) {
     editor.rightPanel.toggleSidePanel(true)
-    editor.rightPanel.activateTab('design')
+    editor.rightPanel.activateTab('properties')
   }
   showHint(editor, feature, target, hintPanel)
   return true

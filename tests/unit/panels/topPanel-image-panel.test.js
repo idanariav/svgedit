@@ -16,6 +16,8 @@ vi.mock('@svgedit/svgcanvas', () => ({
 }))
 
 const { default: TopPanel } = await import('../../../src/editor/panels/TopPanel.ts')
+const { CommandRegistry } = await import('../../../src/editor/commands.ts')
+const { registerPanelCommands } = await import('../../../src/editor/panelCommands.ts')
 
 /**
  * Builds the minimal set of DOM elements `TopPanel#updateContextPanel()`
@@ -28,8 +30,9 @@ const buildContainer = () => {
   const container = document.createElement('div')
   const ids = [
     'se-cmenu_canvas', 'angle', 'blur', 'selected_x', 'selected_y',
-    'image_width', 'image_height', 'tool_image_crop',
-    'tool_undo', 'tool_redo', 'selLayerNames', 'arrange_switch'
+    'image_width', 'image_height',
+    'tool_undo', 'tool_redo', 'selLayerNames', 'arrange_switch',
+    'selection_bar', 'sb_x', 'sb_y', 'sb_w', 'sb_h'
   ]
   ids.forEach((id) => {
     const el = document.createElement('div')
@@ -40,7 +43,6 @@ const buildContainer = () => {
   imagePanel.className = 'image_panel'
   imagePanel.append(container.querySelector('[id="image_width"]'))
   imagePanel.append(container.querySelector('[id="image_height"]'))
-  imagePanel.append(container.querySelector('[id="tool_image_crop"]'))
   container.append(imagePanel)
   document.body.append(container)
   return container
@@ -63,6 +65,7 @@ const makeTopPanel = (container, { elem = null, multiselected = false, selectedE
       getMode: () => 'select',
       getSelectedElements: () => selectedElements,
       imageCrop: { isEligible: isImageCropEligible },
+      getStrokedBBoxDefaultVisible: () => ({ x: 0, y: 0, width: 100, height: 50 }),
       hasVisibleStroke: () => false,
       undoMgr: { getUndoStackSize: () => 0, getRedoStackSize: () => 0 }
     }
@@ -78,38 +81,27 @@ const createImage = (attrs = {}) => {
   return image
 }
 
-describe('TopPanel: Image Crop button visibility', () => {
-  it('shows tool_image_crop for a single eligible image', () => {
-    const container = buildContainer()
-    const image = createImage({ x: 0, y: 0, width: 100, height: 50 })
-    const topPanel = makeTopPanel(container, { elem: image, isImageCropEligible: () => true })
+// Crop is on the action bar, which offers a command only while it is enabled: the `tool_image_crop` gate decides.
+describe('Image Crop: the command is enabled only for one croppable image', () => {
+  const gate = (selected, eligible) => {
+    const editor = { svgCanvas: { getSelectedElements: () => selected, imageCrop: { isEligible: eligible, isCropping: () => false } } }
+    const commands = new CommandRegistry(editor)
+    registerPanelCommands(commands)
+    return commands.isEnabled('tool_image_crop')
+  }
 
-    topPanel.updateContextPanel()
-
-    expect(container.querySelector('[id="tool_image_crop"]').style.display).toBe('')
-    expect(container.querySelector('.image_panel').style.display).not.toBe('none')
+  it('one eligible image', () => {
+    expect(gate([createImage({ x: 0, y: 0, width: 100, height: 50 })], () => true)).toBe(true)
   })
 
-  it('hides tool_image_crop for a vault-linked image', () => {
-    const container = buildContainer()
-    const image = createImage({ x: 0, y: 0, width: 100, height: 50, 'data-vault-link': 'notes/foo.png' })
-    const topPanel = makeTopPanel(container, { elem: image, isImageCropEligible: () => false })
-
-    topPanel.updateContextPanel()
-
-    expect(container.querySelector('[id="tool_image_crop"]').style.display).toBe('none')
-  })
-
-  it('hides tool_image_crop for a transformed (rotated) image', () => {
-    const container = buildContainer()
+  it('a vault-linked or transformed image (not eligible), or two images', () => {
     const image = createImage({ x: 0, y: 0, width: 100, height: 50, transform: 'rotate(45)' })
-    const topPanel = makeTopPanel(container, { elem: image, isImageCropEligible: () => false })
-
-    topPanel.updateContextPanel()
-
-    expect(container.querySelector('[id="tool_image_crop"]').style.display).toBe('none')
+    expect(gate([image], () => false)).not.toBe(true)
+    expect(gate([image, createImage()], () => true)).not.toBe(true)
   })
+})
 
+describe('TopPanel: the image tray (crop Apply / Cancel)', () => {
   it('hides the whole image_panel tray when nothing is selected', () => {
     const container = buildContainer()
     const topPanel = makeTopPanel(container, { elem: null, multiselected: false })

@@ -414,7 +414,7 @@ export default defineFeature({
           `<se-button id="tool_corners" command="tool_corners" title="${title}" src="corner-tool.svg"></se-button>`,
           7
         )
-        svgEditor.leftPanel.addModeCommand('tool_corners', 'corners', { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_corners', 'corners', { label: title, hint: 'hints.corners' })
       },
     }
   }

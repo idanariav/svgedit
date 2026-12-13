@@ -24,6 +24,7 @@ import { createFxComposer } from '../fx-filter.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { wireDisclosures, resetDisclosures, syncDisclosure } from '../fxDisclosure.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 
 const name = 'shadow'
 
@@ -83,7 +84,7 @@ export default defineFeature({
       angle: Number($req('shadow_angle').value),
       length: Number($req('shadow_length').value),
       blur: Number($req('shadow_blur').value),
-      // Panel shows opacity as 0–100 (same scale as the Design tab); the filter stores 0–1.
+      // Panel shows opacity as 0–100 (same scale as Stroke & Opacity); the filter stores 0–1.
       opacity: Number($req('shadow_opacity').value) / 100,
       color: $req('shadow_color').value
     })
@@ -215,8 +216,8 @@ export default defineFeature({
             </div>
           </div>
         `
-        const host = $id('tab_effects') || $id('sidepanel_content') || $id('tools_top')
-        ;(host as Element).appendChild(panelTemplate.content.cloneNode(true))
+        const node = panelTemplate.content.cloneNode(true)
+        if (!placeSection($id('tab_properties'), node, 'effects', 30)) $req('tools_top').appendChild(node)
         wireDisclosures($req('shadow_panel'))
 
         // Wire event listeners

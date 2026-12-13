@@ -267,7 +267,7 @@ export default defineFeature({
           `<se-button id="tool_shaper" command="tool_shaper" title="${title}" src="shaper.svg" shortcut="shift+N"></se-button>`,
           2
         )
-        svgEditor.leftPanel.addModeCommand('tool_shaper', 'shaper', { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_shaper', 'shaper', { label: title, hint: 'hints.shaper' })
       }
     }
   }

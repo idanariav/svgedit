@@ -39,9 +39,9 @@ test.describe('command registry', () => {
     expect(await rectCount(page)).toBe(3)
     expect(await undoSteps(page)).toBe(1)
 
-    // Button
+    // Button (the action bar's)
     await selectA(page)
-    await page.evaluate(() => document.getElementById('tool_clone').click())
+    await page.locator('.action_bar button[data-command="tool_clone"]').click()
     expect(await rectCount(page)).toBe(4)
     expect(await undoSteps(page)).toBe(2)
 

@@ -1,7 +1,7 @@
 /**
  * @file ext-art-brush.ts
  *
- * "Brush" section in the right-panel Design tab: art brushes (one copy of some artwork stretched along a path)
+ * "Brush" section in Properties › Appearance: art brushes (one copy of some artwork stretched along a path)
  * and pattern brushes (a tile repeated along it). The geometry is `@svgedit/svgcanvas/core/art-brush.js`, the
  * elements and the canvas API (`makeArtBrush`, `applyArtBrush`, `setArtBrushOptions`, …) are in
  * `art-brush-canvas.js`.
@@ -18,7 +18,9 @@
  */
 
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { wireDisclosures, resetDisclosures, syncDisclosure } from '../fxDisclosure.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 
 const name = 'art-brush'
 const P = 'ext-art-brush'
@@ -70,6 +72,9 @@ export default defineFeature({
       panel.style.display = show && svgCanvas.getMode() !== 'pathedit' ? '' : 'none'
       refillPicker()
       const brush = group ? svgCanvas.getArtBrush(group) : null
+      // folded to its header unless the selection is brushed (fxDisclosure.ts)
+      panel.toggleAttribute('data-off', !brush)
+      syncDisclosure(panel)
       $req(`${P}-brushed`).style.display = brush ? '' : 'none'
       for (const type of ['art', 'pattern']) $req(`${P}-${type}-opts`).style.display = brush?.type === type ? '' : 'none'
       if (!brush) return
@@ -96,7 +101,13 @@ export default defineFeature({
 
     const needBrushed = () => (brushedSelection() ? true : tr('needBrushed'))
 
+    /** the selection the panel was last shown for: another one closes a section opened to make or pick a brush */
+    let shownFor = ''
     svgCanvas.bind('selectedChanged', (_win: Window) => {
+      const key = selected().map((el) => el.id).join(' ')
+      const panel = $id(`${P}-panel`)
+      if (panel && key !== shownFor) resetDisclosures(panel)
+      shownFor = key
       // Note what the selected brushed paths' art was made from, so an undo of an edit can put it back as it was.
       for (const el of selected()) svgCanvas.refreshArtBrush(el)
       refresh()
@@ -120,8 +131,9 @@ export default defineFeature({
       callback () {
         const template = document.createElement('template')
         template.innerHTML = `
-          <div id="${P}-panel" class="sidepanel_section" style="display:none">
-            <div class="sidepanel_section_label">${tr('label')}</div>
+          <div id="${P}-panel" class="sidepanel_section fx_section" style="display:none" data-off>
+            <button type="button" class="sidepanel_section_label fx_disclosure" aria-expanded="false">${tr('label')}</button>
+            <div class="fx_body">
             <div class="sidepanel_btn_row"><se-select id="${P}-pick" title="${tr('pick')}"></se-select></div>
             <div class="${P}-actions ext-live-effects-actions">
               <button type="button" id="${P}-new-art" class="ext-live-effects-btn" title="${tr('newArtTitle')}">${tr('newArt')}</button>
@@ -149,12 +161,12 @@ export default defineFeature({
                 <button type="button" id="${P}-release" class="ext-live-effects-btn" title="${tr('releaseTitle')}">${tr('release')}</button>
               </div>
             </div>
+            </div>
           </div>
         `
-        const designTab = $id('tab_design')
-        const objectPanel = designTab?.querySelector('.selected_panel')
-        if (designTab && objectPanel) designTab.insertBefore(template.content, objectPanel)
-        else (designTab || $id('tools_top'))?.appendChild(template.content)
+        // Properties › Appearance, after Stroke and Markers
+        if (!placeSection($id('tab_properties'), template.content, 'appearance', 30)) $id('tools_top')?.appendChild(template.content)
+        wireDisclosures($req(`${P}-panel`))
 
         // se-select options go in after the elements are in the document (they are upgraded on insertion).
         const fill = (id: string, pairs: string[][]) => pairs.forEach(([v, key]) => (($req(`${P}-${id}`) as unknown) as import('../../components/seSelect.ts').SeSelect).addOption(v, tr(key)))

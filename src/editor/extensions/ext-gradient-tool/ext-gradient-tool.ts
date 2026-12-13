@@ -661,7 +661,7 @@ export default defineFeature({
           `<se-button id="tool_gradient" command="tool_gradient" title="${title}" src="gradient-tool.svg"></se-button>`,
           6
         )
-        svgEditor.leftPanel.addModeCommand('tool_gradient', 'gradient', { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_gradient', 'gradient', { label: title, hint: 'hints.gradient' })
       },
     }
   }

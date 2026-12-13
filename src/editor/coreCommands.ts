@@ -19,6 +19,7 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
     id: 'tool_clone',
     label: 'tools.clone',
     group: 'Edit',
+    keys: 'd',
     enabled: hasSelection,
     atomic: true,
     run: (editor) => editor.svgCanvas.cloneSelectedElements(20, 20)
@@ -37,6 +38,7 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
     id: 'tool_group_elements',
     label: 'tools.group_elements',
     group: 'Group',
+    keys: 'g',
     enabled: hasSelection,
     atomic: true,
     run: (editor) => editor.topPanel.clickGroup()
@@ -48,6 +50,21 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
     enabled: (editor) => editor.selectedElement ? true : 'Select a group',
     atomic: true,
     run: (editor) => editor.svgCanvas.ungroupSelectedElement()
+  })
+  // The way into node editing that a double-click on a path is (the action bar offers it for a selected path).
+  const singlePath = (editor: EditorInstance): Element | null => {
+    const el = editor.multiselected ? null : editor.selectedElement
+    return el?.tagName === 'path' ? el : null
+  }
+  commands.register({
+    id: 'path_edit_nodes',
+    label: 'tools.edit_points',
+    group: 'Path',
+    enabled: (editor) => singlePath(editor) && editor.svgCanvas.getMode() === 'select' ? true : 'Select one path',
+    run: (editor) => {
+      const el = singlePath(editor)
+      if (el) editor.svgCanvas.pathActions.toEditMode(el)
+    }
   })
   // Alignment box (core/align-box.ts): the child of a group that align, distribute and smart snapping measure it by.
   // Clear works on the group, or on its alignment box child (selected inside the group).

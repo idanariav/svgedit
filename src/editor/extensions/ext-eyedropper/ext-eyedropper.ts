@@ -101,7 +101,7 @@ export default defineFeature({
         <se-button id="tool_eyedropper" command="tool_eyedropper" title="${title}" src="eye_dropper.svg" shortcut=${key}></se-button>
         `
         svgCanvas.insertChildAtIndex($req('tools_left'), buttonTemplate, 12)
-        svgEditor.leftPanel.addModeCommand('tool_eyedropper', name, { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_eyedropper', name, { label: title, hint: 'hints.eyedropper' })
 
         // Escape while the tool is active (and no menu is capturing it)
         // returns to the Select tool.

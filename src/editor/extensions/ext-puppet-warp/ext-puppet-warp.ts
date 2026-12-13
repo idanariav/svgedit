@@ -626,6 +626,7 @@ export default defineFeature({
           13
         )
 
+        svgEditor.toolHints?.set(name, 'hints.puppet_warp')
         svgEditor.commands.register({
           id: 'tool_puppet_warp',
           label: title,

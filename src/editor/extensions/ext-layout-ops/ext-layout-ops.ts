@@ -15,6 +15,7 @@ import '../../dialogs/seParamsDialog.ts'
 import { splitIntoGrid as splitGrid, canSplitIntoGrid } from '@svgedit/svgcanvas/core/split-grid.ts'
 import { transformEach as transformEachOf } from '@svgedit/svgcanvas/core/transform-each.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 
 const name = 'layout-ops'
 
@@ -137,11 +138,11 @@ export default defineFeature({
           run: splitIntoGrid
         })
 
-        const sidepanel = $id('tab_design')
-        if (!sidepanel) return
+        const panel = $id('tab_properties')
+        if (!panel) return
         const tpl = document.createElement('template')
         tpl.innerHTML = `
-          <div id="layout_ops_panel" class="sidepanel_section" style="display:none">
+          <div id="layout_ops_panel" class="sidepanel_section" data-folded style="display:none">
             <div class="sidepanel_section_label">${tr('panelTitle')}</div>
             <div class="sidepanel_btn_row">
               <se-button id="tool_transform_each" command="tool_transform_each" size="small" title="${tr('each.button')}"
@@ -150,7 +151,7 @@ export default defineFeature({
                 src="split_grid.svg"></se-button>
             </div>
           </div>`
-        sidepanel.appendChild(tpl.content.cloneNode(true))
+        placeSection(panel, tpl.content.cloneNode(true), 'actions', 30)
       }
     }
   }

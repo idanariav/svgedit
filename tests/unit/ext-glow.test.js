@@ -6,6 +6,7 @@ import extGlow from '../../src/editor/extensions/ext-glow/ext-glow.ts'
 import { createFxComposer } from '../../src/editor/extensions/fx-filter.ts'
 import { installMockSvgEditor, uninstallMockSvgEditor } from './components/testUtils.js'
 import { mockCommands } from './helpers/commands.js'
+import { propertiesPanel } from './helpers/propertiesPanel.js'
 
 vi.mock('../../src/editor/locale.ts', () => ({ t: (key) => key }))
 
@@ -38,9 +39,7 @@ describe('ext-glow', function () {
     const workarea = document.createElement('div')
     workarea.id = 'workarea'
     workarea.append(canvasHost)
-    const tab = document.createElement('div')
-    tab.id = 'tab_effects'
-    tab.innerHTML = '<div id="shadow_panel"></div><div id="outline_panel"></div><div id="after"></div>'
+    const tab = propertiesPanel({ effects: '<div id="shadow_panel" data-order="30"></div><div id="outline_panel" data-order="40"></div><div id="after" data-order="60"></div>' })
     document.body.append(workarea, tab)
     svgCanvas = new SvgCanvas(canvasHost, {
       canvas_expansion: 3,
@@ -72,8 +71,9 @@ describe('ext-glow', function () {
     document.body.textContent = ''
   })
 
-  it('injects a hidden Glow section right after the Outline section', function () {
+  it('injects a hidden Glow section in Properties › Effects, right after the Outline section', function () {
     assert.equal($('outline_panel').nextElementSibling.id, 'glow_panel')
+    assert.equal($('glow_panel').nextElementSibling.id, 'after')
     assert.equal($('glow_panel').style.display, 'none')
   })
 

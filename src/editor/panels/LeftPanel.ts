@@ -2,10 +2,9 @@
 import SvgCanvas from '@svgedit/svgcanvas'
 import leftPanelHTML from './LeftPanel.html'
 import { insertImageFromHref, insertSvgElements } from '../dialogs/insertImage.ts'
-import {
-  loadToolOrder, saveToolOrder, reconcileToolOrder,
-  markToolGroups, defaultToolOrder, isUncustomisedOrder
-} from '../toolOrder.ts'
+import { loadToolOrder, saveToolOrder, planToolOrder, markToolGroups } from '../toolOrder.ts'
+import { buildToolSlots } from '../toolCategories.ts'
+import { t } from '../locale.ts'
 import { initToolDragReorder } from '../toolDragReorder.ts'
 import { initToolAutoFold, withoutFold } from '../toolAutoFold.ts'
 import { registerModeCommand } from '../panelCommands.ts'
@@ -20,6 +19,22 @@ const LOCKABLE_TOOL_IDS = ['tool_fhpath', 'tool_line', 'tool_path', 'tool_text',
 const LOCKABLE_SELECTOR = LOCKABLE_TOOL_IDS.map((id) => `#${id}`).join(',')
 // A tool's key pressed twice within this many ms locks it, like a double-click on its button.
 export const DOUBLE_PRESS_MS = 400
+
+/**
+ * The element that shows a tool locked: a lockable tool's own button, or the category slot it sits in (the slot's
+ * face is what the user sees); null for a tool that does not lock.
+ * @param el a lockable tool, or a category slot whose face is one
+ */
+const lockFace = (el: Element | null | undefined): Element | null => {
+  if (!el) return null
+  const slot = el.closest('[data-tool-slot]')
+  if (el === slot) {
+    const face = (el as unknown as { activeSlot?: Element }).activeSlot
+    return face && LOCKABLE_TOOL_IDS.includes(face.id) ? el : null
+  }
+  const tool = el.closest(LOCKABLE_SELECTOR)
+  return tool ? (slot ?? tool) : null
+}
 
 /*
  * register actions for left panel
@@ -145,7 +160,7 @@ or the se-flyingbutton host for a shape variant)
  * @param id the button's id (a persisted command id: never rename)
  * @param mode the canvas mode the tool uses
    */
-  addModeCommand (id: string, mode: string, opts?: { label?: string, group?: string, onEnter?: () => void, enabled?: (editor: EditorInstance) => true | string }): void {
+  addModeCommand (id: string, mode: string, opts?: { label?: string, group?: string, onEnter?: () => void, enabled?: (editor: EditorInstance) => true | string, hint?: string }): void {
     registerModeCommand(this.editor, id, mode, opts)
   }
 
@@ -159,7 +174,7 @@ or the se-flyingbutton host for a shape variant)
   }
 
   /**
-   * Build the "Additional tools" overflow bucket, apply the user's saved
+   * Group the tools into their category slots, build the "Additional tools" overflow bucket, apply the user's saved
    * left-panel tool order (reconciled against whatever tools/extensions
    * actually exist right now), and wire up drag-to-reorder. Runs once, after
    * every built-in/user extension has finished inserting its own button
@@ -171,14 +186,10 @@ or the se-flyingbutton host for a shape variant)
   finalizeToolOrder (): void {
     const { $req } = this.editor
     const container = $req('tools_left')
+    // the category slots: several tools of one slot become one flyout (toolCategories.ts)
+    buildToolSlots(container, (key) => t(`tools.categories.${key}`))
     const currentIds = Array.from(container.children).map((el) => el.id).filter(Boolean)
-    const stored = loadToolOrder()
-    // Never-customised order (null, or a snapshot of the natural DOM order saved
-    // by an earlier version) adopts the grouped default; custom orders are kept.
-    const { main, overflow } = reconcileToolOrder(
-      isUncustomisedOrder(currentIds, stored) ? defaultToolOrder(currentIds) : currentIds,
-      isUncustomisedOrder(currentIds, stored) ? null : stored
-    )
+    const { main, overflow } = planToolOrder(currentIds, loadToolOrder())
 
     const overflowEl = document.createElement('se-tool-overflow')
     overflowEl.id = 'tools_overflow'
@@ -214,10 +225,17 @@ or the se-flyingbutton host for a shape variant)
     // double-click's two `click` events fire before the trailing `dblclick`.
     container.addEventListener('keydown', (evt: KeyboardEvent) => {
       if (evt.key !== 'Enter' || !evt.shiftKey) return
-      const el = evt.target
-      if (!(el instanceof Element) || !LOCKABLE_TOOL_IDS.includes(el.id)) return
+      const face = evt.target instanceof Element ? lockFace(evt.target) : null
+      if (!face) return
       evt.preventDefault()
-      this.lockTool(el)
+      this.lockTool(face)
+    })
+    // a double-click on a slot's face locks the tool it shows
+    container.querySelectorAll('[data-tool-slot]').forEach((slot) => {
+      slot.addEventListener('dblclick', () => {
+        const face = lockFace(slot)
+        if (face) this.lockTool(face)
+      })
     })
   }
 
@@ -239,7 +257,11 @@ or the se-flyingbutton host for a shape variant)
     // locks whatever variant is currently active.
     LOCKABLE_TOOL_IDS.forEach((id) => {
       const el = $req(id)
-      el.addEventListener('dblclick', () => this.lockTool(el))
+      el.addEventListener('dblclick', () => {
+        // inside a category slot the slot shows the lock (its own dblclick listener does it)
+        if (el.closest('[data-tool-slot]')) return
+        this.lockTool(el)
+      })
     })
 
     // The key equivalent: the second press has already run the command (clearing any lock), as a double-click's
@@ -250,7 +272,7 @@ or the se-flyingbutton host for a shape variant)
       const now = performance.now()
       const twice = entry.id === last.id && now - last.at < DOUBLE_PRESS_MS
       last = twice ? { id: '', at: 0 } : { id: entry.id, at: now }
-      const target = twice ? this.editor.$id(entry.id)?.closest(LOCKABLE_SELECTOR) : null
+      const target = twice ? lockFace(this.editor.$id(entry.id)) : null
       if (target) this.lockTool(target)
     })
   }

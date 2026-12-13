@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createBrushOptions, sameBrush } from '../../src/editor/extensions/ext-brush/brushOptions.ts'
+import { brushPreview, createBrushOptions, sameBrush } from '../../src/editor/extensions/ext-brush/brushOptions.ts'
 
 const DEFAULT = { thickness: 6, angle: 45, roundness: 1 * 100, taperStart: 100, taperEnd: 100, opacity: 1, smoothness: 0.3 }
 
@@ -22,17 +22,43 @@ const setup = (live = {}) => {
 }
 
 describe('brush options bar', () => {
-  it('lists five empty slots, the common fields, and hides smoothness, angle, roundness and taper behind More', () => {
-    const { opt, bar, states } = setup()
+  it('lists five empty slots and Size / Opacity on the bar; smoothness, angle, roundness and taper are details (the bar\'s "⋯")', () => {
+    const { opt, states } = setup()
     expect(states()).toEqual(['empty', 'empty', 'empty', 'empty', 'empty'])
     expect(opt('thickness').value).toBe(6)
     expect(opt('opacity').value).toBe(100) // stored 0..1, shown as a percentage
     expect(opt('smoothness').value).toBe(30)
     const advanced = ['smoothness', 'angle', 'roundness', 'taperStart', 'taperEnd']
-    expect(['thickness', 'opacity'].map((id) => opt(id).hidden)).toEqual([undefined, undefined])
-    expect(advanced.map((id) => opt(id).hidden)).toEqual([true, true, true, true, true])
-    bar.setOption('more', true)
-    expect(advanced.map((id) => opt(id).hidden)).toEqual([false, false, false, false, false])
+    expect(['thickness', 'opacity'].map((id) => opt(id).detail)).toEqual([undefined, undefined])
+    expect(advanced.map((id) => opt(id).detail)).toEqual([true, true, true, true, true])
+    expect(advanced.map((id) => opt(id).hidden)).toEqual([undefined, undefined, undefined, undefined, undefined])
+    // Size stays on a narrow bar the longest, then the saved brushes
+    expect(opt('thickness').rank).toBeGreaterThan(opt('slot').rank)
+    expect(opt('slot').rank).toBeGreaterThan(opt('opacity').rank)
+  })
+
+  it('a saved slot draws its brush (a filled sample stroke at its opacity) and shows its name; an empty one is "+"', () => {
+    const { bar, opt, state } = setup()
+    bar.setOption('slot', '0')
+    const [saved, empty] = opt('slot').choices
+    expect(empty.label).toBe('+')
+    expect(empty.preview).toBeUndefined()
+    expect(saved.label).toBe('')
+    expect(saved.preview.viewBox).toBe('0 0 48 16')
+    expect(saved.preview.d).toMatch(/^M/)
+    state.slots[0] = { ...state.slots[0], name: 'Ink' }
+    expect(opt('slot').choices[0].label).toBe('Ink')
+  })
+
+  it('brushPreview: a heavier, tapered or fainter brush draws differently; any size fits the button', () => {
+    const plain = brushPreview({ thickness: 6, angle: 0, roundness: 100, taperStart: 0, taperEnd: 0, opacity: 1 })
+    expect(brushPreview({ thickness: 60, angle: 0, roundness: 100, taperStart: 0, taperEnd: 0 }).d).not.toBe(plain.d)
+    expect(brushPreview({ thickness: 6, angle: 0, roundness: 100, taperStart: 50, taperEnd: 50 }).d).not.toBe(plain.d)
+    expect(brushPreview({ thickness: 6, opacity: 0.5 }).opacity).toBe(0.5)
+    expect(brushPreview({ thickness: 6, opacity: 0 }).opacity).toBe(0.25) // still visible
+    const ys = brushPreview({ thickness: 200 }).d.match(/-?\d+(\.\d+)?/g).map(Number).filter((_, i) => i % 2 === 1)
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(-1)
+    expect(Math.max(...ys)).toBeLessThanOrEqual(17)
   })
 
   it('clicking an empty slot saves the live brush there and marks it active', () => {

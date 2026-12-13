@@ -207,6 +207,8 @@
 
 | File | What it is |
 |---|---|
+| `actionBar.ts` | The action bar: a pill under the selection with its next likely steps (Group and Unite for two shapes, Ungroup for a group, Edit points for a path…), so an action is found where the user is looking rather than in a… |
+| `actionBarModel.ts` | What the action bar offers: the selection's kind, the default actions for each kind and the user's settings (which defaults are hidden, whether the favorites join them) |
 | `addToShapeLibrary.ts` | "Add to Shape Library": serialize the selection, ask for a label/category, store it, and tell the shape library component to refresh |
 | `automation.ts` | A stable in-page API for driving and inspecting the editor in **document coordinates**: `editor.automation` (also reachable as `window.svgEditor.automation`) |
 | `browser-not-supported.js` | Redirects to `browser-not-supported.html` when the browser has no SVG support |
@@ -245,9 +247,11 @@
 | `styleCopy.ts` | Copy the look of one element onto others (the eyedropper's "Apply style" actions) |
 | `themeUtil.ts` | `applyTheme(theme, rootEl)` — canonical theme helper |
 | `toolAutoFold.ts` | Fold the left column's last tools into "Additional tools" while the pane is too short to show them all, and bring them back when it grows |
+| `toolCategories.ts` | The left tool column's categories and flyout slots, and the step that builds the slots |
 | `toolCursors.ts` | The canvas cursor of each tool (mode) |
 | `toolDragReorder.ts` | Drag-to-reorder for the left panel's tools |
 | `toolHint.ts` | The pill pinned to the top of the canvas that says how to use the current tool, with a live count and a Done button |
+| `toolHints.ts` | The hint line: one quiet line at the bottom left of the canvas that says how the current tool is used ("**Click** for a corner point · **Drag** for a smooth point …"), the keys and gestures in bold |
 | `toolOrder.ts` | Persistence for the left panel's user-customized tool order |
 | `toolShortcutBadges.ts` | Tool shortcut badges: the key that activates a tool, drawn at the bottom right of its icon in the left panel and on the top panel's buttons (a `data-shortcut` attribute that `svgedit.css` paints with `::after`, so the… |
 | `toolSpace.ts` | Tool space: where a canvas tool's pointer and the shapes it edits meet |
@@ -263,7 +267,7 @@
 | `fieldAutoBlur.ts` | Release keyboard focus held by panel input fields |
 | `index.ts` | Imports every custom-element component so that each registers itself |
 | `PaintBox.ts` | `<se-paint-box>` — Fill/stroke paint control |
-| `popoverPlacement.ts` | Places a toolbar popover (a flyout or the Additional tools drawer) beside its button, inside the editor's own box |
+| `popoverPlacement.ts` | Places a toolbar popover (a flyout, the Additional tools drawer, the options bar's "⋯") beside or under its button, inside the editor's own box |
 | `seButton.ts` | `<se-button>` — Icon button with pressed/disabled states |
 | `seCanvasSettings.ts` | `<se-canvas-settings>` — Canvas-resize popover (W/H inputs + ratio/size presets + Apply/Reset) |
 | `seClassSelect.ts` | `<se-class-select>` — Class/style-preset picker for `#elem_class`: scope-filtered dropdown of saved classes + "+"/trash buttons + save/update popover (name, scope, attribute checklist, "Default for… |
@@ -374,13 +378,13 @@
 | `defineFeature.ts` | The typed shape of a built-in feature (`ext-*`): `defineFeature({ name, init(editor) })`, and the one-line locale loader every feature shares |
 | `extensionRegistry.ts` | ExtensionRegistry.ts |
 | `fx-filter.ts` | Shared per-element SVG filter composer for the editor's filter-based effects (outline halo, outer/inner glow and drop shadow) |
-| `fxDisclosure.ts` | Collapsible effect sections (Shadow, the Glow groups): a section the selection does not use (`data-off`) shows only its header; a click on the header's disclosure button opens it (`data-open`) to set the effect up, and… |
+| `fxDisclosure.ts` | Collapsible sections (Shadow, the Glow groups, Brush): a section the selection does not use (`data-off`) shows only its header; a click on the header's disclosure button opens it (`data-open`) to set the effect up, and… |
 
 ### `src/editor/extensions/ext-art-brush/`
 
 | File | What it is |
 |---|---|
-| `ext-art-brush.ts` | "Brush" section in the right-panel Design tab: art brushes (one copy of some artwork stretched along a path) and pattern brushes (a tile repeated along it) |
+| `ext-art-brush.ts` | "Brush" section in Properties › Appearance: art brushes (one copy of some artwork stretched along a path) and pattern brushes (a tile repeated along it) |
 
 ### `src/editor/extensions/ext-blend/`
 
@@ -392,7 +396,7 @@
 
 | File | What it is |
 |---|---|
-| `brushOptions.ts` | The Brush tool's options bar: the five saved brushes as a row of buttons (the one in use is highlighted, one edited since it was loaded is dashed), the live brush parameters, and Save / Delete for the current slot |
+| `brushOptions.ts` | The Brush tool's options bar: the five saved brushes as a row of buttons, each drawing a sample stroke of its brush (the one in use is highlighted, one edited since it was loaded is dashed), Size and Opacity, Save /… |
 | `ext-brush.ts` | Configurable freehand "brush" tool |
 
 ### `src/editor/extensions/ext-color-shift/`
@@ -411,7 +415,7 @@
 
 | File | What it is |
 |---|---|
-| `ext-corner-radius.ts` | "Corners" section in the right-panel Design tab (Live Corners): cuts the corners of the selected `<path>` / `<polygon>` / `<polyline>` / `<rect>` — every anchor where two straight sides meet, even on a path that curves… |
+| `ext-corner-radius.ts` | "Corners" section in Properties › Shape (Live Corners): cuts the corners of the selected `<path>` / `<polygon>` / `<polyline>` / `<rect>` — every anchor where two straight sides meet, even on a path that curves… |
 
 ### `src/editor/extensions/ext-corner-tool/`
 
@@ -460,7 +464,7 @@
 
 | File | What it is |
 |---|---|
-| `ext-glow.ts` | Outer and inner glow, and feather, for any selected element, text included, in the Effects tab |
+| `ext-glow.ts` | Outer and inner glow, and feather, for any selected element, text included, in Properties › Effects |
 
 ### `src/editor/extensions/ext-gradient-tool/`
 
@@ -563,7 +567,7 @@
 
 | File | What it is |
 |---|---|
-| `ext-recolor.ts` | Recolor Artwork: a "Recolor" button in the Effects tab (command `tool_recolor`) opens `se-recolor-dialog`, which lists the distinct colours of the selection (fills, strokes, gradient stops, filter flood colours) as rows… |
+| `ext-recolor.ts` | Recolor Artwork: a "Recolor" button in Properties › Effects (command `tool_recolor`) opens `se-recolor-dialog`, which lists the distinct colours of the selection (fills, strokes, gradient stops, filter flood colours) as… |
 
 ### `src/editor/extensions/ext-repeat/`
 
@@ -674,7 +678,7 @@
 
 | File | What it is |
 |---|---|
-| `blendModeRow.ts` | The Blend row of the Stroke & Opacity section: the blend-mode list (the 16 modes, grouped with dividers as Illustrator's Transparency panel groups them) and, for a selected group, the Isolate Blending toggle |
+| `blendModeRow.ts` | The Blend mode row of the Stroke & Blending section: the blend-mode list (the 16 modes, grouped with dividers as Illustrator's Transparency panel groups them) and, for a selected group, the Isolate Blending toggle |
 | `BottomPanel.ts` | Color-picker handlers + zoom/stroke/opacity handler methods (listeners bound in TopPanel) |
 | `clipMaskRow.ts` | The mask row of the Clip & Mask panel: two thumbnails, the masked object and its mask (white = shown), with the Luminance and Invert switches; the mask thumbnail is pressed while the mask view or the switch-off is on |
 | `layerGestures.ts` | Gestures of the Layers panel's eye / lock columns and layer rows: - **Alt-click an eye or a padlock** acts on every *other* row (the siblings, for an object row): hide / lock them all, or, when they already are, show /… |
@@ -682,11 +686,13 @@
 | `layerTree.ts` | Object rows of the Layers panel: under each expanded layer, a row per object and group (groups expand), with an eye (hide), a lock, a thumbnail, the name (double-click renames), the selection highlight, and drag to… |
 | `LeftPanel.ts` | Drawing tool button handlers; mode switching |
 | `MobileShell.ts` | Mobile mode shell: opens view-only (pan / pinch-zoom); Edit switches to a bottom bar of Pan, Pencil and Text with colours, stroke widths and undo / redo |
-| `RightPanel.ts` | Tabbed properties panel: `activateTab`/`autoSelectTab` + layer ops |
+| `panelSections.ts` | The Properties panel's sections: where each goes and whether it is folded |
+| `RightPanel.ts` | The right panel: the Properties tab (one scroll of sections, `panelSections.ts`) and the Layers tab with its layer ops |
 | `TabletShell.ts` | Tablet mode shell: builds the touch command bar + contextual bottom sheet, binds directly to the `selected`/`changed`/`zoomed` `svgCanvas` events (`svgCanvas.bind` is backed by a native… |
 | `toolOptionsBar.ts` | The options bar of the current tool: a tray in the top panel (and, in tablet mode, a strip in the shell) drawn from the tool's `options()` descriptors (`ToolDef.options` / `setOption`, core/tool-registry.js) |
 | `TopPanel.ts` | Quick-action handlers + `updateContextPanel` (shows/hides trays & tab sections); binds relocated zoom/stroke/opacity listeners; `attrChanger()` |
 | `topPanelContext.ts` | The top panel's context-panel refresh (which tools/fields show for the current selection), split out of TopPanel.js, whose `updateContextPanel()` delegates here |
+| `viewMenu.ts` | The top bar's View menu: one labelled "View ▾" button in place of a row of unlabelled view toggles |
 
 <!-- file-map:end -->
 

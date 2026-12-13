@@ -32,8 +32,8 @@
  *     saveFont(family: string, woff2Base64: string): Promise<void>, // persist one font
  *     getBrushes(): object,                     // saved brush slots, e.g. { 0: {...} }
  *     setBrushes(slots: object): void,           // full brush slots map
- *     getToolOrder(): { main: string[], overflow: string[] }, // left-panel tool order
- *     setToolOrder(order: object): void          // full { main, overflow } tool order
+ *     getToolOrder(): { v?, main: string[], overflow: string[] }, // left-panel tool order
+ *     setToolOrder(order: object): void          // full { v, main, overflow } tool order (store it verbatim)
  *   }
  *
  * `getHotkeys`/`setHotkeys` back the Hotkey Manager (see `Hotkeys.js`). They are

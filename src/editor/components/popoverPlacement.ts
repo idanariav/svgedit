@@ -1,4 +1,4 @@
-// popoverPlacement.ts — Places a toolbar popover (a flyout or the Additional tools drawer) beside its button, inside the editor's own box.
+// popoverPlacement.ts — Places a toolbar popover (a flyout, the Additional tools drawer, the options bar's "⋯") beside or under its button, inside the editor's own box.
 
 const MARGIN = 8
 
@@ -23,4 +23,24 @@ export const placeBeside = (menu: HTMLElement, anchor: Element, bounds: Element 
   const at = anchor.getBoundingClientRect().top
   const top = at + height > maxBottom ? Math.max(minTop, maxBottom - height) : at
   menu.style.top = `${top - offset}px`
+}
+
+/**
+ * Put a `position: fixed` popover under its anchor, its right edge level with the anchor's (moved left or right to stay
+ * inside `bounds`). The same measured offset as `placeBeside` takes out a transformed host ancestor.
+ * @param menu the popover, already displayed
+ * @param anchor the button it opens from
+ * @param bounds the editor's box (the `.svg_editor` root), or null for the window
+ */
+export const placeBelow = (menu: HTMLElement, anchor: Element, bounds: Element | null): void => {
+  const box = bounds?.getBoundingClientRect()
+  const minLeft = Math.max(4, box ? box.left + 4 : 4)
+  const maxRight = Math.min(window.innerWidth - 4, box ? box.right - 4 : window.innerWidth - 4)
+  menu.style.left = '0px'
+  menu.style.top = '0px'
+  const { left: offsetX, top: offsetY, width } = menu.getBoundingClientRect()
+  const a = anchor.getBoundingClientRect()
+  const left = Math.max(minLeft, Math.min(a.right - width, maxRight - width))
+  menu.style.left = `${left - offsetX}px`
+  menu.style.top = `${a.bottom + 6 - offsetY}px`
 }

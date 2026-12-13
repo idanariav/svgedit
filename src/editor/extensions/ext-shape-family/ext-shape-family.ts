@@ -397,7 +397,7 @@ export default defineFeature({
         ).join('')
         $req('tools_shapes').append(template.content.cloneNode(true))
         for (const mode of MODES) {
-          svgEditor.leftPanel.addModeCommand(`tool_${mode}`, mode, { label: `${name}:buttons.${MODE_TITLE[mode]}.title` })
+          svgEditor.leftPanel.addModeCommand(`tool_${mode}`, mode, { label: `${name}:buttons.${MODE_TITLE[mode]}.title`, hint: 'hints.shape_family' })
         }
         // Space is read here, not from keyDown's payload alone: the editor's own
         // keyup handler only knows about its pan mode.

@@ -3,7 +3,7 @@
  *
  * UI glue for tapered strokes (geometry + data model live in
  * `@svgedit/svgcanvas/core/taper-stroke.js`). Injects the
- * `<se-taper-settings>` popover button into the Design tab's Object section
+ * `<se-taper-settings>` popover button into the Object section (Properties › Actions)
  * and shows it only when the single selected element is taperable — an open
  * stroked line/polyline/path without a fill, or an already tapered path
  * (which can be re-edited or restored).

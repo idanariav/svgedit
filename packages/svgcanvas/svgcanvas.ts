@@ -318,7 +318,7 @@ export interface RasterExportResult {
   windowName: string
 }
 
-export type { ToolMods, ToolEvent, ToolContext, ToolOption, ToolDef } from './core/tool-registry.ts'
+export type { ToolMods, ToolEvent, ToolContext, ToolOption, ToolOptionPreview, ToolDef } from './core/tool-registry.ts'
 /** What `importSvgString` remembers per imported file, to reuse its `<symbol>`. */
 export interface ImportEntry { symbol: Element, xform: string }
 

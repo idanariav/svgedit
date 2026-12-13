@@ -2,6 +2,7 @@
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { defineFeature } from '../defineFeature.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
+import { placeSection } from '../../panels/panelSections.ts'
 /**
  * @file ext-markers.ts
  *
@@ -357,19 +358,8 @@ export default defineFeature({
         innerHTML += '<se-select id="marker_align" label="Head position" title="Where the head sits on the end of the line"></se-select>'
         innerHTML += '</div>'
         panelTemplate.innerHTML = innerHTML
-        // Inject into the Design tab, right after Stroke & Opacity (before the
-        // Object section); fall back to the top toolbar if the tab is missing.
-        const designTab = $id('tab_design')
-        const objectPanel = designTab?.querySelector('.selected_panel')
-        if (designTab) {
-          if (objectPanel) {
-            designTab.insertBefore(panelTemplate.content, objectPanel)
-          } else {
-            designTab.appendChild(panelTemplate.content)
-          }
-        } else {
-          $req('tools_top').appendChild(panelTemplate.content.cloneNode(true))
-        }
+        // Properties › Appearance, right after Stroke & Blending; the top toolbar when there is no panel
+        if (!placeSection($id('tab_properties'), panelTemplate.content, 'appearance', 20)) $req('tools_top').appendChild(panelTemplate.content)
         const align = $req('marker_align') as HTMLElementTagNameMap['se-select']
         align.addOption('center', 'Centered on the end')
         align.addOption('tip', 'Tip on the end')

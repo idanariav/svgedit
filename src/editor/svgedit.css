@@ -466,6 +466,38 @@ se-command-search-dialog.theme-dark {
   border: 1px solid var(--chrome-border);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
+/* The hint line (toolHints.ts): how the current tool is used, one quiet line at the canvas's bottom left, keys in bold.
+   It never takes a click, and steps aside for a tool's own hint pill and in the touch shells. */
+.hint_line {
+  grid-area: workarea;
+  align-self: end;
+  justify-self: start;
+  z-index: 5;
+  margin: 0 0 18px 12px;
+  max-width: calc(100% - 40px);
+  padding: 3px 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--chrome-bg) 85%, transparent);
+  pointer-events: none;
+}
+.hint_line b {
+  font-weight: 600;
+  color: var(--fg);
+}
+.hint_line[hidden],
+.hint_line:empty,
+.svg_editor:has(.tool_hint.visible) .hint_line,
+.svg_editor.ui-tablet .hint_line,
+.svg_editor.ui-mobile .hint_line {
+  display: none;
+}
 .tool_hint.visible {
   display: inline-flex;
 }
@@ -488,6 +520,92 @@ se-command-search-dialog.theme-dark {
 .tool_hint .tool-hint-done:hover {
   background: var(--icon-hover-bg);
 }
+
+/* The action bar (actionBar.ts): the selection's next steps in a pill under it. A grid child pinned to the
+   workarea cell's top-left like .tool_hint, moved under the selection with a transform. */
+.action_bar {
+  grid-area: workarea;
+  align-self: start;
+  justify-self: start;
+  z-index: 6;
+  display: none;
+  position: relative;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--fg);
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-border);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+  white-space: nowrap;
+}
+.action_bar.visible { display: inline-flex; }
+.action_bar .ab-row { display: inline-flex; align-items: center; gap: 2px; }
+.action_bar .ab-item,
+.action_bar .ab-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 7px;
+  font: 500 12px var(--ui-font);
+  color: var(--fg);
+  background: transparent;
+  cursor: pointer;
+}
+.action_bar .ab-item.ab-fav { padding: 0 7px; }
+.action_bar .ab-more { padding: 0 8px; color: var(--muted); font-size: 16px; }
+.action_bar .ab-item:hover,
+.action_bar .ab-more:hover,
+.action_bar .ab-more[aria-expanded="true"] { background: var(--icon-hover-bg); color: var(--icon-hover); }
+.action_bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.action_bar .ab-icon { display: inline-flex; width: 18px; height: 18px; color: var(--icon); }
+.action_bar .ab-icon:empty { display: none; }
+.action_bar .ab-icon svg,
+.action_bar .ab-icon img { width: 18px; height: 18px; }
+.action_bar .ab-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--chrome-border); }
+.action_bar .ab-row:empty + .ab-more { padding: 0 6px; }
+.action_bar .ab-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 220px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  flex-direction: column;
+  gap: 1px;
+}
+.action_bar .ab-menu.above { top: auto; bottom: calc(100% + 4px); }
+.action_bar .ab-menu.open { display: flex; }
+.action_bar .ab-menu-heading { padding: 4px 8px 6px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.action_bar .ab-menu-check,
+.action_bar .ab-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  font: 400 12px var(--ui-font);
+  color: var(--fg);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.action_bar .ab-menu-check:hover,
+.action_bar .ab-menu-item:hover { background: var(--icon-hover-bg); }
+.action_bar .ab-menu-sep { height: 1px; margin: 5px 4px; background: var(--chrome-border); }
+/* touch: 44px targets */
+.svg_editor.ui-tablet .action_bar .ab-item,
+.svg_editor.ui-tablet .action_bar .ab-more { height: 44px; }
 
 /* #svgcanvas is the (over-sized) scroll/pan area, not the document page, so it
    must stay transparent. The "paper" appearance lives on #canvasBackground
@@ -657,16 +775,29 @@ hr {
   color: var(--fg);
   user-select: none;
 }
-/* Advanced (ID / Class): collapsed disclosure */
-.sidepanel_advanced > summary { cursor: pointer; margin: 0; }
-.sidepanel_advanced[open] > summary { margin-bottom: 12px; }
+/* Properties tab: the header names the selection ("Rectangle", "3 objects", "Document"); the sections follow in their
+   slots (panelSections.ts). A note under a section's fields */
+.props_header { padding: 14px 16px 10px; font: 600 14px var(--ui-font); color: var(--fg); }
+.sidepanel_hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
 
-/* Empty-state hint, shown only while no Text section is visible */
-.sidepanel_hint { display: none; margin: 0; padding: 14px 16px; font-size: 12.5px; color: var(--muted); }
-.text_panel[style*="none"] ~ #sidepanel_text[style*="none"] ~ .sidepanel_hint { display: block; }
-
-/* first visible section in a tab shouldn't carry a top rule */
-.sidepanel_tabpanel > .sidepanel_section:first-child { border-top: none; }
+/* A section header folds its section (panelSections.ts `wireSectionFolds`): a chevron like the effect sections' */
+.sidepanel_section[data-fold] > .sidepanel_section_label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.sidepanel_section[data-fold] > .sidepanel_section_label::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin: 0 2px 3px 1px;
+  transition: transform 0.12s ease;
+}
+.sidepanel_section[data-fold] > .sidepanel_section_label:hover { color: var(--fg); }
+.sidepanel_section[data-fold] > .sidepanel_section_label:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.sidepanel_section.folded > .sidepanel_section_label { margin-bottom: 0; }
+.sidepanel_section.folded > .sidepanel_section_label::before { transform: rotate(-45deg); margin: 0 3px 0 0; }
+.sidepanel_section.folded > :not(.sidepanel_section_label) { display: none !important; }
 
 .sidepanel_section_label,
 #color_shift_label {
@@ -826,10 +957,11 @@ hr {
 .ext-live-effects-editor-title { font-size: 12.5px; font-weight: 600; color: var(--fg); margin-bottom: 10px; }
 .ext-live-effects-check { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); grid-column: 1 / -1; cursor: pointer; }
 .ext-live-effects-editor-footer,
-.ext-live-effects-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.ext-live-effects-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .ext-live-effects-actions se-select { flex: 1; min-width: 0; }
 .ext-live-effects-btn {
   height: 34px;
+  white-space: nowrap; /* a long label moves the button to the next line, it never wraps inside it */
   padding: 0 12px;
   border: 1px solid var(--field-border);
   border-radius: 8px;
@@ -931,7 +1063,8 @@ hr {
 .fx_disclosure[aria-expanded="false"]::before { transform: rotate(-45deg); margin: 0 3px 0 0; }
 .fx_disclosure:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 .fx_section[data-off]:not([data-open]) > .sidepanel_section_grid,
-.fx_section[data-off]:not([data-open]) > .shadow_panel_footer { display: none; }
+.fx_section[data-off]:not([data-open]) > .shadow_panel_footer,
+.fx_section[data-off]:not([data-open]) > .fx_body { display: none; }
 #shadow_panel.fx_section[data-off]:not([data-open]) > .shadow_panel_header { margin-bottom: 0; }
 .glow_group.fx_section[data-off]:not([data-open]) > .glow_group_label { margin-bottom: 0; }
 .glow_group + .glow_group.fx_section[data-off]:not([data-open]) { margin-top: 8px; }
@@ -1412,7 +1545,6 @@ hr {
 
 /* Rounded "tray" groups in the top toolbar (view / history / object / arrange /
    zoom / path-node). Shared visual language for all quick-action clusters. */
-#editor_panel,
 #history_panel,
 #zoom_panel,
 .quick_tray {
@@ -1425,11 +1557,63 @@ hr {
   border-radius: 10px;
 }
 
-/* The view tray's fold toggle stays last (extensions append their view buttons after it) and is all that
-   shows while the tray is collapsed; its chevron turns to point the way the tray will open. */
-#tool_view_tray_toggle { order: 1; }
-#editor_panel.collapsed > :not(#tool_view_tray_toggle) { display: none; }
-#editor_panel.collapsed > #tool_view_tray_toggle { transform: scaleX(-1); transform-origin: 50% 50%; }
+/* View ▾ (panels/viewMenu.ts): a labelled button; the view toggles (#editor_panel) open under it as a menu of rows
+   (the control, its name, its shortcut). Fixed, so the bar's horizontal scroll does not clip it. */
+#view_menu_button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--group-border);
+  border-radius: 10px;
+  background: var(--group-bg);
+  color: var(--fg);
+  font: 600 12.5px var(--ui-font);
+  cursor: pointer;
+}
+#view_menu_button:hover { background: var(--icon-hover-bg); }
+#view_menu.open #view_menu_button { color: var(--accent); border-color: var(--accent-border); }
+#editor_panel {
+  display: none;
+  position: fixed;
+  z-index: 20;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 240px;
+  padding: 6px;
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+#view_menu.open #editor_panel { display: flex; }
+.vm-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px 2px 2px;
+  border-radius: 7px;
+  color: var(--fg);
+  font: 13px var(--ui-font);
+  cursor: pointer;
+}
+.vm-row:hover { background: var(--icon-hover-bg); }
+.vm-label { flex: 1; white-space: nowrap; }
+.vm-keys { color: var(--muted); font: 11px var(--ui-font); }
+/* a toggle that is on says so in words as well as by its icon */
+.vm-row:has(> [pressed]) .vm-label { color: var(--accent); }
+
+/* The top bar's selection box and the bottom bar's paint tray: labels inline, compact fields */
+#selection_bar se-spin-input,
+#paint_tray se-spin-input {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  min-width: 84px;
+  max-width: 108px;
+}
 
 /* Path-node fields (transient pathedit toolbar): lay the X/Y labels inline
    beside the field instead of stacked above it. Stacked labels make the tray
@@ -1450,7 +1634,7 @@ hr {
   gap: 6px;
   width: auto;
 }
-#tool_options_panel se-spin-input { max-width: 108px; }
+#tool_options_panel se-spin-input { max-width: 132px; }
 /* Preset row (the brush slots) and plain action buttons in the bar. */
 .tool-option-buttons { display: flex; gap: 4px; align-items: center; }
 .tool-option-choice,
@@ -1476,6 +1660,46 @@ hr {
 .tool-option-choice:hover,
 .tool-option-action:hover { border-color: var(--accent); }
 .tool-option-check { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--fg); cursor: pointer; }
+/* A preset that draws its brush (ToolOption choice `preview`): the sample stroke, then its name when it has one. */
+.tool-option-choice.has-preview { display: inline-flex; align-items: center; gap: 4px; max-width: 120px; padding: 0 6px; color: var(--fg); }
+.tool-option-choice.has-preview[data-state="active"] { color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent); }
+.tool-option-choice.has-preview[data-state="modified"] { color: var(--accent); }
+.tool-option-preview { width: 42px; height: 14px; flex: none; }
+.tool-option-choice-label { overflow: hidden; text-overflow: ellipsis; }
+/* The options that do not fit, and the details (`detail` options), behind the tray's "⋯" (toolOptionsBar.ts). */
+.tool-options-more {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--icon);
+  font-size: 16px;
+  cursor: pointer;
+}
+.tool-options-more[hidden] { display: none; }
+.tool-options-more:hover,
+.options-open > .tool-options-more { color: var(--icon-hover); background: var(--icon-hover-bg); }
+.tool-options-pop {
+  display: none;
+  position: fixed;
+  z-index: 30;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 200px;
+  padding: 10px;
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.options-open > .tool-options-pop { display: flex; }
+.tool-options-pop se-spin-input,
+.tool-options-pop se-select { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; width: 100%; max-width: none; }
+#tool_options_panel .tool-options-pop se-spin-input { max-width: none; }
+.tool-options-pop .tool-option-buttons { flex-wrap: wrap; }
 
 /* Polystar context fields hold only small numbers, but the default spin-box
    is ~184px wide — three of them wrap the top toolbar to a second row. Cap the
@@ -1564,6 +1788,8 @@ hr {
   height: 3px;
 }
 
+#tools_bottom > #paint_tray { flex-shrink: 0; }
+
 #tools_bottom se-list,
 #tools_bottom se-select {
   /* no bottom margin — flexbox align-items:center handles vertical centering */
@@ -1610,6 +1836,44 @@ hr {
 #tools_left [data-shortcut][pressed]::after,
 #tools_top [data-shortcut][pressed]::after {
   color: var(--accent);
+  background: transparent;
+}
+
+/* Flyout and drawer menus: each tool is a row, its icon, its name (`data-label`, set by se-flyingbutton and
+   se-tool-overflow) and its key, the key now a column at the row's end rather than a badge on the icon */
+#tools_left se-flyingbutton > [data-label],
+#tools_overflow > [data-label] {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  padding-right: 10px;
+  border-radius: 10px;
+  min-width: 150px;
+}
+#tools_left se-flyingbutton > [data-label]:hover,
+#tools_overflow > [data-label]:hover {
+  background: var(--icon-hover-bg);
+}
+#tools_left se-flyingbutton > [data-label]::before,
+#tools_overflow > [data-label]::before {
+  content: attr(data-label);
+  order: 1;
+  font: 13px/1.2 var(--ui-font, system-ui, -apple-system, 'Segoe UI', sans-serif);
+  color: var(--fg);
+  white-space: nowrap;
+}
+#tools_left se-flyingbutton > [data-label][pressed]::before,
+#tools_overflow > [data-label][pressed]::before {
+  color: var(--accent);
+}
+#tools_left se-flyingbutton > [data-label][data-shortcut]::after,
+#tools_overflow > [data-label][data-shortcut]::after {
+  position: static;
+  order: 2;
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 11px;
   background: transparent;
 }
 

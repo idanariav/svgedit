@@ -134,7 +134,7 @@ export default defineFeature({
         const anchor = $id('tool_eyedropper')
         if (anchor) anchor.insertAdjacentHTML('afterend', button)
         else svgCanvas.insertChildAtIndex($req('tools_left'), button, 13)
-        svgEditor.leftPanel.addModeCommand('tool_measure', name, { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_measure', name, { label: title, hint: 'hints.measure' })
       }
     }
   }

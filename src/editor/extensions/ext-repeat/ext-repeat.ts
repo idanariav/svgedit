@@ -13,8 +13,8 @@
  * elements, so the file renders identically anywhere.
  *
  * UI: `<se-repeat-settings>` popover buttons (see
- * `components/seRepeatSettings.js`) injected into the Design tab's Object
- * section (single selection) and the Combine section (multi-selection).
+ * `components/seRepeatSettings.js`) injected into the Object section
+ * (single selection) and the Combine section (multi-selection).
  * Canvas APIs provided here: `svgCanvas.repeatSelection(params)` and
  * `svgCanvas.getRepeatParams()`.
  *
@@ -299,7 +299,7 @@ export default defineFeature({
       name: svgEditor.i18next.t(`${name}:name`),
       callback () {
         const title = svgEditor.i18next.t(`${name}:title`)
-        // Single-selection Object section (Design tab), after the offset popover.
+        // Single-selection Object section (Properties › Actions), after the offset popover.
         const single = $id('tool_path_offset')?.parentElement
         if (single) {
           const btn = document.createElement('se-repeat-settings')

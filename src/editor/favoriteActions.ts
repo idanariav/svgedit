@@ -30,7 +30,12 @@ const ACTION_ICONS: Record<string, string> = {
   zoom_in: 'zoom.svg',
   zoom_out: 'zoom_out.svg',
   copy: 'copy.svg',
-  cut: 'cut.svg'
+  cut: 'cut.svg',
+  bool_union: 'bool_union.svg',
+  bool_intersect: 'bool_intersect.svg',
+  bool_subtract: 'bool_subtract.svg',
+  bool_exclude: 'bool_exclude.svg',
+  bool_divide: 'bool_divide.svg'
 }
 
 /** a stateful control the quick-action menu renders as a live widget */

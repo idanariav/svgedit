@@ -28,7 +28,7 @@
 | **Editor / EditorStartup** | `Editor.ts`, `EditorStartup.ts` | Orchestration (menus, event routing, alignment, groups, exports); async init: config → i18n → DOM → SvgCanvas → panels → extensions |
 | **SvgCanvas** | `packages/svgcanvas/svgcanvas.ts` + `core/` | All SVG creation, selection, transforms, undo / redo, path editing |
 | **ConfigObj** | `ConfigObj.ts` | Config and prefs: `pref(key)`, `setConfig(obj)`, localStorage persistence. Config comes only through `setConfig` (the page URL is not read) |
-| **Panels** | `panels/*` | **Top**: quick actions and contextual trays; it inits last, so it can bind controls that live in other panels (zoom, stroke, opacity). **Left**: drawing tools. **Bottom**: colours. **Right**: the tabbed properties panel (Design / Text / Effects / Layers; `activateTab` / `autoSelectTab`) |
+| **Panels** | `panels/*` | **Top**: quick actions and contextual trays; it inits last, so it can bind controls that live in other panels (zoom, stroke, opacity). **Left**: drawing tools. **Bottom**: colours. **Right**: Properties (one scroll of sections in fixed slots, `panelSections.ts`; header naming the selection; folds kept in a pref) and Layers (`activateTab`, `reveal`) |
 | **TabletShell** | `panels/TabletShell.*`, `tablet.css`, `uiMode.ts` | Optional touch-first shell (command bar + contextual bottom sheet) over `#workarea`: a presentation layer only, every control calls an existing `svgCanvas.*` / `editor.*` method. Toggled by `MainMenu.clickTabletMode` (`applyUiMode` + the `uiMode` pref); shown only while `.svg_editor` has `ui-tablet` |
 | **MobileShell** | `panels/MobileShell.*`, `mobile.css`, `uiMode.ts` | Minimal phone shell: view-only by default (`editor.viewOnly`, enforced in `CommandRegistry.isEnabled` and the paste path; a capture-phase press guard keeps the canvas in the state's tool), Edit gives Pan / Pencil / Text. Enters and leaves on the `ui-mobile` class (a MutationObserver, so a host toggling the class works too) |
 | **CommandRegistry** | `commands.js`, `coreCommands.ts`, `panelCommands.ts`, `components/commandBinding.ts` | "Everything is a command": one per-editor table (`editor.commands`) where each user-visible action has a stable persisted id, label, group, default keys, typed `params`, an `enabled(editor)` check that returns a *reason* when unavailable, and `run(editor, params)`; `run(id, params)` throws `CommandError` (`unknown` / `disabled` / `badParams` / `internal`). Hotkeys, `command="<id>"` buttons, the favorites menu, the tablet shell and the host API (`EditorHostApi.commands`) are views over it. Panel, main-menu and extension buttons are real commands (`panelCommands.ts`, per-extension `commands.register`, `LeftPanel.addModeCommand`); a component that still self-registers through `registerEl` becomes an **adapter** command (`run` = `el.click()`, `enabled` = not `disabled`), so `list()` stays complete. `atomic: true` runs a command in an undo transaction; `refreshEnablement()` runs after every command and from `updateContextPanel`. New button: register a command and add `command=`. The list: [`commands.md`](commands.md) |
@@ -227,9 +227,9 @@ An **optional, feature-detected** global a host (the Obsidian plugin) may instal
 1. User clicks Rectangle in LeftPanel → editor.setMode('rect') → svgCanvas.setMode('rect')
 2. SvgCanvas stores currentMode = 'rect', fires modeChange; Editor.modeListener() updates the LeftPanel button states
 3. User drags on canvas: event.js handles mousedown / mousemove / mouseup; draw.js creates the <rect>
-4. SvgCanvas fires 'changed' → Editor.elementChanged() updates the position / size inputs (Design tab)
+4. SvgCanvas fires 'changed' → Editor.elementChanged() updates the position / size inputs (Properties tab)
 5. SvgCanvas fires 'selected' → Editor.selectedChanged() → updateContextPanel shows the rect_panel section
-   in the Design tab and the top object / arrange trays; autoSelectTab keeps Design active
+   in the Properties tab and the top object / arrange trays; `updateHeader` names the selection
 6. RightPanel shows the new element in the active layer
 ```
 

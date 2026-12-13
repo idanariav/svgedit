@@ -3,7 +3,7 @@
  *
  * @license Apache-2.0
  *
- * Collapsible effect sections (Shadow, the Glow groups): a section the selection does not use (`data-off`) shows only its
+ * Collapsible sections (Shadow, the Glow groups, Brush): a section the selection does not use (`data-off`) shows only its
  * header; a click on the header's disclosure button opens it (`data-open`) to set the effect up, and a section in use is
  * always open. Opening is a view state: it resets when the selection changes. The CSS is in `svgedit.css` (`.fx_section`).
  */

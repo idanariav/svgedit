@@ -5,10 +5,27 @@
  * The controls are kept while the set of visible options stays the same (so a field being typed in keeps its
  * focus); only their values are refreshed. A change goes to `svgCanvas.setToolOption`, then the bar is read again,
  * because one option may show or hide another.
+ *
+ * The bar never clips a control: a `detail` option always lives in the tray's "⋯" popover, and when the bar is too
+ * narrow the controls move there by `rank`, lowest first (`foldOrder`). The top panel decides when its bar is too narrow
+ * (`TopPanel` fits the whole bar, then calls `fitToolOptions`); the tablet strip measures itself.
  */
+import { placeBelow } from '../components/popoverPlacement.ts'
+import { t } from '../locale.ts'
+
+type ToolOption = import('@svgedit/svgcanvas').ToolOption
 
 /** The desktop top panel's tray, and the tablet shell's strip under its command bar. Each one that exists is filled. */
 const TRAYS = ['tool_options_panel', 'ts_tool_options']
+
+const DEFAULT_RANK = 5
+
+/** The order in which the bar's controls move into the "⋯" popover as it narrows: lowest rank first, of equal ranks the later one. Details are not in it (they are always there). */
+export const foldOrder = (options: ToolOption[]): string[] => options
+  .map((o, i) => ({ id: o.id, rank: o.rank ?? DEFAULT_RANK, i, detail: o.detail }))
+  .filter((o) => !o.detail)
+  .sort((a, b) => a.rank - b.rank || b.i - a.i)
+  .map((o) => o.id)
 
 export const refreshToolOptions = (editor: EditorInstance): void => {
   const { $id, svgCanvas } = editor
@@ -16,24 +33,119 @@ export const refreshToolOptions = (editor: EditorInstance): void => {
   const signature = `${svgCanvas.getMode()}|${options.map((o) => `${o.id}:${o.type}:${o.type === 'button' ? o.label : ''}:${(o.choices ?? []).map((c) => c.value).join('/')}`).join(',')}`
   for (const id of TRAYS) {
     const tray = $id(id)
-    if (tray) fillTray(editor, tray, options, signature)
+    if (tray && fillTray(editor, tray, options, signature)) {
+      // rebuilt: lay it out again for its width
+      if (id === 'tool_options_panel') editor.topPanel?.fitTopBar?.()
+      else fitToolOptions(tray, () => tray.scrollWidth > tray.clientWidth + 1)
+    }
   }
+}
+
+/** The tray's "⋯" button and its popover (made once per tray). */
+const parts = (tray: HTMLElement): { more: HTMLButtonElement | null, pop: HTMLDivElement | null } => ({
+  more: tray.querySelector(':scope > .tool-options-more'),
+  pop: tray.querySelector(':scope > .tool-options-pop')
+})
+
+/** The tray's controls in their bar order, wherever they are now (inline or in the popover). */
+const controlsOf = (tray: HTMLElement): HTMLElement[] => (Array.from(tray.querySelectorAll('[data-order]')) as HTMLElement[])
+  .sort((a, b) => Number(a.dataset.order) - Number(b.dataset.order))
+
+/**
+ * Lay the tray out for its width: every control inline but the details, then, while `overflows()`, the next one in
+ * `foldOrder` into the popover. The "⋯" button shows while the popover holds anything.
+ */
+export const fitToolOptions = (tray: HTMLElement, overflows: () => boolean): void => {
+  const { more, pop } = parts(tray)
+  if (!more || !pop) return
+  const controls = controlsOf(tray)
+  for (const c of controls) {
+    if (c.dataset.detail) pop.append(c)
+    else tray.insertBefore(c, more)
+  }
+  more.hidden = !pop.childElementCount
+  for (const id of (tray.dataset.foldOrder ?? '').split(',').filter(Boolean)) {
+    if (!overflows()) break
+    const c = controls.find((el) => el.dataset.option === id)
+    if (!c) continue
+    // keep the popover in bar order
+    const after = Array.from(pop.children).find((el) => Number((el as HTMLElement).dataset.order) > Number(c.dataset.order))
+    pop.insertBefore(c, after ?? null)
+    more.hidden = false
+  }
+  if (more.hidden) setOpen(tray, false)
+  else if (tray.classList.contains('options-open')) placeBelow(pop, more, tray.closest('.svg_editor'))
+}
+
+/** Every control back on the bar but the details (before the whole bar is measured again). */
+export const unfoldToolOptions = (tray: HTMLElement): void => fitToolOptions(tray, () => false)
+
+const setOpen = (tray: HTMLElement, open: boolean): void => {
+  const { more, pop } = parts(tray)
+  tray.classList.toggle('options-open', open)
+  more?.setAttribute('aria-expanded', String(open))
+  if (open && pop && more) placeBelow(pop, more, tray.closest('.svg_editor'))
+}
+
+/** The "⋯" button and popover, once per tray; outside presses and Escape close the popover. */
+const ensureParts = (editor: EditorInstance, tray: HTMLElement): void => {
+  if (parts(tray).more) return
+  const more = document.createElement('button')
+  more.type = 'button'
+  more.className = 'tool-options-more'
+  more.title = t('tools.more_options')
+  more.setAttribute('aria-haspopup', 'true')
+  more.setAttribute('aria-expanded', 'false')
+  more.textContent = '⋯'
+  more.hidden = true
+  const pop = document.createElement('div')
+  pop.className = 'tool-options-pop'
+  more.addEventListener('click', () => setOpen(tray, !tray.classList.contains('options-open')))
+  tray.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && tray.classList.contains('options-open')) { setOpen(tray, false); more.focus() }
+  })
+  tray.append(more, pop)
+}
+
+/** Close a tray's popover on a press anywhere else (once per editor). */
+const closeOnOutsidePress = (editor: EditorInstance): void => {
+  const flag = editor as unknown as { toolOptionsOutside?: boolean }
+  if (flag.toolOptionsOutside) return
+  flag.toolOptionsOutside = true
+  document.addEventListener('pointerdown', (e) => {
+    for (const id of TRAYS) {
+      const tray = editor.$id(id)
+      if (tray?.classList.contains('options-open') && !e.composedPath().includes(tray)) setOpen(tray, false)
+    }
+  }, { signal: editor.listenerAbort?.signal, capture: true })
 }
 
 /**
  * @param options the visible options
  * @param signature changes when the set of controls has to be rebuilt
+ * @returns whether the controls were rebuilt
  */
-const fillTray = (editor: EditorInstance, tray: HTMLElement, options: import('@svgedit/svgcanvas').ToolOption[], signature: string): void => {
+const fillTray = (editor: EditorInstance, tray: HTMLElement, options: ToolOption[], signature: string): boolean => {
   if (!options.length) {
     tray.style.display = 'none'
     tray.replaceChildren()
+    tray.classList.remove('options-open')
     tray.dataset.signature = ''
-    return
+    return false
   }
+  let rebuilt = false
   if (tray.dataset.signature !== signature) {
-    tray.replaceChildren(...options.map((o) => buildControl(editor, o)))
+    tray.replaceChildren(...options.map((o, i) => {
+      const c = buildControl(editor, o)
+      c.dataset.order = String(i)
+      if (o.detail) c.dataset.detail = '1'
+      return c
+    }))
+    ensureParts(editor, tray)
+    closeOnOutsidePress(editor)
+    tray.dataset.foldOrder = foldOrder(options).join(',')
     tray.dataset.signature = signature
+    rebuilt = true
   }
   tray.style.display = ''
   for (const o of options) {
@@ -47,16 +159,43 @@ const fillTray = (editor: EditorInstance, tray: HTMLElement, options: import('@s
     if (o.type === 'checkbox') (control.querySelector('input') as HTMLInputElement).checked = Boolean(o.value)
     else if (String(control.value) !== String(o.value) && document.activeElement !== control) control.value = String(o.value)
   }
+  if (rebuilt) unfoldToolOptions(tray) // details into the popover; the width is fitted by the caller
+  return rebuilt
 }
 
-const paintChoice = (btn: HTMLButtonElement, c: { value: string, label: string, title?: string, state?: string }): void => {
-  btn.textContent = c.label
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+/** A preset button: its preview (when it has one) and its label. */
+const paintChoice = (btn: HTMLButtonElement, c: NonNullable<ToolOption['choices']>[number]): void => {
+  const content: Node[] = []
+  if (c.preview) {
+    const svg = document.createElementNS(SVG_NS, 'svg')
+    svg.setAttribute('viewBox', c.preview.viewBox)
+    svg.setAttribute('class', 'tool-option-preview')
+    svg.setAttribute('aria-hidden', 'true')
+    const path = document.createElementNS(SVG_NS, 'path')
+    path.setAttribute('d', c.preview.d)
+    path.setAttribute('fill', 'currentColor')
+    if (c.preview.opacity !== undefined) path.setAttribute('fill-opacity', String(c.preview.opacity))
+    svg.append(path)
+    content.push(svg)
+  }
+  if (c.label) {
+    const text = document.createElement('span')
+    text.className = 'tool-option-choice-label'
+    text.textContent = c.label
+    content.push(text)
+  }
+  btn.replaceChildren(...content)
+  btn.classList.toggle('has-preview', Boolean(c.preview))
   btn.title = c.title ?? ''
   btn.dataset.state = c.state ?? ''
   btn.setAttribute('aria-pressed', String(c.state === 'active'))
+  if (c.label) btn.removeAttribute('aria-label')
+  else if (c.title) btn.setAttribute('aria-label', c.title)
 }
 
-const buildControl = (editor: EditorInstance, o: import('@svgedit/svgcanvas').ToolOption): HTMLElement => {
+const buildControl = (editor: EditorInstance, o: ToolOption): HTMLElement => {
   const { svgCanvas } = editor
   const send = (value: number | string | boolean) => {
     svgCanvas.setToolOption(o.id, value)

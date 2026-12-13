@@ -42,7 +42,8 @@ test.describe('tool escape, lock keys and hints', () => {
     await page.evaluate(() => { window.svgEditor.automation.key('p'); window.svgEditor.automation.key('p') })
     expect(await mode(page)).toBe('path')
     expect(await locked()).toBe(true)
-    expect(await page.evaluate(() => document.querySelector('#tool_path').hasAttribute('locked'))).toBe(true)
+    // Pen is in the Draw category's Pen / Curvature slot: the slot's face shows the lock
+    expect(await page.evaluate(() => document.querySelector('#slot-tool_path').hasAttribute('locked'))).toBe(true)
   })
 
   test('Blend shows how to use it and marks the picked shape', async ({ page }) => {

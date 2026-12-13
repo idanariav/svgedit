@@ -577,12 +577,8 @@ host restore) leave this false to avoid polluting history.
       // Deal with pathedit mode
       ['topPanel.togglePathEditMode', () => this.topPanel.togglePathEditMode(isNode, elems as Element[])],
       ['topPanel.updateContextPanel', () => this.topPanel.updateContextPanel()],
-      // Switch the right-panel tab to match the selection (text → Text, else
-      // Design). Done here, on selection change only — not in
-      // updateContextPanel, which also runs on attribute edits and would
-      // yank the user off Design mid-edit (e.g. when changing a text
-      // object's stroke width).
-      ['rightPanel.autoSelectTab', () => this.rightPanel.autoSelectTab(this.selectedElement, this.multiselected)],
+      // Name the selection at the top of the Properties panel.
+      ['rightPanel.updateHeader', () => this.rightPanel.updateHeader(this.selectedElement, this.multiselected)],
       ['rightPanel.updateObjectList', () => this.rightPanel.updateObjectList(this.selectedElement)],
       ['rightPanel.layerTree', () => this.rightPanel.layerTree.schedule()],
       // Some tools (e.g. curvature/path, text) commit a new element by

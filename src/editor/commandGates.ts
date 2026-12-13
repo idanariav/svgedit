@@ -38,14 +38,11 @@ export const needsTwoShapes: Gate = (editor) => {
   return bad ? 'Text and images can’t be combined' : true
 }
 
-/** aligning to the selection needs something to align against; the page needs only one object */
-export const canAlign: Gate = (editor) => {
-  const n = selectedOf(editor).length
-  if (!n) return 'Select something first'
-  let relativeTo = ''
-  try { relativeTo = editor.$id?.('tool_align_relative')?.value ?? '' } catch { /* no panel */ }
-  return n > 1 || relativeTo === 'page' ? true : 'Select two or more objects (or align to the page)'
-}
+/** aligning needs a selection: one object aligns to the page, several to what "Relative to" says */
+export const canAlign: Gate = (editor) => selectedOf(editor).length ? true : 'Select something first'
+
+/** distributing spaces three or more objects evenly */
+export const canDistribute: Gate = (editor) => selectedOf(editor).length >= 3 ? true : 'Select three or more objects'
 
 /** Release works on an element that has a clip path or a mask */
 export const hasClipOrMask: Gate = (editor) => {

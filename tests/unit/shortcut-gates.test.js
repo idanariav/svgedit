@@ -48,14 +48,16 @@ describe('editor shortcut gates', () => {
     expect(gate('rotate_cw')).toBe('Select one object to rotate')
   })
 
-  it('align to the selection needs two objects; to the page, one', () => {
-    state.selected = [svg('rect')]
+  it('align needs a selection (one object aligns to the page); distribute needs three', () => {
+    state.selected = []
     expect(gate('align_left')).not.toBe(true)
-    state.align = 'page'
+    state.selected = [svg('rect')]
     expect(gate('align_left')).toBe(true)
-    state.align = 'selected'
     state.selected = [svg('rect'), svg('rect')]
     expect(gate('align_left')).toBe(true)
+    expect(gate('distribute_horizontal')).toBe('Select three or more objects')
+    state.selected = [svg('rect'), svg('rect'), svg('rect')]
+    expect(gate('distribute_vertical')).toBe(true)
   })
 
   it('boolean operations take exactly two shapes, no text or images', () => {

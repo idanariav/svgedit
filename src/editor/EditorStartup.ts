@@ -4,6 +4,8 @@ import {
 } from './locale.ts'
 import { addSelectedToShapeLibrary } from './addToShapeLibrary.ts'
 import { initToolShortcutBadges } from './toolShortcutBadges.ts'
+import { initActionBar, type ActionBar } from './actionBar.ts'
+import { initToolHints, type ToolHints } from './toolHints.ts'
 import { initTooltips } from './tooltips.ts'
 import { setUserDataAdapter } from './userDataAdapter.ts'
 import editorTemplate from './templates/editorTemplate.html'
@@ -119,6 +121,10 @@ class EditorStartup {
   /** Read-only viewing (the mobile shell's view state): commands outside `VIEW_ONLY_COMMANDS` refuse and paste is ignored */ viewOnly = false
   setPanning: (active: boolean) => void
   toolShortcutBadges: ReturnType<typeof initToolShortcutBadges> | undefined
+  /** the next-step actions under the selection (actionBar.ts) */
+  actionBar: ActionBar | undefined
+  /** the hint line: how the current tool is used (toolHints.ts) */
+  toolHints: ToolHints | undefined
   topShortcutBadges: ReturnType<typeof initToolShortcutBadges> | undefined
   enableToolCancel: boolean
   /** 'toolbars' while a toolbar field has focus, 'canvas' after */ uiContext: string
@@ -337,6 +343,8 @@ class EditorStartup {
         logError(`Panel failed to init: ${label}; `, err, 'EditorStartup')
       }
     }
+    // before the extensions: their tools give the hint line their hints as they register
+    initPanel('toolHints', () => { this.toolHints = initToolHints(this as unknown as EditorInstance) })
     initPanel('leftPanel', () => this.leftPanel.init())
     initPanel('bottomPanel', () => this.bottomPanel.init())
     initPanel('rightPanel', () => this.rightPanel.init())
@@ -1073,6 +1081,11 @@ class EditorStartup {
           if (topPanel) this.topShortcutBadges ??= initToolShortcutBadges(topPanel, this.hotkeys)
           // the "?" docs button on each panel section a docs page covers (all sections exist now)
           addSectionHelpButtons(this as unknown as EditorInstance)
+          // the actions under the selection (every command is registered now)
+          this.actionBar ??= initActionBar(this as unknown as EditorInstance)
+          this.toolHints?.refresh()
+          // the extensions' sections are in the Properties panel now: fold them as the user left them
+          this.rightPanel.sections?.sync()
           this.updateCanvas(true)
           this.settleStartingDrawing()
 

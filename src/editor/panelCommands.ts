@@ -209,8 +209,11 @@ const TEXT_DECORATIONS = [
  * share this one path (the same behaviour as `LeftPanel.clickRect()` & co.).
  * @param id the button's id (a persisted command id: never rename)
  * @param mode the canvas mode the tool uses
+ * @param opts.hint how the tool is used, shown on the hint line while its mode is on
  */
-export const registerModeCommand = (editor: EditorInstance, id: string, mode: string, { label = id, group = 'Tools', onEnter, enabled }: { label?: string, group?: string, onEnter?: () => void, enabled?: (editor: EditorInstance) => true | string } = {}): void => {
+export const registerModeCommand = (editor: EditorInstance, id: string, mode: string, { label = id, group = 'Tools', onEnter, enabled, hint }: { label?: string, group?: string, onEnter?: () => void, enabled?: (editor: EditorInstance) => true | string, hint?: string } = {}): void => {
+  // how the tool is used, for the hint line (toolHints.ts): a locale key or text, `**…**` around keys and gestures
+  if (hint) editor.toolHints?.set(mode, hint)
   editor.commands.register({
     id,
     label,

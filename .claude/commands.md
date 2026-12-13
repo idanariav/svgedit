@@ -16,6 +16,8 @@
 | `align_middle` | Align Middle |  |  |  |
 | `align_right` | Align Right |  |  |  |
 | `align_top` | Align Top |  |  |  |
+| `distribute_horizontal` | tools.align_distrib_horiz |  |  |  |
+| `distribute_vertical` | tools.align_distrib_verti |  |  |  |
 
 ## Arrange
 
@@ -162,6 +164,7 @@
 | `path_average_both` | Average Nodes: Both |  |  |  |
 | `path_average_h` | Average Nodes: Horizontal |  |  |  |
 | `path_average_v` | Average Nodes: Vertical |  |  |  |
+| `path_edit_nodes` | Edit Points |  |  |  |
 | `path_join` | Join Paths |  |  |  |
 | `tool_add_subpath` | Add sub-path |  |  |  |
 | `tool_node_clone` | Clone Node |  |  |  |
@@ -215,6 +218,17 @@
 
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
+| `align_bottom_btn` | Align Bottom |  |  |  |
+| `align_center_btn` | Align Center |  |  |  |
+| `align_left_btn` | Align Left |  |  |  |
+| `align_middle_btn` | Align Middle |  |  |  |
+| `align_right_btn` | Align Right |  |  |  |
+| `align_top_btn` | Align Top |  |  |  |
+| `arrange_lower` | Send Backward |  |  |  |
+| `arrange_raise` | Bring Forward |  |  |  |
+| `arrange_switch` | Switch Layers |  |  |  |
+| `arrange_to_back` | Send to Back |  |  |  |
+| `arrange_to_front` | Bring to Front |  |  |  |
 | `blend_align_path` | Align to path |  |  |  |
 | `blend_detach_spine` | Detach spine |  |  |  |
 | `blend_expand` | Expand |  |  |  |
@@ -231,6 +245,8 @@
 | `corner_kind_c` | Chamfered corners |  |  |  |
 | `corner_kind_i` | Inverted round corners |  |  |  |
 | `corner_kind_r` | Round corners |  |  |  |
+| `distribute_h_btn` | tools.align_distrib_horiz |  |  |  |
+| `distribute_v_btn` | tools.align_distrib_verti |  |  |  |
 | `ext-panning` | Panning [Space / mouse wheel + drag] |  |  |  |
 | `glow_remove` | Remove glow, feather and grayscale |  |  |  |
 | `grayscale_toggle` | Grayscale: turn the selected objects grey, or back to colour |  |  |  |
@@ -252,6 +268,7 @@
 | `tool_favorites` | Favorites |  |  | dialog |
 | `tool_fhpath` | Pencil Tool | `q` |  |  |
 | `tool_gradient` | Gradient tool: edit the gradient of the selected shape |  |  |  |
+| `tool_hints_view` | Tool hints |  |  |  |
 | `tool_hotkeys` | Keyboard shortcuts |  |  | dialog |
 | `tool_image` | Image Tool | `m` |  | dialog |
 | `tool_image_crop` | Crop Image |  |  | dialog |
@@ -292,7 +309,6 @@
 | `tool_text_on_path` | Put text on path |  |  |  |
 | `tool_text_path_release` | Detach text from path |  |  |  |
 | `tool_trace_image` | Convert to editable SVG |  |  | dialog |
-| `tool_view_tray_toggle` | Show / hide the view settings |  |  |  |
 | `tool_wand` | Magic Wand: click a shape to select every shape that looks like it |  |  |  |
 | `tool_width` | Width tool |  |  |  |
 | `tools_shapes` | Shapes Tool |  |  |  |
@@ -310,13 +326,15 @@
 
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
+| `action_bar_toggle` | Action bar: show or hide the actions under the selection |  |  |  |
 | `guides_clear` | Clear all guides |  |  |  |
 | `guides_toggle_lock` | Lock / unlock guides |  |  |  |
 | `guides_toggle_show` | Show / hide guides | `meta+;` |  |  |
 | `tool_frame` | Frame | `u` |  |  |
 | `tool_grayscale_view` | Grayscale drawing: show the whole drawing in greys, saved with it |  |  |  |
 | `tool_wireframe` | Wireframe Mode | `f` |  |  |
-| `view_tray_toggle` | Show / hide the view settings |  |  |  |
+| `view_tool_hints` | Tool hints |  |  |  |
+| `view_tray_toggle` | Open / close the View menu |  |  |  |
 | `zoom_fit` | Fit to canvas |  |  |  |
 
 ## Zoom

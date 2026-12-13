@@ -552,7 +552,7 @@ export default defineFeature({
           12
         )
 
-        svgEditor.leftPanel.addModeCommand('tool_curvature', 'curvature', { label: title })
+        svgEditor.leftPanel.addModeCommand('tool_curvature', 'curvature', { label: title, hint: 'hints.curvature' })
       }
     }
   }
