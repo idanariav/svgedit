@@ -1,5 +1,12 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.38
+- UI: **Feature search.** Command Search (and the new search button in the top bar) also finds features by name or keyword, such as "mask" or "arrowhead". Enter shows where the feature lives: it opens the right tab and flashes the control, or the tool group it is folded into, or says what to select first. The row's **?** (or Shift+Enter) opens the feature's page in the user guide.
+- UI: a **?** beside each panel section that the user guide covers opens its page. The guide is at https://idanariav.github.io/svgedit/, with step-by-step pictures for every page. Hosts can point the links elsewhere, or turn them off, with the `docsBaseUrl` setting.
+- UI: **Grayscale drawing** is now saved with the drawing, so embeds and exports are grey too; turning it off brings the colours back. A **Grayscale** button in the Glow section turns the selected objects grey, or back to colour.
+- UI: the Shadow and Glow sections stay collapsed while the selection does not use them.
+- Fix: inside a moved or turned group (Draw Inside), the pen's rubber band, the shape tools' previews, the Measure line and the Curvature trace sit under the pointer again.
+
 ## 7.4.1-fork.37
 - Fix: in Layer mode's **All** view, a text on another layer than the current one can be edited again (the cursor showed but typing did nothing, or ran shortcuts), and a double-click on a shape there no longer dims everything else as if it had entered a group.
 - Fix: Layer mode no longer saves the other layers as locked. Its locks are the mode's own; a save while it is on keeps the layers' own locks.
