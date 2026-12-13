@@ -74,6 +74,7 @@
 | `gesture-session.ts` | The lifecycle every pointer gesture on the canvas shares: a press begins one (and opens its undo transaction), the release commits it, and every other way out rolls it back (roadmap R9,… |
 | `gesture-state.ts` | The state the canvas keeps between mouse events that is not one gesture's (`svgCanvas.gesture`): a key being held, the panel's "keep this style" offer and the deferred selection of a just-created element |
 | `gradient-edit.ts` | Gradient editing maths and DOM helpers for the on-canvas gradient tool (`ext-gradient-tool`) |
+| `grayscale-drawing.ts` | Grayscale drawing: a setting of the drawing, saved in it, that shows the whole drawing in greys wherever it is seen (the canvas, an Obsidian embed, an export), for rough drafts whose feedback should be about the layout,… |
 | `group-detach.ts` | Helpers for detaching content from group nesting so it becomes independent top-level content (used by Duplicate and Paste) while staying in the same visual position |
 | `group-ops.ts` | Grouping operations (group, ungroup, convert-to-group, push group properties down to children), split out of selected-elem.js |
 | `guides.ts` | Ruler guides: horizontal and vertical lines the user drags out of the rulers to align things by |

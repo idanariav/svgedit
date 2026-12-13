@@ -233,6 +233,7 @@
 | `corner_kind_r` | Round corners |  |  |  |
 | `ext-panning` | Panning [Space / mouse wheel + drag] |  |  |  |
 | `glow_remove` | Remove glow, feather and grayscale |  |  |  |
+| `grayscale_toggle` | Grayscale: turn the selected objects grey, or back to colour |  |  |  |
 | `mobile_edit_toggle` | Mobile: switch between viewing and editing |  |  |  |
 | `outline_remove` | Remove outline |  |  |  |
 | `tool_arc` | Arc Tool |  |  |  |
@@ -312,7 +313,7 @@
 | `guides_toggle_lock` | Lock / unlock guides |  |  |  |
 | `guides_toggle_show` | Show / hide guides | `meta+;` |  |  |
 | `tool_frame` | Frame | `u` |  |  |
-| `tool_grayscale_view` | Grayscale Preview |  |  |  |
+| `tool_grayscale_view` | Grayscale drawing: show the whole drawing in greys, saved with it |  |  |  |
 | `tool_wireframe` | Wireframe Mode | `f` |  |  |
 | `view_tray_toggle` | Show / hide the view settings |  |  |  |
 | `zoom_fit` | Fit to canvas |  |  |  |

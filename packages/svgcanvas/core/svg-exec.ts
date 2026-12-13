@@ -16,6 +16,7 @@ import {
 } from './dom-utils.ts'
 import { getUnits } from './units.ts'
 import { usesBlendModes } from './transparency.ts'
+import { isGrayscaleRoot, GRAYSCALE_FILTER, GRAYSCALE_STYLE } from './grayscale-drawing.ts'
 import { isGecko } from '../common/browser.ts'
 import { NS } from './namespaces.ts'
 import * as draw from './draw.ts'
@@ -314,7 +315,9 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         }
 
         // the drawing's blend modes blend with the drawing only, not with the page a host shows it on
-        if (usesBlendModes(elem)) out.push(' style="isolation: isolate"')
+        // and a grayscale drawing (core/grayscale-drawing.ts) shows grey in every viewer
+        const rootStyle = [usesBlendModes(elem) ? 'isolation: isolate' : '', isGrayscaleRoot(elem) ? GRAYSCALE_STYLE : ''].filter(Boolean)
+        if (rootStyle.length) out.push(` style="${rootStyle.join('; ')}"`)
 
         let i = attrs.length
         const attrNames = [
@@ -336,6 +339,9 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
           if (attr.nodeName.startsWith('xmlns:')) {
             continue
           }
+
+          // a grayscale drawing's filter, as a reload turned it into an attribute: the style above carries it
+          if (attr.localName === 'filter' && attr.value === GRAYSCALE_FILTER && isGrayscaleRoot(elem)) continue
 
           // only serialize attributes we don't use internally
           if (

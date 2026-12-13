@@ -14,6 +14,7 @@ export default {
     source: { title: 'Inner glow source: from the edge inward, or from the centre outward' },
     edge: 'Edge',
     centre: 'Centre',
-    remove: { title: 'Remove glow, feather and grayscale' }
+    remove: { title: 'Remove glow, feather and grayscale' },
+    grayscaleToggle: { title: 'Grayscale: turn the selected objects grey, or back to colour (a rough draft without the colour question)' }
   }
 }

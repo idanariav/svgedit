@@ -112,7 +112,7 @@ Each `tr.layer` has icon cells before the name: visibility (`td.layervis`, hidde
 
 ### Wireframe mode
 `#workarea.wireframe #svgcontent *` forces `fill: none`, a 1 px black stroke, full opacity and no filter.
-`#workarea.grayscale_view #svgcontent` is `filter: grayscale(1)` (Grayscale Preview): the drawing only, not the grips or the paper.
+`#svgcontent[se\:grayscale="1"]` / `#svgcontent[*|grayscale="1"]` is `filter: grayscale(1)` (Grayscale drawing, a saved setting of the drawing: the marker is unnamespaced when set in the editor, namespaced when loaded): the drawing only, not the grips or the paper.
 
 ### No-fill shapes are outline-only for selection
 Shapes inherit `pointer-events: all` from the layer `<g>` (`packages/svgcanvas/core/layer.js`), so a `fill="none"` shape would capture clicks across its whole interior. `#svgcontent [fill="none"] { pointer-events: stroke }` restores SVG's expected behaviour: only the stroke is hit-testable and the empty interior is click-through. It keys on the `fill` **attribute** (the form svgedit's colour tools write), so it self-applies and reverts as the fill changes and also covers imported SVGs using `fill="none"`.

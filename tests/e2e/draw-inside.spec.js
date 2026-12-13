@@ -258,26 +258,66 @@ test.describe('Grayscale', () => {
     expect(Math.abs(px[0] - 54)).toBeLessThan(3)
   })
 
-  test('Grayscale Preview greys the canvas only: a view state, never saved', async ({ page }) => {
+  test('Grayscale drawing is a setting of the drawing: one step, saved, grey wherever the file is shown, colour back when off', async ({ page }) => {
     await page.evaluate(() => {
-      window.svgEditor.svgCanvas.addSVGElementsFromJson({ element: 'rect', attr: { id: 'red', x: 20, y: 20, width: 100, height: 100, fill: '#ff0000', stroke: 'none' } })
+      const c = window.svgEditor.svgCanvas
+      c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'red', x: 20, y: 20, width: 100, height: 100, fill: '#ff0000', stroke: 'none' } })
+      c.undoMgr.snapshots.baseline()
     })
-    const saved = await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())
-    const on = await page.evaluate(() => {
-      window.svgEditor.commands.run('tool_grayscale_view')
+    const look = () => page.evaluate(async (at) => {
+      const c = window.svgEditor.svgCanvas
+      const svg = c.getSvgString()
+      const img = new Image()
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = img.naturalWidth
+      canvas.height = img.naturalHeight
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(img, 0, 0)
       return {
-        filter: getComputedStyle(document.getElementById('svgcontent')).filter,
+        active: c.grayscaleDrawing.active(),
+        canvas: getComputedStyle(document.getElementById('svgcontent')).filter,
         pressed: document.getElementById('tool_grayscale_view').hasAttribute('pressed'),
-        svg: window.svgEditor.svgCanvas.getSvgString()
+        steps: c.undoMgr.getUndoStackSize(),
+        saved: [...ctx.getImageData(...at, 1, 1).data].slice(0, 3),
+        svg
       }
+    }, [60, 60])
+    const before = await look()
+    await page.evaluate(() => window.svgEditor.commands.run('tool_grayscale_view'))
+    const on = await look()
+    expect(on).toMatchObject({ active: true, canvas: 'grayscale(1)', pressed: true, steps: before.steps + 1 })
+    // the saved file is grey in any viewer (an <img>, an embed, the PNG export): red's luminance in every channel
+    expect(on.saved.every((v) => Math.abs(v - 54) < 3)).toBe(true)
+    // reopened, it is still grey; turned off, the colours come back, in the canvas and the file
+    await page.evaluate((svg) => window.svgEditor.loadSvgString(svg), on.svg)
+    expect(await look()).toMatchObject({ active: true, canvas: 'grayscale(1)', pressed: true })
+    await page.evaluate(() => window.svgEditor.commands.run('tool_grayscale_view'))
+    const off = await look()
+    expect(off).toMatchObject({ active: false, canvas: 'none', pressed: false, saved: [255, 0, 0] })
+    expect(off.svg).not.toContain('grayscale')
+    // one undo puts it back
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await look()).toMatchObject({ active: true, canvas: 'grayscale(1)', pressed: true })
+  })
+
+  test('Grayscale on the selection: every object fully grey in one step, again back to colour', async ({ page }) => {
+    const state = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const a = c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'a', x: 20, y: 20, width: 100, height: 100, fill: '#ff0000' } })
+      const b = c.addSVGElementsFromJson({ element: 'ellipse', attr: { id: 'b', cx: 220, cy: 70, rx: 50, ry: 50, fill: '#00ff00' } })
+      c.undoMgr.snapshots.baseline()
+      c.selectOnly([a, b], true)
+      const grey = (el) => window.svgEditor.fxFilter.readEffects(el).grayscale?.amount ?? 0
+      const steps = c.undoMgr.getUndoStackSize()
+      window.svgEditor.commands.run('grayscale_toggle')
+      const on = { a: grey(a), b: grey(b), steps: c.undoMgr.getUndoStackSize() - steps }
+      window.svgEditor.commands.run('grayscale_toggle')
+      const off = { a: grey(a), b: grey(b), filter: a.getAttribute('filter') }
+      return { on, off }
     })
-    expect(on.filter).toBe('grayscale(1)')
-    expect(on.pressed).toBe(true)
-    expect(on.svg).toBe(saved)
-    const off = await page.evaluate(() => {
-      window.svgEditor.commands.run('tool_grayscale_view')
-      return getComputedStyle(document.getElementById('svgcontent')).filter
-    })
-    expect(off).toBe('none')
+    expect(state.on).toEqual({ a: 1, b: 1, steps: 1 })
+    expect(state.off).toEqual({ a: 0, b: 0, filter: null })
   })
 })

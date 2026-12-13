@@ -162,6 +162,7 @@ interface ElementIdMap {
   glow_outer_spread: HTMLElementTagNameMap['se-spin-input']
   glow_panel: HTMLDivElement
   glow_remove: HTMLElementTagNameMap['se-button']
+  grayscale_toggle: HTMLElementTagNameMap['se-button']
   grid_col: HTMLInputElement
   grid_settings: HTMLElementTagNameMap['se-grid-settings']
   grid_shape_sel: HTMLSelectElement

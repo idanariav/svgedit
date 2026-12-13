@@ -166,6 +166,7 @@ class TopPanel {
   /** Updates the context panel tools based on the selected element (see topPanelContext.js). */
   updateContextPanel (): void {
     updateContextPanel(this)
+    this.updateGrayscaleButton()
   }
 
   /**
@@ -325,11 +326,17 @@ class TopPanel {
     this.editor.updateProportionMarkers?.()
   }
 
-  /** Show the canvas in greys to check values (a view state: never saved or exported). */
+  /** Show the drawing in greys, as a setting of the drawing (saved, in every viewer; core/grayscale-drawing.ts). */
   clickGrayscaleView (): void {
-    const button = this.editor.$req('tool_grayscale_view')
-    button.pressed = !button.pressed
-    this.editor.workarea.classList.toggle('grayscale_view', button.pressed)
+    const { grayscaleDrawing } = this.editor.svgCanvas
+    grayscaleDrawing.set(!grayscaleDrawing.active())
+    this.updateGrayscaleButton()
+  }
+
+  /** The Grayscale drawing button follows the drawing (a load, an undo). */
+  updateGrayscaleButton (): void {
+    const button = this.editor.$id('tool_grayscale_view')
+    if (button) button.pressed = this.editor.svgCanvas.grayscaleDrawing.active()
   }
 
   clickUndo (): void {

@@ -213,7 +213,10 @@ export default defineFeature({
           <div id="glow_panel" class="sidepanel_section" style="display:none">
             <div class="shadow_panel_header">
               <div class="sidepanel_section_label">${t('name')}</div>
-              <se-button id="glow_remove" command="glow_remove" src="delete.svg" title="${t('contextTools.remove.title')}"></se-button>
+              <span class="glow_header_buttons">
+                <se-button id="grayscale_toggle" command="grayscale_toggle" src="grayscale_view.svg" title="${t('contextTools.grayscaleToggle.title')}"></se-button>
+                <se-button id="glow_remove" command="glow_remove" src="delete.svg" title="${t('contextTools.remove.title')}"></se-button>
+              </span>
             </div>
             ${group('outer')}
             ${group('inner')}
@@ -272,6 +275,30 @@ export default defineFeature({
         })
         $req('glow_feather_radius').addEventListener('change', commit)
         $req('glow_grayscale_amount').addEventListener('change', commit)
+        /** Whether `el` is fully grey (the toggle's on state; a partial amount from the Glow panel reads as off). */
+        const isGrey = (el: Element) => (fx.readEffects(el).grayscale?.amount ?? 0) >= 1
+        svgEditor.commands.register({
+          id: 'grayscale_toggle',
+          label: t('contextTools.grayscaleToggle.title'),
+          group: 'Tools',
+          pd: true,
+          enabled: () => svgCanvas.getSelectedElements().some(Boolean) ? true : 'Select the objects to turn grey',
+          run: () => {
+            const elems = svgCanvas.getSelectedElements().filter(Boolean) as Element[]
+            if (!elems.length) return
+            // all grey already: back to colour; otherwise every one fully grey (its glow, shadow and outline kept)
+            const on = !elems.every(isGrey)
+            svgCanvas.transact(on ? 'Grayscale' : 'Back to colour', () => {
+              for (const el of elems) {
+                const spec = fx.readEffects(el)
+                spec.grayscale = on ? { amount: 1 } : null
+                fx.writeEffects(el, spec)
+              }
+            })
+            if (elems.length === 1) showPanel(true, elems[0])
+            svgEditor.commands.refreshEnablement()
+          }
+        })
         svgEditor.commands.register({
           id: 'glow_remove',
           label: t('contextTools.remove.title'),

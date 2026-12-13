@@ -285,7 +285,7 @@ export default {
     tool_frame: 'Frame (export region)',
     wireframe_mode: 'Wireframe Mode',
     draw_inside: 'Draw Inside: new art lands inside this shape, clipped to it, under its outline (again or Esc to stop)',
-    grayscale_view: 'Grayscale Preview (view only, to check values)',
+    grayscale_view: 'Grayscale drawing: show the whole drawing in greys, saved with it (embeds and exports too); the colours come back when it is off',
     view_tray_toggle: 'Show / hide the view settings',
     clone: 'Duplicate Element(s)',
     del: 'Delete Element(s)',

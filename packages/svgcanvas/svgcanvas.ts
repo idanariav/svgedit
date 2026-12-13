@@ -130,6 +130,7 @@ import type { TextPathApi } from './core/text-path.ts'
 import { createShapeBuilder } from './core/shape-builder.ts'
 import { createClipMask } from './core/clip-mask.ts'
 import { createTransparency } from './core/transparency.ts'
+import { createGrayscaleDrawing } from './core/grayscale-drawing.ts'
 import { createDrawInside } from './core/draw-inside.ts'
 import { createObjectHighlight } from './core/object-highlight.ts'
 import { createCutter } from './core/cutter.ts'
@@ -432,6 +433,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   /** Clip / mask / feather of the selection (`core/clip-mask.ts`). */
   declare clipMask: import('./core/clip-mask.ts').ClipMask
   declare transparency: import('./core/transparency.ts').Transparency
+  declare grayscaleDrawing: import('./core/grayscale-drawing.ts').GrayscaleDrawing
   declare drawInside: import('./core/draw-inside.ts').DrawInside
   /** The outline of one object drawn above everything, for finding a covered one (`core/object-highlight.ts`). */
   declare objectHighlight: import('./core/object-highlight.ts').ObjectHighlight
@@ -805,6 +807,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     this.drawSnap = createDrawSnap(this)
     this.clipMask = createClipMask(this)
     this.transparency = createTransparency(this)
+    this.grayscaleDrawing = createGrayscaleDrawing(this)
     this.drawInside = createDrawInside(this)
     this.objectHighlight = createObjectHighlight(this)
     attachApi(this, 'guides', createGuides(this), initGuardRegistry)
