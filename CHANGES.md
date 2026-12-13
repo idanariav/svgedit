@@ -1,5 +1,16 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.39
+- UI: **a new layout**; each part of the editor has one job.
+  - **Action bar.** A small bar under the selection offers its likely next steps with names (Group, Unite, Shape builder, Edit points, Trace, Crop, Duplicate…), only the ones that apply. Its **⋯** menu hides a suggestion, shows your favorites there, or hides the bar.
+  - **Properties panel.** The Design, Text and Effects tabs are one **Properties** tab, a single scroll of sections in a fixed order (Transform, the shape's own, Stroke & Blending, Effects, Arrange, Identity), headed with what is selected. A section folds from its header, and stays folded. With nothing selected it shows the document's size.
+  - **Top bar.** It shows what applies now: the tool's options, or the selection's **X / Y / W / H**, measured on the outline you see on the canvas. The view toggles moved into a **View ▾** menu that names them and their keys. Order, flip, align and distribute are in **Properties › Arrange**, where one object aligns to the page. Group and Ungroup are there too.
+  - **Bottom bar.** Fill, stroke, stroke width and opacity are one box at its left.
+  - **Tool column.** Tools are in categories (Select, Draw, Shapes, Modify, Insert, Color, View), with every tool on the column. A button that holds several tools shows the one used last, opened by a right-click or its arrow, its menu naming each tool and key. The **⋯** drawer groups what it holds by category. A saved column order is carried over.
+  - **Hint line.** A line at the bottom of the canvas says how the current tool is used, its keys in bold. View › **Tool hints** turns it off.
+- UI: the brush's options show its five saved brushes as previews of their strokes; the least used options fold into **⋯** on a narrow bar.
+- Fix: Escape in the open View menu only closes it.
+
 ## 7.4.1-fork.38
 - UI: **Feature search.** Command Search (and the new search button in the top bar) also finds features by name or keyword, such as "mask" or "arrowhead". Enter shows where the feature lives: it opens the right tab and flashes the control, or the tool group it is folded into, or says what to select first. The row's **?** (or Shift+Enter) opens the feature's page in the user guide.
 - UI: a **?** beside each panel section that the user guide covers opens its page. The guide is at https://idanariav.github.io/svgedit/, with step-by-step pictures for every page. Hosts can point the links elsewhere, or turn them off, with the `docsBaseUrl` setting.
