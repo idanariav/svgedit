@@ -22,6 +22,7 @@
 
 import { createFxComposer } from '../fx-filter.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { wireDisclosures, resetDisclosures, syncDisclosure } from '../fxDisclosure.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
 
 const name = 'shadow'
@@ -152,12 +153,18 @@ export default defineFeature({
         $req('shadow_opacity').value = Math.round((p?.opacity ?? 0.5) * 100)
         $req('shadow_enabled').checked = !!p
         panel.toggleAttribute('data-off', !p)
+        syncDisclosure(panel)
         $req('shadow_color').value = p?.color ?? '#000000'
       }
     }
 
+    /** the element the panel was last filled from: another one closes a section opened to set it up (fxDisclosure.ts) */
+    let shownFor: Element | null = null
     svgCanvas.bind('selectedChanged', (_win: Window, opts: { selectedElement: Element | null, multiselected: boolean }) => {
       if (opts.selectedElement) fx.refreshRegion(opts.selectedElement)
+      const panel = $id('shadow_panel')
+      if (panel && opts.selectedElement !== shownFor) resetDisclosures(panel)
+      shownFor = opts.selectedElement
       if (!opts.selectedElement || opts.multiselected) {
         showPanel(false)
         return
@@ -183,9 +190,9 @@ export default defineFeature({
         // Inject the shadow panel into the right side panel
         const panelTemplate = document.createElement('template')
         panelTemplate.innerHTML = `
-          <div id="shadow_panel" class="sidepanel_section" style="display:none">
+          <div id="shadow_panel" class="sidepanel_section fx_section" style="display:none" data-off>
             <div class="shadow_panel_header">
-              <div class="sidepanel_section_label">${svgEditor.i18next.t(`${name}:name`)}</div>
+              <button type="button" class="sidepanel_section_label fx_disclosure" aria-expanded="false">${svgEditor.i18next.t(`${name}:name`)}</button>
               <label class="shadow_toggle" title="${svgEditor.i18next.t(`${name}:contextTools.enable.title`)}">
                 <input type="checkbox" id="shadow_enabled">
                 <span>${svgEditor.i18next.t(`${name}:contextTools.enable.title`)}</span>
@@ -210,12 +217,14 @@ export default defineFeature({
         `
         const host = $id('tab_effects') || $id('sidepanel_content') || $id('tools_top')
         ;(host as Element).appendChild(panelTemplate.content.cloneNode(true))
+        wireDisclosures($req('shadow_panel'))
 
         // Wire event listeners
         const DEFAULT_LENGTH = 8
         const setEnabledUi = (on: boolean) => {
           $req('shadow_enabled').checked = on
           $req('shadow_panel').toggleAttribute('data-off', !on)
+          syncDisclosure($req('shadow_panel'))
         }
         // Editing any field while the shadow is off switches it on (a zero
         // distance would mean "no shadow", so give it a visible default).

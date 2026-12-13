@@ -22,6 +22,7 @@
 
 import { createFxComposer } from '../fx-filter.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { wireDisclosures, resetDisclosures, syncDisclosure } from '../fxDisclosure.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
 
 const name = 'glow'
@@ -154,10 +155,16 @@ export default defineFeature({
       ;(panel.querySelector('[data-glow="feather"]') as Element).toggleAttribute('data-off', !feather)
       field('glow_grayscale_amount').value = String(Math.round((grayscale?.amount ?? 0) * 100))
       ;(panel.querySelector('[data-glow="grayscale"]') as Element).toggleAttribute('data-off', !grayscale)
+      panel.querySelectorAll('.fx_section').forEach(syncDisclosure)
     }
 
+    /** the element the panel was last filled from: another one closes a group opened to set it up (fxDisclosure.ts) */
+    let shownFor: Element | null = null
     svgCanvas.bind('selectedChanged', (_win: Window, opts: { selectedElement: Element | null, multiselected: boolean }) => {
       if (opts.selectedElement) fx.refreshRegion(opts.selectedElement)
+      const panel = $id('glow_panel')
+      if (panel && opts.selectedElement !== shownFor) resetDisclosures(panel)
+      shownFor = opts.selectedElement
       if (!opts.selectedElement || opts.multiselected) {
         showPanel(false)
         return
@@ -181,8 +188,8 @@ export default defineFeature({
 
       callback () {
         const group = (kind: GlowKind) => `
-          <div class="glow_group" data-glow="${kind}" data-off>
-            <div class="glow_group_label">${t(kind)}</div>
+          <div class="glow_group fx_section" data-glow="${kind}" data-off>
+            <button type="button" class="glow_group_label fx_disclosure" aria-expanded="false">${t(kind)}</button>
             <div class="sidepanel_section_grid">
               <se-spin-input id="glow_${kind}_blur" label="Blur" min="0" max="100" step="1" value="0"
                 title="${t('contextTools.blur.title')}"></se-spin-input>
@@ -210,15 +217,15 @@ export default defineFeature({
             </div>
             ${group('outer')}
             ${group('inner')}
-            <div class="glow_group" data-glow="feather" data-off>
-              <div class="glow_group_label">${t('feather')}</div>
+            <div class="glow_group fx_section" data-glow="feather" data-off>
+              <button type="button" class="glow_group_label fx_disclosure" aria-expanded="false">${t('feather')}</button>
               <div class="sidepanel_section_grid">
                 <se-spin-input id="glow_feather_radius" label="Radius" min="0" max="100" step="1" value="0"
                   title="${t('contextTools.feather.title')}"></se-spin-input>
               </div>
             </div>
-            <div class="glow_group" data-glow="grayscale" data-off>
-              <div class="glow_group_label">${t('grayscale')}</div>
+            <div class="glow_group fx_section" data-glow="grayscale" data-off>
+              <button type="button" class="glow_group_label fx_disclosure" aria-expanded="false">${t('grayscale')}</button>
               <div class="sidepanel_section_grid">
                 <se-spin-input id="glow_grayscale_amount" label="Amount" min="0" max="100" step="10" value="0"
                   title="${t('contextTools.grayscale.title')}"></se-spin-input>
@@ -235,6 +242,7 @@ export default defineFeature({
           ;(host as Element).appendChild(node)
         }
 
+        wireDisclosures($req('glow_panel'))
         const source = $req('glow_inner_source') as HTMLElementTagNameMap['se-select']
         source.addOption('edge', t('contextTools.edge'))
         source.addOption('centre', t('contextTools.centre'))

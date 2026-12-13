@@ -904,6 +904,37 @@ hr {
 .glow_group[data-off] .shadow_panel_footer { opacity: 0.45; }
 .glow_group .shadow_panel_footer se-select { margin-left: auto; }
 
+/* Effect sections (Shadow, the Glow groups): one the selection does not use shows only its header until opened
+   (extensions/fxDisclosure.ts); the header is a disclosure button with a chevron */
+.fx_disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+.glow_group_label.fx_disclosure { font-family: inherit; }
+.fx_disclosure::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin: 0 2px 3px 1px;
+  transition: transform 0.12s ease;
+}
+.fx_disclosure[aria-expanded="false"]::before { transform: rotate(-45deg); margin: 0 3px 0 0; }
+.fx_disclosure:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.fx_section[data-off]:not([data-open]) > .sidepanel_section_grid,
+.fx_section[data-off]:not([data-open]) > .shadow_panel_footer { display: none; }
+#shadow_panel.fx_section[data-off]:not([data-open]) > .shadow_panel_header { margin-bottom: 0; }
+.glow_group.fx_section[data-off]:not([data-open]) > .glow_group_label { margin-bottom: 0; }
+.glow_group + .glow_group.fx_section[data-off]:not([data-open]) { margin-top: 8px; }
+
 /* Shape-family tools (spiral / arc / grids): options popover opened by a click without a drag */
 .shape_family_popover {
   position: fixed;
