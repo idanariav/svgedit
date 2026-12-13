@@ -41,10 +41,10 @@ import type { Gesture, GestureEndReason } from './gesture-session.ts'
 import { createDragIntent } from './pointer-intent.ts'
 import type { DragIntent } from './pointer-intent.ts'
 import type { SVGElementJSON } from '../svgcanvas.ts'
-import { cleanupElement, releasePreviewPointer } from './dom-utils.ts'
-import { transformPoint } from './math.ts'
+import { assignAttributes, cleanupElement, releasePreviewPointer } from './dom-utils.ts'
+import { transformPoint, getMatrixToContent } from './math.ts'
 import { NS } from './namespaces.ts'
-import { isCreateInCurrentGroup, toCurrentGroupLocalPoint } from './event-group-context.ts'
+import { isCreateInCurrentGroup, toCurrentGroupLocalPoint, fromCurrentGroupLocalPoint } from './event-group-context.ts'
 import { isMac } from '../common/browser.ts'
 import { error as logError, warn } from '../common/logger.ts'
 
@@ -91,8 +91,14 @@ export interface ToolContext {
   start?: ToolEvent
   /** the canvas's snapping, in document units */
   snap: (pt: { x: number, y: number }) => { x: number, y: number }
-  /** add a preview/guide element (document units; never recorded) */
-  addOverlay: (el: Element) => void
+  /**
+   * add a preview/guide element (never recorded). `space` is what its coordinates are in: `'document'` (the default) for
+   * handles and guides in document units, `'drawing'` for a preview of what the tool will add, in the space its events
+   * come in (`ev.x`, `ev.rawX`: the entered group's, which the overlay is not)
+   */
+  addOverlay: (el: Element, space?: 'document' | 'drawing') => void
+  /** a point in the space the tool's events come in (`ev.x`), in document units: the overlay's and what a reading shows */
+  toDocument: (pt: { x: number, y: number }) => { x: number, y: number }
   clearOverlays: () => void
   /** treat `el` as a newly created element */
   finishCreated: (el: Element, evt?: { altKey?: boolean }) => void
@@ -279,10 +285,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     const content = svgCanvas.getSvgContent()
     if (!overlay) {
       overlay = svgCanvas.getSvgRoot().ownerDocument.createElementNS(NS.SVG, 'svg') as SVGSVGElement
-      overlay.setAttribute('id', 'toolOverlay')
-      overlay.setAttribute('overflow', 'visible')
-      overlay.setAttribute('style', 'pointer-events: none;')
-      overlay.setAttribute('data-se-ephemeral', '')
+      assignAttributes(overlay, { id: 'toolOverlay', overflow: 'visible', style: 'pointer-events: none;', 'data-se-ephemeral': '' })
     }
     for (const attr of ['x', 'y', 'width', 'height', 'viewBox']) {
       const v = content.getAttribute(attr)
@@ -325,7 +328,20 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     get zoom () { return svgCanvas.getZoom() },
     get start () { return current()?.state.start ?? endingStart ?? undefined },
     snap: (pt) => (svgCanvas.getCurConfig().gridSnapping ? svgCanvas.snapPointToGrid(pt.x, pt.y) : pt),
-    addOverlay: (el) => { ensureOverlay().append(el) },
+    addOverlay: (el, space = 'document') => {
+      const group = space === 'drawing' && isCreateInCurrentGroup(svgCanvas) ? svgCanvas.getCurrentGroup() : null
+      if (!group) {
+        ensureOverlay().append(el)
+        return
+      }
+      // the entered group's space, as the events were mapped into it (event-group-context.ts)
+      const m = getMatrixToContent(group)
+      const wrap = document.createElementNS(NS.SVG, 'g')
+      assignAttributes(wrap, { transform: `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})` })
+      wrap.append(el)
+      ensureOverlay().append(wrap)
+    },
+    toDocument: (pt) => (isCreateInCurrentGroup(svgCanvas) ? fromCurrentGroupLocalPoint(svgCanvas, pt.x, pt.y) : { x: pt.x, y: pt.y }),
     clearOverlays,
     finishCreated
   }

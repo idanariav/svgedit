@@ -173,7 +173,7 @@ export default defineFeature({
           'stroke-width': strokeWidth
         }
       })
-      if (newFO) ctx.addOverlay(newFO)
+      if (newFO) ctx.addOverlay(newFO, 'drawing')
     }
     const updateStar = (px: number, py: number) => {
       const fo = newFO as Element
@@ -257,7 +257,7 @@ export default defineFeature({
           'stroke-width': strokeWidth
         }
       })
-      if (newFO) ctx.addOverlay(newFO)
+      if (newFO) ctx.addOverlay(newFO, 'drawing')
     }
     const updatePolygon = (px: number, py: number) => {
       const fo = newFO as Element

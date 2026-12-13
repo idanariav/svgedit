@@ -175,7 +175,7 @@ export default defineFeature({
       const desc = describe(drag.mode, geometry(drag.mode, drag.start, drag.end, drag.mods))
       const el = svgCanvas.buildElementFromJson(elementJson(desc, false))
       ctx.clearOverlays()
-      if (el) ctx.addOverlay(el)
+      if (el) ctx.addOverlay(el, 'drawing')
       drag.drawing = true
     }
 

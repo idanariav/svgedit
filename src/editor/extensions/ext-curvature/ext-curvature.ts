@@ -271,6 +271,18 @@ export default defineFeature({
 
     const getLayer = () => (svgCanvas.getCurrentDrawing().getCurrentLayer() as Element)
 
+    /**
+     * Put a preview element in the layer, drawn in the space the anchors are in: inside an entered group (Draw Inside) the
+     * tool's points are the group's, the layer's are not.
+     */
+    const showInLayer = (el: Element) => {
+      const layer = getLayer()
+      const group = svgCanvas.getCurrentGroup()
+      const m = group && svgCanvas.frames.between(group, layer)
+      if (m && !m.isIdentity) el.setAttribute('transform', `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`)
+      layer.appendChild(el)
+    }
+
     /** Return the index of the first placed anchor within hit range of (x, y), or -1. */
     const hitTestAnchor = (x: number, y: number) => {
       const hitRadius = 8 / svgCanvas.getZoom()
@@ -297,7 +309,7 @@ export default defineFeature({
       el.setAttribute('pointer-events', 'none')
       el.setAttribute('id', 'curvature_preview')
       el.setAttribute('data-se-ephemeral', '') // scaffolding: never saved or recorded in an undo step
-      getLayer().appendChild(el)
+      showInLayer(el)
       previewEl = el
     }
 
@@ -379,7 +391,7 @@ export default defineFeature({
       dot.setAttribute('stroke-width', String((isBoundary ? 2 : 1) / zoom))
       dot.setAttribute('pointer-events', 'none')
       dot.setAttribute('data-se-ephemeral', '')
-      getLayer().appendChild(dot)
+      showInLayer(dot)
       anchorDots.push(dot)
     }
 

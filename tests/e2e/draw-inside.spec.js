@@ -128,6 +128,108 @@ test.describe('Draw Inside', () => {
     const [back] = await page.evaluate(pixelsAt, [[300, 150]])
     expect(back[3]).toBe(0)
   })
+
+  // The pen's rubber band and grips are an overlay in document units; what it draws is in the art group's space. A base that sits
+  // in a moved, turned group (or was moved itself, then wrapped again) put the overlay off the pointer by that group's transform.
+  test('the pen inside a turned, moved base: its rubber band, grips and handles sit under the pointer', async ({ page }) => {
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.setZoom(1.5)
+      window.svgEditor.updateCanvas()
+      const g = c.addSVGElementsFromJson({ element: 'g', attr: { id: 'holder', transform: 'translate(60 30) rotate(20) scale(1.2)' } })
+      const el = c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'base', x: 40, y: 40, width: 200, height: 160, fill: '#ffcc00', stroke: '#000000' } })
+      g.append(el)
+      c.undoMgr.snapshots.baseline()
+      c.selectOnly([el], true)
+      window.svgEditor.commands.run('draw_inside')
+      window.svgEditor.commands.run('tool_path')
+    })
+    /** the overlay point (screen units / zoom = document units) of the grip, handle or rubber-band point given */
+    const overlay = () => page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const z = c.getZoom()
+      const at = (id, x = 'cx', y = 'cy') => {
+        const el = document.getElementById(id)
+        return el && el.getAttribute('display') !== 'none' ? [+(+el.getAttribute(x) / z).toFixed(1), +(+el.getAttribute(y) / z).toFixed(1)] : null
+      }
+      const s = document.getElementById('path_stretch_line')?.pathSegList
+      const end = s && s.numberOfItems > 1 ? s.getItem(1) : null
+      return {
+        grips: [0, 1].map((i) => at(`pathpointgrip_${i}`, 'x', 'y')),
+        rubber: end && [+(end.x / z).toFixed(1), +(end.y / z).toFixed(1)],
+        handle: at('ctrlpointgrip_1c1')
+      }
+    })
+    const near = (got, want) => {
+      expect(got).not.toBeNull()
+      expect(Math.abs(got[0] - want[0])).toBeLessThan(1.5)
+      expect(Math.abs(got[1] - want[1])).toBeLessThan(1.5)
+    }
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 150, y: 140 }, { kind: 'move', x: 220, y: 170 }]))
+    let o = await overlay()
+    near(o.grips[0], [150 - 4.5 / 1.5, 140 - 4.5 / 1.5]) // a grip is a 9px square drawn from its corner
+    near(o.rubber, [220, 170])
+    // a second point dragged out: a curve, its handle under the pointer
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'drag', x: 250, y: 140, to: { x: 280, y: 120 } }]))
+    o = await overlay()
+    near(o.grips[1], [250 - 4.5 / 1.5, 140 - 4.5 / 1.5])
+    near(o.handle, [280, 120])
+    // closed on the first point: the path lands where it was drawn
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 150, y: 140 }]))
+    const drawn = await page.evaluate(() => {
+      const p = window.svgEditor.svgCanvas.getSelectedElements()[0]
+      const toDoc = document.getElementById('svgcontent').querySelector('g').getCTM().inverse().multiply(p.getCTM())
+      const seg = p.pathSegList.getItem(0)
+      const q = new DOMPoint(seg.x, seg.y).matrixTransform(toDoc)
+      return { inArt: p.parentElement.hasAttribute('se:draw-inside-art'), first: [q.x, q.y] }
+    })
+    expect(drawn.inArt).toBe(true)
+    near(drawn.first, [150, 140])
+  })
+
+  // The tool overlay is in document units too: a tool's preview of what it adds (star, brush) is drawn through the entered
+  // group's transform, a reading (measure) is taken in document units, the Curvature trace follows its anchors.
+  for (const tool of ['tool_star', 'tool_brush', 'tool_measure', 'tool_curvature']) {
+    test(`${tool} inside a moved, turned base: its preview is under the pointer`, async ({ page }) => {
+      const box = await page.evaluate(async (tool) => {
+        const c = window.svgEditor.svgCanvas
+        const g = c.addSVGElementsFromJson({ element: 'g', attr: { id: 'holder', transform: 'translate(80 50) rotate(15)' } })
+        const el = c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'base', x: 40, y: 40, width: 300, height: 260, fill: '#ffcc00', stroke: '#000000' } })
+        g.append(el)
+        c.undoMgr.snapshots.baseline()
+        c.selectOnly([el], true)
+        window.svgEditor.commands.run('draw_inside')
+        window.svgEditor.commands.run(tool)
+        const A = window.svgEditor.automation
+        if (tool === 'tool_curvature') A.pointer([{ kind: 'click', x: 150, y: 140 }, { kind: 'move', x: 250, y: 200 }])
+        else {
+          A.pointer([{ kind: 'down', x: 150, y: 140 }])
+          for (let i = 1; i <= 5; i++) A.pointer([{ kind: 'move', x: 150 + 20 * i, y: 140 + 12 * i }])
+        }
+        const preview = tool === 'tool_curvature'
+          ? document.getElementById('curvature_preview')
+          : tool === 'tool_measure' ? document.querySelector('#toolOverlay > line') : document.querySelector('#toolOverlay > g > *')
+        const toDoc = document.getElementById('svgcontent').querySelector('g').getScreenCTM().inverse().multiply(preview.getScreenCTM())
+        // the outline itself, sampled (a turned box's corners would overshoot it)
+        const len = preview.getTotalLength()
+        const corners = Array.from({ length: 201 }, (_, i) => preview.getPointAtLength((len * i) / 200).matrixTransform(toDoc))
+        if (tool === 'tool_curvature') A.pointer([{ kind: 'dblclick', x: 250, y: 200 }])
+        else A.pointer([{ kind: 'up', x: 250, y: 200 }])
+        return { reach: Math.max(...corners.map((p) => Math.hypot(p.x - 150, p.y - 140))), x0: Math.min(...corners.map((p) => p.x)), y0: Math.min(...corners.map((p) => p.y)), x1: Math.max(...corners.map((p) => p.x)), y1: Math.max(...corners.map((p) => p.y)) }
+      }, tool)
+      if (tool === 'tool_star') {
+        // drawn from its centre at the press, its points out to two thirds of the pointer's distance (ext-polystar)
+        expect(Math.abs(box.reach - Math.hypot(100, 60) / 1.5)).toBeLessThan(3)
+        return
+      }
+      // the others span the pointer's path, and no more (the brush's smoothing trails the pointer a little)
+      const slack = tool === 'tool_brush' ? 10 : 4
+      expect(Math.abs(box.x0 - 150)).toBeLessThan(slack)
+      expect(Math.abs(box.y0 - 140)).toBeLessThan(slack)
+      expect(Math.abs(box.x1 - 250)).toBeLessThan(slack)
+      expect(Math.abs(box.y1 - 200)).toBeLessThan(slack)
+    })
+  }
 })
 
 test.describe('Grayscale', () => {

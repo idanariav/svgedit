@@ -38,3 +38,11 @@ export const toCurrentGroupLocalPoint = (svgCanvas: SvgCanvas, x: number, y: num
   const p = transformPoint(x, y, getMatrixToContent(g).inverse())
   return { x: p.x, y: p.y }
 }
+
+/** The inverse of `toCurrentGroupLocalPoint`: a point in the current group's local space, in content (document) space. */
+export const fromCurrentGroupLocalPoint = (svgCanvas: SvgCanvas, x: number, y: number): { x: number, y: number } => {
+  const g = svgCanvas.getCurrentGroup()
+  if (!g) { return { x, y } }
+  const p = transformPoint(x, y, getMatrixToContent(g))
+  return { x: p.x, y: p.y }
+}

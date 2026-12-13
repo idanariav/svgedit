@@ -19,6 +19,8 @@ describe('ext-curvature', () => {
       insertChildAtIndex: vi.fn(),
       getMode: () => 'curvature',
       getCurrentDrawing: () => ({ getCurrentLayer: () => layer }),
+      getCurrentGroup: () => null,
+      frames: { between: vi.fn(() => null) },
       getZoom: () => 1,
       getColor: () => '#000',
       getStrokeWidth: () => 1,
@@ -60,6 +62,20 @@ describe('ext-curvature', () => {
   const down = (x, y, opts) => { pressAt = { x, y }; tool.pointerDown(ctx, ev(x, y, opts)) }
   const up = (x, y) => tool.pointerUp(ctx, ev(x, y))
   const click = (x, y, opts) => { down(x, y, opts); up(x, y) }
+
+  it('inside an entered group the preview and dots are drawn in its space (the anchors are), still in the layer', () => {
+    const group = document.createElementNS(NS.SVG, 'g')
+    layer.append(group)
+    svgCanvas.getCurrentGroup = () => group
+    svgCanvas.frames.between = vi.fn(() => ({ a: 1, b: 0, c: 0, d: 1, e: 80, f: 50, isIdentity: false }))
+    click(10, 10)
+    click(50, 10)
+    const preview = layer.querySelector(':scope > #curvature_preview')
+    expect(preview?.getAttribute('transform')).toBe('matrix(1 0 0 1 80 50)')
+    expect([...layer.querySelectorAll(':scope > circle')].map((c) => c.getAttribute('transform'))).toEqual(['matrix(1 0 0 1 80 50)', 'matrix(1 0 0 1 80 50)'])
+    expect(svgCanvas.frames.between).toHaveBeenCalledWith(group, layer)
+    tool.deactivate(ctx)
+  })
 
   it('switching tools mid-session cleans up the preview and anchor dots instead of leaving them in the layer', () => {
     click(10, 10)

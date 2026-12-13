@@ -85,7 +85,7 @@ export default defineFeature({
             style: 'pointer-events:none'
           }
         })
-        if (element) ctx.addOverlay(element)
+        if (element) ctx.addOverlay(element, 'drawing')
         redraw()
       },
       pointerMove (ctx, ev) {

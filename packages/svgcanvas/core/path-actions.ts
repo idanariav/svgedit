@@ -25,6 +25,7 @@ import type { PathElement, PathObject, PathSegItem } from './path-types.ts'
 import { findPenEnd, continuationD, drawnSubpath, joinDrawn, localD } from './pen-continue.ts'
 import type { PenEnd } from './pen-continue.ts'
 import type { XY } from './canvas-state.ts'
+import { isCreateInCurrentGroup, toCurrentGroupLocalPoint, fromCurrentGroupLocalPoint } from './event-group-context.ts'
 
 /** What a release handler hands back for the caller to keep or drop. */
 export interface KeepElement { keep: boolean, element?: Element | null }
@@ -413,6 +414,25 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     /**
+     * The Pen draws in the entered group's space (event.ts maps every press and move there), but its rubber band, grips
+     * and handles are an overlay in document units. A point in the drawing's space × zoom, in document units × zoom.
+     */
+    #toOverlay (x: number, y: number): [number, number] {
+      if (!isCreateInCurrentGroup(svgCanvas)) return [x, y]
+      const zoom = svgCanvas.getZoom()
+      const p = fromCurrentGroupLocalPoint(svgCanvas, x / zoom, y / zoom)
+      return [p.x * zoom, p.y * zoom]
+    }
+
+    /** The inverse of `#toOverlay`: an overlay point (document units × zoom) in the drawing's space × zoom. */
+    #fromOverlay (x: number, y: number): [number, number] {
+      if (!isCreateInCurrentGroup(svgCanvas)) return [x, y]
+      const zoom = svgCanvas.getZoom()
+      const p = toCurrentGroupLocalPoint(svgCanvas, x / zoom, y / zoom)
+      return [p.x * zoom, p.y * zoom]
+    }
+
+    /**
      * The open path end under (x, y) that the Pen could carry on or join to: ends of
      * the carried-on path itself are not offered (clicking its far end closes it).
      */
@@ -441,8 +461,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       svgCanvas.setDrawnPath((drawn as PathElement))
       this.#continued = { elem: end.elem, display: end.elem.getAttribute('display'), count: (drawn as PathElement).pathSegList.numberOfItems }
       end.elem.setAttribute('display', 'none')
-      const x = end.point.x * zoom
-      const y = end.point.y * zoom
+      const [x, y] = this.#toOverlay(end.point.x * zoom, end.point.y * zoom)
       stretchy.setAttribute('d', `M${x} ${y} ${x} ${y}`)
       svgCanvas.addPointGrip(this.#continued.count - 1, x, y)
     }
@@ -623,9 +642,10 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
             }
           }) as PathElement))
           // set stretchy line to first point
-          stretchy.setAttribute('d', `M${mouseX} ${mouseY} ${mouseX} ${mouseY}`)
+          const [ox, oy] = this.#toOverlay(mouseX, mouseY)
+          stretchy.setAttribute('d', `M${ox} ${oy} ${ox} ${oy}`)
           index = this.#subpath ? path.segs.length : 0
-          svgCanvas.addPointGrip(index, mouseX, mouseY)
+          svgCanvas.addPointGrip(index, ox, oy)
         } else {
         // determine if we clicked on an existing point
           const seglist = drawnPath.pathSegList
@@ -670,9 +690,10 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
               const absX = seglist.getItem(0).x
               const absY = seglist.getItem(0).y
 
+              const [c1x, c1y] = sSeg.pathSegType === 4 ? [0, 0] : this.#fromOverlay(sSeg.x1, sSeg.y1)
               newseg = sSeg.pathSegType === 4
                 ? drawnPath.createSVGPathSegLinetoAbs(absX, absY)
-                : drawnPath.createSVGPathSegCurvetoCubicAbs(absX, absY, sSeg.x1 / zoom, sSeg.y1 / zoom, absX, absY)
+                : drawnPath.createSVGPathSegCurvetoCubicAbs(absX, absY, c1x / zoom, c1y / zoom, absX, absY)
 
               const endseg = drawnPath.createSVGPathSegClosePath()
               seglist.appendItem(newseg)
@@ -753,22 +774,25 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
             }
 
             // Use the segment defined by stretchy
+            // (the stretchy line is in overlay units: its handles back in the drawing's space)
             sSeg = (stretchy as PathElement).pathSegList.getItem(1)
-            newseg = sSeg.pathSegType === 4
+            const curve = sSeg.pathSegType !== 4
+            const [h1x, h1y] = curve ? this.#fromOverlay(sSeg.x1, sSeg.y1) : [0, 0]
+            const [h2x, h2y] = curve ? this.#fromOverlay(sSeg.x2, sSeg.y2) : [0, 0]
+            newseg = !curve
               ? drawnPath.createSVGPathSegLinetoAbs(svgCanvas.round(x), svgCanvas.round(y))
               : drawnPath.createSVGPathSegCurvetoCubicAbs(
                 svgCanvas.round(x),
                 svgCanvas.round(y),
-                sSeg.x1 / zoom,
-                sSeg.y1 / zoom,
-                sSeg.x2 / zoom,
-                sSeg.y2 / zoom
+                h1x / zoom,
+                h1y / zoom,
+                h2x / zoom,
+                h2y / zoom
               )
 
             drawnPath.pathSegList.appendItem(newseg)
 
-            x *= zoom
-            y *= zoom
+            ;[x, y] = this.#toOverlay(x * zoom, y * zoom)
 
             // set stretchy line to latest point
             stretchy.setAttribute('d', ['M', x, y, x, y].join(' '))
@@ -871,9 +895,10 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
           const pointGrip1 = svgCanvas.addCtrlGrip('1c1')
           const pointGrip2 = svgCanvas.addCtrlGrip('0c2')
 
-          // dragging pointGrip1
-          pointGrip1.setAttribute('cx', String(mouseX))
-          pointGrip1.setAttribute('cy', String(mouseY))
+          // dragging pointGrip1 (the grips and the line are in overlay units, the path in the drawing's space)
+          const [g1x, g1y] = this.#toOverlay(mouseX, mouseY)
+          pointGrip1.setAttribute('cx', String(g1x))
+          pointGrip1.setAttribute('cy', String(g1y))
           pointGrip1.setAttribute('display', 'inline')
 
           const ptX = this.#newPoint[0]
@@ -886,16 +911,17 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
           const altX = (ptX + (ptX - curX))
           const altY = (ptY + (ptY - curY))
 
-          pointGrip2.setAttribute('cx', String(altX * zoom))
-          pointGrip2.setAttribute('cy', String(altY * zoom))
+          const [g2x, g2y] = this.#toOverlay(altX * zoom, altY * zoom)
+          pointGrip2.setAttribute('cx', String(g2x))
+          pointGrip2.setAttribute('cy', String(g2y))
           pointGrip2.setAttribute('display', 'inline')
 
           const ctrlLine = svgCanvas.getCtrlLine(1)
           assignAttributes(ctrlLine, {
-            x1: mouseX,
-            y1: mouseY,
-            x2: altX * zoom,
-            y2: altY * zoom,
+            x1: g1x,
+            y1: g1y,
+            x2: g2x,
+            y2: g2y,
             display: 'inline'
           })
 
@@ -918,20 +944,19 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         } else {
           const stretchy = svgCanvas.getElement('path_stretch_line')
           if (stretchy) {
+            // in overlay units (the path's points are in the drawing's space)
+            const [mx, my] = this.#toOverlay(mouseX, mouseY)
             const prev = seglist.getItem(index)
             if (prev.pathSegType === 6) {
               const prevX = prev.x + (prev.x - prev.x2)
               const prevY = prev.y + (prev.y - prev.y2)
-              svgCanvas.replacePathSeg(
-                6,
-                1,
-                [mouseX, mouseY, prevX * zoom, prevY * zoom, mouseX, mouseY],
-                stretchy
-              )
+              const [px, py] = this.#toOverlay(prevX * zoom, prevY * zoom)
+              svgCanvas.replacePathSeg(6, 1, [mx, my, px, py, mx, my], stretchy)
             } else if (this.#firstCtrl) {
-              svgCanvas.replacePathSeg(6, 1, [mouseX, mouseY, this.#firstCtrl[0], this.#firstCtrl[1], mouseX, mouseY], stretchy)
+              const [fx, fy] = this.#toOverlay(this.#firstCtrl[0], this.#firstCtrl[1])
+              svgCanvas.replacePathSeg(6, 1, [mx, my, fx, fy, mx, my], stretchy)
             } else {
-              svgCanvas.replacePathSeg(4, 1, [mouseX, mouseY], stretchy)
+              svgCanvas.replacePathSeg(4, 1, [mx, my], stretchy)
             }
           }
         }

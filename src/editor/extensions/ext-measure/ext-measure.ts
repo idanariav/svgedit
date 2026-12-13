@@ -85,19 +85,20 @@ export default defineFeature({
 
       pointerDown (ctx, ev) {
         toolCtx = ctx
-        line = { a: { x: ev.x, y: ev.y }, b: { x: ev.x, y: ev.y } }
+        const a = ctx.toDocument({ x: ev.x, y: ev.y })
+        line = { a, b: a }
         draw(ctx)
       },
 
       pointerMove (ctx, ev) {
         if (!line) return
-        line.b = stepped(ev) ? constrainAngle(line.a, { x: ev.rawX, y: ev.rawY }) : { x: ev.x, y: ev.y }
+        line.b = stepped(ev) ? constrainAngle(line.a, ctx.toDocument({ x: ev.rawX, y: ev.rawY })) : ctx.toDocument({ x: ev.x, y: ev.y })
         draw(ctx)
       },
 
       pointerUp (ctx, ev) {
         if (!line) return 'cancel'
-        line.b = stepped(ev) ? constrainAngle(line.a, { x: ev.rawX, y: ev.rawY }) : { x: ev.x, y: ev.y }
+        line.b = stepped(ev) ? constrainAngle(line.a, ctx.toDocument({ x: ev.rawX, y: ev.rawY })) : ctx.toDocument({ x: ev.x, y: ev.y })
         draw(ctx)
         // Nothing in the document changed: the registry commits an empty transaction (no undo step).
         return undefined
