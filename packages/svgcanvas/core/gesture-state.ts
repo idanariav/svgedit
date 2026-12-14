@@ -13,7 +13,7 @@ export interface GestureState {
   spaceKey: boolean
   /** A shape was just added with a drawing tool (the panel offers to keep its style). */
   addedNew: boolean
-  /** A new element created by a drag that has not been committed yet. */
+  /** A new element whose deferred selection (200 ms after its release, event.ts) has not run yet; null once it has. */
   pendingNewElement: Element | null
 }
 

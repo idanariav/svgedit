@@ -67,9 +67,10 @@ test.describe('Area text', () => {
     }
     await page.keyboard.press('Enter')
     await page.evaluate(() => window.svgEditor.commands.run('tool_select'))
-    // The creation's undo step is recorded by a timer after the release (event.js, aniDur): wait for it, or a
-    // test that counts undo steps sees it land in the middle of its own gesture.
     await expect.poll(() => undoSize(page)).toBeGreaterThan(stepsBefore)
+    // The new text is selected by a timer after the release (event.ts, aniDur): wait for it to have run, or a test that
+    // clears the selection sees it come back.
+    await expect.poll(() => page.evaluate(() => window.svgEditor.svgCanvas.gesture.pendingNewElement === null)).toBe(true)
   }
   const select = (page) => page.evaluate(() => {
     const t = document.querySelector('#svgcontent text')

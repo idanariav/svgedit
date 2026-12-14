@@ -558,6 +558,8 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
             svgCanvas.selectOnly([created], true)
           }
         }
+        // the creation has settled (a test, or a host, can wait for this rather than for its undo step, which lands at once)
+        if (svgCanvas.gesture.pendingNewElement === created) svgCanvas.gesture.pendingNewElement = null
       }, aniDur * 1000)
     }
   }
