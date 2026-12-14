@@ -1,5 +1,13 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.41
+- Fix: undoing the creation of a shape takes it away whole. A path drawn with the Pen could stay behind at half opacity, with the fade-in animation saved inside it, and a press while a path was being drawn could fold the half-drawn path into the step before it.
+- Fix: the double-click that finishes a Pen path on a shape inside a group no longer enters that group.
+- Fix: Blur on a shape with a shadow, outline or glow keeps the effect (it replaced it), and adding an effect to a blurred shape keeps the blur. Each Blur change is one clean undo step.
+- UI: clicking a number field's arrows, holding them, scrolling or using the arrow keys in a row is **one undo step**.
+- Fix: leaving node editing by clicking another object of the same group selects the group (a lone child stayed selected though the group was left).
+- Fix: a Pen click whose point snapped to an edge no longer leaves curve handles on screen at a high zoom.
+
 ## 7.4.1-fork.40
 - Fix: a double-click on a text of several lines inside a group enters the group and selects the text again; a second double-click edits it.
 
