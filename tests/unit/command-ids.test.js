@@ -42,7 +42,8 @@ const markupIds = () => {
 // above only sees literal ids). Keep in step with the extensions that build them.
 const TEMPLATED_IDS = [
   ...['spiral', 'arc', 'rectgrid', 'polargrid'].map((m) => `tool_${m}`), // ext-shape-family MODES
-  ...CORNER_KINDS.map((k) => `corner_kind_${k}`) // ext-corner-radius
+  ...CORNER_KINDS.map((k) => `corner_kind_${k}`), // ext-corner-radius
+  'grayscale_toggle' // ext-glow registers it in code; its control is a checkbox, not an <se-button>
 ]
 
 const currentIds = () => {

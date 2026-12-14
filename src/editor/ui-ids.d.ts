@@ -164,12 +164,11 @@ interface ElementIdMap {
   frame_name: HTMLElementTagNameMap['se-input']
   g_title: HTMLElementTagNameMap['se-input']
   glow_feather_radius: HTMLElementTagNameMap['se-spin-input']
-  glow_grayscale_amount: HTMLElementTagNameMap['se-spin-input']
+  glow_grayscale: HTMLInputElement
   glow_inner_source: HTMLElementTagNameMap['se-select']
   glow_outer_spread: HTMLElementTagNameMap['se-spin-input']
   glow_panel: HTMLDivElement
   glow_remove: HTMLElementTagNameMap['se-button']
-  grayscale_toggle: HTMLElementTagNameMap['se-button']
   grid_col: HTMLInputElement
   grid_settings: HTMLElementTagNameMap['se-grid-settings']
   grid_shape_sel: HTMLSelectElement

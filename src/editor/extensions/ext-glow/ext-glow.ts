@@ -9,8 +9,8 @@
  * edge inward or from the centre outward. Controls per glow: blur (0 = no
  * glow), opacity, colour; the inner glow also has its source. Feather (radius,
  * 0 = off) fades the object's own edges inward; the glows, outline and shadow
- * then follow the soft edge. Grayscale (amount %, 0 = off) desaturates the
- * object with everything above (the focal-point technique: grey out what
+ * then follow the soft edge. Grayscale (a toggle: fully grey or colour) greys
+ * the object with everything above (the focal-point technique: grey out what
  * supports the subject).
  *
  * Glow and feather share one per-element filter with the drop shadow and the
@@ -89,10 +89,10 @@ export default defineFeature({
       return radius > 0 ? { radius } : null
     }
 
-    /** Current panel value of the grayscale (shown 0–100 %, stored 0–1); null when 0 (off). */
-    const readGrayscale = () => {
-      const amount = Math.min(100, Number(field('glow_grayscale_amount').value)) / 100
-      return amount > 0 ? { amount } : null
+    /** The selected element's grayscale, kept as it is when another glow field is edited (the toggle sets it). */
+    const currentGrayscale = () => {
+      const elem = svgCanvas.getSelectedElements()[0]
+      return elem ? fx.readEffects(elem).grayscale : null
     }
 
     /**
@@ -154,8 +154,7 @@ export default defineFeature({
       const { feather, grayscale } = fx.readEffects(elem)
       field('glow_feather_radius').value = String(feather?.radius ?? 0)
       ;(panel.querySelector('[data-glow="feather"]') as Element).toggleAttribute('data-off', !feather)
-      field('glow_grayscale_amount').value = String(Math.round((grayscale?.amount ?? 0) * 100))
-      ;(panel.querySelector('[data-glow="grayscale"]') as Element).toggleAttribute('data-off', !grayscale)
+      ;($req('glow_grayscale') as HTMLInputElement).checked = Boolean(grayscale)
       panel.querySelectorAll('.fx_section').forEach(syncDisclosure)
     }
 
@@ -215,7 +214,6 @@ export default defineFeature({
             <div class="shadow_panel_header">
               <div class="sidepanel_section_label">${t('name')}</div>
               <span class="glow_header_buttons">
-                <se-button id="grayscale_toggle" command="grayscale_toggle" src="grayscale_view.svg" title="${t('contextTools.grayscaleToggle.title')}"></se-button>
                 <se-button id="glow_remove" command="glow_remove" src="delete.svg" title="${t('contextTools.remove.title')}"></se-button>
               </span>
             </div>
@@ -228,13 +226,9 @@ export default defineFeature({
                   title="${t('contextTools.feather.title')}"></se-spin-input>
               </div>
             </div>
-            <div class="glow_group fx_section" data-glow="grayscale" data-off>
-              <button type="button" class="glow_group_label fx_disclosure" aria-expanded="false">${t('grayscale')}</button>
-              <div class="sidepanel_section_grid">
-                <se-spin-input id="glow_grayscale_amount" label="Amount" min="0" max="100" step="10" value="0"
-                  title="${t('contextTools.grayscale.title')}"></se-spin-input>
-              </div>
-            </div>
+            <label class="shadow_toggle glow_grayscale_toggle" title="${t('contextTools.grayscaleToggle.title')}">
+              <input type="checkbox" id="glow_grayscale"> ${t('grayscale')}
+            </label>
           </div>
         `
         const node = panelTemplate.content.cloneNode(true)
@@ -246,7 +240,7 @@ export default defineFeature({
         source.addOption('centre', t('contextTools.centre'))
         source.value = DEFAULTS.inner.source
 
-        const commit = () => setGlow({ outer: readPanel('outer'), inner: readPanel('inner'), feather: readFeather(), grayscale: readGrayscale() })
+        const commit = () => setGlow({ outer: readPanel('outer'), inner: readPanel('inner'), feather: readFeather(), grayscale: currentGrayscale() })
         for (const kind of (['outer', 'inner'] as GlowKind[])) {
           // Editing opacity / colour of a glow that is off switches it on at a
           // visible default blur (a zero blur would mean "no glow").
@@ -269,9 +263,10 @@ export default defineFeature({
           commit()
         })
         $req('glow_feather_radius').addEventListener('change', commit)
-        $req('glow_grayscale_amount').addEventListener('change', commit)
-        /** Whether `el` is fully grey (the toggle's on state; a partial amount from the Glow panel reads as off). */
-        const isGrey = (el: Element) => (fx.readEffects(el).grayscale?.amount ?? 0) >= 1
+        // on or off for the selection: fully grey, or back to colour
+        $req('glow_grayscale').addEventListener('change', () => svgEditor.commands.run('grayscale_toggle'))
+        /** Whether `el` is grey (the toggle's on state; an older drawing's partial amount counts as on). */
+        const isGrey = (el: Element) => (fx.readEffects(el).grayscale?.amount ?? 0) > 0
         svgEditor.commands.register({
           id: 'grayscale_toggle',
           label: t('contextTools.grayscaleToggle.title'),

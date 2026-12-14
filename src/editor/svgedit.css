@@ -1032,6 +1032,7 @@ hr {
 /* Glow: an outer and an inner group; a group whose blur is 0 reads as off */
 .glow_group + .glow_group { margin-top: 14px; }
 .glow_header_buttons { display: inline-flex; gap: 2px; }
+.glow_grayscale_toggle { margin-top: 10px; }
 .glow_group_label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
 .glow_group[data-off] .sidepanel_section_grid,
 .glow_group[data-off] .shadow_panel_footer { opacity: 0.45; }

@@ -249,7 +249,7 @@
 | `distribute_v_btn` | tools.align_distrib_verti |  |  |  |
 | `ext-panning` | Panning [Space / mouse wheel + drag] |  |  |  |
 | `glow_remove` | Remove glow, feather and grayscale |  |  |  |
-| `grayscale_toggle` | Grayscale: turn the selected objects grey, or back to colour |  |  |  |
+| `grayscale_toggle` | Grayscale: turn the selected objects fully grey |  |  |  |
 | `mobile_edit_toggle` | Mobile: switch between viewing and editing |  |  |  |
 | `outline_remove` | Remove outline |  |  |  |
 | `tool_arc` | Arc Tool |  |  |  |

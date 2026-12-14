@@ -219,25 +219,49 @@ describe('ext-glow', function () {
     assert.equal(rect.hasAttribute('filter'), false)
   })
 
-  it('the grayscale amount desaturates in one undo step, alongside the glow; 0 removes it; remove clears it', function () {
+  it('the Grayscale toggle greys the object fully or not at all, in one undo step, alongside the glow', function () {
     const rect = addRect()
     select(rect)
     field('glow_outer_blur', 6)
+    const toggle = $('glow_grayscale')
+    assert.equal(toggle.checked, false)
     const before = undoSize()
-    field('glow_grayscale_amount', 70)
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change'))
     assert.equal(undoSize(), before + 1)
-    assert.deepEqual(fx.readEffects(rect).grayscale, { amount: 0.7 })
+    assert.deepEqual(fx.readEffects(rect).grayscale, { amount: 1 })
     assert.equal(fx.readEffects(rect).glow.outer.blur, 6)
-    assert.equal($('glow_panel').querySelector('[data-glow=grayscale]').hasAttribute('data-off'), false)
+    assert.equal(toggle.checked, true)
+    // another field's edit keeps it; another object shows its own state
+    field('glow_outer_blur', 8)
+    assert.deepEqual(fx.readEffects(rect).grayscale, { amount: 1 })
     select(addRect())
-    assert.equal($('glow_grayscale_amount').value, '0')
+    assert.equal(toggle.checked, false)
     select(rect)
-    assert.equal($('glow_grayscale_amount').value, '70')
-    field('glow_grayscale_amount', 0)
+    assert.equal(toggle.checked, true)
+    toggle.checked = false
+    toggle.dispatchEvent(new Event('change'))
     assert.equal(fx.readEffects(rect).grayscale, null)
-    assert.equal($('glow_panel').querySelector('[data-glow=grayscale]').hasAttribute('data-off'), true)
-    field('glow_grayscale_amount', 100)
-    assert.deepEqual(svgEditor.glowApi.read(rect).grayscale, { amount: 1 })
+    assert.equal(fx.readEffects(rect).glow.outer.blur, 8)
+  })
+
+  it('a partial grayscale from an older drawing reads as on, and the toggle turns it off', function () {
+    const rect = addRect()
+    const batch = new (svgCanvas.history.BatchCommand)('seed')
+    fx.writeEffects(rect, { ...fx.readEffects(rect), grayscale: { amount: 0.5 } }, batch)
+    select(rect)
+    assert.equal($('glow_grayscale').checked, true)
+    $('glow_grayscale').checked = false
+    $('glow_grayscale').dispatchEvent(new Event('change'))
+    assert.equal(fx.readEffects(rect).grayscale, null)
+  })
+
+  it('Remove clears the grayscale with the glow', function () {
+    const rect = addRect()
+    select(rect)
+    field('glow_outer_blur', 6)
+    $('glow_grayscale').checked = true
+    $('glow_grayscale').dispatchEvent(new Event('change'))
     $('glow_remove').dispatchEvent(new Event('click'))
     assert.equal(rect.hasAttribute('filter'), false)
   })

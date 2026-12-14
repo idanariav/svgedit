@@ -237,7 +237,7 @@ test.describe('Grayscale', () => {
     await visitAndApproveStorage(page)
   })
 
-  test('the Grayscale amount greys the selection in one undo step; it is saved', async ({ page }) => {
+  test('the Grayscale toggle greys the selection in one undo step', async ({ page }) => {
     await page.evaluate(() => {
       const c = window.svgEditor.svgCanvas
       const el = c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'red', x: 20, y: 20, width: 100, height: 100, fill: '#ff0000', stroke: 'none' } })
@@ -246,8 +246,8 @@ test.describe('Grayscale', () => {
     })
     const before = await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())
     await page.evaluate(() => {
-      const f = document.getElementById('glow_grayscale_amount')
-      f.value = '100'
+      const f = document.getElementById('glow_grayscale')
+      f.checked = true
       f.dispatchEvent(new Event('change'))
     })
     expect(await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())).toBe(before + 1)
