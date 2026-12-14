@@ -112,7 +112,9 @@ import type { DashFitApi } from './core/dash-fit.ts'
 import { createArrowAlign } from './core/arrow-align.ts'
 import type { ArrowAlignApi } from './core/arrow-align.ts'
 import { createPathJoin } from './core/path-join.ts'
+import { createPathCut } from './core/path-cut.ts'
 import type { PathJoinApi } from './core/path-join.ts'
+import type { PathCutApi } from './core/path-cut.ts'
 import { createLiveStack } from './core/live-stack.ts'
 import type { LiveStackApi } from './core/live-stack.ts'
 import { createArtBrush } from './core/art-brush-canvas.ts'
@@ -338,6 +340,7 @@ type ModuleApis =
   ArrowAlignApi &
   CornerRadiusApi &
   PathJoinApi &
+  PathCutApi &
   GuidesApi &
   SegmentApi &
   CutterApi &
@@ -812,6 +815,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     attachApi(this, 'dashFit', createDashFit(this), initGuardRegistry)
     attachApi(this, 'arrowAlign', createArrowAlign(this), initGuardRegistry)
     attachApi(this, 'pathJoin', createPathJoin(this), initGuardRegistry)
+    attachApi(this, 'pathCut', createPathCut(this), initGuardRegistry)
     attachApi(this, 'liveEffects', createLiveEffects(this), initGuardRegistry)
     liveEffectsDistortInit()
     warpInit()

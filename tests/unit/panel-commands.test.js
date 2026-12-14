@@ -99,7 +99,7 @@ describe('panel commands', () => {
     expect(() => commands.run('tool_topath')).toThrow(/Select one shape/)
   })
 
-  it('Stroke to Path needs one non-path shape with a visible stroke', () => {
+  it('Stroke to Path needs one shape (a path too) with a visible stroke', () => {
     const el = (tag, attrs = {}) => {
       const e = document.createElementNS('http://www.w3.org/2000/svg', tag)
       for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v)
@@ -110,6 +110,8 @@ describe('panel commands', () => {
     state.selected = [el('rect', { stroke: 'none' })]
     expect(commands.isEnabled('tool_stroke_to_path')).not.toBe(true)
     state.selected = [el('path', { stroke: '#000' })]
+    expect(commands.isEnabled('tool_stroke_to_path')).toBe(true)
+    state.selected = [el('path', { stroke: 'none' })]
     expect(commands.isEnabled('tool_stroke_to_path')).not.toBe(true)
     state.selected = []
     expect(commands.isEnabled('tool_stroke_to_path')).not.toBe(true)

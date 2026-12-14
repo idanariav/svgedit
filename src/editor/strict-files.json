@@ -178,6 +178,8 @@
   "src/editor/extensions/ext-shapes/ext-shapes.ts",
   "src/editor/extensions/ext-shapes/locale/en.js",
   "src/editor/extensions/ext-shapes/userShapes.ts",
+  "src/editor/extensions/ext-scissors/ext-scissors.ts",
+  "src/editor/extensions/ext-scissors/locale/en.js",
   "src/editor/extensions/ext-smart-guides/ext-smart-guides.ts",
   "src/editor/extensions/ext-smart-guides/locale/en.js",
   "src/editor/extensions/ext-smooth-tool/ext-smooth-tool.ts",

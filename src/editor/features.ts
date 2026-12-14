@@ -59,6 +59,7 @@ export const FEATURES: Feature[] = [
   // Combining & shaping
   { slug: 'boolean-operations', label: 'Boolean Operations', keywords: ['union', 'subtract', 'intersect', 'merge'], target: '#tool_bool_ops', needs: SELECT_TWO },
   { slug: 'clipping-and-masking', label: 'Clipping & Masking', keywords: ['clip', 'mask', 'crop', 'feather'], target: '#clipmask_panel', needs: SELECT_ONE },
+  { slug: 'scissors', label: 'Scissors', keywords: ['cut path', 'split path', 'open path', 'remove segment', 'break'], target: '#tool_scissors' },
   { slug: 'cutter-knife', label: 'Cutter (Knife)', keywords: ['slice', 'cut', 'split'], target: '#tool_cutter' },
   // Effects
   { slug: 'blur', label: 'Blur', keywords: ['soften'], target: '#blur', needs: SELECT_ONE },

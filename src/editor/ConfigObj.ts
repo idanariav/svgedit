@@ -290,6 +290,7 @@ export default class ConfigObj {
       'ext-polystar',
       'ext-shape-family',
       'ext-cutter',
+      'ext-scissors',
       'ext-shaper',
       'ext-smooth-tool',
       'ext-width-tool',

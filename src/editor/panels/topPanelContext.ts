@@ -184,9 +184,8 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
           } else {
             topPanel.hideTool('tool_smooth_path')
           }
-          // Stroke to Path never applies to an already-a-path element (use
-          // node editing directly), and otherwise requires a visible stroke.
-          if (elname === 'path' || !topPanel.editor.svgCanvas.hasVisibleStroke(elem)) {
+          // Stroke to Path (Expand) needs a visible stroke; on a path it turns a thick line into an outline.
+          if (!topPanel.editor.svgCanvas.hasVisibleStroke(elem)) {
             topPanel.hideTool('tool_stroke_to_path')
           } else {
             topPanel.displayTool('tool_stroke_to_path')

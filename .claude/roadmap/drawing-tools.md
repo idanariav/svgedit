@@ -110,6 +110,15 @@ Done: the brush smooths the anchors it passes over, live, in one undo step. Rema
 - **Radius and Tolerance are on the options bar** (screen px, stored as the `smooth_radius` / `smooth_tolerance` preferences; defaults 18 and 2.5). VectorCraft defaults to a 12 pt radius and 2.5 pt fidelity; 18 px is a guess for a mouse, so judge it by hand and a tablet may want a smaller one.
 - In the tablet shell's More tools flyout; the options strip draws Radius and Tolerance there too.
 
+## Scissors (`ext-scissors`, `core/path-cut.ts`) and Expand (`outlineToD`): follow-ups
+
+Done: Scissors cut open / remove segment (one click, one undo step), Stroke to Path on paths, its outline refitted to cubics. Remaining:
+- **The Scissors act on plain paths only.** A rect, ellipse or polygon needs *To path* first, and a path with live corners / effects / taper is refused (`LIVE_ATTRS`); cutting at the live source and rebuilding the stack (`planStack`, as the smooth tool could) would lift both.
+- **No node-edit variant.** Illustrator's Scissors also work on a selected node; here a click near a node cuts at it, but pathedit has no "cut here" / "delete segment" button on the selected nodes.
+- **A split twin does not copy child elements** (`<title>`), and a compound path keeps its pieces as subpaths (no Release Compound step to separate them).
+- **Expand's refit tolerance is fixed** (`FIT_TOLERANCE` 0.3 units, on top of the 0.25 flatten error): a very thin stroke at a tiny scale can look off by a fraction of its width. `offsetPath` (Offset / Inset) still returns the Clipper polygon, unfitted. A stroke with a dash array is expanded solid (dashes are ignored), and a gradient stroke's paint server carries over as the fill.
+- **Expand is not live**: it replaces the shape (one undo step); a live outline-stroke that keeps the centre line editable is not offered.
+
 ## Ruler guides (`core/guides.js`, ext-ruler-guides): follow-ups from T2.2
 
 Done: guides dragged out of both rulers, moved (Alt copies), deleted by dragging back onto the ruler, Escape cancels, saved as `se:guides` on the root with undo, shown/hidden/locked/cleared by commands, snapped to by drawing tools and by select-mode moves. Remaining:

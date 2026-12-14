@@ -38,10 +38,10 @@ const convertible = (editor: EditorInstance): true | string => {
   return el && !NOT_CONVERTIBLE.includes(el.tagName.toLowerCase()) ? true : 'Select one shape (not a path, text, image or group)'
 }
 
-/** @returns Stroke to Path needs a visible stroke on a shape that is not a path */
+/** @returns Stroke to Path needs a shape (a path too: a thick line becomes an outline) with a visible stroke */
 const strokeToPathable = (editor: EditorInstance): true | string => {
   const el = soleSelected(editor)
-  return el && el.tagName.toLowerCase() !== 'path' && editor.svgCanvas.hasVisibleStroke(el) ? true : 'Select one shape with a visible stroke'
+  return el && editor.svgCanvas.hasVisibleStroke(el) ? true : 'Select one shape with a visible stroke'
 }
 
 /** @returns Fit Dashes works on whatever of the selection can be fitted, or undoes a fit */

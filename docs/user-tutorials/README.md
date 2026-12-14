@@ -40,6 +40,7 @@ Pick a topic and start drawing.
 - [Boolean Operations](boolean-operations.md) — merge and carve shapes
 - [Clipping & Masking](clipping-and-masking.md) — show objects through a shape
 - [Cutter (Knife)](cutter-knife.md) — slice a shape into pieces
+- [Scissors](scissors.md) — cut a path open, or take a stretch out of it
 
 ## Effects
 - [Blur](blur.md) — soften for depth and glow

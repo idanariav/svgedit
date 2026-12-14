@@ -474,6 +474,7 @@ export default {
     shaper: 'Draw a rough rectangle, ellipse, triangle or line and it becomes a clean shape · scribble over shapes to delete them',
     smooth: '**Drag** over part of a path to smooth only that part',
     curvature: '**Click** for a smooth point · **Shift+Click** for a corner · **Alt+Click** fixes the curve so far · **Drag** a point to move it · **Double-click** to finish',
+    scissors: '**Click** a path to cut it open there · **Alt+Click** does the other of the two choices in the top bar (cut open, or remove the segment)',
     cutter: '**Drag** across shapes to cut them · **Click** to start a cut of several points, then **Enter** or **Double-click** · cuts the selection, or every shape it crosses',
     width: '**Drag** out from a stroke to add a width point · **Drag** a diamond to slide it · **Delete** removes it',
     distort: '**Drag** a corner of the box to distort the selection · **Shift** keeps one axis',

@@ -170,14 +170,14 @@ describe('TopPanel: path/stroke tool visibility', () => {
     expect(container.querySelector('.tool_smooth_path_multi').style.display).toBe('none')
   })
 
-  it('hides tool_stroke_to_path for a path even with a visible stroke', () => {
+  it('shows tool_stroke_to_path for a path with a visible stroke (Expand)', () => {
     const container = buildContainer()
     const path = createSvgEl('path', { d: 'M0,0 L10,10', stroke: 'blue', 'stroke-width': 2 })
     const topPanel = makeTopPanel(container, path)
 
     topPanel.updateContextPanel()
 
-    expect(container.querySelector('.tool_stroke_to_path').style.display).toBe('none')
+    expect(container.querySelector('.tool_stroke_to_path').style.display).not.toBe('none')
   })
 
   it('shows tool_stroke_to_path for a non-path element with a visible stroke', () => {

@@ -15,6 +15,8 @@
 
 import ClipperLib from 'clipper-lib'
 import type SvgCanvas from '../svgcanvas.ts'
+import { anchorsToD, polyline } from './anchor-path.ts'
+import { simplifyWith } from './path-fit.ts'
 import { getOwnTransformScale, getPaperScope, getStyleAttrs, scaleStrokeWidth, svgToPaper } from './paper-utils.ts'
 import { warn } from '../common/logger.ts'
 
@@ -22,6 +24,8 @@ import { warn } from '../common/logger.ts'
 const SCALE = 1000
 // Flattening tolerance (in user units) for converting curves to line segments.
 const FLATTEN_TOLERANCE = 0.25
+/** How far (user units) the refitted outline may stray from Clipper's polygon. */
+const FIT_TOLERANCE = 0.3
 
 /**
  * Whether `elem` has a stroke that would produce visible geometry when
@@ -40,6 +44,20 @@ export const hasVisibleStroke = (elem: Element): boolean => {
   const opacity = elem.getAttribute('opacity')
   if (opacity !== null && parseFloat(opacity) === 0) return false
   return true
+}
+
+/**
+ * Clipper's polygons (scaled-up integers) as a `d` of few cubics. Each loop is a
+ * handle-less polyline of hundreds of points; `simplifyWith` refits the runs between
+ * its corners (turns over 30°: mitred joins, butt and square caps) with cubics, so a
+ * round cap or a curved side is a handful of nodes a person can edit.
+ * @param solution - Clipper polygons, coordinates multiplied by `SCALE`.
+ */
+export const outlineToD = (solution: Array<Array<{ X: number, Y: number }>>): string => {
+  const loops = solution
+    .filter(poly => poly.length >= 3)
+    .map(poly => polyline(poly.map(p => ({ x: p.X / SCALE, y: p.Y / SCALE })), true))
+  return anchorsToD(simplifyWith(loops, { tolerance: FIT_TOLERANCE, cornerAngleDeg: 30 }))
 }
 
 // Reentrant init: the offset operations are created per SvgCanvas instance
@@ -239,7 +257,7 @@ export const createPathOffset = (canvas: SvgCanvas): PathOffsetApi => {
       if (united.length) result = united
     }
 
-    const d = solutionToD(result)
+    const d = outlineToD(result)
     if (!d) return
 
     // The outline is a filled region painted with the former stroke colour.

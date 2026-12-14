@@ -100,6 +100,7 @@
   "core/path-edit.ts",
   "core/path-fit.ts",
   "core/path-join.ts",
+  "core/path-cut.ts",
   "core/path-method.ts",
   "core/path-types.ts",
   "core/path-node-guides.ts",

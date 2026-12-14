@@ -294,6 +294,7 @@
 | `tool_rectgrid` | Rectangular Grid Tool |  |  |  |
 | `tool_rotate3d` | 3D Rotate tool: drag to turn the selected shape or group in 3D |  |  |  |
 | `tool_save_as` | Save as SVG |  |  |  |
+| `tool_scissors` | Scissors |  |  |  |
 | `tool_search` | Command search |  |  | hidden |
 | `tool_select` | Select Tool | `v` |  |  |
 | `tool_shape_builder` | Shape builder |  |  |  |

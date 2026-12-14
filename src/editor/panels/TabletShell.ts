@@ -42,6 +42,7 @@ const SHAPE_MODES = new Set(SHAPES.map((s) => s[0]))
 // Wand) run on their defaults here, and Shift / Alt (the wand's add / subtract) are not available on touch.
 const MORE_TOOLS: ToolEntry[] = [
   ['shaper', 'shaper.svg', 'Shaper'],
+  ['scissors', 'scissors.svg', 'Scissors'],
   ['smooth', 'smooth-tool.svg', 'Smooth'],
   ['width', 'width-tool.svg', 'Width'],
   ['blend', 'blend-tool.svg', 'Blend'],
