@@ -1,5 +1,8 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.40
+- Fix: a double-click on a text of several lines inside a group enters the group and selects the text again; a second double-click edits it.
+
 ## 7.4.1-fork.39
 - UI: **a new layout**; each part of the editor has one job.
   - **Action bar.** A small bar under the selection offers its likely next steps with names (Group, Unite, Shape builder, Edit points, Trace, Crop, Duplicate…), only the ones that apply. Its **⋯** menu hides a suggestion, shows your favorites there, or hides the bar.

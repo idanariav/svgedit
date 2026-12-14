@@ -581,7 +581,9 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
 
   const dblClickEvent = (evt: MouseEvent): void => {
     const evtTarget = evt.target as Element
-    const parent = evtTarget.parentNode as Element
+    // The object that was hit, not a node inside it: a multi-line text is hit on a <tspan>, whose parent is the <text>.
+    const hit = evtTarget.closest?.('text, foreignObject') ?? evtTarget
+    const parent = hit.parentNode as Element
 
     const mouseTarget = svgCanvas.getMouseTarget(evt)
     const { tagName } = mouseTarget

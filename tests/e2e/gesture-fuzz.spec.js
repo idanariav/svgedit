@@ -140,7 +140,10 @@ const step = async (page, s, tag) => {
     const r = len(sub(g, c0))
     const a0 = Math.atan2(g[1] - c0[1], g[0] - c0[0])
     const a1 = a0 + s.deg * Math.PI / 180
-    await drag(page, g, [c0[0] + r * Math.cos(a1), c0[1] + r * Math.sin(a1)], false, 'selectorGrip_rotate')
+    const to = [c0[0] + r * Math.cos(a1), c0[1] + r * Math.sin(a1)]
+    // a small turn near the centre is a short chord: under the threshold it is a click, like any other press
+    travel(len(sub(to, g)))
+    await drag(page, g, to, false, 'selectorGrip_rotate')
   } else if (s.kind === 'resize') {
     const { grips } = before
     const u = sub(grips.e, grips.w)
