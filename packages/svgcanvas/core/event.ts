@@ -14,7 +14,7 @@ import {
   spaceHostOf
 } from './math.ts'
 import * as hstry from './history.js'
-import { error as logError, warn as logWarn } from '../common/logger.ts'
+import { error as logError } from '../common/logger.ts'
 import { findPos } from '../../svgcanvas/common/util.ts'
 import { isDrawSnapMode } from './draw-snap.ts'
 import { isCreateInCurrentGroup, toCurrentGroupLocalPoint } from './event-group-context.ts'
@@ -309,6 +309,11 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     svgCanvas.call('gestureEnded', { mode, event: evt } satisfies GestureEndedDetail)
   }
 
+  /** The modes a double-click acts in (select a text, enter a group); a press in any other mode belongs to its tool. */
+  const DBLCLICK_MODES = new Set(['select', 'textedit', 'pathedit'])
+  /** The mode the latest press began in (a finished path's release switches to select before the dblclick arrives). */
+  let pressMode = 'select'
+
   /**
    * Make a shape that was drawn as a preview (an ephemeral element) part of the drawing: the model gets the element, one step
    * is recorded, the renderer puts it in the DOM. Returns the live element.
@@ -324,6 +329,8 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     const { id } = preview
     preview.remove()
     svgCanvas.snapshotHistory.edit(`Create ${loose.tagName}`, (root) => withChildren(root, at, (kids) => [...kids, model]))
+    // a path drawn by the Pen had its node editor built on the preview: the live element gets its own
+    svgCanvas.removePath_(id)
     return svgCanvas.getElement(id) ?? null
   }
 
@@ -468,11 +475,27 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         svgCanvas.selectOnly([t], true)
       }
     } else if (element) {
+      // The shape is settled before it is recorded (its opacity, its default class, attributes left at their defaults
+      // dropped), and recorded here, at the release: nothing changes it afterwards outside the history. A press landing in
+      // between would otherwise fold a half-made shape into the step before it, and undoing its creation left it behind.
+      const curShape = svgCanvas.getStyle()
+      const shownOpacity = element.getAttribute('opacity')
+      // The brush stamps its own per-stroke opacity (from the brush popover); every other tool takes the shape style's
+      const brush = svgCanvas.getCurrentMode() === 'brush'
+      if (!brush) element.setAttribute('opacity', String(curShape.opacity))
+      releasePreviewPointer(element)
+      cleanupElement(element)
+      if (useUnit) { convertAttrs(element) }
+      // A precise "this element was just created" signal, distinct from 'changed' (which also fires for moves and
+      // edits): the editor stamps the object type's default class (Editor#elementInserted), before the step records it.
+      svgCanvas.call('elementInserted', [element])
       // A shape drawn by dragging is a preview (ephemeral) until here: the release makes it part of the drawing, through the model
       if (element.hasAttribute(EPHEMERAL_ATTR)) {
         const committed = commitDrawn(element)
         if (committed) { element = committed; recorded = true }
       }
+      if (!recorded) svgCanvas.addCommandToHistory(new InsertElementCommand(element))
+      svgCanvas.call('changed', [element])
       /**
 * @name module:svgcanvas.SvgCanvas#addedNew
 * @type {boolean}
@@ -484,19 +507,13 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       // fires — see the guard where it's read for why this matters.
       svgCanvas.gesture.pendingNewElement = element
 
-      if (useUnit) { convertAttrs(element) }
-
       // Path-drawing's mode transition must happen synchronously, not deferred
-      // behind the opacity-fade setTimeout below: mode stays 'path' for that
+      // behind the fade's setTimeout below: mode would stay 'path' for that
       // whole window even though drawnPath is already null (committed above by
       // pathActions), so any click landing in the gap — routinely the second
-      // click of the double-click that just closed this path — gets read as
-      // starting a brand-new path at that point. Every click after that keeps
-      // silently appending to that phantom instead of the shape the user
-      // actually intends, until the deferred setMode('select') finally fires
-      // and pathActions.clear() throws the phantom (and all its points) away
-      // with no feedback. Switching modes here, before any further event can be
-      // dispatched, closes that window.
+      // click of the double-click that just closed this path — would be read as
+      // starting a brand-new path at that point. Switching modes here, before
+      // any further event can be dispatched, closes that window.
       if (svgCanvas.getCurrentMode() === 'path') {
         if (svgCanvas.getToolLocked()) {
         // Lock mode: re-arm the path tool to draw another path
@@ -511,40 +528,17 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         }
       }
 
-      let aniDur = 0.2
-      let cAni: SVGAnimateElement | undefined
-      const curShape = svgCanvas.getStyle()
-      const opacAni = svgCanvas.getOpacAni()
-      if (typeof opacAni.beginElement === 'function' && Number.parseFloat(element.getAttribute('opacity') ?? '') !== curShape.opacity) {
-        cAni = opacAni.cloneNode(true) as SVGAnimateElement
-        cAni.setAttribute('to', String(curShape.opacity))
-        cAni.setAttribute('dur', String(aniDur))
-        element.appendChild(cAni)
-        try {
-        // Fails in FF4 on foreignObject
-          cAni.beginElement()
-        } catch (e) {
-          logWarn('svgedit: opacity animation beginElement() failed (known FF/foreignObject quirk)', e, 'event')
-        }
-      } else {
-        aniDur = 0
+      // The new shape fades in from its preview opacity: an animation of what is shown, never of the drawing's attributes
+      const aniDur = 0.2
+      const target = Number.parseFloat(element.getAttribute('opacity') ?? '1')
+      const from = Number.parseFloat(shownOpacity ?? '')
+      if (!brush && Number.isFinite(from) && from !== target) {
+        (element as SVGElement).animate?.([{ opacity: from }, { opacity: target }], { duration: aniDur * 1000 })
       }
 
-      // Ideally this would be done on the endEvent of the animation,
-      // but that doesn't seem to be supported in Webkit
       const created = element // the closure below runs later; `element` is reassigned by then
       setTimeout(() => {
-        if (cAni) { cAni.remove() }
-        // The brush tool stamps its own per-stroke opacity (from the brush
-        // popover, independent of the general shape-style opacity) at creation
-        // time — don't clobber it with curShape.opacity like every other tool,
-        // which has no opacity concept of its own outside curShape.
-        if (svgCanvas.getCurrentMode() !== 'brush') {
-          created.setAttribute('opacity', String(curShape.opacity))
-        }
-        releasePreviewPointer(created)
-        cleanupElement(created)
-        // This callback is scheduled aniDur (up to 200ms) in the future. A fast
+        // This callback is scheduled aniDur (200ms) in the future. A fast
         // double-click-to-finish workflow routinely starts and finishes the
         // NEXT shape well inside that window — by the time this fires, `element`
         // may no longer be what the user is looking at. Forcing setMode('select')
@@ -553,7 +547,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         // this stale one (symptom: finishing a path selects/edits an unrelated
         // earlier path). Only touch mode/selection if nothing has been created
         // since — i.e. this is still the most recent element.
-        if (svgCanvas.getCurConfig().selectNew && svgCanvas.gesture.pendingNewElement === created) {
+        if (svgCanvas.getCurConfig().selectNew && svgCanvas.gesture.pendingNewElement === created && created.isConnected) {
           const modes = ['circle', 'ellipse', 'square', 'rect', 'fhpath', 'line', 'fhellipse', 'fhrect', 'star', 'polygon', 'spiral', 'arc', 'rectgrid', 'polargrid', 'shapelib', 'frame', 'brush']
           if (modes.indexOf(svgCanvas.getCurrentMode()) !== -1 && !evt.altKey && !svgCanvas.getToolLocked()) {
             svgCanvas.setMode('select')
@@ -564,22 +558,14 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
             svgCanvas.selectOnly([created], true)
           }
         }
-        // A precise "this element was just created" signal, distinct from the
-        // general-purpose 'changed' event fired below (which also fires for
-        // moves/resizes/attribute edits on existing elements). The editor layer
-        // uses it to stamp an object type's configured default class — see
-        // Editor.js#elementInserted / classLibrary.js#getDefaultClassForTag.
-        svgCanvas.call('elementInserted', [created])
-
-        // we create the insert command that is stored on the stack
-        // undo means to call cmd.unapply(), redo means to call cmd.apply()
-        if (!recorded) svgCanvas.addCommandToHistory(new InsertElementCommand(created))
-        svgCanvas.call('changed', [created])
       }, aniDur * 1000)
     }
   }
 
   const dblClickEvent = (evt: MouseEvent): void => {
+    // A drawing tool took the press that ended this double-click (the click that finishes a path): it is that tool's,
+    // not a double-click on whatever lies under it, which would otherwise enter its group.
+    if (!DBLCLICK_MODES.has(pressMode)) return
     const evtTarget = evt.target as Element
     // The object that was hit, not a node inside it: a multi-line text is hit on a <tspan>, whose parent is the <text>.
     const hit = evtTarget.closest?.('text, foreignObject') ?? evtTarget
@@ -739,6 +725,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
  * @fires module:svgcanvas.SvgCanvas#event:gestureStarted
  */
   const mouseDownEvent = (evt: MouseEvent): void => {
+    pressMode = svgCanvas.getCurrentMode()
     logPress('pointer-down', evt)
     try {
       mouseDownEventImpl(evt)

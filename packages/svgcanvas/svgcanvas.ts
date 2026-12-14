@@ -290,6 +290,8 @@ export interface UndoManager {
   topCommand(): HistoryCommand | undefined
   /** Forget what could be redone (a step taken back that should leave no trace). */
   discardRedo(): void
+  /** The top command takes in the one below it (one step from before both to after both); false when it cannot. */
+  mergeTop(): boolean
   resetUndoStack(): void
   beginUndoableChange(attrName: string, elems: Element[]): void
   finishUndoableChange(): HistoryCommand & { isEmpty(): boolean }
@@ -510,7 +512,11 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   declare lastGoodImgUrl: string
   declare linkControlPoints: (linkPoints: boolean) => void
   declare nsMap: Record<string, string>
-  declare opacAni: SVGAnimateElement
+  /**
+   * Set the blur (0: none) of an element wearing the effect composer's filter (shadow, outline, glow), inside that filter:
+   * registered by the editor's composer (src/editor/extensions/fx-filter.ts), which owns the filter's chain.
+   */
+  declare composedFilterBlur?: (elem: Element, val: number) => void
   declare randIdsMode: number
   declare removedElements: Record<string, Element>
   declare saveOptions: { round_digits: number, apply?: boolean, images?: string, [key: string]: unknown }
@@ -732,14 +738,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
 
     // this.pathActions is attached per-instance by pathActionsInit() (run inside pathModule.init)
     attachApi(this, 'path', pathModule.createPathState(this), initGuardRegistry)
-
-    // Animation element to change the opacity of any newly created element
-    this.opacAni = document.createElementNS(NS.SVG, 'animate')
-    this.opacAni.setAttribute('attributeName', 'opacity')
-    this.opacAni.setAttribute('begin', 'indefinite')
-    this.opacAni.setAttribute('dur', '1')
-    this.opacAni.setAttribute('fill', 'freeze')
-    this.svgroot.appendChild(this.opacAni)
 
     attachApi(this, 'event', createEvent(this), initGuardRegistry)
     this.textActions = createTextActions(this)
@@ -1264,10 +1262,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
 
   getJustSelected () {
     return this.state.selection.justSelected
-  }
-
-  getOpacAni () {
-    return this.opacAni
   }
 
   getParameter () {
@@ -1902,7 +1896,10 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
           // The effect composer's filter (shadow / outline / glow) is not a
           // blur: a glow's feGaussianBlur must not read as the Blur value.
           const composed = filterElem?.hasAttribute('data-fx') || /_(fx|shadow)$/.test(filterElem?.id || '')
-          const blurElem = composed ? null : getFeGaussianBlur(filterElem)
+          // Its own blur is the primitive named `fx_blur` (the composer's blur slice).
+          const blurElem = composed
+            ? Array.from(filterElem?.querySelectorAll('feGaussianBlur') ?? []).find((el) => el.getAttribute('result') === 'fx_blur') ?? null
+            : getFeGaussianBlur(filterElem)
           if (blurElem !== null) {
             val = blurElem.getAttribute('stdDeviation') ?? 0
           }

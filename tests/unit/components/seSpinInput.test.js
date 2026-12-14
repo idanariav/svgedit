@@ -473,3 +473,76 @@ describe('se-spin-input scrubby labels and wheel stepping', () => {
     expect(changes.at(-1)).toBe('14.1')
   })
 })
+
+describe('se-spin-input steps in a row are one undo step', () => {
+  let mock
+  let stack
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    stack = []
+    // each change the field reports records a command, as a canvas edit does
+    const undoMgr = {
+      topCommand: () => stack[stack.length - 1],
+      mergeTop: vi.fn(() => { stack.splice(stack.length - 2, 1); return true })
+    }
+    mock = installMockSvgEditor({
+      configObj: { curConfig: { imgPath: 'images' }, pref: vi.fn(() => true) },
+      svgCanvas: { beginTransaction: vi.fn(), undoMgr }
+    })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    uninstallMockSvgEditor()
+    document.body.innerHTML = ''
+  })
+
+  const field = (attrs = {}) => {
+    const el = mountElement('se-spin-input', { label: 'Blur', value: '0', min: '0', max: '100', step: '5', ...attrs })
+    el.addEventListener('change', () => stack.push({ value: el.value }))
+    return el
+  }
+  const click = (el, btn) => {
+    btn.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }))
+    btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true, cancelable: true }))
+    window.dispatchEvent(new MouseEvent('mouseup'))
+  }
+  const arrow = (el, key) => el.$input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }))
+
+  it('clicks on the arrows and arrow keys in a row become one step; none is held open between them', () => {
+    stack.push({ value: 'before' })
+    const el = field()
+    click(el, el.$upBtn)
+    click(el, el.$upBtn)
+    arrow(el, 'ArrowUp')
+    click(el, el.$downBtn)
+    expect(el.value).toBe('10')
+    expect(stack).toEqual([{ value: 'before' }, { value: '10' }])
+    expect(mock.svgCanvas.beginTransaction).not.toHaveBeenCalled()
+    // after a rest the next click is a step of its own
+    vi.advanceTimersByTime(1000)
+    click(el, el.$upBtn)
+    expect(stack.map((c) => c.value)).toEqual(['before', '10', '15'])
+  })
+
+  it('any other press or key ends the burst', () => {
+    const el = field()
+    click(el, el.$upBtn)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }))
+    click(el, el.$upBtn)
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    click(el, el.$upBtn)
+    expect(stack.map((c) => c.value)).toEqual(['5', '10', '15'])
+    expect(mock.svgCanvas.undoMgr.mergeTop).not.toHaveBeenCalled()
+  })
+
+  it('never merges into a command the burst did not record (a first step that changed nothing)', () => {
+    stack.push({ value: 'earlier' })
+    const el = field({ value: '100' })
+    click(el, el.$upBtn) // at max: the value stays, the field reports a change that records nothing here
+    stack.pop() // (the change handler's command: take it away to stand for "nothing recorded")
+    click(el, el.$downBtn)
+    expect(stack.map((c) => c.value)).toEqual(['earlier', '95'])
+    expect(mock.svgCanvas.undoMgr.mergeTop).not.toHaveBeenCalled()
+  })
+})

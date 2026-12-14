@@ -71,6 +71,11 @@ describe('checkDrawing', () => {
     expect(codes(wrap('<rect id="a" style="cursor: move"/>'))).toEqual([])
   })
 
+  it('creation-fade (a new shape\'s fade-in saved in the drawing)', () => {
+    expect(codes(wrap('<path id="p" d="M0 0 L1 1" opacity="0.5"><animate attributeName="opacity" begin="indefinite" dur="0.2" fill="freeze" to="1"/></path>'))).toEqual(['creation-fade'])
+    expect(codes(wrap('<rect id="a"><animate attributeName="opacity" begin="0s" dur="2s" values="0;1"/></rect>'))).toEqual([])
+  })
+
   it('empty-path (a path with no d)', () => {
     expect(codes(wrap('<path/>'))).toEqual(['empty-path'])
     expect(codes(wrap('<path id="p" fill="none"/>'))).toEqual(['empty-path'])

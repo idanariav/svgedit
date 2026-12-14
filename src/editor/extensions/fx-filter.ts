@@ -9,16 +9,20 @@
  * without clobbering each other. This module owns a single per-element filter
  * and rebuilds its whole primitive chain from a combined spec:
  *
- *   { feather: { radius } | null,
+ *   { blur:    { amount } | null,
+ *     feather: { radius } | null,
  *     outline: { width, color, opacity } | null,
  *     glow:    { outer: { blur, color, opacity } | null,
  *                inner: { blur, color, opacity, source: 'edge' | 'centre' } | null },
  *     shadow:  { dx, dy, blur, color, opacity } | null,
  *     grayscale: { amount } | null }
  *
- * (`glow`, `feather` and `grayscale` may be omitted by callers: they read as "off".) ext-outline,
+ * (`blur`, `glow`, `feather` and `grayscale` may be omitted by callers: they read as "off".) ext-outline,
  * ext-glow and ext-shadow all funnel through it: each reads the current
  * combined spec, mutates only its own slice, and writes the whole spec back.
+ * So does the Blur field (`svgCanvas.setBlur`, through `svgCanvas.composedFilterBlur`), once the element wears an
+ * effect: a plain blur filter (`{id}_blur`) is taken into the spec when the first effect is added, so the two never
+ * replace each other.
  * Effect blocks are identified by primitive type / `result` name (no marker
  * attribute needed), so a shadow-only filter is byte-identical to what
  * ext-shadow produced before this module existed, and so is an outline-only one.
@@ -33,6 +37,9 @@
  * realignment); {@link createFxComposer}'s `refreshRegion` re-derives it after a move.
  *
  * Composed chain when every effect is active:
+ *   blur:       feGaussianBlur(SourceGraphic, σ=amount)  → fx_blur
+ *   (with a blur, `fx_blur` stands in for SourceGraphic AND SourceAlpha in every
+ *   block below: the effects are those of the blurred object)
  *   feather:    feGaussianBlur(SourceAlpha, σ=radius/2)  → fx_feather_soft
  *               feComposite(SourceGraphic in soft)       → fx_feather_mul
  *               feComposite(mul in SourceAlpha)          → fx_feathered
@@ -79,6 +86,8 @@ export type OuterGlow = { blur: number, color: string, opacity: number, spread?:
 export type InnerGlow = OuterGlow & { source: string }
 
 export interface FxSpec {
+  /** `amount`: the blur's standard deviation (the Blur field's value) */
+  blur?: { amount: number } | null
   feather?: { radius: number } | null
   outline: { width: number, color: string, opacity: number } | null
   glow?: { outer?: OuterGlow | null, inner?: InnerGlow | null }
@@ -88,7 +97,7 @@ export interface FxSpec {
 }
 /** The combined effects of one element; a caller may leave out `feather`, `glow` and `grayscale`. */
 /** what `readEffects` returns */
-export type FullFxSpec = FxSpec & { feather: { radius: number } | null, glow: { outer: OuterGlow | null, inner: InnerGlow | null }, grayscale: { amount: number } | null }
+export type FullFxSpec = FxSpec & { blur: { amount: number } | null, feather: { radius: number } | null, glow: { outer: OuterGlow | null, inner: InnerGlow | null }, grayscale: { amount: number } | null }
 
 /**
  * Build a shared filter composer bound to a canvas. A single instance must be
@@ -122,13 +131,25 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
   const isOurFilter = (elem: Element, filter: Element | null): filter is Element =>
     !!filter && (filter.hasAttribute('data-fx') || filter.id === `${elem.id}_fx` || filter.id === `${elem.id}_shadow`)
 
+  const blurOf = (spec: FxSpec) => (spec.blur && spec.blur.amount > 0 ? spec.blur : null)
+
+  /** A filter that is only a blur of the element (the Blur field's `{id}_blur`): the composer takes it in as its blur slice. */
+  const plainBlurOf = (filter: Element): number | null => {
+    const kids = [...filter.children]
+    const only = kids.length === 1 ? kids[0] : null
+    if (!only || only.tagName !== 'feGaussianBlur' || only.hasAttribute('result')) return null
+    if (!['SourceGraphic', null].includes(only.getAttribute('in'))) return null
+    const amount = Number(only.getAttribute('stdDeviation'))
+    return amount > 0 ? amount : null
+  }
+
   const featherOf = (spec: FxSpec) => (spec.feather && spec.feather.radius > 0 ? spec.feather : null)
 
   const grayOf = (spec: FxSpec) => (spec.grayscale && spec.grayscale.amount > 0 ? { amount: Math.min(1, spec.grayscale.amount) } : null)
 
   const hasEffects = (spec: FxSpec) => {
     const { outer, inner } = glowOf(spec)
-    return !!(spec.outline || spec.shadow || outer || inner || featherOf(spec) || grayOf(spec))
+    return !!(spec.outline || spec.shadow || outer || inner || blurOf(spec) || featherOf(spec) || grayOf(spec))
   }
 
   /** A filter child by its `result` name. */
@@ -140,10 +161,17 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
 
   /** Read the combined effect spec off an element's referenced filter. */
   const readEffects = (elem: Element): FullFxSpec => {
-    const spec: FullFxSpec = { feather: null, outline: null, glow: { outer: null, inner: null }, shadow: null, grayscale: null }
+    const spec: FullFxSpec = { blur: null, feather: null, outline: null, glow: { outer: null, inner: null }, shadow: null, grayscale: null }
     if (!elem) return spec
     const filter = getRefFilter(elem)
     if (!filter) return spec
+    if (!isOurFilter(elem, filter)) {
+      const amount = plainBlurOf(filter)
+      if (amount !== null) spec.blur = { amount }
+      return spec
+    }
+    const blur = byResult(filter, 'feGaussianBlur', 'fx_blur')
+    if (blur) spec.blur = { amount: Number(blur.getAttribute('stdDeviation')) || 0 }
     // The outline's dilate, not the outer glow's spread (`fx_oglow_dil`).
     const morph = byResult(filter, 'feMorphology', 'fx_dil') ||
       [...filter.querySelectorAll('feMorphology')].find((el) => el.getAttribute('result') !== 'fx_oglow_dil')
@@ -230,18 +258,26 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
     const children: import('@svgedit/svgcanvas').SVGElementJSON[] = []
     const { outer, inner } = glowOf(spec)
     const feather = featherOf(spec)
-    // The object's own image and alpha: the originals, or the feathered result.
-    const graphic = feather ? 'fx_feathered' : 'SourceGraphic'
-    const alpha = feather ? 'fx_feathered' : 'SourceAlpha'
+    const blur = blurOf(spec)
+    // The object as the effects see it: blurred, or the original.
+    const sourceGraphic = blur ? 'fx_blur' : 'SourceGraphic'
+    const sourceAlpha = blur ? 'fx_blur' : 'SourceAlpha'
+    // The object's own image and alpha: the source, or the feathered result.
+    const graphic = feather ? 'fx_feathered' : sourceGraphic
+    const alpha = feather ? 'fx_feathered' : sourceAlpha
     // Name of the newest merged image: the input of the next block (and of the
     // drop shadow). null = nothing yet, i.e. the plain SourceGraphic.
     let last: string | null = null
+    if (blur) {
+      children.push({ element: 'feGaussianBlur', attr: { in: 'SourceGraphic', stdDeviation: String(blur.amount), result: 'fx_blur' } })
+      last = 'fx_blur'
+    }
     if (feather) {
       // Fade the edge inward: the shape times its own blurred alpha, clipped to the shape.
       children.push(
-        { element: 'feGaussianBlur', attr: { in: 'SourceAlpha', stdDeviation: String(feather.radius / 2), result: 'fx_feather_soft' } },
-        { element: 'feComposite', attr: { in: 'SourceGraphic', in2: 'fx_feather_soft', operator: 'in', result: 'fx_feather_mul' } },
-        { element: 'feComposite', attr: { in: 'fx_feather_mul', in2: 'SourceAlpha', operator: 'in', result: 'fx_feathered' } }
+        { element: 'feGaussianBlur', attr: { in: sourceAlpha, stdDeviation: String(feather.radius / 2), result: 'fx_feather_soft' } },
+        { element: 'feComposite', attr: { in: sourceGraphic, in2: 'fx_feather_soft', operator: 'in', result: 'fx_feather_mul' } },
+        { element: 'feComposite', attr: { in: 'fx_feather_mul', in2: sourceAlpha, operator: 'in', result: 'fx_feathered' } }
       )
       last = 'fx_feathered'
     }
@@ -368,18 +404,32 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
 
     // --- Build / replace ---
     const filterId = ours ? existing.id : `${elemId2}_fx`
-    // Preserve any pre-existing foreign filter to restore on full removal.
-    if (!ours && oldFilterAttr) prevFilterMap[elemId2] = oldFilterAttr
+    // A plain blur is taken into the spec (`readEffects`): its filter goes, nothing to restore. Any other foreign filter
+    // is kept, to be restored on full removal.
+    const absorbed = !ours && existing && plainBlurOf(existing) !== null ? existing : null
+    if (!ours && oldFilterAttr && !absorbed) prevFilterMap[elemId2] = oldFilterAttr
     const filter = buildFilter(elem, spec, filterId)
     // buildFilter() can return null (e.g. no live document yet): bail rather than corrupt <defs> with an incomplete effect.
     if (!filter) return
     svgCanvas.transact('Effects', () => {
       // Replace our previous filter wholesale.
       if (ours) svgCanvas.removeElements('Effects', [existing])
+      if (absorbed && !isReferencedElsewhere(absorbed, elem)) svgCanvas.removeElements('Effects', [absorbed])
       svgCanvas.insertLooseElements([{ parent: svgCanvas.findDefs(), el: filter }], 'Effects')
       const newFilterAttr = `url(#${filterId})`
       if (oldFilterAttr !== newFilterAttr) svgCanvas.setElementAttributes('Effects', elem, { filter: newFilterAttr })
     })
+  }
+
+  /** Does an element other than `elem` reference `filter`? */
+  const isReferencedElsewhere = (filter: Element, elem: Element) =>
+    [...svgCanvas.getSvgContent().querySelectorAll('[filter]')].some((el) => el !== elem && getRefFilter(el) === filter)
+
+  // The Blur field of an element wearing this filter: the blur slice (svgCanvas.setBlur delegates here)
+  svgCanvas.composedFilterBlur = (elem, val) => {
+    const spec = readEffects(elem)
+    spec.blur = val > 0 ? { amount: val } : null
+    writeEffects(elem, spec)
   }
 
   return { readEffects, writeEffects, refreshRegion }

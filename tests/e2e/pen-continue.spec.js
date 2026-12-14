@@ -107,12 +107,17 @@ test.describe('Pen continues and joins open paths', () => {
   })
 
   test('while a path is being carried on its original is hidden, and cancelling puts it back', async ({ page }) => {
+    // hidden by the interaction sheet, never by an attribute: the drawing (and an undo state taken meanwhile) is untouched
+    const shown = () => page.evaluate(() => {
+      const a = document.querySelector('#svgcontent #a')
+      return { display: getComputedStyle(a).display, attr: a.getAttribute('display') }
+    })
     await pen(page)
     await click(page, 200, 100, { shift: true })
-    expect(await page.locator('#svgcontent #a').getAttribute('display')).toBe('none')
+    expect(await shown()).toEqual({ display: 'none', attr: null })
     const before = await undoSize(page)
     await page.evaluate(() => window.svgEditor.svgCanvas.setMode('select'))
-    expect(await page.locator('#svgcontent #a').getAttribute('display')).toBeNull()
+    expect((await shown()).display).not.toBe('none')
     expect(await points(page, 'a')).toEqual([[100, 100], [200, 100]])
     expect(await undoSize(page)).toBe(before)
   })

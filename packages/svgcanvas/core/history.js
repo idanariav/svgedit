@@ -296,6 +296,21 @@ export class UndoManager {
   }
 
   /**
+  * The top command takes in the one below it: they become one step, from the drawing before both to the drawing after
+  * both (the steps of a field taken in a row, `se-spin-input`). Not when there is something to redo, or a command that
+  * runs itself (`domless`).
+  * @returns {boolean} whether they were merged
+  */
+  mergeTop () {
+    const n = this.undoStackPointer
+    if (n < 2 || n < this.undoStack.length || this.undoStack[n - 1].domless || this.undoStack[n - 2].domless) return false
+    this.undoStack.splice(n - 2, 1)
+    this.undoStackPointer--
+    this.snapshots?.mergeTop()
+    return true
+  }
+
+  /**
   * Performs an undo step.
   * @returns {void}
   */

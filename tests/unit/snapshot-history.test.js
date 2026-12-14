@@ -97,6 +97,20 @@ describe('SnapshotHistory', () => {
     expect(xs()).toEqual(['a:10', 'b:2', 'c:3'])
   })
 
+  it('two steps merged into one: undo goes from after both to before both, redo comes back', () => {
+    command(() => content.querySelector('[id="a"]').setAttribute('x', '10'))
+    command(() => content.querySelector('[id="a"]').setAttribute('x', '20'))
+    stack--
+    history.mergeTop()
+    expect(xs()).toEqual(['a:20', 'b:2'])
+    stack--
+    history.step(stack)
+    expect(xs()).toEqual(['a:1', 'b:2'])
+    stack++
+    history.step(stack)
+    expect(xs()).toEqual(['a:20', 'b:2'])
+  })
+
   it('a removed element comes back as the same node', () => {
     const b = content.querySelector('[id="b"]')
     command(() => b.remove())

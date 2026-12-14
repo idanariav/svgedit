@@ -50,24 +50,21 @@ export const createBlurEvent = (canvas: SvgCanvas): BlurEventApi => {
     } else {
       if (!filter) {
         // Create the filter if missing, but don't add history.
-        const blurElem = svgCanvas.addSVGElementsFromJson({
+        const blurElem = svgCanvas.buildElementFromJson({
           element: 'feGaussianBlur',
           attr: {
             in: 'SourceGraphic',
             stdDeviation: val
           }
         })
-        filter = svgCanvas.addSVGElementsFromJson({
+        filter = svgCanvas.buildElementFromJson({
           element: 'filter',
           attr: {
             id: `${elem.id}_blur`
           }
         })
-        // addSVGElementsFromJson() can return null (e.g. no live document
-        // yet). Appending a null/undefined value into <defs> wouldn't throw
-        // -- Element.append() silently coerces it into a literal "undefined"
-        // text node instead -- so bail explicitly rather than corrupt <defs>.
-        if (!filter) return
+        // Built detached: a filter or primitive that cannot be made leaves nothing behind (see applyBlur)
+        if (!filter || !blurElem) return
         filter.append(blurElem)
         svgCanvas.findDefs().append(filter)
       }
@@ -136,6 +133,36 @@ export const createBlurEvent = (canvas: SvgCanvas): BlurEventApi => {
     }
   }
 
+  /** The effect composer's filter (shadow, outline, glow): a blur on its element is part of it, not a filter of its own. */
+  const isComposed = (filter: Element | null): boolean =>
+    !!filter && (filter.hasAttribute('data-fx') || /_(fx|shadow)$/.test(filter.id))
+
+  /**
+   * Give `elem` its blur (0: none), through the model: the `{id}_blur` filter is made anew (built detached, so one that
+   * cannot be made leaves nothing behind) and replaces the one it had. The caller's transaction makes it one step.
+   */
+  const applyBlur = (elem: Element, val: number): void => {
+    const label = 'Change blur'
+    if (val === 0) {
+      svgCanvas.setElementAttributes(label, elem, { filter: null })
+      return
+    }
+    elem.id ||= svgCanvas.getNextId()
+    const id = `${elem.id}_blur`
+    // past a deviation of 3 the default region clips the blur (see setBlurOffsets)
+    const region: Record<string, string> = val > 3 ? { x: '-50%', y: '-50%', width: '200%', height: '200%' } : {}
+    const filter = svgCanvas.buildElementFromJson({
+      element: 'filter',
+      attr: { id, ...region },
+      children: [{ element: 'feGaussianBlur', attr: { in: 'SourceGraphic', stdDeviation: String(val) } }]
+    })
+    if (!filter) return
+    const existing = svgCanvas.getElement(id)
+    if (existing) svgCanvas.removeElements(label, [existing])
+    svgCanvas.insertLooseElements([{ parent: svgCanvas.findDefs(), el: filter }], label)
+    if (elem.getAttribute('filter') !== `url(#${id})`) svgCanvas.setElementAttributes(label, elem, { filter: `url(#${id})` })
+  }
+
   /**
   * Adds/updates the blur filter to the selected element.
   * @param val - number with the new `stdDeviation` blur value
@@ -157,11 +184,26 @@ export const createBlurEvent = (canvas: SvgCanvas): BlurEventApi => {
     if (!elem) {
       return
     }
+    val = Number(val) || 0
+
+    // An element wearing the effect composer's filter keeps its effects: the composer takes the blur into that filter
+    // (the editor's fx-filter.ts registers itself). Without it the blur is not applied rather than replace the effects.
+    if (isComposed(svgCanvas.getRefElem(elem.getAttribute('filter')))) {
+      svgCanvas.composedFilterBlur?.(elem, val)
+      return
+    }
+
+    if (complete) {
+      // One step, recorded as a whole: the drawing changes only inside the transaction, so nothing of it can be taken
+      // into the state before it by a press or a 'change' event that lands while it is being made
+      if (val === 0 && !elem.getAttribute('filter')) return
+      svgCanvas.transact('Change blur', () => applyBlur(elem, val))
+      return
+    }
+
     const elemId = elem.id
     let filter = svgCanvas.getElement(`${elemId}_blur`)
     svgCanvas.setFilter(filter ?? null)
-
-    val = Number(val) || 0
 
     const batchCmd = new BatchCommand('Change blur')
 
@@ -181,29 +223,23 @@ export const createBlurEvent = (canvas: SvgCanvas): BlurEventApi => {
 
     // Ensure blur filter exists.
     if (!filter) {
-      const newblur = svgCanvas.addSVGElementsFromJson({
+      const newblur = svgCanvas.buildElementFromJson({
         element: 'feGaussianBlur',
         attr: {
           in: 'SourceGraphic',
           stdDeviation: val
         }
       })
-
-      filter = svgCanvas.addSVGElementsFromJson({
+      filter = svgCanvas.buildElementFromJson({
         element: 'filter',
         attr: {
           id: `${elemId}_blur`
         }
       })
-      // See setBlurNoUndo()'s matching guard: addSVGElementsFromJson() can
-      // return null, and appending that would silently corrupt <defs> with a
-      // literal "undefined" text node rather than throw.
-      if (!filter) return
+      // See applyBlur's matching guard.
+      if (!filter || !newblur) return
       filter.append(newblur)
-      const defs = svgCanvas.findDefs()
-      if (defs && defs.ownerDocument === filter.ownerDocument) {
-        defs.append(filter)
-      }
+      svgCanvas.findDefs().append(filter)
       svgCanvas.setFilter(filter)
       batchCmd.addSubCommand(new InsertElementCommand(filter))
     }
@@ -216,10 +252,6 @@ export const createBlurEvent = (canvas: SvgCanvas): BlurEventApi => {
 
     const blurElem = getFeGaussianBlurElem(filter)
     svgCanvas.undoMgr.beginUndoableChange('stdDeviation', [blurElem as Element])
-    if (complete) {
-      svgCanvas.setBlurNoUndo(val)
-      finishChange()
-    }
   }
 
   // Expose on the instance; svgcanvas.js relies on these attachments rather

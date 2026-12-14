@@ -49,9 +49,9 @@ test.describe('stroke width of a mixed selection', () => {
     await page.locator('#stroke_width .spin-down').click()
     await page.locator('#stroke_width .spin-down').click()
     expect(await widths(page)).toEqual(['9', '14', '4'])
+    // the clicks in a row are one step (se-spin-input merges them), so one undo takes them all back
+    expect(await undoSize(page)).toBe(before + 1)
 
-    await page.evaluate(() => window.svgEditor.commands.run('tool_undo'))
-    await page.evaluate(() => window.svgEditor.commands.run('tool_undo'))
     await page.evaluate(() => window.svgEditor.commands.run('tool_undo'))
     expect(await widths(page)).toEqual(['10', '15', '4'])
   })

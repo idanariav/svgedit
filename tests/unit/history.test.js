@@ -351,3 +351,32 @@ describe('history', function () {
     assert.equal(batch.getText(), 'my test batch')
   })
 })
+
+describe('UndoManager.mergeTop', () => {
+  const cmd = (text, domless = false) => ({ getText: () => text, domless })
+
+  it('makes the top two commands one, and tells the snapshot history', () => {
+    const mgr = new history.UndoManager()
+    const merged = []
+    mgr.snapshots = { mergeTop: () => merged.push(true) }
+    mgr.addCommandToHistory(cmd('a'))
+    mgr.addCommandToHistory(cmd('b'))
+    mgr.addCommandToHistory(cmd('c'))
+    expect(mgr.mergeTop()).toBe(true)
+    expect(mgr.getUndoStackSize()).toBe(2)
+    expect(mgr.getNextUndoCommandText()).toBe('c')
+    expect(merged).toEqual([true])
+  })
+
+  it('does not merge with less than two steps, with something to redo, or a command that runs itself', () => {
+    const mgr = new history.UndoManager()
+    mgr.addCommandToHistory(cmd('a'))
+    expect(mgr.mergeTop()).toBe(false)
+    mgr.addCommandToHistory(cmd('bg', true))
+    expect(mgr.mergeTop()).toBe(false)
+    mgr.addCommandToHistory(cmd('c'))
+    mgr.addCommandToHistory(cmd('d'))
+    mgr.undoStackPointer-- // as an undo leaves it (no snapshots here)
+    expect(mgr.mergeTop()).toBe(false)
+  })
+})

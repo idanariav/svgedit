@@ -18,6 +18,7 @@ import {
 import { getBBox, requireBBox } from './bbox-utils.ts'
 import { collectPathNodeTargets, snapPathNodeToTargets } from './path-node-guides.ts'
 import { warn as logWarn } from '../common/logger.ts'
+import { EPHEMERAL_ATTR } from './history.js'
 import { deleteNodesD, averageNodesD, addAnchorPointsD } from './path-edit.ts'
 import { anchorsToD } from './anchor-path.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -323,13 +324,15 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
   class PathActions {
     #subpath = false
     #newPoint: number[] | null = null
+    /** where the pointer was (screen px) when the point being placed was pressed */
+    #pressClient: [number, number] | null = null
     #firstCtrl: number[] | null = null
     #currentPath: (Element | false) | null = null
     #hasMoved = false
     #downOnPath = false
     // The open path the Pen is carrying on (pressed at one of its ends): hidden while
     // the drawing stands in for it, then given the drawing's geometry on commit.
-    #continued: { elem: Element; display: string | null; count: number } | null = null
+    #continued: { elem: Element; count: number } | null = null
     // Whether the node-alignment snap (see mouseMove's smartSnapping branch)
     // applied at any point during the drag currently in progress — reset at
     // drag-start, read (and logged) once at drag-end, since the per-mousemove
@@ -455,12 +458,15 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         attr: {
           d: continuationD(end),
           id: svgCanvas.getNextId('path'),
-          opacity: svgCanvas.getOpacity() / 2
+          opacity: svgCanvas.getOpacity() / 2,
+          [EPHEMERAL_ATTR]: '' // taken into the drawing when it is finished
         }
       })
       svgCanvas.setDrawnPath((drawn as PathElement))
-      this.#continued = { elem: end.elem, display: end.elem.getAttribute('display'), count: (drawn as PathElement).pathSegList.numberOfItems }
-      end.elem.setAttribute('display', 'none')
+      this.#continued = { elem: end.elem, count: (drawn as PathElement).pathSegList.numberOfItems }
+      // The carried-on path is hidden while the drawing stands in for it: by the interaction sheet, not an attribute (an
+      // attribute would be part of the drawing, and of the undo state a press takes while the drawing is under way)
+      svgCanvas.interactionStyle.mark('pen-continued', () => this.#continued?.elem.isConnected ? [this.#continued.elem] : [], 'display: none')
       const [x, y] = this.#toOverlay(end.point.x * zoom, end.point.y * zoom)
       stretchy.setAttribute('d', `M${x} ${y} ${x} ${y}`)
       svgCanvas.addPointGrip(this.#continued.count - 1, x, y)
@@ -513,10 +519,8 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     /** Un-hide the path the drawing stood in for. */
     #restoreContinued () {
       if (!this.#continued) return
-      const { elem, display } = this.#continued
-      if (display === null) elem.removeAttribute('display')
-      else elem.setAttribute('display', display)
       this.#continued = null
+      svgCanvas.interactionStyle.refresh()
     }
 
     /**
@@ -575,6 +579,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         let y = mouseY / zoom
         let stretchy = svgCanvas.getElement('path_stretch_line')
         this.#newPoint = [x, y]
+        this.#pressClient = [evt.clientX, evt.clientY]
         const rawX = x
         const rawY = y
 
@@ -638,7 +643,9 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
             attr: {
               d: dAttr,
               id: svgCanvas.getNextId('path'),
-              opacity: svgCanvas.getOpacity() / 2
+              opacity: svgCanvas.getOpacity() / 2,
+              // a preview until it is finished (event.ts `commitDrawn`): a press while it is drawn takes no undo state with it
+              [EPHEMERAL_ATTR]: ''
             }
           }) as PathElement))
           // set stretchy line to first point
@@ -1052,11 +1059,8 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         // must be discarded here — otherwise it stays permanently baked
         // into the segment even though the drag "cancelled itself out",
         // rendering as a spurious self-intersecting notch at the point.
-          const zoom = svgCanvas.getZoom()
-          const ptX = this.#newPoint[0]
-          const ptY = this.#newPoint[1]
-          const curX = (mouseX as number) / zoom
-          const curY = (mouseY as number) / zoom
+          // Measured by the pointer itself, in screen px: the press's point may have been snapped (to the grid, or to an
+          // edge or a node nearby) and the release's not, which at a zoom over 1 read a plain click as a curve drag.
           // Matches the FUZZ tolerance mouseDown uses to detect "clicked on an
           // existing point" (below) — real click imprecision (mouse/trackpad
           // hand tremor) commonly runs several CSS px, well past a stricter
@@ -1064,8 +1068,9 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
           // imprecise clicks (not just quick flick-and-return gestures).
           // Deliberately looser than pointer-intent.ts's DRAG_PX (roadmap R10): a stray curve costs more than a
           // missed one, and it must agree with the press's own point tolerance.
-          const DRAG_THRESHOLD = 6 / zoom
-          if (Math.hypot(curX - ptX, curY - ptY) < DRAG_THRESHOLD) {
+          const DRAG_THRESHOLD = 6
+          const [px, py] = this.#pressClient ?? [evt.clientX, evt.clientY]
+          if (Math.hypot(evt.clientX - px, evt.clientY - py) < DRAG_THRESHOLD) {
             const seglist = drawnPath.pathSegList
             const index = seglist.numberOfItems - 1
             const last = seglist.getItem(index)
@@ -1167,13 +1172,6 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         elemId: path.elem.id, segCount: path.segs.length, d: path.elem.getAttribute('d')
       })
       const selPath = (elem === path.elem)
-      // `elem` is often the raw click target (e.g. `evt.target`), which may be
-      // a descendant node rather than the selectable element itself. Resolve it
-      // the same way a plain select-mode click would, so clicking a different
-      // real element while exiting pathedit selects that element instead of
-      // dropping to an empty selection. Returns the svgRoot for background/
-      // layer/content clicks, which we treat the same as "nothing to select".
-      const target = !selPath && svgCanvas.getMouseTargetFromNode(elem)
       svgCanvas.setCurrentMode('select')
       path.setPathContext()
       path.show(false)
@@ -1199,6 +1197,15 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         svgCanvas.recalcRotatedPath()
       }
 
+      // `elem` is often the raw click target (e.g. `evt.target`), which may be
+      // a descendant node rather than the selectable element itself. Resolve it
+      // the same way a plain select-mode click would, so clicking a different
+      // real element while exiting pathedit selects that element instead of
+      // dropping to an empty selection. Resolved once the group above is left,
+      // so what is selected is what a click there selects now (the group, not
+      // one of its children with no group entered). Returns the svgRoot for
+      // background/layer/content clicks, which we treat as "nothing to select".
+      const target = !selPath && svgCanvas.getMouseTargetFromNode(elem)
       if (selPath) {
         svgCanvas.call('selected', [path.elem])
         svgCanvas.addToSelection([path.elem], true)

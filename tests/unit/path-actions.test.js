@@ -411,7 +411,7 @@ describe('PathActions', () => {
       svgCanvas.getDrawnPath.mockReturnValue(null)
 
       // Place the first point at (10,10) — arms `#newPoint` and creates drawnPath.
-      pathActionsMethod.mouseDown({ target: svgRoot }, svgRoot, 10, 10)
+      pathActionsMethod.mouseDown({ target: svgRoot, clientX: 10, clientY: 10 }, svgRoot, 10, 10)
       const drawnPath = svgCanvas.setDrawnPath.mock.calls[0][0]
       svgCanvas.getDrawnPath.mockReturnValue(drawnPath)
 
@@ -421,8 +421,22 @@ describe('PathActions', () => {
       drawnPath.pathSegList.appendItem(drawnPath.createSVGPathSegCurvetoCubicAbs(10, 10, 20, 4, 4, 20))
 
       // Pointer is back within 1px of the clicked point at release.
-      pathActionsMethod.mouseUp({ target: pathElement }, drawnPath, 11, 11)
+      pathActionsMethod.mouseUp({ target: pathElement, clientX: 11, clientY: 11 }, drawnPath, 11, 11)
 
+      expect(svgCanvas.replacePathSeg).toHaveBeenCalledWith(4, 1, [10, 10], drawnPath)
+    })
+
+    it('a click whose press was snapped is still a click: the pointer is measured, not the snapped point', () => {
+      // At zoom 2.4 a press snapped 2.7 units onto an edge is 6.5 screen px from a release that is not: measured in
+      // the drawing's units it read as a curve drag, and its handles stayed on screen with no curve behind them.
+      svgCanvas.getCurrentMode.mockReturnValue('path')
+      svgCanvas.getDrawnPath.mockReturnValue(null)
+      svgCanvas.getZoom = () => 2.4
+      pathActionsMethod.mouseDown({ target: svgRoot, clientX: 300, clientY: 300 }, svgRoot, 10 * 2.4, 10 * 2.4)
+      const drawnPath = svgCanvas.setDrawnPath.mock.calls[0][0]
+      svgCanvas.getDrawnPath.mockReturnValue(drawnPath)
+      drawnPath.pathSegList.appendItem(drawnPath.createSVGPathSegCurvetoCubicAbs(10, 10, 20, 4, 4, 20))
+      pathActionsMethod.mouseUp({ target: pathElement, clientX: 301, clientY: 300 }, drawnPath, 10 * 2.4, 12.7 * 2.4)
       expect(svgCanvas.replacePathSeg).toHaveBeenCalledWith(4, 1, [10, 10], drawnPath)
     })
 
@@ -430,14 +444,14 @@ describe('PathActions', () => {
       svgCanvas.getCurrentMode.mockReturnValue('path')
       svgCanvas.getDrawnPath.mockReturnValue(null)
 
-      pathActionsMethod.mouseDown({ target: svgRoot }, svgRoot, 10, 10)
+      pathActionsMethod.mouseDown({ target: svgRoot, clientX: 10, clientY: 10 }, svgRoot, 10, 10)
       const drawnPath = svgCanvas.setDrawnPath.mock.calls[0][0]
       svgCanvas.getDrawnPath.mockReturnValue(drawnPath)
 
       drawnPath.pathSegList.appendItem(drawnPath.createSVGPathSegCurvetoCubicAbs(10, 10, 20, 4, 4, 20))
 
       // Release well away from the anchor — a genuine curve-handle drag.
-      pathActionsMethod.mouseUp({ target: pathElement }, drawnPath, 60, 60)
+      pathActionsMethod.mouseUp({ target: pathElement, clientX: 60, clientY: 60 }, drawnPath, 60, 60)
 
       expect(svgCanvas.replacePathSeg).not.toHaveBeenCalled()
     })

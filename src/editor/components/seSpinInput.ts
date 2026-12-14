@@ -1,4 +1,4 @@
-// seSpinInput.ts — `<se-spin-input>` — Numeric input with icon/label/spinner; hold-repeat buttons, arrow keys, scrubby label (drag = one undo step via a canvas transaction, Shift x10 / Ctrl x0.1, Escape restores) and…
+// seSpinInput.ts — `<se-spin-input>` — Numeric input with icon/label/spinner; hold-repeat buttons, arrow keys, scrubby label (drag = one undo step via a canvas transaction, Shift x10 / Ctrl x0.1, Escape restores), steps in a row as one undo step and…
 import { tooltipText } from '../Hotkeys.ts'
 import { t } from '../locale.ts'
 import { fetchSvgEl } from './svgIconLoader.ts'
@@ -10,6 +10,10 @@ import { ownerEditor, requireOwnerEditor } from '../domScope.ts'
 // HOLD_INTERVAL_MS until the mouse is released or the limit is reached.
 const HOLD_DELAY_MS = 400
 const HOLD_INTERVAL_MS = 60
+
+// Steps in a row (clicks, a hold, the wheel, arrow keys) are one undo step: the burst ends when the field rests this long,
+// or at any other press or key.
+const BURST_IDLE_MS = 1000
 
 // Scrubby labels: a press on the label becomes a drag after SCRUB_THRESHOLD px,
 // then every SCRUB_PX_PER_STEP px of travel is one step (Shift x10, Ctrl/Cmd x0.1).
@@ -159,6 +163,8 @@ export class SESpinInput extends HTMLElement {
   _min: number | null
   _max: number | null
   _holdTimer: ReturnType<typeof setTimeout> | null
+  /** the steps in a row being taken: the command of the last one, and when the burst ends (see `_joinBurst`) */
+  _burst: { top: unknown, timer: ReturnType<typeof setTimeout> | null } | null = null
   /** a label drag in progress */ _scrub: { id: number, startX: number, lastX: number, acc: number, start: number, original: string, tx: { commit(): unknown, cancel(): void } | null, active: boolean } | null
 
   /**
@@ -192,6 +198,8 @@ export class SESpinInput extends HTMLElement {
     this._onScrubMove = this._onScrubMove.bind(this)
     this._onScrubUp = this._onScrubUp.bind(this)
     this._onScrubKey = this._onScrubKey.bind(this)
+    this._endBurst = this._endBurst.bind(this)
+    this._onBurstInput = this._onBurstInput.bind(this)
     this._initScrub()
     this._updateButtonState()
   }
@@ -293,6 +301,12 @@ export class SESpinInput extends HTMLElement {
    * A scale below 1 (fine stepping) keeps one more decimal than the step has.
    */
   _step (direction: number, scale: number = 1): void {
+    const before = ownerEditor(this)?.svgCanvas?.undoMgr?.topCommand?.()
+    this._stepOnce(direction, scale)
+    this._joinBurst(before)
+  }
+
+  _stepOnce (direction: number, scale: number): void {
     // A blank field shows a mixed value (the selection disagrees), which is not 0: the consumer gets the chance to step
     // each value from its own (`step`, `detail.delta`; cancel it to take over); left alone, the field starts from 0.
     if (this.$input.value.trim() === '') {
@@ -304,6 +318,43 @@ export class SESpinInput extends HTMLElement {
     const current = this._parseValue(this.$input.value, precision)
     this._setClamped(current + direction * this._stepValue * scale, precision + (scale < 1 ? 1 : 0))
     this.dispatchEvent(this.$event)
+  }
+
+  /**
+   * The step just taken joins the burst: when the one before it was this field's last step, the two commands become one
+   * (`undoMgr.mergeTop`), so clicking an arrow ten times is one undo step, as dragging the label is. Nothing is held open
+   * between steps: each lands on the stack as it is taken.
+   */
+  _joinBurst (before: unknown): void {
+    const undoMgr = ownerEditor(this)?.svgCanvas?.undoMgr
+    if (!undoMgr?.topCommand) return
+    const recorded = undoMgr.topCommand() !== before
+    // only onto a command this burst recorded itself, still the newest (a step that changed nothing records none)
+    if (recorded && this._burst?.top != null && this._burst.top === before) undoMgr.mergeTop?.()
+    if (!this._burst) {
+      window.addEventListener('pointerdown', this._onBurstInput, true)
+      window.addEventListener('keydown', this._onBurstInput, true)
+    }
+    clearTimeout(this._burst?.timer ?? undefined)
+    this._burst = { top: recorded ? undoMgr.topCommand() : this._burst?.top ?? null, timer: setTimeout(this._endBurst, BURST_IDLE_MS) }
+  }
+
+  /** Any press or key that is not the next step of this field ends the burst: what comes after is a step of its own. */
+  _onBurstInput (e: Event): void {
+    const path = e.composedPath()
+    const next = e.type === 'keydown'
+      ? path.includes(this.$input) && ['ArrowUp', 'ArrowDown'].includes((e as KeyboardEvent).key)
+      : path.includes(this.$upBtn) || path.includes(this.$downBtn)
+    if (!next) this._endBurst()
+  }
+
+  _endBurst (): void {
+    const burst = this._burst
+    if (!burst) return
+    this._burst = null
+    clearTimeout(burst.timer ?? undefined)
+    window.removeEventListener('pointerdown', this._onBurstInput, true)
+    window.removeEventListener('keydown', this._onBurstInput, true)
   }
 
   /** @param digits decimals to keep */
@@ -539,6 +590,7 @@ export class SESpinInput extends HTMLElement {
   /** @function disconnectedCallback */
   disconnectedCallback (): void {
     this._stopHold()
+    this._endBurst()
   }
 }
 

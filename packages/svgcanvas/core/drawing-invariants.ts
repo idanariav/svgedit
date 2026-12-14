@@ -267,6 +267,15 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
       add('editor-pointer-events', `<${tag}> style="${inline.length > 60 ? inline.slice(0, 60) + '…' : inline}" holds the editor's pointer-events state`, el)
     }
 
+    // creation-fade: the fade-in of a new shape (an `<animate>` of its opacity, begun from script) saved in the drawing. The
+    // shape was settled 200 ms after its release, outside the history, and an undo could bring back that half-made state:
+    // the shape it sits on may be a leftover of an undone creation (at half opacity). The fade is an animation of what is
+    // shown now, never of the drawing.
+    if (tag === 'animate' && el.getAttribute('attributeName') === 'opacity' && el.getAttribute('begin') === 'indefinite' &&
+        el.getAttribute('fill') === 'freeze') {
+      add('creation-fade', `<${el.parentElement?.localName ?? '?'}${el.parentElement?.id ? ` id="${el.parentElement.id}"` : ''}> holds the editor's creation fade (an undone creation may have left it behind)`, el.parentElement ?? el)
+    }
+
     // editor-cursor-style: the text edit's cursor saved on the <text>
     if (tag === 'text' && EDITOR_CURSOR_RE.test(inline)) {
       add('editor-cursor-style', `<text> style="${inline.length > 60 ? inline.slice(0, 60) + '…' : inline}" holds the text edit's cursor`, el)

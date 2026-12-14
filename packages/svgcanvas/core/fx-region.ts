@@ -22,8 +22,8 @@ const num = (el: Element | null | undefined, attr: string, fallback = 0): number
 
 /**
  * How far past the element's box (stroke excluded) the filter's effects reach: the furthest of the outline plus the
- * outer glow, an edge-sourced inner glow, and the shadow plus the outer glow (the shadow is cast by the glowing shape).
- * A glow reaches 3σ past what it blurs.
+ * outer glow, an edge-sourced inner glow, and the shadow plus the outer glow (the shadow is cast by the glowing shape),
+ * all of it past the object's own blur. A blur reaches 3σ past what it blurs.
  */
 export const effectPad = (filter: Element): number => {
   // the outline: its dilate and its flood, never the outer glow's spread or flood
@@ -47,7 +47,10 @@ export const effectPad = (filter: Element): number => {
   const ds = filter.querySelector('feDropShadow')
   const shadow = ds ? Math.hypot(num(ds, 'dx'), num(ds, 'dy')) + num(ds, 'stdDeviation', 4) * 3 : 0
 
-  return Math.max(outline + outer, inner, shadow + outer)
+  // a blur of the object (the composer's blur slice) spreads the object itself, and every effect cast from it
+  const blur = num(byResult(filter, 'feGaussianBlur', 'fx_blur'), 'stdDeviation') * 3
+
+  return blur + Math.max(outline + outer, inner, shadow + outer)
 }
 
 /** `elem`'s stroke width; a missing one is the SVG initial value of 1 (cleanupElement strips it at that value). */

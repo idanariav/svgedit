@@ -132,3 +132,12 @@ Roadmap R11 moved the layers' pointer events, the in-group dimming and Layer mod
 state still lives on drawing elements: **previews are nodes inside the layers** (`data-se-ephemeral`). The snapshot, the
 serializer, `checkDrawing` and the history's patching filter them out or lift them away. Moving them into an overlay
 outside `#svgcontent` needs their coordinates mapped into the layer's frame (R12 territory). Medium.
+
+## `setBlur(val, false)`: the hand-built blur step (2026-12-14)
+
+`svgCanvas.setBlur(val, true)` (the Blur field, the only caller in the tree) is one transaction through the model
+(`core/blur-event.ts` `applyBlur`). The older flow is still there for API callers: `setBlur(val, false)` opens a
+`BatchCommand` plus `beginUndoableChange('stdDeviation')`, `setBlurNoUndo` writes the DOM between, and a second
+`setBlur` call finishes it. It mutates the drawing before its step lands, which is how a press in between could fold a
+half-made blur into the step before it (debug log of 2026-12-14). Port it onto a transaction (begin on the first call,
+commit on the finishing one) or drop it with its `curCommand` / `filter` / `filterHidden` state. Small.

@@ -575,7 +575,6 @@ describe('event', () => {
     canvas.getJustSelected = () => null
     canvas.getId = () => 'svg_1'
     canvas.getElement = () => null
-    canvas.getOpacAni = () => ({})
     canvas.getToolLocked = () => false
     canvas.getElement = () => null
     canvas.getId = () => 'test-path'
@@ -630,7 +629,6 @@ describe('event', () => {
     canvas.getJustSelected = () => null
     canvas.getId = () => 'svg_1'
     canvas.getElement = () => null
-    canvas.getOpacAni = () => ({})
     canvas.getToolLocked = () => false
     canvas.getElement = () => null
     canvas.getId = () => 'test-path'
@@ -666,7 +664,6 @@ describe('event', () => {
     canvas.getJustSelected = () => null
     canvas.getId = () => 'svg_1'
     canvas.getElement = () => null
-    canvas.getOpacAni = () => ({})
     canvas.getToolLocked = () => true
     canvas.getElement = () => rectElement
     canvas.getId = () => 'test-rect'
@@ -711,7 +708,6 @@ describe('event', () => {
     canvas.getJustSelected = () => null
     canvas.getId = () => 'svg_1'
     canvas.getElement = () => null
-    canvas.getOpacAni = () => ({})
     canvas.getToolLocked = () => false
     canvas.getElement = () => rectElement
     canvas.getId = () => 'test-rect'
@@ -760,7 +756,6 @@ describe('event', () => {
     canvas.getJustSelected = () => null
     canvas.getId = () => 'svg_1'
     canvas.getElement = () => null
-    canvas.getOpacAni = () => ({})
     canvas.getElement = () => null
     canvas.getId = () => ''
     canvas.getSelectedElements = () => [rectElement]
@@ -803,7 +798,6 @@ describe('event', () => {
     canvas.getJustSelected = () => null
     canvas.getId = () => 'svg_1'
     canvas.getElement = () => null
-    canvas.getOpacAni = () => ({})
     canvas.getToolLocked = () => false
     canvas.getElement = () => null
     canvas.getCurrentDrawing = () => ({ releaseId () {} })

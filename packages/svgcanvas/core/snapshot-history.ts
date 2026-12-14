@@ -222,6 +222,13 @@ export class SnapshotHistory {
     this.measure()
   }
 
+  /** The last two commands became one (`UndoManager.mergeTop`): the state between them goes. */
+  mergeTop (): void {
+    if (this.at < 2 || this.at !== this.states.length - 1) return
+    this.states.splice(this.at - 1, 1)
+    this.at--
+  }
+
   /**
    * The model path of an element of the drawing (child indexes from the content root, ephemeral overlays not counted), or
    * undefined when it is not inside the content.
@@ -384,7 +391,9 @@ export class SnapshotHistory {
     const shown = this.current()
     const next = fn(shown)
     if (next === shown) return false
-    const touched = this.render(shown, next)
+    const rendered = this.render(shown, next)
+    // a reorder only moves nodes, which the renderer does not report: then the step names what the model says changed
+    const touched = rendered.length ? rendered : this.changedSince(shown, next)
     if (!this.target.held()) this.stage(next) // a transaction stages its own, at commit
     this.target.record(label, touched)
     return true
