@@ -4,8 +4,10 @@
  * The Corners tool (`tool_corners`, mode `corners`): a widget inside each corner of the selected shape. Drag one
  * and the radius follows the pointer along the corner's bisector, from square to fully round (one undo step per
  * drag); Alt-click cycles the kind (round, inverted round, chamfer). A click picks a widget (Shift-click adds or
- * removes one; the *Pick several* option is that Shift for touch, and the Corner choice does what Alt-click does): with some picked, a drag, the Radius field and the Kind choice of the options bar edit those
- * corners only; with none picked they edit every corner that shows a widget, as the panel does. The maths is
+ * removes one; the *Pick several* option is that Shift for touch, and the Corner choice does what Alt-click does): a drag
+ * edits the corner it grabs alone, or every picked corner when it grabs a picked one; the Radius field and the Kind
+ * choice of the options bar edit the picked corners, or every corner that shows a widget when none is picked, as the
+ * panel does. The maths is
  * `core/corner-radius.js` (the cuts are `svgCanvas.applyCornerRadius`, which runs inside the gesture's
  * transaction); this file is the gesture and its overlay.
  *
@@ -268,7 +270,7 @@ export default defineFeature({
         if (!w) {
           picked = new Set()
         } else {
-          const targets = picked.has(w.index) ? targetsOf(t) : (picked.size ? [w.index] : targetsOf(t))
+          const targets = picked.has(w.index) ? targetsOf(t) : [w.index]
           svgCanvas.setCursorHint('grabbing')
           drag = {
             w,

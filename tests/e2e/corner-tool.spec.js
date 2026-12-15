@@ -16,6 +16,7 @@ test.describe('Corners tool', () => {
       <g class="layer">
         <title>Layer 1</title>
         <rect id="box" x="100" y="100" width="200" height="100" stroke="#000000" stroke-width="2" fill="#cccccc"/>
+        <path id="para" d="M300,100 L500,100 L440,200 L240,200 Z" stroke="#000000" stroke-width="2" fill="#cccccc"/>
         <path id="mixed" d="M100,300 L200,300 C260,330 260,390 200,420 L100,420 Z" stroke="#000000" stroke-width="2" fill="#cccccc"/>
       </g>
     </svg>`)
@@ -65,7 +66,7 @@ test.describe('Corners tool', () => {
     expect(await widgets(page)).toHaveLength(2)
   })
 
-  test('dragging a widget rounds every corner in one undo step', async ({ page }) => {
+  test('dragging a widget rounds that corner in one undo step', async ({ page }) => {
     await select(page, 'box')
     await tool(page)
     const undo0 = await undoSize(page)
@@ -73,12 +74,25 @@ test.describe('Corners tool', () => {
     await drag(page, br, { x: br.x - 15, y: br.y - 15 })
     expect(await page.evaluate(() => document.getElementById('box')?.tagName ?? 'gone')).toBe('gone') // a rect became a path
     expect(await selected(page)).not.toBeNull()
-    expect(Number(await spec(page))).toBeCloseTo(15, 1)
+    expect((await radii(page))[2]).toBeCloseTo(15, 1)
+    expect((await radii(page)).slice(0, 2)).toEqual([0, 0])
     expect(await undoSize(page)).toBe(undo0 + 1)
     await undo(page)
     expect(await page.evaluate(() => document.getElementById('box').tagName)).toBe('rect')
     await redo(page)
-    expect(Number(await docSpec(page))).toBeCloseTo(15, 1)
+    expect(Number((await docSpec(page)).split(',')[2])).toBeCloseTo(15, 1)
+  })
+
+  test('dragging a widget with none picked rounds only that corner (a parallelogram keeps its opposite corner square)', async ({ page }) => {
+    await select(page, 'para')
+    await tool(page)
+    const w = await widgets(page)
+    expect(w).toHaveLength(4)
+    // the bottom-left corner is the acute one (anchor 3); pull its widget inwards along the bisector
+    await drag(page, w[3], { x: w[3].x + 12, y: w[3].y - 12 })
+    const r = await radii(page)
+    expect(r[3]).toBeGreaterThan(0)
+    expect([r[0] || 0, r[1] || 0, r[2] || 0]).toEqual([0, 0, 0])
   })
 
   test('the radius stops at fully round and at square', async ({ page }) => {
@@ -86,7 +100,7 @@ test.describe('Corners tool', () => {
     await tool(page)
     const [, , br] = await widgets(page)
     await drag(page, br, { x: br.x - 120, y: br.y - 120 })
-    expect(Number(await spec(page))).toBeCloseTo(50, 1) // half the 100-high side
+    expect((await radii(page))[2]).toBeCloseTo(50, 1) // half the 100-high side
     const [, , br2] = await widgets(page)
     await drag(page, br2, { x: br2.x + 200, y: br2.y + 200 })
     expect(await spec(page)).toBeNull() // square again: the attributes go
@@ -142,7 +156,7 @@ test.describe('Corners tool', () => {
     expect(r[0] || 0).toBe(0)
   })
 
-  test('Alt-click cycles the kind of the corners, as one undo step', async ({ page }) => {
+  test('Alt-click cycles the kind of that corner, as one undo step', async ({ page }) => {
     await select(page, 'box')
     await tool(page)
     const [, , br] = await widgets(page)
@@ -150,14 +164,14 @@ test.describe('Corners tool', () => {
     const undo0 = await undoSize(page)
     const [, , br2] = await widgets(page)
     await click(page, br2, { alt: true })
-    expect(await spec(page)).toBe('15:i,15:i,15:i,15:i')
+    expect(await spec(page)).toBe('0,0,15:i')
     expect(await undoSize(page)).toBe(undo0 + 1)
     const [, , br3] = await widgets(page)
     await click(page, br3, { alt: true })
-    expect(await spec(page)).toBe('15:c,15:c,15:c,15:c')
+    expect(await spec(page)).toBe('0,0,15:c')
     await undo(page)
     await undo(page)
-    expect(Number(await docSpec(page))).toBeCloseTo(15, 1)
+    expect(await docSpec(page)).toBe('0,0,15')
   })
 
   test('the options bar sets the radius and kind of the picked corners', async ({ page }) => {
@@ -193,7 +207,7 @@ test.describe('Corners tool', () => {
     expect(w).toHaveLength(4)
     expect(w[0].x).toBeGreaterThan(300)
     await drag(page, w[2], { x: w[2].x - 15, y: w[2].y - 15 })
-    expect(Number(await spec(page))).toBeCloseTo(15, 1)
+    expect((await radii(page))[2]).toBeCloseTo(15, 1)
   })
 })
 
@@ -228,7 +242,7 @@ test.describe('Corners tool: a shape inside a transformed group', () => {
   })
 
   for (const entered of [false, true]) {
-    test(`a widget sits inside each real corner and dragging one rounds the corners (group ${entered ? 'entered' : 'not entered'})`, async ({ page }) => {
+    test(`a widget sits inside each real corner and dragging one rounds that corner (group ${entered ? 'entered' : 'not entered'})`, async ({ page }) => {
       await page.evaluate((enter) => {
         const c = window.svgEditor.svgCanvas
         if (enter) c.setContext('grp')
