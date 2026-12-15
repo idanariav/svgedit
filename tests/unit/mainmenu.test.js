@@ -125,6 +125,24 @@ describe('MainMenu', () => {
     expect(dialog.pencilFidelity).toBe(4)
   })
 
+  it('persists the Pen auto add / delete switch, applies it to the config and shows it when the dialog opens', async () => {
+    await menu.savePreferences({ detail: { showrulers: false, baseunit: 'px', penautoedit: false } })
+    expect(editor.configObj.pref).toHaveBeenCalledWith('pen_auto_edit', false, true)
+    expect(editor.configObj.curConfig.penAutoEdit).toBe(false)
+    const dialog = document.getElementById('se-edit-prefs')
+    menu.showPreferences()
+    expect(dialog.penAutoEdit).toBe(false)
+  })
+
+  it('persists the Pen readout switch, applies it to the config and shows it when the dialog opens', async () => {
+    await menu.savePreferences({ detail: { showrulers: false, baseunit: 'px', penreadout: false } })
+    expect(editor.configObj.pref).toHaveBeenCalledWith('pen_readout', false, true)
+    expect(editor.configObj.curConfig.penReadout).toBe(false)
+    const dialog = document.getElementById('se-edit-prefs')
+    menu.showPreferences()
+    expect(dialog.penReadout).toBe(false)
+  })
+
   it('opens preferences dialog only once', () => {
     menu.showPreferences()
     const prefs = document.getElementById('se-edit-prefs')

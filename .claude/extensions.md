@@ -169,7 +169,7 @@ User-facing behaviour (what a control does, its keys) is in [`tools.md`](tools.m
 
 ## Adding a canvas tool (`registerTool`)
 
-> **Status (2026-10-10):** shape-family, brush, panning, eyedropper, cutter, polystar, shapes, curvature and shape-builder are on `registerTool`. Puppet-warp (a session across many gestures) and connector (augments the built-in line/select modes) intentionally keep the legacy hooks; see `techdebt.md`. A tool that finishes by switching to Select (`clickSelect()`) must do it in `pointerUp` (the gesture is closed there), never in `pointerDown`/`pointerMove` (`setMode` cancels an open gesture). Persistent previews belong in `data-se-ephemeral` nodes (or `ctx.addOverlay` for one gesture).
+> **Status (2026-10-10; the Pen joined 2026-12-15):** shape-family, brush, panning, eyedropper, cutter, polystar, shapes, curvature, shape-builder and **the Pen (mode `path`, `core/pen-tool.ts`)** are on `registerTool`. Puppet-warp (a session across many gestures) and connector (augments the built-in line/select modes) intentionally keep the legacy hooks; see `techdebt.md`. A tool that finishes by switching to Select (`clickSelect()`) must do it in `pointerUp` (the gesture is closed there), never in `pointerDown`/`pointerMove` (`setMode` cancels an open gesture). Persistent previews belong in `data-se-ephemeral` nodes (or `ctx.addOverlay` for one gesture).
 
 > **Only the hooks in `core/extension-hooks.ts` are dispatched.** A method on the extension object with any other name never runs. For example, there is no `modeChange` hook: listen for the document `modeChange` event with `{ signal: svgEditor.listenerAbort.signal }`. The canvas warns at load, and `tests/e2e/extension-hooks.spec.js` fails on that warning.
 
@@ -210,6 +210,25 @@ measure the live tree while it draws (the shape library: `recalculateDimensions`
 the element back as `{ created }`; for a shape made outside a drag (a popover) call `svgCanvas.insertElementFromJson(json)` and then
 `svgCanvas.finishCreatedElement(el)`. Mark anything else that lives inside `#svgcontent` without being content `data-se-ephemeral`.
 ext-shape-family is the reference implementation (shaper, polystar and brush are the same shape).
+
+**A session tool: many presses, one result** (the Pen, `core/pen-tool.ts`; Curvature is the same shape, in an extension). A path is built
+over several clicks, so the tool keeps a *session* between gestures (each press is its own gesture and its own, usually empty,
+transaction; a press that changes nothing records no step). Split it in two: a **pure draft** (`core/pen-draft.ts`: data in, data
+out, no DOM and no canvas; a press returns the draft and a `PenPress` that carries what its drag must remember) and the **tool**
+over it (events in, draft calls, overlays out). The behaviour is then a function a unit test calls (`tests/unit/pen-draft.test.js`),
+and the e2e spec only checks the wiring. The rules a session tool follows:
+- **The preview is overlays** (`ctx.addOverlay(el, 'drawing')`, redrawn from the draft on every event; `keepOverlays: true` so a
+  finished press leaves it up; `clearSession` clears it). The drawing is not touched until the session ends, so a save mid-session
+  (a host's autosave) never sees half a shape and `svgCanvasToString` has nothing to tear down.
+- **Three ways to end, one writer.** A finishing press writes inside its own gesture (`pointerUp` returns `{ created }`, or edits the
+  survivor and calls `ctx.relabel('Join paths')` once it knows what it did), Enter (`keyDown`) and leaving the tool (`deactivate`)
+  write in `svgCanvas.transact(label, fn)` outside any gesture. A finish that switches mode (a drawing tool goes back to Select)
+  happens in `pointerUp`, which the registry runs detached, never in `pointerDown`: a mode switch cancels the gesture in progress.
+- **Escape** is the registry's: it cancels the press in progress (`cancel` puts the draft back as it was before it) and the editor then
+  leaves the tool, whose `deactivate` finishes the path open. Leaving a tool must keep what the user drew, not throw it away.
+- **Held keys.** `keyDown` may claim a key (Space moves the anchor being placed while a press is down; with none it returns `false`
+  and stays the pan key); `keyUp` hears the release (the registry listens to `keyup` itself), so a tool never keeps a key "down".
+- Snapping: `snap: true`; the raw pointer (`ev.rawX` / `ev.rawY`) picks anchors and ends, the snapped one (`ev.x` / `ev.y`) places them.
 
 ## Recording undo
 

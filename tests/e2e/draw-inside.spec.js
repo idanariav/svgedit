@@ -144,20 +144,29 @@ test.describe('Draw Inside', () => {
       window.svgEditor.commands.run('draw_inside')
       window.svgEditor.commands.run('tool_path')
     })
-    /** the overlay point (screen units / zoom = document units) of the grip, handle or rubber-band point given */
+    /** document-unit centres of the pen's overlay: its anchor squares, the circle at a handle end and the rubber band's end */
     const overlay = () => page.evaluate(() => {
       const c = window.svgEditor.svgCanvas
-      const z = c.getZoom()
-      const at = (id, x = 'cx', y = 'cy') => {
-        const el = document.getElementById(id)
-        return el && el.getAttribute('display') !== 'none' ? [+(+el.getAttribute(x) / z).toFixed(1), +(+el.getAttribute(y) / z).toFixed(1)] : null
+      const centre = (el) => {
+        const r = el.getBoundingClientRect()
+        const p = c.frames.docPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return [+p.x.toFixed(1), +p.y.toFixed(1)]
       }
-      const s = document.getElementById('path_stretch_line')?.pathSegList
-      const end = s && s.numberOfItems > 1 ? s.getItem(1) : null
+      const root = document.getElementById('toolOverlay')
+      const all = [...root.querySelectorAll('rect, circle, path')]
+      const band = all.find((el) => el.tagName === 'path' && el.getAttribute('fill') === 'none' && el.getAttribute('id') !== 'pen_preview')
+      const bandEnd = band && band.getPointAtLength(band.getTotalLength())
+      const m = band && band.getScreenCTM()
+      let rubber = null
+      if (bandEnd) {
+        const q = new DOMPoint(bandEnd.x, bandEnd.y).matrixTransform(m)
+        const p = c.frames.docPoint(q.x, q.y)
+        rubber = [+p.x.toFixed(1), +p.y.toFixed(1)]
+      }
       return {
-        grips: [0, 1].map((i) => at(`pathpointgrip_${i}`, 'x', 'y')),
-        rubber: end && [+(end.x / z).toFixed(1), +(end.y / z).toFixed(1)],
-        handle: at('ctrlpointgrip_1c1')
+        grips: all.filter((el) => el.tagName === 'rect').map(centre),
+        rubber,
+        handles: all.filter((el) => el.tagName === 'circle').map(centre)
       }
     })
     const near = (got, want) => {
@@ -167,13 +176,15 @@ test.describe('Draw Inside', () => {
     }
     await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 150, y: 140 }, { kind: 'move', x: 220, y: 170 }]))
     let o = await overlay()
-    near(o.grips[0], [150 - 4.5 / 1.5, 140 - 4.5 / 1.5]) // a grip is a 9px square drawn from its corner
+    near(o.grips[0], [150, 140])
     near(o.rubber, [220, 170])
     // a second point dragged out: a curve, its handle under the pointer
     await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'drag', x: 250, y: 140, to: { x: 280, y: 120 } }]))
     o = await overlay()
-    near(o.grips[1], [250 - 4.5 / 1.5, 140 - 4.5 / 1.5])
-    near(o.handle, [280, 120])
+    near(o.grips[1], [250, 140])
+    // the pointer end of the smooth anchor's handle pair is under the pointer, the other mirrors it
+    near(o.handles.find((h) => Math.abs(h[0] - 280) < 1.5) ?? null, [280, 120])
+    near(o.handles.find((h) => Math.abs(h[0] - 220) < 1.5) ?? null, [220, 160])
     // closed on the first point: the path lands where it was drawn
     await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 150, y: 140 }]))
     const drawn = await page.evaluate(() => {

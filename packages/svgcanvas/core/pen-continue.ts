@@ -46,17 +46,17 @@ const openSubpath = (elem: Element): SubPath | null => {
 /** Geometry other than the path's own `d` drives these: extending `d` would desync them. */
 const isLive = (elem: Element): boolean => LIVE_ATTRS.some((a) => elem.hasAttribute(a))
 
-type Mat = { a: number, b: number, c: number, d: number, e: number, f: number }
+export type Mat = { a: number, b: number, c: number, d: number, e: number, f: number }
 
 /** The element's own `transform` as a matrix (null when it has none, or none that can be undone). */
-const ownMatrix = (elem: Element): Mat | null => {
+export const ownMatrix = (elem: Element): Mat | null => {
   const tlist = getTransformList(elem)
   if (!tlist || !tlist.numberOfItems) return null
   const { matrix } = transformListToTransform(tlist)
   return isIdentity(matrix) ? null : matrix
 }
 
-const inverseOf = (m: Mat): Mat | null => {
+export const inverseOf = (m: Mat): Mat | null => {
   const det = m.a * m.d - m.b * m.c
   if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return null
   return {
@@ -69,7 +69,7 @@ const inverseOf = (m: Mat): Mat | null => {
   }
 }
 
-const mapPt = (m: Mat, p: Pt): Pt => ({ x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f })
+export const mapPt = (m: Mat, p: Pt): Pt => ({ x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f })
 
 const mapSubpath = (sp: SubPath, m: Mat): SubPath => ({
   closed: sp.closed,

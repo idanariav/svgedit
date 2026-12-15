@@ -79,11 +79,15 @@ test.describe('Pen continues and joins open paths', () => {
     await pen(page)
     // the end (100,0) of the path appears at (100,150) on the page
     await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'move', x: 101, y: 151, mods: { shift: true } }]))
-    await expect(page.locator('#pen_end_hint')).toHaveAttribute('display', 'inline')
-    const ring = await page.locator('#pen_end_hint').evaluate((c) => [Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))])
-    const zoom = await page.evaluate(() => window.svgEditor.svgCanvas.getZoom())
-    expect(ring[0] / zoom).toBeCloseTo(100, 0)
-    expect(ring[1] / zoom).toBeCloseTo(150, 0)
+    await expect(page.locator('#pen_end_hint')).toHaveCount(1)
+    // where the ring is on the page, in document units
+    const ring = await page.evaluate(() => {
+      const r = document.querySelector('#pen_end_hint').getBoundingClientRect()
+      const p = window.svgEditor.svgCanvas.frames.docPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return [p.x, p.y]
+    })
+    expect(ring[0]).toBeCloseTo(100, 0)
+    expect(ring[1]).toBeCloseTo(150, 0)
     await click(page, 101, 151, { shift: true })
     await click(page, 200, 220)
     await click(page, 200, 220)
@@ -209,8 +213,8 @@ test.describe('Pen continues and joins open paths', () => {
     await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'move', x: 201, y: 101 }]))
     await expect(page.locator('#pen_end_hint')).toHaveCount(0) // only with Shift held
     await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'move', x: 201, y: 101, mods: { shift: true } }]))
-    await expect(page.locator('#pen_end_hint')).toHaveAttribute('display', 'inline')
+    await expect(page.locator('#pen_end_hint')).toHaveCount(1)
     await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'move', x: 250, y: 250 }]))
-    await expect(page.locator('#pen_end_hint')).toHaveAttribute('display', 'none')
+    await expect(page.locator('#pen_end_hint')).toHaveCount(0)
   })
 })

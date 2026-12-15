@@ -62,38 +62,16 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
     const currentMode = svgCanvas.getCurrentMode()
 
-    // An actively in-progress path draw (mode 'path' with a real, not-yet-
-    // committed element already placed) must not be torn down just because
-    // something is serializing the drawing in the background — e.g. a host's
-    // periodic autosave calling getSvgString() while the user is mid-click on
-    // their next point. pathActions.clear() would remove that element but
-    // leave currentMode stuck on 'path' with drawnPath now null, so the very
-    // next click silently starts a brand-new path instead of continuing the
-    // one already in progress — discarding the user's clicks so far with no
-    // warning. Exclude just that element from the output instead: detach it
-    // before serializing and reattach it right after, so the saved file has
-    // no half-finished path but the live drawing session is left untouched.
-    const drawnPath = currentMode === 'path' ? svgCanvas.getDrawnPath() : null
-    const drawnPathParent = drawnPath?.parentNode
-    const drawnPathNextSibling = drawnPath?.nextSibling
-    if (drawnPath && drawnPathParent) {
-      drawnPathParent.removeChild(drawnPath)
-    } else if (currentMode === 'pathedit') {
-      // Editing an *existing* path's nodes has the same hazard as drawing a
-      // new one above: pathActions.clear() unconditionally calls
-      // toSelectMode() while in this mode, silently exiting node-edit —
-      // hiding the grips and clearing the selection — mid-drag, just because
-      // a background save landed. Unlike a fresh drawnPath there's nothing to
-      // exclude from the output: node moves already write straight into the
-      // path's live `d` attribute, so the saved SVG is correct as-is. Simply
-      // not tearing the session down is enough.
-    } else {
-      // Tear down any in-progress path-edit session before serializing. Every
-      // save/export (getSvgString) funnels through here, so a throw in this
-      // teardown must never abort output the way it's isolated in setMode()
-      // (see the matching try/catch there) — otherwise a path-edit session left
-      // in a bad state makes the drawing permanently unsaveable until reload,
-      // not just stuck on a tool.
+    // Tear down any in-progress path-edit session before serializing, except where it must survive a save:
+    //  - the Pen's drawing in progress (mode 'path') is a `data-se-ephemeral` preview, which is never serialized; tearing
+    //    its session down because a host's periodic autosave serializes mid-click would drop the points placed so far
+    //    (Add Subpath, which also runs in mode 'path', keeps its node session the same way);
+    //  - editing an *existing* path's nodes (mode 'pathedit'): pathActions.clear() calls toSelectMode(), silently exiting
+    //    node-edit mid-drag just because a background save landed. Node moves already write straight into the path's
+    //    live `d`, so the saved SVG is correct as-is.
+    // Every save/export funnels through here, so a throw in the teardown must never abort the output (as in setMode()):
+    // a path-edit session left in a bad state would make the drawing permanently unsaveable until reload.
+    if (currentMode !== 'path' && currentMode !== 'pathedit') {
       try {
         svgCanvas.pathActions.clear(true)
       } catch (e) {
@@ -101,66 +79,60 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       }
     }
 
-    try {
-      // Keep SVG-Edit comment on top
-      const childNodesElems = svgCanvas.getSvgContent().childNodes as NodeListOf<ChildNode>
-      childNodesElems.forEach((node, i) => {
-        if (i && node.nodeType === 8 && (node as Comment).data.includes('Created with')) {
-          (svgCanvas.getSvgContent().firstChild as ChildNode).before(node)
-        }
-      })
-
-      // Serializing must not disturb in-group editing: a host that saves on
-      // every change (or an autosave timer) would otherwise drop the user out
-      // of the group mid-edit, so the *next* edit/nudge/undo targets the wrong level. The
-      // dimming is not on the drawing (interaction-style.ts), so there is nothing to take off first.
-
-      const nakedSvgs: Element[] = []
-
-      // Unwrap gsvg if it has no special attributes (only id and style)
-      const gsvgElems = svgCanvas.getSvgContent().querySelectorAll('g[data-gsvg]')
-      Array.prototype.forEach.call(gsvgElems, element => {
-        const attrs = element.attributes
-        let len = attrs.length
-        for (let i = 0; i < len; i++) {
-          if (attrs[i].nodeName === 'id' || attrs[i].nodeName === 'style') {
-            len--
-          }
-        }
-        // No significant attributes, so ungroup
-        if (len <= 0) {
-          const svg = element.firstChild
-          nakedSvgs.push(svg)
-          element.replaceWith(svg)
-        }
-      })
-      // Embed used custom fonts as @font-face in <defs> so the exported SVG is
-      // self-contained. Only fonts actually referenced by text are embedded.
-      const fontStyleElem = svgCanvas.getSvgOptionApply()
-        ? embedUsedFonts()
-        : null
-
-      const serialize = () => svgCanvas.svgToString(svgCanvas.getSvgContent(), 0)
-      const output = serialize()
-
-      // Remove the temporary <style> so the live document is left untouched
-      if (fontStyleElem) {
-        fontStyleElem.remove()
+    // Keep SVG-Edit comment on top
+    const childNodesElems = svgCanvas.getSvgContent().childNodes as NodeListOf<ChildNode>
+    childNodesElems.forEach((node, i) => {
+      if (i && node.nodeType === 8 && (node as Comment).data.includes('Created with')) {
+        (svgCanvas.getSvgContent().firstChild as ChildNode).before(node)
       }
+    })
 
-      // Rewrap gsvg
-      if (nakedSvgs.length) {
-        Array.prototype.forEach.call(nakedSvgs, el => {
-          svgCanvas.groupSvgElem(el)
-        })
-      }
+    // Serializing must not disturb in-group editing: a host that saves on
+    // every change (or an autosave timer) would otherwise drop the user out
+    // of the group mid-edit, so the *next* edit/nudge/undo targets the wrong level. The
+    // dimming is not on the drawing (interaction-style.ts), so there is nothing to take off first.
 
-      return output
-    } finally {
-      if (drawnPath && drawnPathParent) {
-        drawnPathParent.insertBefore(drawnPath, drawnPathNextSibling ?? null)
+    const nakedSvgs: Element[] = []
+
+    // Unwrap gsvg if it has no special attributes (only id and style)
+    const gsvgElems = svgCanvas.getSvgContent().querySelectorAll('g[data-gsvg]')
+    Array.prototype.forEach.call(gsvgElems, element => {
+      const attrs = element.attributes
+      let len = attrs.length
+      for (let i = 0; i < len; i++) {
+        if (attrs[i].nodeName === 'id' || attrs[i].nodeName === 'style') {
+          len--
+        }
       }
+      // No significant attributes, so ungroup
+      if (len <= 0) {
+        const svg = element.firstChild
+        nakedSvgs.push(svg)
+        element.replaceWith(svg)
+      }
+    })
+    // Embed used custom fonts as @font-face in <defs> so the exported SVG is
+    // self-contained. Only fonts actually referenced by text are embedded.
+    const fontStyleElem = svgCanvas.getSvgOptionApply()
+      ? embedUsedFonts()
+      : null
+
+    const serialize = () => svgCanvas.svgToString(svgCanvas.getSvgContent(), 0)
+    const output = serialize()
+
+    // Remove the temporary <style> so the live document is left untouched
+    if (fontStyleElem) {
+      fontStyleElem.remove()
     }
+
+    // Rewrap gsvg
+    if (nakedSvgs.length) {
+      Array.prototype.forEach.call(nakedSvgs, el => {
+        svgCanvas.groupSvgElem(el)
+      })
+    }
+
+    return output
   }
 
   /**

@@ -7,7 +7,6 @@
  */
 import type { BBox } from '../svgcanvas.ts'
 import type { BatchCommand } from './history.js'
-import type { PathElement } from './path-types.ts'
 
 export interface XY { x: number, y: number }
 
@@ -63,7 +62,6 @@ export interface CanvasState {
     textFreshCreate: boolean
     currentResizeMode: string
     lastClickPoint: XY | null
-    drawnPath: PathElement | null
     freehand: { minx: number, miny: number, maxx: number, maxy: number }
     dAttr: string | null
     startX: number

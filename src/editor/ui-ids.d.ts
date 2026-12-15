@@ -289,6 +289,8 @@ interface ElementIdMap {
   'pd-min-contrast': HTMLInputElement
   'pd-purpose': HTMLSelectElement
   'pd-swatches': HTMLDivElement
+  pen_auto_edit: HTMLInputElement
+  pen_readout: HTMLInputElement
   pencil_fidelity: HTMLInputElement
   pencil_stabilization: HTMLInputElement
   picker: HTMLDivElement
@@ -412,6 +414,8 @@ interface ElementIdMap {
   svgcanvas: HTMLDivElement
   svginfo_editor_prefs: HTMLHeadingElement
   svginfo_height: HTMLSpanElement
+  svginfo_pen_auto_edit: HTMLSpanElement
+  svginfo_pen_readout: HTMLSpanElement
   svginfo_pencil_fidelity: HTMLSpanElement
   svginfo_pencil_stabilization: HTMLSpanElement
   svginfo_rulers_onoff: HTMLSpanElement

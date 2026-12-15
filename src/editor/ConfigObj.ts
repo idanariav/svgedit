@@ -126,6 +126,10 @@ export default class ConfigObj {
       pencil_stabilization: 30,
       /** Pencil fidelity, 0.5-10 screen pixels (user units at 100% zoom): the most the committed curve may stray from the stroke (mirrors `curConfig.pencilFidelity`) */
       pencil_fidelity: 2,
+      /** The Pen adds / deletes an anchor on a click on the selected path; a stored 'false' turns it off (mirrors `curConfig.penAutoEdit`) */
+      pen_auto_edit: true,
+      /** The Pen shows a handle's length and angle while one is pulled; a stored 'false' turns it off (mirrors `curConfig.penReadout`) */
+      pen_readout: true,
       // DOCUMENT PROPERTIES (DIALOG)
       img_save: 'embed',
       // ALERT NOTICES
@@ -260,6 +264,11 @@ export default class ConfigObj {
       // (paper.js units), which is no longer read. `pencilSimplify: false` keeps the legacy
       // every-3-points smoothing.
       pencilFidelity: 2,
+      // PEN TOOL
+      // A click on the selected path adds / deletes an anchor; only `false` turns it off (pref `pen_auto_edit`).
+      penAutoEdit: true,
+      // The handle length / angle label while the Pen pulls a handle; only `false` turns it off (pref `pen_readout`).
+      penReadout: true,
       // USER DATA PERSISTENCE
       userDataAdapter: null // Optional host storage adapter for custom palette + user shapes; see userDataAdapter.js. Falls back to localStorage when null.
     }
@@ -471,6 +480,7 @@ have been read.
     this.setupCurPrefs()
     this.seedGridConfigFromPrefs()
     this.seedPencilConfigFromPrefs()
+    this.seedPenConfigFromPrefs()
   }
 
   /**
@@ -498,5 +508,11 @@ have been read.
     if (Number.isFinite(stabilization)) this.curConfig.pencilStabilization = Math.min(95, Math.max(0, stabilization)) / 100
     const fidelity = parseFloat(this.pref('pencil_fidelity'))
     if (Number.isFinite(fidelity)) this.curConfig.pencilFidelity = Math.min(10, Math.max(0.5, fidelity))
+  }
+
+  /** Copy the stored Pen switches into `curConfig`: auto add / delete and the handle readout are on unless the preference is `false`. */
+  seedPenConfigFromPrefs (): void {
+    this.curConfig.penAutoEdit = String(this.pref('pen_auto_edit')) !== 'false'
+    this.curConfig.penReadout = String(this.pref('pen_readout')) !== 'false'
   }
 }

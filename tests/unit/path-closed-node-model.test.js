@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import '../../packages/svgcanvas/core/path-seg-shim.js'
+import { newDraft, pressPlace, pressClose, dragPress, releaseClick, releaseDrag, draftD } from '../../packages/svgcanvas/core/pen-draft.ts'
 import SvgCanvas from '../../packages/svgcanvas/svgcanvas.ts'
 
 // The node editor models a closed subpath as `M start ... L(back to start) Z`:
@@ -12,7 +13,6 @@ import SvgCanvas from '../../packages/svgcanvas/svgcanvas.ts'
 // earlier change) via Path#init's ensureExplicitClosingSegments().
 describe('closed paths keep one grip per vertex, with the start vertex owned by the closing lineto', () => {
   let svgCanvas
-  const fakeEvt = { shiftKey: false, target: {} }
 
   beforeEach(() => {
     document.body.textContent = ''
@@ -48,15 +48,26 @@ describe('closed paths keep one grip per vertex, with the start vertex owned by 
 
   const gripCount = (path) => path.segs.filter(seg => seg.ptgrip).length
 
-  it('closing a drawn path with straight edges emits an explicit lineto-to-start plus Z', () => {
-    svgCanvas.setMode('path')
-    // 3 points, closed by clicking back on the start point (300,200).
-    svgCanvas.pathActions.mouseDown(fakeEvt, null, 300, 200)
-    svgCanvas.pathActions.mouseDown(fakeEvt, null, 340, 200)
-    svgCanvas.pathActions.mouseDown(fakeEvt, null, 320, 240)
-    svgCanvas.pathActions.mouseDown(fakeEvt, null, 300, 200)
+  /** A drawing (anchors as the Pen's draft holds them) as the path the canvas loads. */
+  const load = (draft) => {
+    svgCanvas.setSvgString(
+      '<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">' +
+        `<g class="layer"><title>Layer 1</title><path id="drawn" d="${draftD(draft)}"/></g></svg>`
+    )
+    return svgCanvas.getSvgContent().querySelector('#drawn')
+  }
+  const pt = (x, y) => ({ x, y })
 
-    const pathEl = svgCanvas.getSvgContent().querySelector('path')
+  it('closing a drawn path with straight edges emits an explicit lineto-to-start plus Z', () => {
+    // 3 points, closed by pressing the start point (300,200)
+    let draft = newDraft(pt(300, 200))
+    draft = pressPlace(draft, pt(340, 200)).draft
+    draft = pressPlace(draft, pt(320, 240)).draft
+    const press = pressClose(draft)
+    const closed = releaseClick(press.draft, press.press)
+    expect(draftD(closed)).toBe('M300,200 L340,200 L320,240 L300,200 Z')
+
+    const pathEl = load(closed)
     const segs = pathEl.pathSegList
     // M + 2 L (placed points) + L back to start + Z
     expect(segs.numberOfItems).toBe(5)
@@ -109,18 +120,10 @@ describe('closed paths keep one grip per vertex, with the start vertex owned by 
   })
 
   it('still closes with a real curve when the closing edge was dragged into one', () => {
-    svgCanvas.setMode('path')
-    svgCanvas.pathActions.mouseDown(fakeEvt, null, 300, 200)
-    svgCanvas.pathActions.mouseDown(fakeEvt, null, 340, 200)
-
-    // Simulates the rubber-band "stretchy" preview segment being a curve at
-    // the moment of the closing click.
-    const stretchy = svgCanvas.getElement('path_stretch_line')
-    svgCanvas.replacePathSeg(6, 1, [300, 200, 320, 180, 300, 200], stretchy)
-
-    svgCanvas.pathActions.mouseDown(fakeEvt, null, 300, 200)
-
-    const pathEl = svgCanvas.getSvgContent().querySelector('path')
+    // two points, closed by pressing the start point and dragging: the closing edge is a curve
+    const closing = pressClose(pressPlace(newDraft(pt(300, 200)), pt(340, 200)).draft)
+    const dragged = dragPress(closing.draft, closing.press, pt(280, 220), pt(300, 200), { shift: false, alt: false, space: false })
+    const pathEl = load(releaseDrag(dragged.draft, dragged.press))
     const segs = pathEl.pathSegList
     expect(segs.numberOfItems).toBe(4)
     expect(segs.getItem(2).pathSegType).toBe(6) // CurvetoCubicAbs, preserved

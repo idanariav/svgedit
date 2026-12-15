@@ -141,7 +141,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     // if the mouse is move without dragging an element, just return.
     if (!svgCanvas.getStarted()) {
       svgCanvas.toolHover?.(evt) // registered tools that asked for hover (core/tool-registry.js)
-      if (['path', 'fhpath'].includes(svgCanvas.getCurrentMode())) eventPathEdit.hover(evt)
+      if (svgCanvas.getCurrentMode() === 'fhpath') eventPathEdit.hover(evt)
       hoverSnap(evt)
       return
     }
@@ -217,7 +217,6 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         eventShapeDraw.move(evt, { x, y, realX, realY, shape: shape as SVGElement })
         break
       }
-      case 'path': // fall through
       case 'pathedit': {
         eventPathEdit.move(evt, { x, y, zoom, realX, realY })
         break
@@ -417,10 +416,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         ({ element, keep } = eventShapeDraw.up(evt, { element, keep }))
         break
       }
-      case 'path': {
-        ({ element, keep } = eventPathEdit.upPath(evt, { mouseX, mouseY }))
-        break
-      } case 'pathedit':
+      case 'pathedit':
         ({ element, keep } = eventPathEdit.upPathEdit(evt))
         break
       case 'textedit':
@@ -465,8 +461,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       // if we are not in the middle of creating a path, and we've clicked on some shape,
       // then go to Select mode.
       // WebKit returns <div> when the canvas is clicked, Firefox/Opera return <svg>
-      if ((svgCanvas.getCurrentMode() !== 'path' || !svgCanvas.getDrawnPath()) &&
-      t &&
+      if (t &&
       (t.parentNode as Element | null)?.id !== 'selectorParentGroup' &&
       t.id !== 'svgcanvas' && t.id !== 'svgroot'
       ) {
@@ -506,27 +501,6 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       // to, so that callback can tell whether it's still current by the time it
       // fires — see the guard where it's read for why this matters.
       svgCanvas.gesture.pendingNewElement = element
-
-      // Path-drawing's mode transition must happen synchronously, not deferred
-      // behind the fade's setTimeout below: mode would stay 'path' for that
-      // whole window even though drawnPath is already null (committed above by
-      // pathActions), so any click landing in the gap — routinely the second
-      // click of the double-click that just closed this path — would be read as
-      // starting a brand-new path at that point. Switching modes here, before
-      // any further event can be dispatched, closes that window.
-      if (svgCanvas.getCurrentMode() === 'path') {
-        if (svgCanvas.getToolLocked()) {
-        // Lock mode: re-arm the path tool to draw another path
-          svgCanvas.setMode('path')
-        } else {
-        // Building the path leaves its in-progress point/control grips visible
-        // in the shared pathpointgrip_container; getPath_().show(false) rebuilds
-        // and hides them so they don't linger after the element is moved/deleted.
-          svgCanvas.getPath_(element as SVGPathElement).show(false)
-          svgCanvas.setMode('select')
-          svgCanvas.selectOnly([element], true)
-        }
-      }
 
       // The new shape fades in from its preview opacity: an animation of what is shown, never of the drawing's attributes
       const aniDur = 0.2
@@ -954,8 +928,6 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         }
         eventShapeDraw.down(evt, { x, y, realX, realY, curShape })
         break
-      case 'path':
-        // Fall through
       case 'pathedit':
         eventPathEdit.down(evt, { mouseTarget, zoom })
         break

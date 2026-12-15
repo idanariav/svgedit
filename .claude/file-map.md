@@ -117,6 +117,8 @@
 | `path-utils.ts` | Path `d`-attribute construction and element-to-path conversion utilities |
 | `path.ts` | Path functionality |
 | `pen-continue.ts` | The Pen's "continue" and "join" gestures: pressing on an end of an existing open path carries that path on (or, while drawing, joins the drawing to it) |
+| `pen-draft.ts` | The Pen's drawing as pure data: a draft subpath (`{ closed, anchors }`, the model of `anchor-path.ts`) and the presses that shape it |
+| `pen-tool.ts` | The Pen tool (mode `path`), a registered tool (`tool-registry.ts`) over the pure draft in `pen-draft.ts` |
 | `placement.ts` | The placement policy (roadmap R12): where an element's position, size and turn are written, and what a move writes |
 | `pointer-intent.ts` | What a press means, decided in one place (roadmap R10): a press that moves less than `DRAG_PX` screen pixels from where it went down is a click; one that gets that far is a drag, and stays one |
 | `press-target.ts` | What a select-mode press is on, decided by one ranked list of rules (roadmap R10) |

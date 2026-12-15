@@ -53,12 +53,22 @@ class MainMenu {
       baseunit,
       theme,
       scrubfields,
+      penautoedit,
+      penreadout,
       selectsametolerance,
       pencilstabilization,
       pencilfidelity
     } = e.detail
 
     if (scrubfields !== undefined) this.editor.configObj.pref('scrub_numeric_fields', scrubfields, true)
+    if (penautoedit !== undefined) {
+      this.editor.configObj.pref('pen_auto_edit', penautoedit, true)
+      this.editor.configObj.curConfig.penAutoEdit = Boolean(penautoedit)
+    }
+    if (penreadout !== undefined) {
+      this.editor.configObj.pref('pen_readout', penreadout, true)
+      this.editor.configObj.curConfig.penReadout = Boolean(penreadout)
+    }
     if (selectsametolerance !== undefined) this.editor.configObj.pref('select_same_tolerance', selectsametolerance, true)
     // The pencil reads its settings from the canvas config (a 0-0.95 factor and user units).
     if (pencilstabilization !== undefined) {
@@ -155,6 +165,8 @@ class MainMenu {
     $req('se-edit-prefs').setAttribute('theme', this.editor.configObj.pref('theme') || 'light')
     const $editDialog = ($req('se-edit-prefs') as unknown) as PrefsDialog
     $editDialog.scrubFields = String(this.editor.configObj.pref('scrub_numeric_fields')) !== 'false'
+    $editDialog.penAutoEdit = this.editor.configObj.curConfig.penAutoEdit !== false
+    $editDialog.penReadout = this.editor.configObj.curConfig.penReadout !== false
     $editDialog.selectSameTolerance = parseFloat(this.editor.configObj.pref('select_same_tolerance')) || 0
     const { pencilStabilization, pencilFidelity } = this.editor.configObj.curConfig
     $editDialog.pencilStabilization = Math.round((pencilStabilization ?? 0.3) * 100)

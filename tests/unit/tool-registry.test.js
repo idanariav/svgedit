@@ -371,6 +371,43 @@ describe('tool registry (registerTool)', () => {
     })
   })
 
+  describe('held keys and relabelling', () => {
+    it('tells the active tool a key went up (a held Space the tool took)', () => {
+      const ups = []
+      canvas.registerTool(makeTool({ keyUp: (ctx, e) => ups.push(e.code) }).tool)
+      canvas.setMode('dragrect')
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ' }))
+      expect(ups).toEqual(['Space'])
+      // another mode's keys are none of its business
+      canvas.setMode('select')
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ' }))
+      expect(ups).toEqual(['Space'])
+    })
+
+    it('a tool that throws in keyUp does not break the release', () => {
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+      canvas.registerTool(makeTool({ keyUp: () => { throw new Error('boom') } }).tool)
+      canvas.setMode('dragrect')
+      expect(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }))).not.toThrow()
+      err.mockRestore()
+    })
+
+    it('ctx.relabel renames the step of the gesture from pointerUp, where a press learns what it did', () => {
+      const t = makeTool({
+        pointerUp: (ctx) => {
+          ctx.relabel('Join paths')
+          return { created: canvas.addSVGElementsFromJson({ element: 'rect', attr: { id: canvas.getNextId(), x: 0, y: 0, width: 5, height: 5 } }) }
+        }
+      })
+      canvas.registerTool(t.tool)
+      canvas.setMode('dragrect')
+      gesture([10, 10])
+      release(10, 10)
+      expect(undoSize()).toBe(1)
+      expect(canvas.undoMgr.getNextUndoCommandText()).toBe('Join paths')
+    })
+  })
+
   describe('overlays', () => {
     it('live outside #svgcontent, are never recorded, and are cleared when the gesture ends', () => {
       const guide = () => document.createElementNS(NS.SVG, 'line')

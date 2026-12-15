@@ -26,7 +26,6 @@ export const init = (canvas: SvgCanvas): {
   down: (evt: MouseEvent, ctx: { mouseTarget: Element, zoom: number }) => void
   move: (evt: MouseEvent, ctx: { x: number, y: number, realX: number, realY: number, zoom: number }) => void
   hover: (evt: MouseEvent) => void
-  upPath: (evt: MouseEvent, ctx: { mouseX: number, mouseY: number }) => { element?: Element | null, keep: boolean }
   upPathEdit: (evt: MouseEvent) => { element: null, keep: true }
 } => {
   const svgCanvas = canvas
@@ -62,9 +61,6 @@ export const init = (canvas: SvgCanvas): {
     let { x, y, realX, realY } = ctx
     x *= zoom
     y *= zoom
-    // The ring marks where a Shift-press would land, so it follows the raw pointer, not the angle-snapped point.
-    svgCanvas.pathActions.hover(x, y, 'path', evt.shiftKey)
-
     if (svgCanvas.getCurConfig().gridSnapping) {
       ({ x, y } = svgCanvas.snapPointToGrid(x, y))
       const sp = svgCanvas.snapPointToGrid(svgCanvas.getStartX(), svgCanvas.getStartY())
@@ -104,23 +100,14 @@ export const init = (canvas: SvgCanvas): {
     svgCanvas.pathActions.mouseMove(x, y, evt.shiftKey)
   }
 
-  // The pointer moving over the canvas with no button down in `path` / `fhpath` mode: the Pen (or the pencil, for
-  // the selected path) marks the open end a press would carry on or join to. (The root CTM is only cached on a press, so read it here.)
+  // The pointer moving over the canvas with no button down in `fhpath` mode: the pencil marks the open end of the selected
+  // path a press would carry on. (The Pen marks its own, `pen-tool.ts`.) The root CTM is only cached on a press, so read it here.
   const hover = (evt: MouseEvent): void => {
     // The space a press draws in: the entered group's, else the layer's.
     const pt = svgCanvas.frames.drawingPoint(evt.clientX, evt.clientY)
     if (!pt) return
     const zoom = svgCanvas.getZoom()
-    svgCanvas.pathActions.hover(pt.x * zoom, pt.y * zoom, svgCanvas.getCurrentMode(), evt.shiftKey)
-  }
-
-  // 'path': element is nulled here so it is not removed nor finalized by the
-  // shared epilogue; started stays true so mouseMove keeps running.
-  const upPath = (evt: MouseEvent, ctx: { mouseX: number, mouseY: number }): { element?: Element | null, keep: boolean } => {
-    const { mouseX, mouseY } = ctx
-    svgCanvas.setStarted(true)
-    const res = svgCanvas.pathActions.mouseUp(evt, null, mouseX, mouseY) as { keep: boolean, element?: Element | null }
-    return { element: res.element, keep: res.keep }
+    svgCanvas.pathActions.hover(pt.x * zoom, pt.y * zoom)
   }
 
   const upPathEdit = (evt: MouseEvent): { element: null, keep: true } => {
@@ -137,5 +124,5 @@ export const init = (canvas: SvgCanvas): {
     return { element: null, keep: true as const }
   }
 
-  return { down, move, hover, upPath, upPathEdit }
+  return { down, move, hover, upPathEdit }
 }

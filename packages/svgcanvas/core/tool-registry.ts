@@ -100,6 +100,11 @@ export interface ToolContext {
   /** a point in the space the tool's events come in (`ev.x`), in document units: the overlay's and what a reading shows */
   toDocument: (pt: { x: number, y: number }) => { x: number, y: number }
   clearOverlays: () => void
+  /**
+   * Change the undo-menu text of the step the current gesture records. A press learns what it did only after it began (the
+   * Pen's last click of a path may carry another one on, or join two): callable from `pointerUp` too.
+   */
+  relabel: (label: string) => void
   /** treat `el` as a newly created element */
   finishCreated: (el: Element, evt?: { altKey?: boolean }) => void
 }
@@ -171,6 +176,11 @@ export interface ToolDef {
    * Escape never reaches this: the registry cancels the gesture and lets the editor leave the tool.
    */
   keyDown?: (ctx: ToolContext, ev: KeyboardEvent) => boolean
+  /**
+   * a key the tool took in `keyDown` went up. Called for every key release while the tool is the mode, so a tool that tracks
+   * a held key (Space moves the anchor the Pen is placing) never misses its release.
+   */
+  keyUp?: (ctx: ToolContext, ev: KeyboardEvent) => void
   /** the gesture was rolled back (Escape, mode switch, `'cancel'`, an error): reset the tool's own state */
   cancel?: (ctx: ToolContext) => void
   /**
@@ -228,6 +238,8 @@ export interface ToolRegistryApi {
   activeToolSnaps(): boolean
   /** Offer a key to the active registered tool; true when it was handled (the caller should preventDefault). */
   toolKeyDown(evt: KeyboardEvent): boolean
+  /** Tell the active registered tool a key went up. */
+  toolKeyUp(evt: KeyboardEvent): void
   toolModeChanged(prev: string, next: string): void
 }
 
@@ -249,6 +261,8 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
   let overlay: SVGSVGElement | null = null
   /** The press of the gesture whose `pointerUp` is running (the gesture itself is already closed). */
   let endingStart: ToolEvent | null = null
+  /** The gesture whose `pointerUp` is running (detached, its transaction still open): `ctx.relabel` reaches it. */
+  let endingGesture: Gesture<ToolGestureState> | null = null
 
   // ---- coordinates --------------------------------------------------------
 
@@ -358,6 +372,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     },
     toDocument: (pt) => (isCreateInCurrentGroup(svgCanvas) ? fromCurrentGroupLocalPoint(svgCanvas, pt.x, pt.y) : { x: pt.x, y: pt.y }),
     clearOverlays,
+    relabel: (label) => { (current() ?? endingGesture)?.relabel(label) },
     finishCreated
   }
 
@@ -438,6 +453,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     svgCanvas.setStarted(false)
     let result: ReturnType<NonNullable<ToolDef['pointerUp']>>
     endingStart = start
+    endingGesture = gesture
     try {
       result = tool.pointerUp?.(ctx, toToolEvent(evt, { x: start.screenX, y: start.screenY }, tool, intent))
     } catch (err) {
@@ -445,6 +461,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
       throw err
     } finally {
       endingStart = null
+      endingGesture = null
     }
     if (result === 'cancel') {
       gesture.cancel('the tool declined on release')
@@ -487,6 +504,22 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
       return false
     }
   }
+
+  /** @returns nothing: a release is never "handled", the tool only hears of it */
+  const toolKeyUp = (evt: KeyboardEvent): void => {
+    const tool = tools.get(svgCanvas.getCurrentMode())
+    if (!tool?.keyUp) return
+    try {
+      tool.keyUp(ctx, evt)
+    } catch (err) {
+      logError(`Tool "${tool.id}" keyUp failed`, err, LOG)
+    }
+  }
+
+  // The editor's own keyup handler only knows its pan mode, so the registry listens for releases itself (a held Space the
+  // tool took in keyDown, or Alt / Shift a tool reads as a mode, must not stay "down" if the key goes up unseen).
+  const abort = svgCanvas.destroyAbort?.signal
+  window.addEventListener('keyup', toolKeyUp, abort ? { signal: abort } : undefined)
 
   /** Called by `setMode()`. */
   const toolModeChanged = (prev: string, next: string): void => {
@@ -560,6 +593,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     toolHover,
     activeToolSnaps: () => Boolean(tools.get(svgCanvas.getCurrentMode())?.snap),
     toolKeyDown,
+    toolKeyUp,
     toolModeChanged
   }
 }

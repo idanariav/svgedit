@@ -46,11 +46,10 @@ describe('event mode-family modules', () => {
     expect(typeof handlers.up).toBe('function')
   })
 
-  it('event-path-edit.js exposes down/move/upPath/upPathEdit', () => {
+  it('event-path-edit.js exposes down/move/upPathEdit', () => {
     const handlers = initEventPathEdit({})
     expect(typeof handlers.down).toBe('function')
     expect(typeof handlers.move).toBe('function')
-    expect(typeof handlers.upPath).toBe('function')
     expect(typeof handlers.upPathEdit).toBe('function')
   })
 

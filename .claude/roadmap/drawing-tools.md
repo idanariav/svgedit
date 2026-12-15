@@ -71,14 +71,28 @@ Done: the pencil commit and Smooth Path run on the corner-keeping fit (no paper.
   puppet-warped path (`se:puppet-rest-d`) is smoothed in its warped `d`, so its rest pose no longer matches (as before);
   an arrow-aligned path is not offered; no "whole layer" entry besides Select All; not in the tablet shell.
 
-## Pen continue / join (`core/pen-continue.js`): follow-ups from T2.3
+## Pen (`core/pen-tool.ts`, `core/pen-draft.ts`): follow-ups from the VectorCraft behaviour review (2026-12-15)
+
+Done: the Pen is a registered tool over a pure draft (Enter / double-click / Escape end an open path, a closing drag, retract-on-click, Alt / Space / Shift while dragging, Alt as the Anchor Point tool on the path being drawn, auto add / delete anchors, the close / convert / add / delete cursors, Add Subpath through the same tool). Remaining:
+- **Alt reshapes a segment and edits a selected path** (done 2026-12-15: `bendSegment` in `pen-draft.ts`, `startEdit` in `pen-tool.ts`). Left: VectorCraft's *perpendicular* bend (a modifier) is not ported, and Alt edits only a single selected plain `<path>` of the current container (not a compound path across elements, a path inside a group that is not entered, nor one with live attributes).
+- **Handle readout** (done: length and angle beside the handle, in the document unit). The readout is switchable (Preferences, `pen_readout`; VectorCraft's "Measurement Labels"). Left: the rubber-band preference is not ported.
+- **Continue / join needs Shift** (VectorCraft continues on a plain press). Kept on purpose so two shapes can share a vertex; revisit only with the "first press on an end" cursor feedback in hand, which now exists (`path_continue`).
+- **Auto add / delete on touch.** The Preferences switch exists (done 2026-12-15); a tablet has no Shift to opt out per click, so a tap on a selected path's segment adds an anchor unless the switch is off.
+- **Space / Alt / Shift have no touch substitute**: a tablet Pen draws corners and smooth anchors (press-drag) and can end with double-tap; no Alt-convert, no Space-move.
+- **Escape leaves the tool** (the registry's Escape, then `deactivate` finishes the path open); VectorCraft stays in the Pen and starts a new path on the next click. A second Escape is not needed here, but "Escape keeps the Pen armed" would need a registry hook (`escape?: () => boolean`).
+- **Add Subpath dropped on leaving mid-draw**: Escape or a tool switch discards the loop (the path being node-edited is not the Pen's to extend), unlike a new path, which is finished.
+- **The constraint step is 15°** (the editor's Shift everywhere), VectorCraft's pen uses 45°.
+- **Auto add / delete ignores paths in a group that is not entered, a compound path of several elements and any path with live attributes** (`isCuttable`), like Scissors.
+- **The preview overlay sits above everything** (it is in `#toolOverlay`, last in the root), where the old temp path sat in the layer: a drawing made under other shapes previews on top of them until it is finished.
+
+## Pen continue / join (`core/pen-continue.ts`): follow-ups from T2.3
 
 Done: pressing an open path's end with the Pen carries it on (the same element, one undo step); pressing another open path's end while drawing joins them. Remaining:
-- **A ring and a cursor mark the end.** The `pen_end_hint` ring in the selector layer shows the end; the cursor (`path_continue`, or `path_join` while drawing) says whether a press carries on or joins.
+- **A ring and a cursor mark the end.** The `pen_end_hint` ring (a tool overlay) shows the end while Shift is held; the cursor (`path_continue`, or `path_join` while drawing) says whether a press carries on or joins.
 - **Only single-subpath open paths that are children of the current layer** are offered (of the current layer or the entered group; no `se:taper-d` / `se:orig-d` / `se:fx-d`, which would desync from their source). A path with its own `transform` is offered where it appears: `findPenEnd` hands back the end and the anchors mapped through that transform, the gesture works in the layer's space, and `localD` maps the result back through the inverse when it is written (the transform stays on the element). Hover and the ring use the container's matrix (an entered group's, else the layer's). A path in a group that is *not* entered draws a new path instead: offering it would mean mapping through every group above it and writing into another parent.
 - **Path ends behind other shapes still win** (Pen, Shift-press): the nearest end within 6 screen px is used, whatever is on top of it. This applies to the Pen only when Shift is held: a plain press never continues or joins (the Pencil still continues by default; Alt opts out).
 - A press on the carried-on path's *other* end closes it (the pen's existing close-on-first-point rule); its other old points do nothing, unlike a brand-new drawing where the second point also closes.
-- The throwaway drawing is still the pen's half-opacity temp element; the original is hidden (`display="none"`) while it stands in, and restored by `clear()` if the tool changes mid-gesture.
+- The drawing standing in for the carried-on path is the pen's draft (overlays); the original is hidden by the `pen-continued` interaction-style mark while it does, and shown again when the session ends (carried on and left with nothing added changes nothing).
 
 ## Centerline tracing (`dialogs/traceCenterline.ts`): follow-ups from T2.12
 
@@ -140,7 +154,7 @@ Done: rect / ellipse / line / frame / image / text corners, pen anchors, shape-f
   combines the two yet (Measure is `snap` only); the cutter / pen rubber band are the candidates.
 - **Tools that did not opt in** (`snap: true`): brush, shaper and eyedropper (free-hand or sampling tools, where a snapped point has no meaning). Curvature, the cutter and shape library placement opted in once they used `x` / `y` throughout; the target collection skips `data-se-ephemeral` nodes, so a tool's own preview is never a target (curvature's earlier anchors are not targets either, its own hit-test handles closing).
 - **Not inside a group context** (the children's boxes are in the group's local space; same limit as object-to-object snapping), and targets are only the top level of each layer: shapes nested in closed groups contribute their group's box.
-- **The pen's own earlier anchors are targets** (targets are collected on each press, and the path being drawn is part of the drawing then), so a click near one lands exactly on it. Not checked beyond that; if the in-progress segment ever turns out to snap to itself, exclude the pen's element in `event.js`'s `snapDraw` call.
+- **The pen's own earlier anchors are not targets** (the draft is a tool overlay, outside the drawing, so the target collection never sees it); a press near one picks it by the pen's own reach (6 screen px, on the raw pointer, before snapping) and closes, retracts or converts instead.
 - No equal-spacing or angle-from-last-point hints while drawing (VectorCraft has neither either); Shift still constrains angle/ratio after snapping.
 
 ## Shape-family tools (ext-shape-family): follow-ups from T1.5

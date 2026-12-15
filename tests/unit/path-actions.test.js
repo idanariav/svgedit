@@ -215,17 +215,6 @@ describe('PathActions', () => {
   })
 
   describe('mouseDown', () => {
-    it('should handle mouse down in path mode', () => {
-      svgCanvas.getCurrentMode.mockReturnValue('path')
-      svgCanvas.getDrawnPath.mockReturnValue(null)
-
-      const mockEvent = { target: pathElement, shiftKey: false }
-      const result = pathActionsMethod.mouseDown(mockEvent, pathElement, 100, 100)
-
-      expect(svgCanvas.addPointGrip).toHaveBeenCalled()
-      expect(result).toBeUndefined()
-    })
-
     it('should handle mouse down on existing path point', () => {
       // First enter edit mode to initialize path
       pathActionsMethod.toEditMode(pathElement)
@@ -277,24 +266,6 @@ describe('PathActions', () => {
   })
 
   describe('mouseMove', () => {
-    it('should handle mouse move in path mode', () => {
-      svgCanvas.getCurrentMode.mockReturnValue('path')
-      const drawnPath = document.createElementNS(NS.SVG, 'path')
-      drawnPath.setAttribute('d', 'M10,10 L50,50')
-      svgCanvas.getDrawnPath.mockReturnValue(drawnPath)
-
-      // mouseMove only updates the stretchy line if mouseDown already
-      // created it (svgCanvas.getElement('path_stretch_line')).
-      const stretchy = document.createElementNS(NS.SVG, 'path')
-      stretchy.id = 'path_stretch_line'
-      svgRoot.append(stretchy)
-
-      pathActionsMethod.mouseMove(120, 120)
-
-      // Should update path stretchy line
-      expect(svgCanvas.replacePathSeg).toHaveBeenCalled()
-    })
-
     it('should handle dragging path points', () => {
       pathActionsMethod.toEditMode(pathElement)
       svgCanvas.getCurrentMode.mockReturnValue('pathedit')
@@ -343,17 +314,6 @@ describe('PathActions', () => {
   })
 
   describe('mouseUp', () => {
-    it('should handle mouse up in path mode', () => {
-      svgCanvas.getCurrentMode.mockReturnValue('path')
-      const drawnPath = document.createElementNS(NS.SVG, 'path')
-      svgCanvas.getDrawnPath.mockReturnValue(drawnPath)
-
-      const mockEvent = { target: pathElement }
-      const result = pathActionsMethod.mouseUp(mockEvent, drawnPath, 100, 100)
-
-      expect(result).toEqual({ keep: true, element: drawnPath })
-    })
-
     it('should finalize path point dragging', () => {
       pathActionsMethod.toEditMode(pathElement)
       svgCanvas.getCurrentMode.mockReturnValue('pathedit')
@@ -398,62 +358,6 @@ describe('PathActions', () => {
       expect(mockPath.endChanges).toHaveBeenCalledWith(
         'Move path point(s)', expect.objectContaining({ snapped: false })
       )
-    })
-
-    it('should discard a curve baked in by mid-click jitter when the pointer settles back near the clicked point', () => {
-      // Regression test: a plain click to place a path point can dispatch a
-      // mousemove mid-gesture (trackpad/mouse jitter, or a bigger flick that
-      // drifts back) that bends the segment into a curve with a spurious
-      // tangent. If the pointer is back near the clicked point by the time
-      // the button is released, that curve must be discarded — otherwise it
-      // stays baked in and renders as a self-intersecting notch at the tip.
-      svgCanvas.getCurrentMode.mockReturnValue('path')
-      svgCanvas.getDrawnPath.mockReturnValue(null)
-
-      // Place the first point at (10,10) — arms `#newPoint` and creates drawnPath.
-      pathActionsMethod.mouseDown({ target: svgRoot, clientX: 10, clientY: 10 }, svgRoot, 10, 10)
-      const drawnPath = svgCanvas.setDrawnPath.mock.calls[0][0]
-      svgCanvas.getDrawnPath.mockReturnValue(drawnPath)
-
-      // Simulate a flick mid-click that bent the segment into a curve whose
-      // endpoint is still the clicked point (10,10) — matches what mouseMove
-      // would have produced before the pointer drifted back.
-      drawnPath.pathSegList.appendItem(drawnPath.createSVGPathSegCurvetoCubicAbs(10, 10, 20, 4, 4, 20))
-
-      // Pointer is back within 1px of the clicked point at release.
-      pathActionsMethod.mouseUp({ target: pathElement, clientX: 11, clientY: 11 }, drawnPath, 11, 11)
-
-      expect(svgCanvas.replacePathSeg).toHaveBeenCalledWith(4, 1, [10, 10], drawnPath)
-    })
-
-    it('a click whose press was snapped is still a click: the pointer is measured, not the snapped point', () => {
-      // At zoom 2.4 a press snapped 2.7 units onto an edge is 6.5 screen px from a release that is not: measured in
-      // the drawing's units it read as a curve drag, and its handles stayed on screen with no curve behind them.
-      svgCanvas.getCurrentMode.mockReturnValue('path')
-      svgCanvas.getDrawnPath.mockReturnValue(null)
-      svgCanvas.getZoom = () => 2.4
-      pathActionsMethod.mouseDown({ target: svgRoot, clientX: 300, clientY: 300 }, svgRoot, 10 * 2.4, 10 * 2.4)
-      const drawnPath = svgCanvas.setDrawnPath.mock.calls[0][0]
-      svgCanvas.getDrawnPath.mockReturnValue(drawnPath)
-      drawnPath.pathSegList.appendItem(drawnPath.createSVGPathSegCurvetoCubicAbs(10, 10, 20, 4, 4, 20))
-      pathActionsMethod.mouseUp({ target: pathElement, clientX: 301, clientY: 300 }, drawnPath, 10 * 2.4, 12.7 * 2.4)
-      expect(svgCanvas.replacePathSeg).toHaveBeenCalledWith(4, 1, [10, 10], drawnPath)
-    })
-
-    it('should leave a deliberately dragged curve handle intact on release far from the anchor', () => {
-      svgCanvas.getCurrentMode.mockReturnValue('path')
-      svgCanvas.getDrawnPath.mockReturnValue(null)
-
-      pathActionsMethod.mouseDown({ target: svgRoot, clientX: 10, clientY: 10 }, svgRoot, 10, 10)
-      const drawnPath = svgCanvas.setDrawnPath.mock.calls[0][0]
-      svgCanvas.getDrawnPath.mockReturnValue(drawnPath)
-
-      drawnPath.pathSegList.appendItem(drawnPath.createSVGPathSegCurvetoCubicAbs(10, 10, 20, 4, 4, 20))
-
-      // Release well away from the anchor — a genuine curve-handle drag.
-      pathActionsMethod.mouseUp({ target: pathElement, clientX: 60, clientY: 60 }, drawnPath, 60, 60)
-
-      expect(svgCanvas.replacePathSeg).not.toHaveBeenCalled()
     })
   })
 
@@ -617,22 +521,6 @@ describe('PathActions', () => {
   })
 
   describe('clear', () => {
-    it('should clear drawn path', () => {
-      const drawnPath = document.createElementNS(NS.SVG, 'path')
-      drawnPath.id = 'svg_1'
-      const stretchy = document.createElementNS(NS.SVG, 'path')
-      stretchy.id = 'path_stretch_line'
-      svgRoot.append(drawnPath)
-      svgRoot.append(stretchy)
-
-      svgCanvas.getDrawnPath.mockReturnValue(drawnPath)
-
-      pathActionsMethod.clear()
-
-      expect(svgCanvas.setDrawnPath).toHaveBeenCalledWith(null)
-      expect(svgCanvas.setStarted).toHaveBeenCalledWith(false)
-    })
-
     it('should switch to select mode if in pathedit mode', () => {
       pathActionsMethod.toEditMode(pathElement)
       svgCanvas.getCurrentMode.mockReturnValue('pathedit')
@@ -658,19 +546,6 @@ describe('PathActions', () => {
 
       expect(mockPath.dragging).toBe(false)
       expect(mockPath.dragctrl).toBe(false)
-    })
-
-    it('should not throw when the drawn-path DOM elements are already missing', () => {
-      // clear() runs on every svgCanvas.setMode() call before the new mode is
-      // committed; if it throws, the mode switch aborts and the toolbar ends
-      // up showing a different tool than the one actually still active.
-      const drawnPath = document.createElementNS(NS.SVG, 'path')
-      drawnPath.id = 'svg_1'
-      svgCanvas.getDrawnPath.mockReturnValue(drawnPath)
-      // Note: no #svg_1 or #path_stretch_line element is appended to svgRoot.
-
-      expect(() => pathActionsMethod.clear()).not.toThrow()
-      expect(svgCanvas.setDrawnPath).toHaveBeenCalledWith(null)
     })
 
     it('should reset started even when neither drawnPath nor pathedit mode apply', () => {
@@ -1175,24 +1050,6 @@ describe('PathActions', () => {
   })
 
   describe('Integration scenarios', () => {
-    it('should handle complete path drawing workflow', () => {
-      // Start drawing
-      svgCanvas.getCurrentMode.mockReturnValue('path')
-      svgCanvas.getDrawnPath.mockReturnValue(null)
-
-      // First point
-      pathActionsMethod.mouseDown({ target: svgRoot }, svgRoot, 10, 10)
-      expect(svgCanvas.addPointGrip).toHaveBeenCalled()
-
-      // Add more points
-      const drawnPath = document.createElementNS(NS.SVG, 'path')
-      drawnPath.setAttribute('d', 'M10,10 L50,50')
-      svgCanvas.getDrawnPath.mockReturnValue(drawnPath)
-
-      pathActionsMethod.mouseMove(50, 50)
-      expect(svgCanvas.replacePathSeg).toHaveBeenCalled()
-    })
-
     it('should handle path editing with transform', () => {
       pathElement.setAttribute('transform', 'translate(10,10) rotate(45)')
       mockPath.matrix = { a: 0.707, b: 0.707, c: -0.707, d: 0.707, e: 10, f: 10 }

@@ -297,7 +297,7 @@ test.describe('Path tool exit (no group involved)', () => {
     await visitAndApproveStorage(page)
   })
 
-  test('abandoning an in-progress path draw via the Select tool leaves no dangling preview and keeps the canvas interactive', async ({ page }) => {
+  test('leaving an in-progress path draw via the Select tool ends the path, leaves no dangling preview and keeps the canvas interactive', async ({ page }) => {
     await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
       <g class="layer">
         <title>Layer 1</title>
@@ -313,23 +313,22 @@ test.describe('Path tool exit (no group involved)', () => {
     await page.waitForTimeout(100)
     await clickContent(page, 150, 100)
     await page.waitForTimeout(100)
-    expect(await page.evaluate(() => !!window.svgEditor.svgCanvas.getDrawnPath())).toBe(true)
+    expect(await page.evaluate(() => !!document.getElementById('pen_preview'))).toBe(true)
 
     await clickTool(page, '#tool_select')
     await page.waitForTimeout(150)
 
     const state = await page.evaluate(() => ({
       mode: window.svgEditor.svgCanvas.getMode(),
-      drawnPath: !!window.svgEditor.svgCanvas.getDrawnPath(),
-      stretchLineExists: !!document.getElementById('path_stretch_line')
+      preview: !!document.getElementById('pen_preview')
     }))
     expect(state.mode).toBe('select')
-    expect(state.drawnPath).toBe(false)
-    expect(state.stretchLineExists).toBe(false)
+    expect(state.preview).toBe(false)
 
-    // The abandoned path must not have been committed anywhere.
+    // The points placed so far are the path: leaving the tool ends it open (nothing the user drew is thrown away).
     const svgString = await page.evaluate(() => window.svgEditor.svgCanvas.svgCanvasToString())
-    expect(svgString).not.toContain('<path')
+    expect(svgString.match(/<path/g)).toHaveLength(1)
+    expect(svgString).not.toContain('pen_preview')
 
     // Canvas must still be fully usable: one click selects the untouched rect.
     await page.locator('#svgcontent #untouchedRect').click({ force: true })
@@ -339,7 +338,7 @@ test.describe('Path tool exit (no group involved)', () => {
     expect(selected).toContain('untouchedRect')
   })
 
-  test('abandoning an in-progress path draw via Escape leaves no dangling preview', async ({ page }) => {
+  test('Escape during an in-progress path draw ends the path and leaves no dangling preview', async ({ page }) => {
     await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
       <g class="layer"><title>Layer 1</title></g>
     </svg>`)
@@ -357,13 +356,15 @@ test.describe('Path tool exit (no group involved)', () => {
 
     const state = await page.evaluate(() => ({
       mode: window.svgEditor.svgCanvas.getMode(),
-      drawnPath: !!window.svgEditor.svgCanvas.getDrawnPath()
+      preview: !!document.getElementById('pen_preview'),
+      paths: document.querySelectorAll('#svgcontent path').length
     }))
     expect(state.mode).toBe('select')
-    expect(state.drawnPath).toBe(false)
+    expect(state.preview).toBe(false)
+    expect(state.paths).toBe(1)
   })
 
-  test('switching directly to another drawing tool mid-path-draw cleans up the abandoned path and the new tool works', async ({ page }) => {
+  test('switching directly to another drawing tool mid-path-draw ends the path and the new tool works', async ({ page }) => {
     await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
       <g class="layer"><title>Layer 1</title></g>
     </svg>`)
@@ -380,11 +381,11 @@ test.describe('Path tool exit (no group involved)', () => {
     await clickTool(page, '#tool_rect')
     await page.waitForTimeout(150)
 
-    expect(await page.evaluate(() => !!window.svgEditor.svgCanvas.getDrawnPath())).toBe(false)
-    expect(await page.evaluate(() => document.querySelectorAll('#svgcontent path').length)).toBe(0)
+    expect(await page.evaluate(() => !!document.getElementById('pen_preview'))).toBe(false)
+    expect(await page.evaluate(() => document.querySelectorAll('#svgcontent path').length)).toBe(1)
 
     // The Rect tool must work normally afterward -- no leftover state from
-    // the abandoned path should interfere with drawing a fresh shape.
+    // the finished path should interfere with drawing a fresh shape.
     await dragContent(page, { x: 300, y: 300 }, { x: 360, y: 350 })
     // Shape creation defers its mode-revert-to-select behind a short
     // (~0.2s) opacity-fade timeout (see event.js mouseUpEvent) -- wait past it.

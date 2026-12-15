@@ -18,6 +18,8 @@ export class SeEditPrefsDialog extends HTMLElement {
   $baseUnit: HTMLSelectElement
   $theme: HTMLSelectElement
   $scrub: HTMLInputElement
+  $penAutoEdit: HTMLInputElement
+  $penReadout: HTMLInputElement
   $selectSame: HTMLInputElement
   $pencilStabilization: HTMLInputElement
   $pencilFidelity: HTMLInputElement
@@ -37,6 +39,8 @@ export class SeEditPrefsDialog extends HTMLElement {
     this.$baseUnit = (this._shadowRoot.querySelector('#base_unit') as HTMLSelectElement)
     this.$theme = (this._shadowRoot.querySelector('#theme_select') as HTMLSelectElement)
     this.$scrub = (this._shadowRoot.querySelector('#scrub_fields') as HTMLInputElement)
+    this.$penAutoEdit = (this._shadowRoot.querySelector('#pen_auto_edit') as HTMLInputElement)
+    this.$penReadout = (this._shadowRoot.querySelector('#pen_readout') as HTMLInputElement)
     this.$selectSame = (this._shadowRoot.querySelector('#select_same_tolerance') as HTMLInputElement)
     this.$pencilStabilization = (this._shadowRoot.querySelector('#pencil_stabilization') as HTMLInputElement)
     this.$pencilFidelity = (this._shadowRoot.querySelector('#pencil_fidelity') as HTMLInputElement)
@@ -51,6 +55,8 @@ export class SeEditPrefsDialog extends HTMLElement {
     this.setAttribute('config-show_rulers', i18next.t('config.show_rulers'))
     this.setAttribute('config-base_unit', i18next.t('config.base_unit'))
     this.setAttribute('config-scrub_fields', i18next.t('config.scrub_fields'))
+    this.setAttribute('config-pen_auto_edit', i18next.t('config.pen_auto_edit'))
+    this.setAttribute('config-pen_readout', i18next.t('config.pen_readout'))
     this.setAttribute('config-select_same_tolerance', i18next.t('config.select_same_tolerance'))
     this.setAttribute('config-pencil_stabilization', i18next.t('config.pencil_stabilization'))
     this.setAttribute('config-pencil_fidelity', i18next.t('config.pencil_fidelity'))
@@ -62,7 +68,7 @@ export class SeEditPrefsDialog extends HTMLElement {
    */
   static get observedAttributes (): string[] {
     // eslint-disable-next-line max-len
-    return ['dialog', 'showrulers', 'baseunit', 'theme', 'common-ok', 'common-cancel', 'config-editor_prefs', 'config-theme', 'config-show_rulers', 'config-base_unit', 'config-scrub_fields', 'config-select_same_tolerance', 'config-pencil_stabilization', 'config-pencil_fidelity']
+    return ['dialog', 'showrulers', 'baseunit', 'theme', 'common-ok', 'common-cancel', 'config-editor_prefs', 'config-theme', 'config-show_rulers', 'config-base_unit', 'config-scrub_fields', 'config-select_same_tolerance', 'config-pen_auto_edit', 'config-pen_readout', 'config-pencil_stabilization', 'config-pencil_fidelity']
   }
 
   /** @function attributeChangedCallback */
@@ -113,6 +119,14 @@ export class SeEditPrefsDialog extends HTMLElement {
         break
       case 'config-base_unit':
         node = (this._shadowRoot.querySelector('#svginfo_unit') as HTMLSpanElement)
+        node.textContent = newValue
+        break
+      case 'config-pen_auto_edit':
+        node = (this._shadowRoot.querySelector('#svginfo_pen_auto_edit') as HTMLSpanElement)
+        node.textContent = newValue
+        break
+      case 'config-pen_readout':
+        node = (this._shadowRoot.querySelector('#svginfo_pen_readout') as HTMLSpanElement)
         node.textContent = newValue
         break
       case 'config-select_same_tolerance':
@@ -178,6 +192,24 @@ export class SeEditPrefsDialog extends HTMLElement {
     return this.$scrub.checked
   }
 
+  /** Whether a Pen click on the selected path adds / deletes an anchor (the checkbox). */
+  set penAutoEdit (on: boolean) {
+    this.$penAutoEdit.checked = Boolean(on)
+  }
+
+  get penAutoEdit () {
+    return this.$penAutoEdit.checked
+  }
+
+  /** Whether the Pen shows a handle's length and angle while one is pulled (the checkbox). */
+  set penReadout (on: boolean) {
+    this.$penReadout.checked = Boolean(on)
+  }
+
+  get penReadout () {
+    return this.$penReadout.checked
+  }
+
   /** "Select same" colour tolerance shown in the field (0 = exact). */
   set selectSameTolerance (value: number) {
     this.$selectSame.value = String(Number.isFinite(Number(value)) ? value : 0)
@@ -226,6 +258,8 @@ export class SeEditPrefsDialog extends HTMLElement {
           baseunit: this.$baseUnit.value,
           theme: this.$theme.value,
           scrubfields: this.$scrub.checked,
+          penautoedit: this.$penAutoEdit.checked,
+          penreadout: this.$penReadout.checked,
           selectsametolerance: this.selectSameTolerance,
           pencilstabilization: this.pencilStabilization,
           pencilfidelity: this.pencilFidelity

@@ -9,7 +9,7 @@
 import { NS } from './namespaces.ts'
 import { getUnits } from './units.ts'
 import {
-  transformPoint, snapToAngle, rectsIntersect,
+  transformPoint, rectsIntersect,
   transformListToTransform, getTransformList
 } from './math.ts'
 import {
@@ -18,15 +18,10 @@ import {
 import { getBBox, requireBBox } from './bbox-utils.ts'
 import { collectPathNodeTargets, snapPathNodeToTargets } from './path-node-guides.ts'
 import { warn as logWarn } from '../common/logger.ts'
-import { EPHEMERAL_ATTR } from './history.js'
 import { deleteNodesD, averageNodesD, addAnchorPointsD } from './path-edit.ts'
-import { anchorsToD } from './anchor-path.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { PathElement, PathObject, PathSegItem } from './path-types.ts'
-import { findPenEnd, continuationD, drawnSubpath, joinDrawn, localD } from './pen-continue.ts'
-import type { PenEnd } from './pen-continue.ts'
 import type { XY } from './canvas-state.ts'
-import { isCreateInCurrentGroup, toCurrentGroupLocalPoint, fromCurrentGroupLocalPoint } from './event-group-context.ts'
 
 /** What a release handler hands back for the caller to keep or drop. */
 export interface KeepElement { keep: boolean, element?: Element | null }
@@ -79,14 +74,15 @@ export interface PathActionsApi {
   opencloseSubPath: () => void
   smoothSelectedNodes: () => void
   addSubPath: (on: boolean) => void
-  hover: (mouseX: number | null, mouseY: number | null, mode?: string, shiftKey?: boolean) => void
+  /** The path Add Subpath is drawing a loop for (the Pen's finish appends to it), or null. */
+  subpathTarget: () => Element | null
+  hover: (mouseX: number | null, mouseY: number | null) => void
 }
 
 export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
   const svgCanvas = canvas // per-instance; PathActions + convertPath below close over it
   const { shortFloat } = getUnits(canvas)
   /** Screen pixels within which a press counts as on an open path's end. */
-  const PEN_END_REACH = 6
   const END_HINT_ID = 'pen_end_hint'
   /** The `Path` being edited (per instance); its class is built in path-method.ts's `init`. */
   let path = null as unknown as PathObject
@@ -323,16 +319,9 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
 */
   class PathActions {
     #subpath = false
-    #newPoint: number[] | null = null
-    /** where the pointer was (screen px) when the point being placed was pressed */
-    #pressClient: [number, number] | null = null
-    #firstCtrl: number[] | null = null
     #currentPath: (Element | false) | null = null
     #hasMoved = false
     #downOnPath = false
-    // The open path the Pen is carrying on (pressed at one of its ends): hidden while
-    // the drawing stands in for it, then given the drawing's geometry on commit.
-    #continued: { elem: Element; count: number } | null = null
     // Whether the node-alignment snap (see mouseMove's smartSnapping branch)
     // applied at any point during the drag currently in progress — reset at
     // drag-start, read (and logged) once at drag-end, since the per-mousemove
@@ -417,136 +406,25 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     /**
-     * The Pen draws in the entered group's space (event.ts maps every press and move there), but its rubber band, grips
-     * and handles are an overlay in document units. A point in the drawing's space × zoom, in document units × zoom.
+     * The pointer moved with no button down in `fhpath` mode (`null` coordinates just hide the ring). The Pen marks its
+     * own ends (`pen-tool.ts`).
      */
-    #toOverlay (x: number, y: number): [number, number] {
-      if (!isCreateInCurrentGroup(svgCanvas)) return [x, y]
+    hover (mouseX: number | null, mouseY: number | null): void {
+      if (mouseX === null || mouseY === null) this.#hideEndHint()
+      else this.#showEndHint(mouseX, mouseY)
+    }
+
+    /**
+     * A ring on the open end the next pencil stroke would carry on (screen coordinates).
+     */
+    #showEndHint (mouseX: number, mouseY: number): void {
       const zoom = svgCanvas.getZoom()
-      const p = fromCurrentGroupLocalPoint(svgCanvas, x / zoom, y / zoom)
-      return [p.x * zoom, p.y * zoom]
-    }
-
-    /** The inverse of `#toOverlay`: an overlay point (document units × zoom) in the drawing's space × zoom. */
-    #fromOverlay (x: number, y: number): [number, number] {
-      if (!isCreateInCurrentGroup(svgCanvas)) return [x, y]
-      const zoom = svgCanvas.getZoom()
-      const p = toCurrentGroupLocalPoint(svgCanvas, x / zoom, y / zoom)
-      return [p.x * zoom, p.y * zoom]
-    }
-
-    /**
-     * The open path end under (x, y) that the Pen could carry on or join to: ends of
-     * the carried-on path itself are not offered (clicking its far end closes it).
-     */
-    #penEnd (x: number, y: number, drawnPath: Element | null): PenEnd | null {
-      const layer = svgCanvas.getCurrentGroup() || svgCanvas.getCurrentDrawing().getCurrentLayer()
-      const exclude = [drawnPath, this.#continued?.elem].filter(Boolean) as Element[]
-      return findPenEnd(layer, x, y, PEN_END_REACH / svgCanvas.getZoom(), exclude)
-    }
-
-    /**
-     * Start a drawing that carries on `end`'s path from the pressed end.
-     */
-    #carryOn (end: PenEnd, stretchy: Element) {
-      const zoom = svgCanvas.getZoom()
-      this.#newPoint = null
-      this.#firstCtrl = null
-      const drawn = svgCanvas.addSVGElementsFromJson({
-        element: 'path',
-        curStyles: true,
-        attr: {
-          d: continuationD(end),
-          id: svgCanvas.getNextId('path'),
-          opacity: svgCanvas.getOpacity() / 2,
-          [EPHEMERAL_ATTR]: '' // taken into the drawing when it is finished
-        }
-      })
-      svgCanvas.setDrawnPath((drawn as PathElement))
-      this.#continued = { elem: end.elem, count: (drawn as PathElement).pathSegList.numberOfItems }
-      // The carried-on path is hidden while the drawing stands in for it: by the interaction sheet, not an attribute (an
-      // attribute would be part of the drawing, and of the undo state a press takes while the drawing is under way)
-      svgCanvas.interactionStyle.mark('pen-continued', () => this.#continued?.elem.isConnected ? [this.#continued.elem] : [], 'display: none')
-      const [x, y] = this.#toOverlay(end.point.x * zoom, end.point.y * zoom)
-      stretchy.setAttribute('d', `M${x} ${y} ${x} ${y}`)
-      svgCanvas.addPointGrip(this.#continued.count - 1, x, y)
-    }
-
-    /**
-     * Finish the drawing by joining it to `end`'s path.
-     */
-    #joinTo (end: PenEnd, drawnPath: Element, stretchy: Element) {
-      const drawn = drawnSubpath(drawnPath.getAttribute('d') ?? '')
-      this.#newPoint = null
-      if (!drawn) return
-      const { subpath, keepsDrawing } = joinDrawn(drawn, end, !!this.#continued)
-      const survivor = keepsDrawing && this.#continued ? this.#continued.elem : end.elem
-      svgCanvas.removePath_(svgCanvas.getId())
-      stretchy.remove()
-      svgCanvas.setDrawnPath(null)
-      svgCanvas.setStarted(false)
-      this.#commitInto(survivor, anchorsToD([subpath]), keepsDrawing ? [end.elem] : [], drawnPath)
-    }
-
-    /**
-     * Give `survivor` the finished geometry (path data in the layer's space) (and drop the paths it absorbed) as one
-     * undo step, in place of the throwaway drawing.
-     */
-    #commitInto (survivor: Element, containerD: string, absorbed: Element[], drawnPath: Element) {
-      const label = absorbed.length || (this.#continued && survivor !== this.#continued.elem) ? 'Join paths' : 'Continue path'
-      svgCanvas.getCurrentDrawing().releaseId(drawnPath.id)
-      drawnPath.remove()
-      svgCanvas.getElement('path_stretch_line')?.remove()
-      this.#restoreContinued()
-      for (const grip of svgCanvas.getElement('pathpointgrip_container')?.querySelectorAll('*') ?? []) {
-        grip.setAttribute('display', 'none')
-      }
-      this.#hideEndHint()
-      // `containerD` is in the layer's space; the survivor keeps its own transform.
-      const sp = drawnSubpath(containerD)
-      const d = (sp && localD(survivor, sp)) ?? containerD
-      svgCanvas.transact(label, () => {
-        survivor.setAttribute('d', d)
-        for (const el of absorbed) el.remove()
-      })
-      if (!svgCanvas.getToolLocked()) {
-        svgCanvas.setMode('select')
-        svgCanvas.selectOnly([survivor], true)
-      }
-      svgCanvas.call('changed', [survivor])
-    }
-
-    /** Un-hide the path the drawing stood in for. */
-    #restoreContinued () {
-      if (!this.#continued) return
-      this.#continued = null
-      svgCanvas.interactionStyle.refresh()
-    }
-
-    /**
-     * The pointer moved with no button down in `path` or `fhpath` mode (`null` coordinates just hide the ring).
-     */
-    hover (mouseX: number | null, mouseY: number | null, mode: string = 'path', shiftKey: boolean = false): void {
-      // The Pen only carries on / joins with Shift held, so the ring shows only then.
-      if (mouseX === null || mouseY === null || (mode === 'path' && !shiftKey)) this.#hideEndHint()
-      else this.#showEndHint(mouseX, mouseY, mode)
-    }
-
-    /**
-     * A ring on the open end the next press would carry on or join to (screen coordinates).
-     */
-    #showEndHint (mouseX: number, mouseY: number, mode: string = 'path'): void {
-      const zoom = svgCanvas.getZoom()
-      const at = [mouseX / zoom, mouseY / zoom] as [number, number]
-      const end = this.#subpath
-        ? null
-        : mode === 'fhpath' ? svgCanvas.pencilEnd?.(...at) : this.#penEnd(...at, svgCanvas.getDrawnPath())
+      const end = this.#subpath ? null : svgCanvas.pencilEnd?.(mouseX / zoom, mouseY / zoom)
       if (!end) {
         this.#hideEndHint()
         return
       }
-      // Which cursor says what a press would do: carry the path on, or (the pen, with a drawing under way) join to it.
-      svgCanvas.setCursorHint(mode === 'path' && svgCanvas.getDrawnPath() ? 'join' : 'continue')
+      svgCanvas.setCursorHint('continue')
       let ring = svgCanvas.getElement(END_HINT_ID)
       if (!ring) {
         ring = document.createElementNS(NS.SVG, 'circle')
@@ -569,256 +447,12 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     mouseDown (evt: MouseEvent, mouseTarget: Element, startX: number, startY: number): boolean | void {
-      let id
-      if (svgCanvas.getCurrentMode() === 'path') {
-        let mouseX = startX // Was this meant to work with the other `mouseX`? (was defined globally so adding `let` to at least avoid a global)
-        let mouseY = startY // Was this meant to work with the other `mouseY`? (was defined globally so adding `let` to at least avoid a global)
-
-        const zoom = svgCanvas.getZoom()
-        let x = mouseX / zoom
-        let y = mouseY / zoom
-        let stretchy = svgCanvas.getElement('path_stretch_line')
-        this.#newPoint = [x, y]
-        this.#pressClient = [evt.clientX, evt.clientY]
-        const rawX = x
-        const rawY = y
-
-        if (svgCanvas.getGridSnapping()) {
-          const sp = svgCanvas.snapPointToGrid(x, y)
-          x = sp.x
-          y = sp.y
-          mouseX = x * zoom
-          mouseY = y * zoom
-        }
-
-        if (!stretchy) {
-          stretchy = document.createElementNS(NS.SVG, 'path')
-          assignAttributes(stretchy, {
-            id: 'path_stretch_line',
-            stroke: '#22C',
-            'stroke-width': '0.5',
-            fill: 'none'
-          })
-          const parentGroup = svgCanvas.getElement('selectorParentGroup') as Element
-          parentGroup.append(stretchy)
-        }
-        stretchy.setAttribute('display', 'inline')
-
-        let keep = null
-        let index
-        // if pts array is empty, create path element with M at current point
-        const drawnPath = svgCanvas.getDrawnPath()
-        const end = this.#subpath || !evt.shiftKey ? null : this.#penEnd(rawX, rawY, drawnPath)
-        if (!drawnPath && end) {
-          this.#carryOn(end, stretchy)
-          return undefined
-        }
-        if (drawnPath && end) {
-          this.#joinTo(end, drawnPath, stretchy)
-          return undefined
-        }
-        if (!drawnPath) {
-          if (!this.#subpath) {
-          // Starting a brand-new path (not extending the currently-tracked
-          // one via addSubPath(true)) claims grip indices from 0 again —
-          // the same indices path-node grips are cached/reused under
-          // elsewhere (see `pathpointgrip_${index}` in path-method.js).
-          // Any grip still `display:inline` here is left over from
-          // whatever was previously drawn/edited and would otherwise sit
-          // orphaned on screen at its old position for the whole time this
-          // path is drawn. Hide everything first,
-          // mirroring Path#init()'s hide-all-then-reveal-mine guard for
-          // entering pathedit mode, which this freehand-draw path lacks.
-            const pointGripContainer = svgCanvas.getElement('pathpointgrip_container')
-            if (pointGripContainer) {
-              Array.prototype.forEach.call(pointGripContainer.querySelectorAll('*'), (el) => {
-                el.setAttribute('display', 'none')
-              })
-            }
-          }
-          const dAttr = `M${x},${y} `
-          /* drawnPath = */ svgCanvas.setDrawnPath((svgCanvas.addSVGElementsFromJson({
-            element: 'path',
-            curStyles: true,
-            attr: {
-              d: dAttr,
-              id: svgCanvas.getNextId('path'),
-              opacity: svgCanvas.getOpacity() / 2,
-              // a preview until it is finished (event.ts `commitDrawn`): a press while it is drawn takes no undo state with it
-              [EPHEMERAL_ATTR]: ''
-            }
-          }) as PathElement))
-          // set stretchy line to first point
-          const [ox, oy] = this.#toOverlay(mouseX, mouseY)
-          stretchy.setAttribute('d', `M${ox} ${oy} ${ox} ${oy}`)
-          index = this.#subpath ? path.segs.length : 0
-          svgCanvas.addPointGrip(index, ox, oy)
-        } else {
-        // determine if we clicked on an existing point
-          const seglist = drawnPath.pathSegList
-          let i = seglist.numberOfItems
-          const FUZZ = 6 / zoom
-          let clickOnPoint = false
-          while (i) {
-            i--
-            // The carried-on path's own points: only its first one (closing the loop) counts.
-            if (this.#continued && i >= 1 && i < this.#continued.count) continue
-            const item = seglist.getItem(i)
-            const px = item.x; const py = item.y
-            // found a matching point
-            if (x >= (px - FUZZ) && x <= (px + FUZZ) &&
-              y >= (py - FUZZ) && y <= (py + FUZZ)
-            ) {
-              clickOnPoint = true
-              break
-            }
-          }
-
-          // get path element that we are in the process of creating
-          id = svgCanvas.getId()
-
-          // Remove previous path object if previously created
-          svgCanvas.removePath_(id)
-
-          const newpath = svgCanvas.getElement(id) as Element
-          let newseg
-          let sSeg
-          const len = seglist.numberOfItems
-          // if we clicked on an existing point, then we are done this path, commit it
-          // (i, i+1) are the x,y that were clicked on
-          if (clickOnPoint) {
-          // The first point closes the path; any other point finishes it open. A 2-point path closes
-          // only along a curved closing edge: a straight one (or a close on the last point, as this
-          // once did) makes a shape that runs out and back over itself (M A L B L A Z).
-            sSeg = (stretchy as PathElement).pathSegList.getItem(1)
-            const closes = i === 0 && (len >= 3 || (len === 2 && sSeg.pathSegType !== 4))
-            if (closes) {
-            // Create end segment
-              const absX = seglist.getItem(0).x
-              const absY = seglist.getItem(0).y
-
-              const [c1x, c1y] = sSeg.pathSegType === 4 ? [0, 0] : this.#fromOverlay(sSeg.x1, sSeg.y1)
-              newseg = sSeg.pathSegType === 4
-                ? drawnPath.createSVGPathSegLinetoAbs(absX, absY)
-                : drawnPath.createSVGPathSegCurvetoCubicAbs(absX, absY, c1x / zoom, c1y / zoom, absX, absY)
-
-              const endseg = drawnPath.createSVGPathSegClosePath()
-              seglist.appendItem(newseg)
-              seglist.appendItem(endseg)
-            } else if (len < 2) {
-              keep = false
-              return keep
-            }
-            svgCanvas.logDebugEvent?.('path-draw-commit', {
-              elemId: drawnPath.id,
-              closed: closes,
-              clickedIndex: i,
-              segCount: seglist.numberOfItems,
-              locked: svgCanvas.getToolLocked(),
-              d: drawnPath.getAttribute('d')
-            })
-            stretchy.remove()
-
-            // This will signal to commit the path
-            // const element = newpath; // Other event handlers define own `element`, so this was probably not meant to interact with them or one which shares state (as there were none); I therefore adding a missing `var` to avoid a global
-            /* drawnPath = */ svgCanvas.setDrawnPath(null)
-            svgCanvas.setStarted(false)
-
-            if (this.#continued) {
-              this.#commitInto(this.#continued.elem, (newpath.getAttribute('d') as string), [], newpath)
-              return false
-            }
-
-            if (this.#subpath) {
-              if (path.matrix) {
-                svgCanvas.remapElement(newpath, {}, path.matrix.inverse())
-              }
-
-              const newD = newpath.getAttribute('d')
-              const origD = path.elem.getAttribute('d')
-              path.elem.setAttribute('d', (origD ?? '') + (newD ?? ''))
-              newpath.remove()
-              if (path.matrix) {
-                svgCanvas.recalcRotatedPath()
-              }
-              svgCanvas.pathActions.toEditMode(path.elem)
-              path.selectPt()
-              return false
-            }
-
-            // Committing a top-level path here only clears `drawnPath` — the
-            // grips this draw left `display:inline` in the shared
-            // pathpointgrip_container aren't hidden until later, in the
-            // mouseup handler (event.js), which calls `getPath_(element).show
-            // (false)` *only* when the tool isn't locked; in "draw multiple"
-            // (lock) mode it just re-arms the path tool and skips that call
-            // entirely, so this path's nodes stay lit until the *next* path's
-            // first click hides them via the guard above — or, if the user
-            // does anything else first (switch tools, save, select), they
-            // never get hidden at all. Even outside lock mode, mouseup fires
-            // as a separate event after this mousedown, so any snapshot/redraw
-            // in that gap sees this path's nodes with no path considered
-            // "current" to own them. Hiding them here, synchronously, closes
-            // both gaps regardless of tool-lock state or mouseup timing.
-            svgCanvas.getPath_((newpath as SVGPathElement)).show(false)
-          // else, create a new point, update path element
-          } else {
-          // Checks if current target or parents are #svgcontent
-            if (!(svgCanvas.getContainer() !== svgCanvas.getMouseTarget(evt) && svgCanvas.getContainer().contains(
-              svgCanvas.getMouseTarget(evt)
-            ))) {
-            // Clicked outside canvas, so don't make point
-              return false
-            }
-
-            const num = drawnPath.pathSegList.numberOfItems
-            const last = drawnPath.pathSegList.getItem(num - 1)
-            const lastx = last.x; const lasty = last.y
-
-            if (evt.shiftKey) {
-              const xya = snapToAngle(lastx, lasty, x, y);
-              ({ x, y } = xya)
-            }
-
-            // Use the segment defined by stretchy
-            // (the stretchy line is in overlay units: its handles back in the drawing's space)
-            sSeg = (stretchy as PathElement).pathSegList.getItem(1)
-            const curve = sSeg.pathSegType !== 4
-            const [h1x, h1y] = curve ? this.#fromOverlay(sSeg.x1, sSeg.y1) : [0, 0]
-            const [h2x, h2y] = curve ? this.#fromOverlay(sSeg.x2, sSeg.y2) : [0, 0]
-            newseg = !curve
-              ? drawnPath.createSVGPathSegLinetoAbs(svgCanvas.round(x), svgCanvas.round(y))
-              : drawnPath.createSVGPathSegCurvetoCubicAbs(
-                svgCanvas.round(x),
-                svgCanvas.round(y),
-                h1x / zoom,
-                h1y / zoom,
-                h2x / zoom,
-                h2y / zoom
-              )
-
-            drawnPath.pathSegList.appendItem(newseg)
-
-            ;[x, y] = this.#toOverlay(x * zoom, y * zoom)
-
-            // set stretchy line to latest point
-            stretchy.setAttribute('d', ['M', x, y, x, y].join(' '))
-            index = num
-            if (this.#subpath) { index += path.segs.length }
-            svgCanvas.addPointGrip(index, x, y)
-          }
-        // keep = true;
-        }
-
-        return undefined
-      }
-
       // TODO: Make sure currentPath isn't null at this point
       if (!path) { return undefined }
 
-      path.storeD();
+      path.storeD()
 
-      ({ id } = (evt.target as Element))
+      const { id } = evt.target as Element
       this.#downOnPath = false
       let curPt
       if (id.startsWith('pathpointgrip_')) {
@@ -888,87 +522,6 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     mouseMove (mouseX: number, mouseY: number, snap: boolean = false): void {
       const zoom = svgCanvas.getZoom()
       this.#hasMoved = true
-      const drawnPath = svgCanvas.getDrawnPath()
-      if (svgCanvas.getCurrentMode() === 'path') {
-        if (!drawnPath) { return }
-        const seglist = drawnPath.pathSegList
-        const index = seglist.numberOfItems - 1
-
-        if (this.#newPoint) {
-        // First point
-        // if (!index) { return; }
-
-          // Set control points
-          const pointGrip1 = svgCanvas.addCtrlGrip('1c1')
-          const pointGrip2 = svgCanvas.addCtrlGrip('0c2')
-
-          // dragging pointGrip1 (the grips and the line are in overlay units, the path in the drawing's space)
-          const [g1x, g1y] = this.#toOverlay(mouseX, mouseY)
-          pointGrip1.setAttribute('cx', String(g1x))
-          pointGrip1.setAttribute('cy', String(g1y))
-          pointGrip1.setAttribute('display', 'inline')
-
-          const ptX = this.#newPoint[0]
-          const ptY = this.#newPoint[1]
-
-          // set curve
-          // const seg = seglist.getItem(index);
-          const curX = (mouseX as number) / zoom
-          const curY = (mouseY as number) / zoom
-          const altX = (ptX + (ptX - curX))
-          const altY = (ptY + (ptY - curY))
-
-          const [g2x, g2y] = this.#toOverlay(altX * zoom, altY * zoom)
-          pointGrip2.setAttribute('cx', String(g2x))
-          pointGrip2.setAttribute('cy', String(g2y))
-          pointGrip2.setAttribute('display', 'inline')
-
-          const ctrlLine = svgCanvas.getCtrlLine(1)
-          assignAttributes(ctrlLine, {
-            x1: g1x,
-            y1: g1y,
-            x2: g2x,
-            y2: g2y,
-            display: 'inline'
-          })
-
-          if (index === 0) {
-            this.#firstCtrl = [mouseX, mouseY]
-          } else {
-            const last = seglist.getItem(index - 1)
-            let lastX = last.x
-            let lastY = last.y
-
-            if (last.pathSegType === 6) {
-              lastX += (lastX - last.x2)
-              lastY += (lastY - last.y2)
-            } else if (this.#firstCtrl) {
-              lastX = this.#firstCtrl[0] / zoom
-              lastY = this.#firstCtrl[1] / zoom
-            }
-            svgCanvas.replacePathSeg(6, index, [ptX, ptY, lastX, lastY, altX, altY], drawnPath)
-          }
-        } else {
-          const stretchy = svgCanvas.getElement('path_stretch_line')
-          if (stretchy) {
-            // in overlay units (the path's points are in the drawing's space)
-            const [mx, my] = this.#toOverlay(mouseX, mouseY)
-            const prev = seglist.getItem(index)
-            if (prev.pathSegType === 6) {
-              const prevX = prev.x + (prev.x - prev.x2)
-              const prevY = prev.y + (prev.y - prev.y2)
-              const [px, py] = this.#toOverlay(prevX * zoom, prevY * zoom)
-              svgCanvas.replacePathSeg(6, 1, [mx, my, px, py, mx, my], stretchy)
-            } else if (this.#firstCtrl) {
-              const [fx, fy] = this.#toOverlay(this.#firstCtrl[0], this.#firstCtrl[1])
-              svgCanvas.replacePathSeg(6, 1, [mx, my, fx, fy, mx, my], stretchy)
-            } else {
-              svgCanvas.replacePathSeg(4, 1, [mx, my], stretchy)
-            }
-          }
-        }
-        return
-      }
       // Mousedown landed on the path's own stroke (not a grip): ignore any
       // drag so it can't marquee-select or reselect a neighbouring node.
       if (this.#downOnPath) { return }
@@ -1047,56 +600,6 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     mouseUp (evt: MouseEvent, element?: Element | null, mouseX?: number, mouseY?: number): KeepElement | void {
-      const drawnPath = svgCanvas.getDrawnPath()
-      // Create mode
-      if (svgCanvas.getCurrentMode() === 'path') {
-        if (this.#newPoint && drawnPath) {
-        // Decide corner vs. curve from the net mousedown->mouseup
-        // displacement, not the raw mousemove stream in between. A quick
-        // click can still dispatch a mousemove mid-gesture (hand tremor /
-        // trackpad jitter) that pulls a curve handle out; if the pointer
-        // settles back near the clicked point before release, that handle
-        // must be discarded here — otherwise it stays permanently baked
-        // into the segment even though the drag "cancelled itself out",
-        // rendering as a spurious self-intersecting notch at the point.
-          // Measured by the pointer itself, in screen px: the press's point may have been snapped (to the grid, or to an
-          // edge or a node nearby) and the release's not, which at a zoom over 1 read a plain click as a curve drag.
-          // Matches the FUZZ tolerance mouseDown uses to detect "clicked on an
-          // existing point" (below) — real click imprecision (mouse/trackpad
-          // hand tremor) commonly runs several CSS px, well past a stricter
-          // 2-3px threshold, which left curves getting committed from plain
-          // imprecise clicks (not just quick flick-and-return gestures).
-          // Deliberately looser than pointer-intent.ts's DRAG_PX (roadmap R10): a stray curve costs more than a
-          // missed one, and it must agree with the press's own point tolerance.
-          const DRAG_THRESHOLD = 6
-          const [px, py] = this.#pressClient ?? [evt.clientX, evt.clientY]
-          if (Math.hypot(evt.clientX - px, evt.clientY - py) < DRAG_THRESHOLD) {
-            const seglist = drawnPath.pathSegList
-            const index = seglist.numberOfItems - 1
-            const last = seglist.getItem(index)
-            if (last && last.pathSegType === 6) {
-              svgCanvas.replacePathSeg(4, index, [last.x, last.y], drawnPath)
-            }
-            this.#firstCtrl = null
-            svgCanvas.getElement('ctrlpointgrip_1c1')?.setAttribute('display', 'none')
-            svgCanvas.getElement('ctrlpointgrip_0c2')?.setAttribute('display', 'none')
-            svgCanvas.getCtrlLine(1)?.setAttribute('display', 'none')
-          }
-        }
-
-        this.#newPoint = null
-        if (!drawnPath) {
-          element = svgCanvas.getElement(svgCanvas.getId())
-          svgCanvas.setStarted(false)
-          this.#firstCtrl = null
-        }
-
-        return {
-          keep: true,
-          element
-        }
-      }
-
       // Edit mode
       // Mousedown was on the path's own stroke (not a grip): leave the current
       // node selection untouched and stay in edit mode.
@@ -1215,6 +718,11 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       }
     }
 
+    /** The path whose nodes are being edited while Add Subpath has the Pen draw a new loop for it, else null (`pen-tool.ts`). */
+    subpathTarget (): Element | null {
+      return this.#subpath && path ? path.elem : null
+    }
+
     addSubPath (on: boolean): void {
       if (on) {
       // Internally we go into "path" mode, but in the UI it will
@@ -1267,7 +775,6 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     clear (): void {
-      const drawnPath = svgCanvas.getDrawnPath()
       const mode = svgCanvas.getCurrentMode()
       // `path` (the current path-edit session, if any) is set once by
       // toEditMode() and stays set for the rest of the svgCanvas instance's
@@ -1277,26 +784,11 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       // an actual node drag.
       const wasDragging = Boolean(path?.dragging)
       this.#currentPath = null
-      this.#newPoint = null
-      this.#firstCtrl = null
       this.#downOnPath = false
       this.#hasMoved = false
       this.#subpath = false
-      this.#restoreContinued()
       this.#hideEndHint()
-      if (drawnPath) {
-      // Optional-chained: a missing element here must not throw and abort the
-      // caller (svgCanvas.setMode() calls this before committing the new
-      // mode) — that would leave currentMode stuck on the old (path-drawing)
-      // mode while the toolbar already shows a different tool selected.
-        svgCanvas.getElement(svgCanvas.getId())?.remove()
-        svgCanvas.getElement('path_stretch_line')?.remove()
-        const elements = svgCanvas.getElement('pathpointgrip_container')?.querySelectorAll('*') ?? []
-        for (const el of elements) {
-          el.setAttribute('display', 'none')
-        }
-        svgCanvas.setDrawnPath(null)
-      } else if (mode === 'pathedit') {
+      if (mode === 'pathedit') {
       // toSelectMode() can throw (e.g. it dereferences the tracked path
       // session's `.elem` when currentMode says 'pathedit' but that session
       // never got set up — a real mismatch, not just a hypothetical one: it's
@@ -1315,19 +807,8 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
           logWarn('svgedit: pathActions.toSelectMode() failed during clear(); continuing', e, 'path-actions')
         }
       } else if (mode === 'path') {
-      // A locked path tool (double-click to keep it armed — see
-      // LeftPanel.js's lockTool/setToolLocked) re-arms mode 'path' right
-      // after committing a path (event.js's toolLocked branch skips
-      // getPath_(element).show(false) so the re-arm stays synchronous), so
-      // drawnPath is already null here even though mode is still 'path'.
-      // If `path` below was never set this session — the common case for a
-      // "draw several paths in a row with the pen tool" workflow that never
-      // enters node-edit mode — nothing else in this function hides that
-      // committed path's point/control grips, and they stay display:inline
-      // at their old canvas position indefinitely (every later setMode()/
-      // getSvgString() call reaches this same branch and still does nothing).
-      // Hide whatever the shared grip container still shows; the next path
-      // drawn/edited re-adds only the grips it actually owns.
+      // Mode 'path' with node grips up is Add Subpath (the edited path's nodes show while its new loop is drawn): hide
+      // whatever the shared grip container still shows; the next path edited re-adds only the grips it owns.
         const elements = svgCanvas.getElement('pathpointgrip_container')?.querySelectorAll('*') ?? []
         for (const el of elements) {
           el.setAttribute('display', 'none')
@@ -1356,7 +837,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       // (event-select.js), where `started` was just legitimately set true for
       // the click in progress; resetting it there broke drag/selection for
       // every such shape.
-      if (drawnPath || mode === 'path' || mode === 'pathedit' || wasDragging) {
+      if (mode === 'path' || mode === 'pathedit' || wasDragging) {
         svgCanvas.setStarted(false)
       }
     }

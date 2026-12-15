@@ -28,6 +28,7 @@ import { describeElement } from './core/debug-events.ts'
 import { createGestureSession } from './core/gesture-session.ts'
 import type { GestureSessionApi } from './core/gesture-session.ts'
 import { createToolRegistry } from './core/tool-registry.ts'
+import { registerPenTool } from './core/pen-tool.ts'
 import type { ToolRegistryApi } from './core/tool-registry.ts'
 import { createSelection } from './core/selection.ts'
 import type { SelectionApi } from './core/selection.ts'
@@ -209,6 +210,10 @@ export interface Config {
   dynamicOutput?: boolean
   /** Snap a dragged selection's bbox to the grid in wireframe mode. */
   wireframeSnapping?: boolean
+  /** The Pen adds / deletes an anchor on a click on the selected path; only `false` turns it off. */
+  penAutoEdit?: boolean
+  /** The Pen shows a handle's length and angle while one is pulled; only `false` turns it off. */
+  penReadout?: boolean
   pencilStabilization?: number
   pencilFidelity?: number
   /** Only `false` keeps the legacy every-3-points smoothing. */
@@ -657,7 +662,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
         textFreshCreate: false, // Boolean: the current text was just placed via the text tool (vs editing an existing one)
         currentResizeMode: 'none', // String with the current direction in which an element is being resized
         lastClickPoint: null, // Canvas point for the most recent right click
-        drawnPath: null,
         freehand: {
           // Mouse events (at rest 0, like the gesture state: readers never see null)
           minx: 0,
@@ -733,6 +737,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     attachApi(this, 'transaction', createTransaction(this), initGuardRegistry)
     attachApi(this, 'gestureSession', createGestureSession(this), initGuardRegistry)
     attachApi(this, 'toolRegistry', createToolRegistry(this), initGuardRegistry)
+    registerPenTool(this) // the Pen is the registered tool of mode `path` (core/pen-tool.ts)
     /** Structural health check of the current drawing (empty = healthy); see core/drawing-invariants.js. */
     this.checkDrawing = () => checkDrawing(this.getSvgContent())
     this.gestureLeftovers = () => gestureLeftovers(this)
@@ -986,17 +991,9 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
       opacity: el.getAttribute('opacity')
     }))
 
-    // getPathObj() is only (re)pointed at a path by toEditMode() — a path
-    // still being freehand-drawn (mode 'path', not yet committed) never goes
-    // through toEditMode, so it wouldn't otherwise be recognized as "current"
-    // here and every grip placed for it so far would misreport as orphaned.
-    // getDrawnPath() covers exactly that gap; prefer it while a draw is live.
-    const drawnPath = this.getDrawnPath?.()
     const path = this.getPathObj?.()
-    const pathElemId = drawnPath?.id ?? path?.elem?.id ?? null
-    const segCount = drawnPath
-      ? drawnPath.pathSegList.numberOfItems
-      : (path?.segs?.length ?? 0)
+    const pathElemId = path?.elem?.id ?? null
+    const segCount = path?.segs?.length ?? 0
     const mode = this.getMode?.() ?? null
     const gripContainer = this.getElement('pathpointgrip_container')
     const GRIP_ID_RE = /^(pathpointgrip|ctrlpointgrip|ctrlLine|segline)_(\d+)(?:c[12])?$/
@@ -1193,15 +1190,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   setTextFreshCreate (b: boolean) {
     this.state.drawing.textFreshCreate = b
     return this.state.drawing.textFreshCreate
-  }
-
-  getDrawnPath () {
-    return this.state.drawing.drawnPath
-  }
-
-  setDrawnPath (dp: import('./core/path-types.ts').PathElement | null) {
-    this.state.drawing.drawnPath = dp
-    return this.state.drawing.drawnPath
   }
 
   setCurrentGroup (cg: Element | null) {

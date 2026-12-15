@@ -36,6 +36,20 @@ describe('ConfigObj', () => {
     expect(cfg.curConfig.pencilFidelity).toBe(0.5)
   })
 
+  it('seeds the Pen auto add / delete switch: on unless the stored pref is false', () => {
+    const cfg = new ConfigObj(stubEditor())
+    cfg.setupCurConfig()
+    cfg.seedPenConfigFromPrefs()
+    expect(cfg.curConfig.penAutoEdit).toBe(true)
+    cfg.pref('pen_auto_edit', 'false', true)
+    cfg.seedPenConfigFromPrefs()
+    expect(cfg.curConfig.penAutoEdit).toBe(false)
+    expect(cfg.curConfig.penReadout).toBe(true)
+    cfg.pref('pen_readout', 'false', true)
+    cfg.seedPenConfigFromPrefs()
+    expect(cfg.curConfig.penReadout).toBe(false)
+  })
+
   describe('disabledFeatures', () => {
     it('leaves the named built-ins out of the defaults, with or without the ext- prefix', () => {
       const cfg = new ConfigObj(stubEditor())
