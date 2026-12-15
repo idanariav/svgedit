@@ -88,7 +88,7 @@ export class LayerGestures {
     const hit = document.elementFromPoint(evt.clientX, evt.clientY)
     this.canvas.logDebugEvent?.('layer-row', {
       phase: evt.type,
-      layer: this.nameOf(tr),
+      layer: tr.querySelector('td.layername')?.textContent ?? '',
       target: describe(target),
       ...(hit !== target ? { hit: describe(hit) } : {}),
       button: evt.button,
@@ -97,8 +97,11 @@ export class LayerGestures {
     })
   }
 
-  /** @returns the name a layer row stands for */
-  nameOf (tr: Element): string { return tr.querySelector('td.layername')?.textContent ?? '' }
+  /** @returns the key a layer row stands for: its layer's id (layers may share a name), else the name */
+  nameOf (tr: Element): string { return (tr as HTMLElement).dataset?.layerId || (tr.querySelector('td.layername')?.textContent ?? '') }
+
+  /** @returns the layer a row key stands for, for the canvas calls that take a layer by name or element */
+  ref (key: string): string | Element { return this.canvas.getElement(key) ?? key }
 
   // ── Alt-click ────────────────────────────────────────────────────────────
 
@@ -126,9 +129,9 @@ export class LayerGestures {
       const name = this.nameOf(row)
       return {
         key: name,
-        on: col === 'vis' ? !drawing.getLayerVisibility(name) : drawing.getLayerLocked(name),
+        on: col === 'vis' ? !drawing.getLayerVisibility(this.ref(name)) : drawing.getLayerLocked(this.ref(name)),
         // Comment layers are managed on their own (as Focus mode does).
-        skip: drawing.getLayerComment(name)
+        skip: drawing.getLayerComment(this.ref(name))
       }
     })
     const plan = planOthers(rows, this.nameOf(tr), col === 'vis')
@@ -291,14 +294,14 @@ export class LayerGestures {
     const bottom = end.getBoundingClientRect().bottom
     const above = e.clientY < (top + bottom) / 2
     const drawing = this.canvas.getCurrentDrawing()
-    const names = Array.from({ length: drawing.getNumLayers() }, (_, i) => drawing.getLayerName(i))
+    const names = (drawing.all_layers as Array<{ getGroup(): Element }>).map((l) => l.getGroup().id)
     const index = layerDropIndex(names, name, this.nameOf(tr), above)
     // Show the line at the edge of the block, not of the row the pointer is over.
     return index === names.indexOf(name) ? null : { tr: above ? tr : end, above, index }
   }
 
   reorder (name: string, index: number): void {
-    this.canvas.setCurrentLayer(name)
+    this.canvas.setCurrentLayer(this.ref(name))
     this.canvas.setCurrentLayerPosition(index)
     this.panel.populateLayers()
   }

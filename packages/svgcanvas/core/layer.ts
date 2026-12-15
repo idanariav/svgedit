@@ -8,6 +8,38 @@
 
 import { NS } from './namespaces.ts'
 import { toXml } from './encoding-utils.ts'
+import { registerAttrValidator } from './drawing-invariants.ts'
+
+/**
+ * The colour labels a layer can carry (`se:color`: a name from here, or `#rrggbb`). A label is only a mark: the Layers panel
+ * shows it on the layer's row. (VectorCraft's layers have one each, `LAYER_COLORS`, MIT OR Apache-2.0.)
+ */
+export const LAYER_COLORS: Readonly<Record<string, string>> = {
+  blue: '#4f80ff',
+  red: '#ff5252',
+  green: '#3fb950',
+  orange: '#ff9f40',
+  purple: '#a371f7',
+  teal: '#2fbfbf',
+  pink: '#ff6fb0',
+  yellow: '#e3b341',
+  gray: '#8b949e'
+}
+
+/** The `se:color` text to save for a colour: a preset's name (lowercase) or `#rrggbb`; null when it is neither. */
+export const layerColorLabel = (color: string): string | null => {
+  const v = color.trim().toLowerCase()
+  return layerColorValue(v) ? v : null
+}
+
+/** `#rrggbb` for a label (a preset's name, any case, or a hex colour), or null when it is neither. */
+export const layerColorValue = (label: string): string | null => {
+  const v = label.trim().toLowerCase()
+  if (Object.prototype.hasOwnProperty.call(LAYER_COLORS, v)) return LAYER_COLORS[v]
+  return /^#[0-9a-f]{6}$/.test(v) ? v : null
+}
+
+registerAttrValidator('se:color', (value) => (layerColorValue(value) ? true : 'is not a layer colour name or #rrggbb'))
 
 /** A layer, by name or by its group element (see `Drawing#layerOf`). */
 export type LayerRef = string | Element
@@ -159,6 +191,12 @@ class Layer {
     } else {
       this.group_.removeAttributeNS(NS.SE, 'template')
     }
+  }
+
+  /** The layer's colour label as `#rrggbb`, or null when it has none (or an unreadable one). */
+  getColor (): string | null {
+    const label = this.group_.getAttributeNS(NS.SE, 'color')
+    return label ? layerColorValue(label) : null
   }
 
   /** Is this layer a tracing template? */

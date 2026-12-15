@@ -41,12 +41,12 @@ Done: a tree under each layer (objects and plain groups, front to back; layers o
 
 ## Layer batch commands (`core/layer-batch.ts`, `layerCommands.ts`): follow-ups
 
-Done (from a comparison with VectorCraft's layer engine): layers addressable by element, `layersOf` target rule, Merge Selected, Flatten Artwork, Reverse Order, Collect in New Layer, Hide / Lock Others and Show / Unlock All as commands, the `layer-name-duplicate` check. Remaining:
-- **No menu or button yet**: the commands are reached through the command picker, favorites and the host API; the Layers panel menu (and the tablet shell) could list them.
-- **Merge Selected merges into the bottom-most layer** (stacking kept); VectorCraft merges into the one highlighted last. Release to Layers (Sequence / Build) is not ported.
-- **The Layers panel has no multi-layer highlight**, so "the selected layers" are the layers holding the canvas selection (or the `layers` param). A real highlighted-rows set would let the panel drive these commands directly.
-- **Not ported on purpose**: sublayers (SVG has no standard for them), printable and layer clip masks, layer colours and a per-layer outline preview (cheap on the interaction sheet if wanted).
-- **Layer locks and object locks stay two rules** (`isObjectLocked` ignores the layer's lock by design: it only redirects new objects); VectorCraft's single `locked_within` was not copied.
+Done (from a comparison with VectorCraft's layer engine): layers addressable by element (and the panel keyed by layer id), the `layersOf` target rule with the panel's highlighted layers, Merge Selected (into the last highlighted), Flatten Artwork, Reverse Order, Release to Layers (sequence and build), Collect in New Layer, Hide / Lock Others and Show / Unlock All, colour labels, outline view, `isLockedWithin` for moves, the `layer-name-duplicate` check, all in the layers context menu. Remaining:
+- **Not in the tablet shell** (it has its own layers UI), and no keyboard shortcuts bound (the commands are in the picker and favorites).
+- **Release to Layers makes top-level layers**, not sublayers (SVG has no standard for them), and works on a layer, not on a group.
+- **Colour labels are shown on the row only** (a stripe on the name), not on the selection outline of the layer's objects; the outline view is not saved with the drawing.
+- **Not ported on purpose**: sublayers, printable and layer clip masks, dim images.
+- **Layer locks and object locks stay two questions** (`isObjectLocked`: can it be picked; `isLockedWithin`: may something be moved in); a drag in the Layers tree onto a locked layer or group is refused (`objectMoveIssue`), so is the "Move selected to layer" list.
 
 ## Layers panel gestures (`panels/layerGestures.ts`): follow-ups from T3.6
 

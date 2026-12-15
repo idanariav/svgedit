@@ -46,7 +46,9 @@ const buildEditor = (layerGroups) => {
     getLayerLocked: () => false,
     getLayerComment: () => false,
     getLayerTemplate: () => false,
-    getLayerByName: (name) => layerGroups[name]
+    getLayerByName: (name) => layerGroups[name],
+    getCurrentLayer: () => layerGroups[names[0]],
+    all_layers: names.map((n) => ({ getGroup: () => layerGroups[n] }))
   }
 
   let nextId = 1
@@ -60,6 +62,8 @@ const buildEditor = (layerGroups) => {
       getCurrentDrawing: () => drawing,
       getNextId: () => `svg_${nextId++}`,
       getResolution: () => ({ w: 640, h: 480 }),
+      getLayerOutline: () => false,
+      getLayerColor: () => null,
       getSvgContent: () => null,
       runExtensions: () => {},
       call: () => {}

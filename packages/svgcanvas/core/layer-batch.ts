@@ -10,9 +10,12 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import Layer from './layer.ts'
+import Layer, { layerColorLabel, layerColorValue } from './layer.ts'
 import type { LayerRef } from './layer.ts'
-import { mergeInto, removeIds, reverseIds } from './model/edit.ts'
+import { appendIdsTo, mergeInto, removeIds, reverseIds, setAttrsById } from './model/edit.ts'
+import { isPanelObject } from './object-state.ts'
+import { NS } from './namespaces.ts'
+import { toXml } from './encoding-utils.ts'
 
 /** The members `layer-batch.ts` gives its canvas. */
 export interface LayerBatchApi {
@@ -21,8 +24,26 @@ export interface LayerBatchApi {
    * is dropped), else the layers that hold the selected objects, else the current layer.
    */
   layersOf(refs?: LayerRef[]): SVGGElement[]
-  /** Merge the layers into the bottom-most of them (their stacking kept; one undo step). False with fewer than two. */
-  mergeLayers(refs?: LayerRef[]): boolean
+  /**
+   * Merge the layers into `into` (default: the bottom-most of them), every layer's art kept in its stacking order (one undo
+   * step). False with fewer than two layers, or when `into` is not one of them.
+   */
+  mergeLayers(refs?: LayerRef[], into?: LayerRef): boolean
+  /**
+   * Release to Layers: each object of the layer (default: the current one) goes into a layer of its own, named
+   * `<layer> <n>`, stacked where the layer was (the layer goes when it is left empty). `build`: each new layer holds copies of
+   * the objects up to its own, so the layers add up (a frame by frame build). One undo step; false when the layer holds less
+   * than two objects.
+   */
+  releaseToLayers(ref?: LayerRef, build?: boolean): boolean
+  /** Label the layers with a colour (a preset's name or `#rrggbb`), or none (`null`); one undo step. False when nothing changed or the colour is not one. */
+  setLayersColor(color: string | null, refs?: LayerRef[]): boolean
+  /** The layer's colour label as `#rrggbb`, or null. */
+  getLayerColor(ref: LayerRef): string | null
+  /** Show the layers' art in outline (a view state: never saved, not an undo step). */
+  setLayersOutline(outline: boolean, refs?: LayerRef[]): boolean
+  /** Is the layer shown in outline? */
+  getLayerOutline(ref: LayerRef): boolean
   /**
    * Flatten the artwork: every other visible layer goes into `ref`'s layer (default: the current layer) in its stacking
    * order; hidden layers are deleted with their art; comment layers (tracing templates among them) stay. One undo step.
@@ -87,36 +108,116 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
     svgCanvas.changeSvgContent() // the layers panel lists the layers again
   }
 
-  const mergeLayers = (refs?: LayerRef[]): boolean => {
-    const layers = layersOf(refs)
-    if (layers.length < 2) return false
-    const [target, ...rest] = layers
-    const into = withId(target)
-    const ids = rest.map(withId)
-    svgCanvas.snapshotHistory.edit('Merge Layers', (root) => ids.reduce((r, id) => mergeInto(r, id, into), root))
-    settle(target)
-    return true
-  }
-
-  const flattenLayers = (ref?: LayerRef): boolean => {
-    const target = ref !== undefined ? resolve([ref])[0] : drawing().getCurrentLayer()
-    if (!target) return false
+  /**
+   * Merge `others` into `target` through the model: the layers below it go in front of what it holds (nearest first), the ones above
+   * behind it, so the stacking of the art is kept. `drop` (flatten) deletes a hidden layer instead.
+   */
+  const mergeEdit = (label: string, target: SVGGElement, others: SVGGElement[], drop = false): void => {
     const stack = groupsOfDrawing()
     const at = stack.indexOf(target)
-    const others = stack.filter((g) => g !== target && !(drawing().layerOf(g)?.isCommentLayer()))
-    if (!others.length) return false
     const into = withId(target)
-    const todo = others.map((g) => ({ id: withId(g), hidden: g.getAttribute('display') === 'none', below: stack.indexOf(g) < at }))
-    svgCanvas.snapshotHistory.edit('Flatten Artwork', (root) => {
+    const todo = stack.filter((g) => others.includes(g)).map((g) => ({ id: withId(g), hidden: drop && g.getAttribute('display') === 'none', below: stack.indexOf(g) < at }))
+    svgCanvas.snapshotHistory.edit(label, (root) => {
       let out = root
-      // lower layers first, each in front of what the target has so far, then the upper ones behind it: the stacking holds
       for (const { id, hidden, below } of [...todo.filter((t) => t.below).reverse(), ...todo.filter((t) => !t.below)]) {
         out = hidden ? removeIds(out, [id]) : mergeInto(out, id, into, below ? 'start' : 'end')
       }
       return out
     })
     settle(target)
+  }
+
+  const mergeLayers = (refs?: LayerRef[], into?: LayerRef): boolean => {
+    const layers = layersOf(refs)
+    if (layers.length < 2) return false
+    const target = into === undefined ? layers[0] : resolve([into])[0]
+    if (!target || !layers.includes(target)) return false
+    mergeEdit('Merge Layers', target, layers.filter((g) => g !== target))
     return true
+  }
+
+  const flattenLayers = (ref?: LayerRef): boolean => {
+    const target = ref !== undefined ? resolve([ref])[0] : drawing().getCurrentLayer()
+    if (!target) return false
+    const others = groupsOfDrawing().filter((g) => g !== target && !(drawing().layerOf(g)?.isCommentLayer()))
+    if (!others.length) return false
+    mergeEdit('Flatten Artwork', target, others, true)
+    return true
+  }
+
+  const releaseToLayers = (ref?: LayerRef, build = false): boolean => {
+    const src = ref !== undefined ? resolve([ref])[0] : drawing().getCurrentLayer()
+    if (!src) return false
+    const objects = Array.from(src.children).filter((c) => isPanelObject(c))
+    if (objects.length < 2) return false
+    const base = drawing().layerOf(src)?.getName() ?? 'Layer'
+    const taken = new Set(groupsOfDrawing().map((g) => drawing().layerOf(g)?.getName()))
+    let n = 0
+    const nextName = (): string => {
+      while (taken.has(`${base} ${++n}`));
+      taken.add(`${base} ${n}`)
+      return `${base} ${n}`
+    }
+    const doc = src.ownerDocument
+    const xml = new XMLSerializer()
+    // each new layer is parsed from its markup (nothing is written on a live element); a build layer carries copies of the objects so far
+    const made = objects.map((_, i) => {
+      const copies = build ? objects.slice(0, i + 1).map((o) => xml.serializeToString(drawing().copyElem(o))).join('') : ''
+      const markup = `<g xmlns="${NS.SVG}" class="${Layer.CLASS_NAME}" id="${svgCanvas.getNextId('layer')}"><title>${toXml(nextName())}</title>${copies}</g>`
+      return doc.importNode(new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement, true) as unknown as SVGGElement
+    })
+    // the new layers go in front of the next layer (never of a `<defs>` or the like, which would be given an id)
+    let after = src.nextElementSibling
+    while (after && !isLayerGroup(after)) after = after.nextElementSibling
+    const before = after && withId(after) ? after : null
+    svgCanvas.transact(build ? 'Release to Layers (Build)' : 'Release to Layers', () => {
+      svgCanvas.insertLooseElements(made.map((el) => ({ parent: src.parentNode as Element, el, before })))
+      const gone = withId(src)
+      const moves = made.map((g, i) => ({ into: g.id, id: objects[i].id }))
+      for (const o of objects) withId(o)
+      svgCanvas.snapshotHistory.edit('Release to Layers', (root) => {
+        const out = build ? root : moves.reduce((r, m) => appendIdsTo(r, m.into, [m.id]), root)
+        // the layer goes, unless it holds something that is no object (and so did not move)
+        return Array.from(src.children).some((c) => c.localName !== 'title' && !isPanelObject(c)) ? out : removeIds(out, [gone])
+      })
+    })
+    settle(svgCanvas.getElement(made[made.length - 1].id) as SVGGElement | null)
+    return true
+  }
+
+  const setLayersColor = (color: string | null, refs?: LayerRef[]): boolean => {
+    const label = color === null ? null : layerColorLabel(color)
+    if (color !== null && !label) return false
+    const todo = layersOf(refs).filter((g) => (drawing().layerOf(g)?.getColor() ?? null) !== (label === null ? null : layerColorValue(label)))
+    if (!todo.length) return false
+    const ids = todo.map(withId)
+    svgCanvas.snapshotHistory.edit('Layer Colour', (root) => ids.reduce((r, id) => setAttrsById(r, id, { 'se:color': label }), root))
+    svgCanvas.call('layersChanged')
+    return true
+  }
+
+  const getLayerColor = (ref: LayerRef): string | null => drawing().layerOf(ref)?.getColor() ?? null
+
+  /** layers shown in outline: a view state, so the drawing carries nothing (roadmap R11) */
+  const outlined = new Set<Element>()
+  const OUTLINE_SHAPES = 'path, rect, circle, ellipse, line, polyline, polygon, text, tspan, use'
+  svgCanvas.interactionStyle?.mark('layer-outline', () => {
+    const live = Array.from(outlined).filter((g) => g.isConnected)
+    return live.flatMap((g) => Array.from(g.querySelectorAll(OUTLINE_SHAPES)))
+  }, 'fill: none !important; stroke: #3b82f6 !important; stroke-width: 1px !important; stroke-opacity: 1 !important; opacity: 1 !important; vector-effect: non-scaling-stroke')
+
+  const setLayersOutline = (outline: boolean, refs?: LayerRef[]): boolean => {
+    const todo = layersOf(refs).filter((g) => outlined.has(g) !== outline)
+    if (!todo.length) return false
+    for (const g of todo) outline ? outlined.add(g) : outlined.delete(g)
+    svgCanvas.interactionStyle?.refresh()
+    svgCanvas.call('layersChanged')
+    return true
+  }
+
+  const getLayerOutline = (ref: LayerRef): boolean => {
+    const g = drawing().getLayerByName(ref)
+    return !!g && outlined.has(g)
   }
 
   const reverseLayers = (refs?: LayerRef[]): boolean => {
@@ -162,5 +263,5 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
     return true
   }
 
-  return { layersOf, mergeLayers, flattenLayers, reverseLayers, collectInNewLayer, setOtherLayersVisible, setOtherLayersLocked }
+  return { layersOf, mergeLayers, releaseToLayers, setLayersColor, getLayerColor, setLayersOutline, getLayerOutline, flattenLayers, reverseLayers, collectInNewLayer, setOtherLayersVisible, setOtherLayersLocked }
 }

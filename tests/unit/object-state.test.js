@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
-import { isPanelObject, isExpandableGroup, isObjectLocked, isObjectHidden, hasLockMark, canHoldObjects, createObjectState as init } from '../../packages/svgcanvas/core/object-state.ts'
+import { isPanelObject, isExpandableGroup, isObjectLocked, isLockedWithin, isObjectHidden, hasLockMark, canHoldObjects, createObjectState as init } from '../../packages/svgcanvas/core/object-state.ts'
 
 const make = (tag, attrs = {}, parent = document.body) => {
   const el = document.createElementNS(NS.SVG, tag)
@@ -14,6 +14,27 @@ const make = (tag, attrs = {}, parent = document.body) => {
 const layer = (parent) => make('g', { class: 'layer' }, parent)
 
 afterEach(() => { document.body.textContent = '' })
+
+describe('isLockedWithin (a place nothing may be moved into)', () => {
+  it('counts the object, the groups above it and, unlike isObjectLocked, its layer', () => {
+    const svg = make('svg')
+    const l = layer(svg)
+    const g = make('g', {}, l)
+    const r = make('rect', {}, g)
+    expect(isLockedWithin(r)).toBe(false)
+    g.setAttributeNS(NS.SE, 'se:locked', 'true')
+    expect(isLockedWithin(r)).toBe(true)
+    expect(isLockedWithin(l)).toBe(false)
+    g.removeAttributeNS(NS.SE, 'locked')
+    l.setAttributeNS(NS.SE, 'se:locked', 'true')
+    expect(isLockedWithin(r)).toBe(true)
+    expect(isObjectLocked(r)).toBe(false) // a locked layer's objects stay pickable
+    l.removeAttributeNS(NS.SE, 'locked')
+    l.setAttributeNS(NS.SE, 'se:template', 'true')
+    expect(isLockedWithin(l)).toBe(true)
+    expect(isLockedWithin(null)).toBe(false)
+  })
+})
 
 describe('isPanelObject / isExpandableGroup', () => {
   it('skips non-rendering tags, ephemeral overlays and generated repeat copies', () => {

@@ -113,15 +113,18 @@
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
 | `layer_collect` | Collect in New Layer |  |  |  |
+| `layer_color` | Layer Colour |  | `layers: string`<br>`color: string` |  |
 | `layer_delete` | Delete Layer |  |  |  |
 | `layer_down` | Move Layer Down |  |  |  |
 | `layer_flatten` | Flatten Artwork |  | `layers: string` |  |
 | `layer_hide_others` | Hide Other Layers |  | `layers: string` |  |
 | `layer_locate` | Locate Object in Layers |  |  |  |
 | `layer_lock_others` | Lock Other Layers |  | `layers: string` |  |
-| `layer_merge_selected` | Merge Selected Layers |  | `layers: string` |  |
+| `layer_merge_selected` | Merge Selected Layers |  | `layers: string`<br>`into: string` |  |
 | `layer_moreopts` | More options |  |  |  |
 | `layer_new` | New Layer |  |  |  |
+| `layer_outline` | Toggle Outline View |  | `layers: string`<br>`outline: boolean` |  |
+| `layer_release_to_layers` | Release to Layers |  | `layers: string`<br>`build: boolean` |  |
 | `layer_rename` | Rename Layer |  |  |  |
 | `layer_reverse` | Reverse Layer Order |  | `layers: string` |  |
 | `layer_show_all` | Show All Layers |  |  |  |

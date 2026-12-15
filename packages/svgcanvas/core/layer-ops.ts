@@ -12,7 +12,9 @@ import HistoryRecordingService from './historyrecording.js'
 import { toXml } from './encoding-utils.ts'
 import { removeIds, withChildren, moveNextTo, moveToEnd, setAttrsById, appendIdsTo, mergeInto } from './model/edit.ts'
 import { text } from './model/node.ts'
+import Layer from './layer.ts'
 import type { LayerRef } from './layer.ts'
+import { isLockedWithin } from './object-state.ts'
 import { warn } from '../common/logger.ts'
 
 type HrService = InstanceType<typeof HistoryRecordingService>
@@ -276,19 +278,26 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     return svgCanvas.getCurrentDrawing().getLayerComment(layerName)
   }
 
+  /** A key of a batch `states` record: a layer group's id (tells apart layers that share a name), else a layer name. */
+  const layerByKey = (key: string): SVGGElement | null => {
+    const byId = key ? svgCanvas.getElement(key) : null
+    return byId && Layer.isLayer(byId) ? byId as SVGGElement : svgCanvas.getCurrentDrawing().getLayerByName(key)
+  }
+
   /**
    * Sets the visibility of several layers as ONE undo step (an Alt-click on an
    * eye, a drag down the eye column). Layers already in the requested state are
-   * skipped.
+   * skipped. A key is a layer group's id or, failing that, a layer name.
    */
   const setLayersVisibility = (states: Record<string, boolean>): boolean => {
-    const drawing = svgCanvas.getCurrentDrawing()
-    const todo = Object.entries(states).filter(([name, visible]) =>
-      drawing.getLayerByName(name) && ((drawing.getLayerByName(name) as SVGGElement).getAttribute('display') !== 'none') !== visible)
+    const todo = Object.entries(states).flatMap(([key, visible]) => {
+      const g = layerByKey(key)
+      return g && (g.getAttribute('display') !== 'none') !== visible ? [[g, visible] as const] : []
+    })
     if (!todo.length) return false
     if (todo.length === 1) return setLayerVisibility(todo[0][0], todo[0][1])
     svgCanvas.transact('Layer Visibility', () => {
-      for (const [name, visible] of todo) setLayerVisibility(name, visible)
+      for (const [g, visible] of todo) setLayerVisibility(g, visible)
     })
     return true
   }
@@ -300,11 +309,13 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
    */
   const setLayersLocked = (states: Record<string, boolean>): boolean => {
     const drawing = svgCanvas.getCurrentDrawing()
-    const todo = Object.entries(states).filter(([name, locked]) =>
-      drawing.getLayerByName(name) && drawing.getLayerLocked(name) !== locked)
+    const todo = Object.entries(states).flatMap(([key, locked]) => {
+      const g = layerByKey(key)
+      return g && drawing.getLayerLocked(g) !== locked ? [[g, locked] as const] : []
+    })
     if (!todo.length) return false
     svgCanvas.transact('Lock Layer', () => {
-      for (const [name, locked] of todo) setLayerLocked(name, locked)
+      for (const [g, locked] of todo) setLayerLocked(g, locked)
     })
     return true
   }
@@ -356,6 +367,11 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
       return false
     }
 
+    // a locked layer takes nothing in (a move honours the lock a new object is only redirected by)
+    if (drawing.getLayerLocked(layer) || isLockedWithin(layer)) {
+      warn('moveSelectedToLayer: the layer is locked', null, 'draw')
+      return false
+    }
     if (!layer.id) layer.id = svgCanvas.getNextId('layer') // the model addresses elements by id
     const ids: string[] = []
     const selElems = svgCanvas.getSelectedElements()

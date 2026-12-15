@@ -74,6 +74,18 @@ export const isObjectLocked = (el: Element | null | undefined): boolean => {
   return !!cur && isLayer(cur) && isTemplateLayer(cur)
 }
 
+/**
+ * Is `el` a place nothing may be put into: it, a group above it, or its layer is locked (or the layer is a tracing template)?
+ * Where `isObjectLocked` answers "can this object be picked?" (a layer's lock does not stop that), this answers "may something
+ * be moved in here?", for a move, a merge or a drop. (VectorCraft's `locked_within`, MIT OR Apache-2.0.)
+ */
+export const isLockedWithin = (el: Element | null | undefined): boolean => {
+  for (let cur = el; cur && cur.nodeType === 1 && cur.tagName !== 'svg'; cur = cur.parentNode instanceof Element ? cur.parentNode : null) {
+    if (hasLockMark(cur) || (isLayer(cur) && isTemplateLayer(cur))) return true
+  }
+  return false
+}
+
 /** Is the object itself hidden? */
 export const isObjectHidden = (el: Element): boolean => el.getAttribute('display') === 'none'
 
@@ -240,6 +252,7 @@ export const createObjectState = (canvas: SvgCanvas): ObjectStateApi => {
     objectMoveIssue: (elems, parent, before = null) => {
       if (!elems.length) return 'nothing to move'
       if (!canHoldObjects(parent)) return 'target cannot hold objects'
+      if (isLockedWithin(parent)) return 'target is locked'
       if (elems.some((e) => e === parent || e.contains(parent))) return 'cannot move a group into itself'
       if (before && before.parentNode !== parent) return 'bad insertion point'
       return null

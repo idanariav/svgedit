@@ -33,6 +33,13 @@ class RightPanel {
   /** the Properties tab's section folds (set in init) */
   sections: SectionFolds | undefined
 
+  /**
+   * The layers highlighted in the Layers panel, in the order they were picked (Shift / Cmd / Ctrl-click a row): the layers a
+   * batch layer command acts on (`layerCommands.ts`), the last one being the layer Merge Selected merges into. Empty: a command
+   * falls back to the layers of the selection, then the current layer.
+   */
+  layerHighlight: SVGGElement[] = []
+
   /** the user group the Objects section names (see `updateObjectList`) */ _groupContext: Element | null = null
 
   constructor (editor: EditorInstance) {
@@ -103,6 +110,10 @@ class RightPanel {
         this.editor.svgCanvas.mergeAllLayers()
         this.updateContextPanel()
         this.populateLayers()
+        break
+      case 'command':
+        // a batch layer command: a refusal (its gate says why) is the menu item doing nothing
+        try { this.editor.commands.run(e.detail.command, e.detail.params ?? {}) } catch { /* disabled */ }
         break
     }
   }
@@ -356,14 +367,30 @@ class RightPanel {
   }
 
   /** Make the layer of a row (the row's name cell) current and highlight its row. */
-  selectLayerRow (cell: HTMLElement): void {
-    this.editor.$req('layerlist').querySelectorAll('tr.layer').forEach((tr) => tr.classList.remove('layersel'))
-    ;(cell.parentNode as HTMLElement).classList.add('layersel')
-    const ok = this.editor.svgCanvas.setCurrentLayer(String(cell.textContent))
-    this.editor.svgCanvas.logDebugEvent?.('layer-row', { phase: 'select', layer: cell.textContent, ok, current: this.editor.svgCanvas.getCurrentDrawing().getCurrentLayerName() })
+  selectLayerRow (cell: HTMLElement, evt?: MouseEvent): void {
+    const tr = cell.parentNode as HTMLElement
+    const canvas = this.editor.svgCanvas
+    const group = this.rowLayer(tr)
+    // Shift / Cmd / Ctrl add the row to the highlighted layers (or take it out); a plain click is that row alone
+    if (group && evt && (evt.shiftKey || evt.metaKey || evt.ctrlKey)) {
+      if (!this.layerHighlight.length) {
+        const cur = canvas.getCurrentDrawing().getCurrentLayer()
+        if (cur) this.layerHighlight.push(cur)
+      }
+      const at = this.layerHighlight.indexOf(group)
+      if (at >= 0 && this.layerHighlight.length > 1) this.layerHighlight.splice(at, 1)
+      else if (at < 0) this.layerHighlight.push(group)
+    } else this.layerHighlight = []
+    this.editor.$req('layerlist').querySelectorAll('tr.layer').forEach((row) => {
+      row.classList.remove('layersel')
+      row.classList.toggle('layerhl', this.layerHighlight.includes(this.rowLayer(row) as SVGGElement))
+    })
+    tr.classList.add('layersel')
+    const ok = canvas.setCurrentLayer(group ?? String(cell.textContent))
+    canvas.logDebugEvent?.('layer-row', { phase: 'select', layer: cell.textContent, ok, current: canvas.getCurrentDrawing().getCurrentLayerName() })
     this.layerTree.invalidate()
     // run extension when different layer is selected from listener
-    this.editor.svgCanvas.call('layersChanged')
+    canvas.call('layersChanged')
   }
 
   async layerRename (): Promise<void> {
@@ -388,26 +415,11 @@ class RightPanel {
    * This function highlights the layer passed in (by fading out the other layers).
    * If no layer is passed in, this function restores the other layers.
    */
-  toggleHighlightLayer (layerNameToHighlight?: string): void {
-    let i
-    const curNames = []
-    const numLayers = this.editor.svgCanvas.getCurrentDrawing().getNumLayers()
-    for (i = 0; i < numLayers; i++) {
-      curNames[i] = this.editor.svgCanvas.getCurrentDrawing().getLayerName(i)
-    }
-
-    if (layerNameToHighlight) {
-      curNames.forEach((curName) => {
-        if (curName !== layerNameToHighlight) {
-          this.editor.svgCanvas
-            .getCurrentDrawing()
-            .setLayerOpacity(curName, 0.5)
-        }
-      })
-    } else {
-      curNames.forEach((curName) => {
-        this.editor.svgCanvas.getCurrentDrawing().setLayerOpacity(curName, 1.0)
-      })
+  toggleHighlightLayer (layerToHighlight?: SVGGElement | null): void {
+    const drawing = this.editor.svgCanvas.getCurrentDrawing()
+    for (const l of drawing.all_layers as Array<{ getGroup(): SVGGElement }>) {
+      const g = l.getGroup()
+      drawing.setLayerOpacity(g, layerToHighlight && g !== layerToHighlight ? 0.5 : 1.0)
     }
   }
 
@@ -420,7 +432,6 @@ class RightPanel {
 
     $req('selLayerNames').setAttribute('options', '')
     const drawing = this.editor.svgCanvas.getCurrentDrawing()
-    const currentLayerName = drawing.getCurrentLayerName()
     let layer = this.editor.svgCanvas.getCurrentDrawing().getNumLayers()
     // we get the layers in the reverse z-order (the layer rendered on top is listed first)
     let values = ''
@@ -428,7 +439,12 @@ class RightPanel {
     while (layer--) {
       const name = drawing.getLayerName(layer)
       const layerTr = document.createElement('tr')
-      layerTr.className = (name === currentLayerName) ? 'layer layersel' : 'layer'
+      const group = (drawing.all_layers[layer] as { getGroup(): SVGGElement }).getGroup()
+      if (!group.id) group.id = this.editor.svgCanvas.getNextId('layer')
+      layerTr.className = (group === drawing.getCurrentLayer()) ? 'layer layersel' : 'layer'
+      layerTr.dataset.layerId = group.id // a row is told apart by its layer, not by its name (layers may share one)
+      if (this.layerHighlight.includes(group)) layerTr.classList.add('layerhl')
+      if (this.editor.svgCanvas.getLayerOutline(group)) layerTr.classList.add('layeroutline')
       const layerToggle = document.createElement('td')
       layerToggle.className = 'layertoggle'
       layerToggle.title = this.editor.i18next.t('layers.obj_toggle')
@@ -498,6 +514,8 @@ class RightPanel {
       const layerName = document.createElement('td')
       layerName.className = 'layername'
       layerName.textContent = name
+      const labelColor = this.editor.svgCanvas.getLayerColor(group)
+      if (labelColor) layerName.style.boxShadow = `inset 3px 0 0 ${labelColor}`
       layerTr.appendChild(layerToggle)
       layerTr.appendChild(layerVis)
       layerTr.appendChild(layerLock)
@@ -521,11 +539,11 @@ class RightPanel {
     const nelements = $req('layerlist').querySelectorAll('td.layername')
     Array.from(nelements).forEach(function (element) {
       element.addEventListener('mouseup', function (evt) {
-        self.selectLayerRow(evt.currentTarget as HTMLElement)
+        self.selectLayerRow(evt.currentTarget as HTMLElement, evt as MouseEvent)
         evt.preventDefault()
       })
       element.addEventListener('mouseup', (evt) => {
-        self.toggleHighlightLayer((evt.currentTarget as HTMLElement).textContent ?? undefined)
+        self.toggleHighlightLayer(self.rowLayer((evt.currentTarget as HTMLElement).parentNode as Element))
       })
       element.addEventListener('mouseout', (_evt) => {
         self.toggleHighlightLayer()
@@ -534,27 +552,32 @@ class RightPanel {
     const elements = $req('layerlist').querySelectorAll('td.layervis')
     Array.from(elements).forEach(function (element) {
       $click(element, function (evt) {
-        const ele = ((evt.currentTarget as Node).parentNode as Element).querySelector('td.layername')
-        const name = (ele) ? String(ele.textContent) : ''
+        const tr = (evt.currentTarget as Node).parentNode as HTMLElement
+        // Ctrl / Cmd-click the eye: show the layer in outline (a view state), as VectorCraft does
+        if ((evt as MouseEvent).ctrlKey || (evt as MouseEvent).metaKey) {
+          const g = self.rowLayer(tr)
+          if (g) { self.editor.svgCanvas.setLayersOutline(!self.editor.svgCanvas.getLayerOutline(g), [g]); self.syncLayerRows() }
+          return
+        }
+        const key = tr.dataset.layerId ?? String(tr.querySelector('td.layername')?.textContent ?? '')
         const vis = (evt.currentTarget as Element).classList.contains('layerinvis')
-        self.applyLayerVisibility({ [name]: vis })
+        self.applyLayerVisibility({ [key]: vis })
       })
     })
     const lockElements = $req('layerlist').querySelectorAll('td.layerlock')
     Array.from(lockElements).forEach(function (element) {
       $click(element, function (evt) {
-        const ele = ((evt.currentTarget as Node).parentNode as Element).querySelector('td.layername')
-        const name = (ele) ? String(ele.textContent) : ''
+        const tr = (evt.currentTarget as Node).parentNode as HTMLElement
+        const key = tr.dataset.layerId ?? String(tr.querySelector('td.layername')?.textContent ?? '')
         const locked = (evt.currentTarget as Element).classList.contains('locked')
-        self.applyLayerLock({ [name]: !locked })
+        self.applyLayerLock({ [key]: !locked })
       })
     })
     const commentElements = $req('layerlist').querySelectorAll('td.layercomment')
     Array.from(commentElements).forEach(function (element) {
       $click(element, function (evt) {
         const row = (evt.currentTarget as Node).parentNode as Element
-        const ele = row.querySelector('td.layername')
-        const name = (ele) ? String(ele.textContent) : ''
+        const name = self.rowLayer(row) ?? String(row.querySelector('td.layername')?.textContent ?? '')
         const wasComment = (evt.currentTarget as Element).classList.contains('commented')
         self.editor.svgCanvas.setLayerComment(name, !wasComment)
         ;(evt.currentTarget as Element).classList.toggle('commented')
@@ -617,22 +640,22 @@ class RightPanel {
    * Make a layer a tracing template (a comment layer that is dimmed, locked,
    * unselectable and never exported), or end that. A layer that is not a comment
    * layer yet becomes one.
- * @param name the current layer by default
+ * @param ref a layer (its id, name or group); the current layer by default
  * @returns whether the layer is a template now
    */
-  toggleLayerTemplate (name?: string): boolean {
+  toggleLayerTemplate (ref?: string | Element): boolean {
     const c = this.editor.svgCanvas
     const drawing = c.getCurrentDrawing()
-    const layerName = name || drawing.getCurrentLayerName()
-    const group = drawing.getLayerByName(layerName)
+    // a row key is its layer's id; a name is a name
+    const group = typeof ref === 'string' ? (c.getElement(ref) ?? drawing.getLayerByName(ref)) : (ref ?? drawing.getCurrentLayer())
     if (!group) return false
-    const on = !c.getLayerTemplate(layerName)
+    const on = !c.getLayerTemplate(group)
     if (on) {
-      if (!c.getLayerComment(layerName)) c.setLayerComment(layerName, true)
+      if (!c.getLayerComment(group)) c.setLayerComment(group, true)
       // Its objects are about to become unselectable.
       if (c.getSelectedElements().some((e) => e && group.contains(e))) c.clearSelection()
     }
-    c.setLayerTemplate(layerName, on)
+    c.setLayerTemplate(group, on)
     this.syncLayerRows()
     c.call('layersChanged')
     return on
@@ -645,20 +668,31 @@ class RightPanel {
   syncLayerRows (): void {
     const drawing = this.editor.svgCanvas.getCurrentDrawing()
     for (const tr of this.layerTree.layerRows()) {
-      const name = tr.querySelector('td.layername')?.textContent
-      if (!name || !drawing.getLayerByName(name)) continue
-      tr.querySelector('td.layervis')?.classList.toggle('layerinvis', !drawing.getLayerVisibility(name))
+      const group = this.rowLayer(tr)
+      if (!group) continue
+      tr.querySelector('td.layervis')?.classList.toggle('layerinvis', !drawing.getLayerVisibility(group))
       const lockCell = tr.querySelector('td.layerlock')
-      const locked = drawing.getLayerLocked(name)
+      const locked = drawing.getLayerLocked(group)
       if (lockCell && lockCell.classList.contains('locked') !== locked) {
         lockCell.classList.toggle('locked', locked)
         const span = lockCell.querySelector('span')
         if (span) renderLockIcon(span, locked)
       }
       const commentCell = tr.querySelector('td.layercomment')
-      commentCell?.classList.toggle('commented', drawing.getLayerComment(name))
-      commentCell?.classList.toggle('templated', drawing.getLayerTemplate(name))
+      commentCell?.classList.toggle('commented', drawing.getLayerComment(group))
+      commentCell?.classList.toggle('templated', drawing.getLayerTemplate(group))
+      tr.classList.toggle('layeroutline', this.editor.svgCanvas.getLayerOutline(group))
+      const nameCell = tr.querySelector<HTMLElement>('td.layername')
+      const label = this.editor.svgCanvas.getLayerColor(group)
+      if (nameCell) nameCell.style.boxShadow = label ? `inset 3px 0 0 ${label}` : ''
     }
+  }
+
+  /** The layer a row of the layers list stands for (rows carry their layer's id, so layers that share a name stay apart). */
+  rowLayer (tr: Element): SVGGElement | null {
+    const id = (tr as HTMLElement).dataset?.layerId
+    const el = id ? this.editor.svgCanvas.getElement(id) : null
+    return el ? el as SVGGElement : null
   }
 
   /**

@@ -7,7 +7,11 @@ import { syncDialogTheme } from '../themeUtil.ts'
 import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
 
 const template = document.createElement('template')
-template.innerHTML = `<style>${contextMenuCss}</style>${cMenuLayersDialog}`
+const swatchCss = `
+  .layer-colors { display: flex; gap: 4px; padding: 4px 8px; }
+  .layer-colors a.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; padding: 0; line-height: 13px; text-align: center; font-size: 11px; border: 1px solid var(--chrome-border, #888); }
+  .layer-colors a.swatch.none { background: transparent; color: var(--fg, inherit); }`
+template.innerHTML = `<style>${contextMenuCss}</style><style>${swatchCss}</style>${cMenuLayersDialog}`
 /**
  * @class SeCMenuLayerDialog
  */
@@ -156,6 +160,16 @@ export class SeCMenuLayerDialog extends HTMLElement {
     $click(this.$deleteLink, (evt) => onMenuClickHandler(evt, 'delete', this.source))
     $click(this.$mergeDownLink, (evt) => onMenuClickHandler(evt, 'merge_down', this.source))
     $click(this.$mergeAllLink, (evt) => onMenuClickHandler(evt, 'merge_all', this.source))
+    // The batch layer commands (layerCommands.ts): an entry names a registry command (and, for a colour swatch, its params)
+    this.$dialog.querySelectorAll<HTMLAnchorElement>('a[data-command]').forEach((link) => {
+      $click(link, (evt) => {
+        this.dispatchEvent(new CustomEvent('change', {
+          detail: { trigger: 'command', command: link.dataset.command, params: link.dataset.params ? JSON.parse(link.dataset.params) : {}, source: this.source }
+        }))
+        this.$dialog.style.display = 'none'
+        evt.preventDefault()
+      })
+    })
   }
 }
 

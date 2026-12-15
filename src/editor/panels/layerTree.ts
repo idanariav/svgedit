@@ -365,8 +365,7 @@ export class LayerTree {
     const drawing = c.getCurrentDrawing()
     if (drawing.getCurrentLayer() !== layer) {
       c.leaveContext()
-      const name = layer.querySelector(':scope > title')?.textContent
-      if (name) c.setCurrentLayer(name)
+      c.setCurrentLayer(layer)
     }
     const parent = el.parentNode as Element
     if (parent === layer) {

@@ -95,6 +95,93 @@ describe('layer batch operations (layer-batch.ts)', () => {
     expect(ids(layers()[0])).toEqual(['a', 'b'])
   })
 
+  it('mergeLayers into a chosen layer keeps the stacking of everything merged', () => {
+    expect(canvas.mergeLayers(['L1', 'L2', 'L3'], 'L2')).toBe(true)
+    expect(names()).toEqual(['L2'])
+    expect(ids(layers()[0])).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(1)
+    canvas.undoMgr.undo()
+    expect(names()).toEqual(['L1', 'L2', 'L3'])
+    expect(canvas.mergeLayers(['L1', 'L2'], 'L3')).toBe(false) // `into` must be one of them
+  })
+
+  it('releaseToLayers: one new layer per object, in place; the emptied layer goes; one undo step', () => {
+    expect(canvas.releaseToLayers('L3')).toBe(true)
+    expect(names()).toEqual(['L1', 'L2', 'L3 1', 'L3 2'])
+    expect(layers().map(ids)).toEqual([['a', 'b'], ['c'], ['d'], ['e']])
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(1)
+    canvas.undoMgr.undo()
+    expect(names()).toEqual(['L1', 'L2', 'L3'])
+    expect(ids(layers()[2])).toEqual(['d', 'e'])
+    expect(canvas.releaseToLayers('L2')).toBe(false) // one object: nothing to release
+  })
+
+  it('releaseToLayers in the middle of the stack keeps the layers above it above', () => {
+    expect(canvas.releaseToLayers('L1')).toBe(true)
+    expect(names()).toEqual(['L1 1', 'L1 2', 'L2', 'L3'])
+    expect(layers().map(ids)).toEqual([['a'], ['b'], ['c'], ['d', 'e']])
+  })
+
+  it('releaseToLayers (build): each new layer holds copies up to its own, with ids of their own', () => {
+    expect(canvas.releaseToLayers('L3', true)).toBe(true)
+    expect(names()).toEqual(['L1', 'L2', 'L3 1', 'L3 2'])
+    const counts = layers().slice(2).map((g) => g.querySelectorAll(':scope > rect').length)
+    expect(counts).toEqual([1, 2])
+    const all = [...canvas.getSvgContent().querySelectorAll('[id]')].map((e) => e.id)
+    expect(new Set(all).size).toBe(all.length)
+    expect(canvas.checkDrawing()).toEqual([])
+  })
+
+  it('releaseToLayers writes no id on what follows the layer (a <defs>) and undoes to the same drawing', () => {
+    canvas.setSvgString('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><g class="layer"><title>Only</title><rect id="p" width="5" height="5"/><rect id="q" width="5" height="5"/></g><defs><marker id="m"/></defs></svg>')
+    canvas.undoMgr.resetUndoStack()
+    const before = canvas.getSvgString()
+    expect(canvas.releaseToLayers()).toBe(true)
+    expect(names()).toEqual(['Only 1', 'Only 2'])
+    canvas.undoMgr.undo()
+    expect(canvas.getSvgString()).toBe(before)
+  })
+
+  it('layer colour: a preset name or #rrggbb, saved as se:color, one undo step, bad colours refused', () => {
+    expect(canvas.setLayersColor('red', ['L1'])).toBe(true)
+    expect(canvas.getLayerColor('L1')).toBe('#ff5252')
+    expect(layers()[0].getAttribute('se:color')).toBe('red')
+    expect(canvas.setLayersColor('#112233', ['L2'])).toBe(true)
+    expect(canvas.getLayerColor('L2')).toBe('#112233')
+    expect(canvas.setLayersColor('red', ['L1'])).toBe(false) // already
+    expect(canvas.setLayersColor('not a colour', ['L1'])).toBe(false)
+    expect(canvas.setLayersColor('#12345678', ['L1'])).toBe(false)
+    expect(canvas.checkDrawing()).toEqual([])
+    layers()[2].setAttribute('se:color', 'bogus')
+    expect(canvas.checkDrawing().map((f) => f.code)).toEqual(['se-attr-parse'])
+    layers()[2].removeAttribute('se:color')
+    expect(canvas.setLayersColor(null, ['L1'])).toBe(true)
+    expect(layers()[0].hasAttribute('se:color')).toBe(false)
+  })
+
+  it('layer outline is a view state: on the interaction sheet, never on the drawing, not an undo step', () => {
+    const before = canvas.undoMgr.getUndoStackSize()
+    expect(canvas.setLayersOutline(true, ['L1'])).toBe(true)
+    expect(canvas.getLayerOutline('L1')).toBe(true)
+    expect(canvas.getLayerOutline('L2')).toBe(false)
+    expect(canvas.interactionStyle.text()).toContain('fill: none !important')
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(before)
+    expect(layers()[0].outerHTML).not.toContain('fill: none')
+    expect(canvas.setLayersOutline(true, ['L1'])).toBe(false)
+    expect(canvas.setLayersOutline(false, ['L1'])).toBe(true)
+    expect(canvas.interactionStyle.text()).not.toContain('fill: none !important')
+  })
+
+  it('a locked layer takes no moved objects (moveSelectedToLayer refuses), an unlocked one does', () => {
+    canvas.setLayerLocked('L2', true)
+    canvas.selectOnly([layers()[0].querySelector('#a')], true)
+    expect(canvas.moveSelectedToLayer('L2')).toBe(false)
+    expect(ids(layers()[1])).toEqual(['c'])
+    canvas.setLayerLocked('L2', false)
+    expect(canvas.moveSelectedToLayer('L2')).toBe(true)
+    expect(ids(layers()[1])).toEqual(['c', 'a'])
+  })
+
   it('a one-layer drawing: flatten, merge and reverse have nothing to do', () => {
     canvas.mergeAllLayers()
     expect(layers()).toHaveLength(1)

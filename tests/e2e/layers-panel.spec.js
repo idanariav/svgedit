@@ -617,4 +617,61 @@ test.describe('Layer batch commands', () => {
     await run(page, 'layer_unlock_all').catch(() => {})
     expect((await names(page)).sort()).toEqual([...before].sort())
   })
+
+  const row = (page, name) => page.locator('#layerlist tbody tr.layer', { has: page.locator('td.layername', { hasText: name }) })
+
+  test('Shift-click highlights several layers; Merge Selected merges into the one highlighted last', async ({ page }) => {
+    await row(page, 'Third').locator('td.layername').click()
+    await row(page, 'Layer 1').locator('td.layername').click({ modifiers: ['Shift'] })
+    await expect(page.locator('#layerlist tr.layerhl')).toHaveCount(2)
+    await run(page, 'layer_merge_selected')
+    expect(await names(page)).toEqual(['Second', 'Layer 1'])
+    expect(await page.evaluate(() => document.querySelectorAll('#svgcontent > g.layer')[0].querySelectorAll(':scope > rect').length)).toBe(2)
+    // a plain click drops the highlight
+    await row(page, 'Second').locator('td.layername').click()
+    await expect(page.locator('#layerlist tr.layerhl')).toHaveCount(0)
+  })
+
+  test('Release to Layers, colour labels and outline view from the layers context menu', async ({ page }) => {
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.addSVGElementsFromJson({ element: 'rect', curStyles: true, attr: { id: 'r4', x: 50, y: 50, width: 10, height: 10 } })
+    })
+    await run(page, 'layer_release_to_layers')
+    expect(await names(page)).toEqual(['Third 2', 'Third 1', 'Second', 'Layer 1'])
+
+    await run(page, 'layer_color', { color: 'red' })
+    await expect(row(page, 'Third 2').locator('td.layername')).toHaveCSS('box-shadow', /rgb\(255, 82, 82\)/)
+    await run(page, 'layer_outline')
+    await expect(page.locator('#layerlist tr.layeroutline')).toHaveCount(1)
+    expect(await page.evaluate(() => document.querySelector('style[data-se-interaction]').textContent)).toContain('fill: none !important')
+    expect(await page.evaluate(() => document.querySelector('#svgcontent').innerHTML.includes('fill: none !important'))).toBe(false)
+    await run(page, 'layer_outline')
+    await expect(page.locator('#layerlist tr.layeroutline')).toHaveCount(0)
+
+    // the context menu lists the batch commands
+    await row(page, 'Second').locator('td.layername').click({ button: 'right' })
+    const menu = page.locator('se-cmenu-layers#se-cmenu-layers-list')
+    await menu.locator('a[data-command="layer_reverse"]').click()
+    expect(await names(page)).toEqual(['Layer 1', 'Second', 'Third 1', 'Third 2'])
+  })
+
+  test('layers that share a name are told apart by the panel', async ({ page }) => {
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const [l1, l2] = document.querySelectorAll('#svgcontent > g.layer')
+      l2.querySelector(':scope > title').textContent = l1.querySelector(':scope > title').textContent
+      c.getCurrentDrawing().identifyLayers()
+      c.call('changed', [l2])
+      window.svgEditor.rightPanel.populateLayers()
+      window.__dup = [l1.id, l2.id]
+    })
+    // hide the first of the two with its own eye: the other keeps showing
+    const rows = page.locator('#layerlist tbody tr.layer')
+    await expect(rows).toHaveCount(3)
+    const ids = await page.evaluate(() => window.__dup)
+    await page.locator(`#layerlist tr.layer[data-layer-id="${ids[0]}"] td.layervis`).click()
+    expect(await page.evaluate((ids) => ids.map((id) => document.getElementById(id).getAttribute('display') === 'none'), ids)).toEqual([true, false])
+    await page.evaluate(() => { document.querySelector('#svgcontent > g.layer:nth-of-type(2) > title').textContent = 'Second' }) // keep the final drawing check clean
+  })
 })
