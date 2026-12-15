@@ -84,6 +84,7 @@
 | `image-crop.ts` | Destructive crop for imported raster `<image>` elements |
 | `interaction-style.ts` | The editor's interaction state on the drawing, as CSS rather than attributes on its elements (roadmap R11): which layers take presses, and the dimming of what lies outside the group being edited |
 | `json.ts` | Tools for SVG handle on JSON format |
+| `layer-batch.ts` | Layer operations on several layers at once (merge, flatten, reverse order, collect the selection in a new layer, hide or lock the others), each one undo step |
 | `layer-ops.ts` | Layer operations (create/clone/delete/rename/reorder/visibility/lock/merge, move-to-layer, all-layers mode), split out of draw.js |
 | `layer.ts` | Provides tools for the layer concept |
 | `live-effects-distort.ts` | Distort & stylize live effects: Roughen, Zig Zag, Pucker & Bloat, Twist, Tweak, Round Corners and Scribble |
@@ -237,6 +238,7 @@
 | `framedTarget.ts` | Framed effect targets: the shape or group a box-handled effect tool (Distort, 3D Rotate) edits, and how its effect entry is read and written |
 | `hostApi.check.ts` | Compile-time conformance check: fails `npm run typecheck` if `Editor` stops satisfying the declared host API |
 | `Hotkeys.ts` | Central keyboard-shortcut registry for the editor |
+| `layerCommands.ts` | The registry commands that act on several layers at once (merge, flatten, reverse, collect, hide / lock the others), thin wrappers over `svgCanvas` `layer-batch` |
 | `locale.ts` | Localizing script for SVG-edit UI |
 | `MainMenu.ts` | Export, Preferences, Tablet / Mobile mode toggles (`clickTabletMode`, `clickMobileMode`), Hotkey Manager launcher (`tool_hotkeys` → opens `se-hotkey-dialog`), Favorites launcher (`tool_favorites` → opens… |
 | `panelCommands.ts` | The commands behind the panel / menu buttons, as real registry commands (see commands.js, coreCommands.js) |

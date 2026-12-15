@@ -200,14 +200,41 @@ export const appendIdsTo = (root: ModelElement, containerId: string, ids: readon
   return at ? withChildren(stripped, at, (kids) => [...kids, ...nodes]) : root
 }
 
-/** Merge the element `fromId` into the element `toId`: its children, but its `<title>`, go last into `toId`, then it goes. */
-export const mergeInto = (root: ModelElement, fromId: string, toId: string): ModelElement => {
+/**
+ * Merge the element `fromId` into the element `toId`: its children, but its `<title>`, go last into `toId` (first with
+ * `at: 'start'`, which keeps the stacking of a layer that was below), then it goes.
+ */
+export const mergeInto = (root: ModelElement, fromId: string, toId: string, at: 'start' | 'end' = 'end'): ModelElement => {
   const from = findById(root, fromId)
-  if (!from || !pathOfId(root, toId)) return root
+  if (!from || fromId === toId || !pathOfId(root, toId)) return root
   const moved = from.children.filter((c) => !(c.kind === 'element' && c.name === 'title'))
   const without = removeIds(root, [fromId])
-  const at = pathOfId(without, toId) as NodePath
-  return withChildren(without, at, (kids) => [...kids, ...moved])
+  const path = pathOfId(without, toId) as NodePath
+  return withChildren(without, path, (kids) => {
+    if (at === 'end') return [...kids, ...moved]
+    // after the target's `<title>`, so the name stays the first child
+    const t = kids.findIndex((c) => c.kind === 'element' && c.name === 'title')
+    return [...kids.slice(0, t + 1), ...moved, ...kids.slice(t + 1)]
+  })
+}
+
+/**
+ * Put the elements `ids` (children of one parent) in reverse order, each into the place another of them held;
+ * the siblings between them stay where they are.
+ */
+export const reverseIds = (root: ModelElement, ids: readonly string[]): ModelElement => {
+  const first = pathOfId(root, ids[0] ?? '')
+  if (!first) return root
+  const parent = first.slice(0, -1)
+  const wanted = new Set(ids)
+  return withChildren(root, parent, (kids) => {
+    const slots = kids.flatMap((c, i) => (wanted.has(idOf(c) ?? '\0') ? [i] : []))
+    if (slots.length < 2) return kids
+    const picked = slots.map((i) => kids[i]).reverse()
+    const next = kids.slice()
+    slots.forEach((i, k) => { next[i] = picked[k] })
+    return next
+  })
 }
 
 /** Replace the element with this id by its children (a `<title>` goes with it), at its place. */

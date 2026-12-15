@@ -39,6 +39,15 @@ Done: a tree under each layer (objects and plain groups, front to back; layers o
 - **The layer context menu** (right-click in the list) acts on layers and also opens on object rows.
 - The group-name field in `#objects_panel` (shown when a group is selected) stays; it duplicates the row rename.
 
+## Layer batch commands (`core/layer-batch.ts`, `layerCommands.ts`): follow-ups
+
+Done (from a comparison with VectorCraft's layer engine): layers addressable by element, `layersOf` target rule, Merge Selected, Flatten Artwork, Reverse Order, Collect in New Layer, Hide / Lock Others and Show / Unlock All as commands, the `layer-name-duplicate` check. Remaining:
+- **No menu or button yet**: the commands are reached through the command picker, favorites and the host API; the Layers panel menu (and the tablet shell) could list them.
+- **Merge Selected merges into the bottom-most layer** (stacking kept); VectorCraft merges into the one highlighted last. Release to Layers (Sequence / Build) is not ported.
+- **The Layers panel has no multi-layer highlight**, so "the selected layers" are the layers holding the canvas selection (or the `layers` param). A real highlighted-rows set would let the panel drive these commands directly.
+- **Not ported on purpose**: sublayers (SVG has no standard for them), printable and layer clip masks, layer colours and a per-layer outline preview (cheap on the interaction sheet if wanted).
+- **Layer locks and object locks stay two rules** (`isObjectLocked` ignores the layer's lock by design: it only redirects new objects); VectorCraft's single `locked_within` was not copied.
+
 ## Layers panel gestures (`panels/layerGestures.ts`): follow-ups from T3.6
 
 Done: Alt-click an eye / padlock (others, or an object's siblings), drag down a column (one undo step for visibility), drag a layer row to reorder, tracing-template comment layers (`se:template`, `layer_template`, Alt-click the comment icon). Remaining:

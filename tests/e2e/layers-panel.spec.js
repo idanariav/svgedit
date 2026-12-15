@@ -549,3 +549,72 @@ test.describe('Layers panel', () => {
     await expect(page.locator('#layerlist tr.object.objsel')).toHaveCount(1)
   })
 })
+
+// The commands that act on several layers (layerCommands.ts, core/layer-batch.ts): the panel follows them, one undo step each.
+test.describe('Layer batch commands', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.locator('div#sidepanel_handle').first().click()
+    await page.click('[data-tab="layers"]')
+    await page.waitForSelector('#layer_new', { state: 'visible' })
+    // three layers with one rect each
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const add = (id) => c.addSVGElementsFromJson({ element: 'rect', curStyles: true, attr: { id, x: 10, y: 10, width: 20, height: 20 } })
+      add('r1')
+      c.createLayer('Second'); add('r2')
+      c.createLayer('Third'); add('r3')
+    })
+  })
+
+  const run = (page, id, params) => page.evaluate(([id, params]) => window.svgEditor.commands.run(id, params), [id, params])
+  const names = (page) => page.$$eval('#layerlist tbody tr.layer td.layername', (n) => n.map((x) => x.textContent.trim()))
+
+  test('Reverse, Merge and Flatten update the panel and each undo in one step', async ({ page }) => {
+    const before = await names(page)
+    await run(page, 'layer_reverse')
+    expect(await names(page)).toEqual([...before].reverse())
+    await run(page, 'tool_undo')
+    expect(await names(page)).toEqual(before)
+
+    await run(page, 'layer_flatten')
+    expect(await names(page)).toHaveLength(1)
+    expect(await page.evaluate(() => document.querySelectorAll('#svgcontent > g.layer > rect').length)).toBe(3)
+    await run(page, 'tool_undo')
+    expect(await names(page)).toEqual(before)
+
+    const ids = await page.evaluate(() => [...document.querySelectorAll('#svgcontent > g.layer')].slice(0, 2).map((g) => g.id).join(','))
+    await run(page, 'layer_merge_selected', { layers: ids })
+    expect(await names(page)).toHaveLength(2)
+  })
+
+  test('Hide Other Layers keeps the target, Show All brings them back; Collect moves the selection to a new layer', async ({ page }) => {
+    await run(page, 'layer_hide_others')
+    expect(await page.$$eval('#svgcontent > g.layer', (g) => g.map((x) => x.getAttribute('display') === 'none'))).toEqual([true, true, false])
+    await run(page, 'layer_show_all')
+    expect(await page.$$eval('#svgcontent > g.layer', (g) => g.every((x) => x.getAttribute('display') !== 'none'))).toBe(true)
+
+    await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('r1')]))
+    await run(page, 'layer_collect')
+    expect(await names(page)).toHaveLength(4)
+    expect(await page.evaluate(() => document.getElementById('r1').parentNode.classList.contains('layer') && document.querySelector('#svgcontent > g.layer:last-of-type').contains(document.getElementById('r1')))).toBe(true)
+  })
+
+  test('commands refuse for the reason they cannot run', async ({ page }) => {
+    const gate = (id) => page.evaluate((id) => window.svgEditor.commands.list().find((c) => c.id === id)?.enabled, id)
+    expect(await gate('layer_collect')).toBe(false) // nothing selected
+    expect(await gate('layer_flatten')).toBe(true)
+  })
+
+  test('a layers param that names no layer falls back to the selection / current layer rule and breaks nothing', async ({ page }) => {
+    const before = await names(page)
+    for (const layers of ['nope', ',,,', '   ', 'nope,also-nope', '"; drop']) {
+      for (const id of ['layer_merge_selected', 'layer_hide_others', 'layer_lock_others']) {
+        await run(page, id, { layers }).catch(() => {}) // a refusal is fine; a throw inside the editor is what the fixture's console check catches
+      }
+    }
+    await run(page, 'layer_show_all').catch(() => {})
+    await run(page, 'layer_unlock_all').catch(() => {})
+    expect((await names(page)).sort()).toEqual([...before].sort())
+  })
+})

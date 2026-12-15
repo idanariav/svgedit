@@ -9,6 +9,9 @@
 import { NS } from './namespaces.ts'
 import { toXml } from './encoding-utils.ts'
 
+/** A layer, by name or by its group element (see `Drawing#layerOf`). */
+export type LayerRef = string | Element
+
 /**
  * This class encapsulates the concept of a layer in the drawing. It can be constructed with
  * an existing group element or, with three parameters, will create a new layer group element.

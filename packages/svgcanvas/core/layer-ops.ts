@@ -12,6 +12,7 @@ import HistoryRecordingService from './historyrecording.js'
 import { toXml } from './encoding-utils.ts'
 import { removeIds, withChildren, moveNextTo, moveToEnd, setAttrsById, appendIdsTo, mergeInto } from './model/edit.ts'
 import { text } from './model/node.ts'
+import type { LayerRef } from './layer.ts'
 import { warn } from '../common/logger.ts'
 
 type HrService = InstanceType<typeof HistoryRecordingService>
@@ -33,27 +34,27 @@ export interface LayerOpsApi {
   createLayer(name?: string, hrService?: unknown): unknown
   cloneLayer(name?: string, hrService?: unknown): void
   deleteCurrentLayer(): boolean
-  setCurrentLayer(name: string): boolean
+  setCurrentLayer(name: LayerRef): boolean
   renameCurrentLayer(newName: string): boolean
   setCurrentLayerPosition(newPos: number): boolean
-  setLayerVisibility(name: string, bVisible: boolean): void
+  setLayerVisibility(name: LayerRef, bVisible: boolean): void
   // Layers
-  setLayerLocked(layerName: string, locked: boolean): void
-  getLayerLocked(layerName: string): boolean
+  setLayerLocked(layerName: LayerRef, locked: boolean): void
+  getLayerLocked(layerName: LayerRef): boolean
   /** Hold a view's own layer locks (Layer mode's Focus), never saved, or drop them (`null`); see `Drawing.setLayerViewLocks`. */
   setLayerViewLocks(locks: Record<string, boolean> | null): void
   setLayersVisibility(states: Record<string, boolean>): boolean
   setLayersLocked(states: Record<string, boolean>): boolean
-  setLayerTemplate(layerName: string, template: boolean): boolean
-  getLayerTemplate(layerName: string): boolean
+  setLayerTemplate(layerName: LayerRef, template: boolean): boolean
+  getLayerTemplate(layerName: LayerRef): boolean
   // Layers / document
-  setLayerComment(layerName: string, comment: boolean): void
-  getLayerComment(layerName: string): boolean
+  setLayerComment(layerName: LayerRef, comment: boolean): void
+  getLayerComment(layerName: LayerRef): boolean
   // Layers
   /** Show/dim layers other than the current one (all-layers editing mode). */
   setAllLayersMode(bAllLayers: boolean): void
   getAllLayersMode(): boolean
-  moveSelectedToLayer(layerName: string): void
+  moveSelectedToLayer(layerName: LayerRef): void
   mergeLayer(hrService?: unknown): void
   mergeAllLayers(hrService?: unknown): void
 }
@@ -152,8 +153,8 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
    * Sets the current layer. If the name is not a valid layer name, then this function returns
    * false. Otherwise it returns true. This is not an undo-able action.
    */
-  const setCurrentLayer = (name: string): boolean => {
-    const result = svgCanvas.getCurrentDrawing().setCurrentLayer(toXml(name))
+  const setCurrentLayer = (name: LayerRef): boolean => {
+    const result = svgCanvas.getCurrentDrawing().setCurrentLayer(typeof name === 'string' ? toXml(name) : name)
     if (result) {
       svgCanvas.clearSelection()
     }
@@ -207,7 +208,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
    * Sets the visibility of the layer. If the layer name is not valid, this function return
    * `false`, otherwise it returns `true`. This is an undo-able action.
    */
-  const setLayerVisibility = (layerName: string, bVisible: boolean): boolean => {
+  const setLayerVisibility = (layerName: LayerRef, bVisible: boolean): boolean => {
     const drawing = svgCanvas.getCurrentDrawing()
     const layerGroup = drawing.getLayerByName(layerName)
     if (!layerGroup) {
@@ -233,7 +234,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
    * Sets the locked state of the layer. A locked layer keeps its contents but does
    * not receive newly drawn/pasted objects. Returns `true` if applied. Not undo-able.
    */
-  const setLayerLocked = (layerName: string, bLocked: boolean): boolean => {
+  const setLayerLocked = (layerName: LayerRef, bLocked: boolean): boolean => {
     const drawing = svgCanvas.getCurrentDrawing()
     const layer = drawing.setLayerLocked(layerName, bLocked)
     if (!layer) {
@@ -246,7 +247,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
   /**
    * Returns whether the named layer is locked.
    */
-  const getLayerLocked = (layerName: string): boolean => {
+  const getLayerLocked = (layerName: LayerRef): boolean => {
     return svgCanvas.getCurrentDrawing().getLayerLocked(layerName)
   }
 
@@ -258,7 +259,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
    * Sets the comment-layer state of the layer. Returns `true` if applied. Not
    * undo-able.
    */
-  const setLayerComment = (layerName: string, bComment: boolean): boolean => {
+  const setLayerComment = (layerName: LayerRef, bComment: boolean): boolean => {
     const drawing = svgCanvas.getCurrentDrawing()
     const layer = drawing.setLayerComment(layerName, bComment)
     if (!layer) {
@@ -271,7 +272,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
   /**
    * Returns whether the named layer is a comment layer.
    */
-  const getLayerComment = (layerName: string): boolean => {
+  const getLayerComment = (layerName: LayerRef): boolean => {
     return svgCanvas.getCurrentDrawing().getLayerComment(layerName)
   }
 
@@ -313,7 +314,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
    * be selected, never exported) or turns that off. Turning it on also shows the
    * layer (undo-able). Only comment layers can be templates.
    */
-  const setLayerTemplate = (layerName: string, bTemplate: boolean): boolean => {
+  const setLayerTemplate = (layerName: LayerRef, bTemplate: boolean): boolean => {
     const drawing = svgCanvas.getCurrentDrawing()
     if (!drawing.setLayerTemplate(layerName, bTemplate)) return false
     if (bTemplate && (drawing.getLayerByName(layerName) as SVGGElement).getAttribute('display') === 'none') {
@@ -325,7 +326,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
   /**
    * Returns whether the named layer is a tracing template.
    */
-  const getLayerTemplate = (layerName: string): boolean => svgCanvas.getCurrentDrawing().getLayerTemplate(layerName)
+  const getLayerTemplate = (layerName: LayerRef): boolean => svgCanvas.getCurrentDrawing().getLayerTemplate(layerName)
 
   /**
    * Sets whether every layer is simultaneously selectable ("All Layers" mode)
@@ -347,7 +348,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
    * Moves the selected elements to layerName. If the name is not a valid layer name, then `false`
    * is returned. Otherwise it returns `true`. This is an undo-able action.
    */
-  const moveSelectedToLayer = (layerName: string): boolean => {
+  const moveSelectedToLayer = (layerName: LayerRef): boolean => {
     // find the layer
     const drawing = svgCanvas.getCurrentDrawing()
     const layer = drawing.getLayerByName(layerName)

@@ -326,12 +326,19 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
   }
 
   // layer-shape
+  const layerNames = new Map<string, Element>()
   for (const child of Array.from(svgContent.children)) {
     const tag = child.localName
     if (ROOT_CHILDREN.has(tag)) continue
     if (tag !== 'g' || !child.classList.contains('layer')) {
       add('layer-shape', `<${tag}> sits directly under the drawing root instead of inside a layer`, child)
       continue
+    }
+    // layer-name-duplicate: name-keyed lookups (`getLayerByName`, the saved layer list) reach only one of two layers with a name
+    const name = child.querySelector(':scope > title')?.textContent
+    if (name) {
+      if (layerNames.has(name)) add('layer-name-duplicate', `two layers are named "${name}" (a layer is told apart by its name in saved layer lists and older commands)`, child)
+      else layerNames.set(name, child)
     }
     // resource-in-layer
     for (const kid of Array.from(child.children)) {

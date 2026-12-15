@@ -66,6 +66,7 @@
   "core/historyrecording.js",
   "core/image-crop.ts",
   "core/json.ts",
+  "core/layer-batch.ts",
   "core/layer-ops.ts",
   "core/layer.ts",
   "core/live-effects-distort.ts",

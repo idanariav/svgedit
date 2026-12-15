@@ -150,6 +150,7 @@ import {
 import type { TextAttrsApi } from './core/text-attrs.ts'
 import type { ElemGetSetApi } from './core/elem-get-set.ts'
 import type { LayerOpsApi } from './core/layer-ops.ts'
+import type { LayerBatchApi } from './core/layer-batch.ts'
 import type { DrawContextApi } from './core/draw.ts'
 import type { GroupOpsApi } from './core/group-ops.ts'
 import type { PathMethodApi } from './core/path-method.ts'
@@ -354,6 +355,7 @@ type ModuleApis =
   ToolRegistryApi &
   ElemGetSetApi &
   LayerOpsApi &
+  LayerBatchApi &
   DrawContextApi &
   GroupOpsApi &
   SelectionApi &

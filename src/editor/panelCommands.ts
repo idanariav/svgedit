@@ -16,6 +16,7 @@
  */
 
 import { canDeleteLayer, canMoveLayerDown, canMoveLayerUp, canMakeMask, canDrawInside, hasClipOrMask, hasMask, needsGroup, needsSelection, needsTwo, selectedOf } from './commandGates.ts'
+import { registerLayerCommands } from './layerCommands.ts'
 import { BLEND_MODES, type BlendMode } from '@svgedit/svgcanvas/core/transparency.ts'
 
 export type CommandRegistry = import('./commands.ts').CommandRegistry
@@ -335,6 +336,7 @@ export const registerPanelCommands = (commands: CommandRegistry): void => {
   ] as Array<[string, (editor: EditorInstance) => unknown]>)) {
     commands.register({ id, label: LABELS[id] ?? id, group: 'Layers', pd: true, enabled: LAYER_GATES[id], run })
   }
+  registerLayerCommands(commands)
   commands.register({
     id: 'layer_template',
     label: LABELS.layer_template,

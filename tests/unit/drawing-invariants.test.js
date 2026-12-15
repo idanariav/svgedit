@@ -135,6 +135,14 @@ describe('checkDrawing', () => {
     expect(codes(wrap('<tspan id="t" x="NaN" y="NaN"/>'))).toEqual(['bad-number', 'bad-number'])
   })
 
+  it('layer-name-duplicate', () => {
+    const layer = (name) => `<g class="layer"><title>${name}</title></g>`
+    expect(codes(`<svg xmlns="http://www.w3.org/2000/svg">${layer('A')}${layer('B')}</svg>`)).toEqual([])
+    expect(codes(`<svg xmlns="http://www.w3.org/2000/svg">${layer('A')}${layer('A')}</svg>`)).toEqual(['layer-name-duplicate'])
+    // layers without a title are tolerated (an external file's)
+    expect(codes('<svg xmlns="http://www.w3.org/2000/svg"><g class="layer"/><g class="layer"/></svg>')).toEqual([])
+  })
+
   it('layer-shape', () => {
     expect(codes('<svg xmlns="http://www.w3.org/2000/svg"><rect id="loose"/></svg>')).toEqual(['layer-shape'])
     // an unnamed layer is fine: external SVGs have them and the editor loads them

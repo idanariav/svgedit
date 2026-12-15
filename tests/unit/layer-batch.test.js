@@ -1,0 +1,193 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import SvgCanvas from '../../packages/svgcanvas/svgcanvas.ts'
+import { mergeInto, reverseIds } from '../../packages/svgcanvas/core/model/edit.ts'
+import { parseSvg } from '../../packages/svgcanvas/core/model/parse.ts'
+import { serializeNode } from '../../packages/svgcanvas/core/model/serialize.ts'
+
+const createSvgCanvas = () => {
+  document.body.textContent = ''
+  const workarea = document.createElement('div')
+  workarea.id = 'workarea'
+  const host = document.createElement('div')
+  host.id = 'svgcanvas'
+  workarea.append(host)
+  document.body.append(workarea)
+  return new SvgCanvas(host, {
+    canvas_expansion: 3,
+    dimensions: [640, 480],
+    initFill: { color: 'FF0000', opacity: 1 },
+    initStroke: { width: 5, color: '000000', opacity: 1 },
+    initOpacity: 1,
+    imgPath: '../editor/images',
+    langPath: 'locale/',
+    extPath: 'extensions/',
+    extensions: [],
+    initTool: 'select',
+    wireframe: false
+  })
+}
+
+describe('layer batch operations (layer-batch.ts)', () => {
+  let canvas
+  const drawing = () => canvas.getCurrentDrawing()
+  const layers = () => [...canvas.getSvgContent().querySelectorAll(':scope > g.layer')]
+  const names = () => layers().map((g) => g.querySelector(':scope > title').textContent)
+  const ids = (g) => [...g.querySelectorAll(':scope > rect')].map((r) => r.id)
+  const rect = (id) => canvas.addSVGElementsFromJson({ element: 'rect', attr: { id, x: 0, y: 0, width: 10, height: 10 } })
+  /** layers L1 (a, b), L2 (c), L3 (d, e); L3 is current */
+  beforeEach(() => {
+    canvas = createSvgCanvas()
+    drawing().setCurrentLayer(drawing().getLayerName(0))
+    canvas.renameCurrentLayer('L1')
+    rect('a'); rect('b')
+    canvas.createLayer('L2'); rect('c')
+    canvas.createLayer('L3'); rect('d'); rect('e')
+    canvas.undoMgr.resetUndoStack()
+  })
+  afterEach(() => { document.body.textContent = '' })
+
+  it('layersOf: the refs, else the selection\'s layers, else the current layer; names and elements both', () => {
+    const [l1, l2] = layers()
+    expect(canvas.layersOf(['L2', l1]).map((g) => g.id)).toEqual([l1.id, l2.id].map((i) => i)) // stack order, each once
+    expect(canvas.layersOf(['nope', 'L2', l2])).toEqual([l2])
+    expect(canvas.layersOf()).toEqual([layers()[2]])
+    canvas.selectOnly([l1.querySelector('#a'), l2.querySelector('#c')], true)
+    expect(canvas.layersOf()).toEqual([l1, l2])
+  })
+
+  it('a layer is addressable by its element when another layer has the same name', () => {
+    const [l1, l2] = layers()
+    l2.querySelector(':scope > title').textContent = 'L1' // a loaded file may do this
+    drawing().identifyLayers()
+    expect(drawing().getLayerByName('L1')).toBe(l2) // the name finds the later one only
+    expect(canvas.setLayerVisibility(l1, false)).toBe(true)
+    expect(l1.getAttribute('display')).toBe('none')
+    expect(l2.getAttribute('display')).not.toBe('none')
+    expect(canvas.setLayerLocked(l1, true)).toBeTruthy()
+    expect(canvas.getLayerLocked(l1)).toBe(true)
+    expect(canvas.getLayerLocked(l2)).toBe(false)
+  })
+
+  it('mergeLayers: into the bottom-most, stacking kept, one undo step, undo restores', () => {
+    expect(canvas.mergeLayers(['L1', 'L3'])).toBe(true)
+    expect(names()).toEqual(['L1', 'L2'])
+    expect(ids(layers()[0])).toEqual(['a', 'b', 'd', 'e'])
+    expect(drawing().getCurrentLayerName()).toBe('L1')
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(1)
+    canvas.undoMgr.undo()
+    expect(names()).toEqual(['L1', 'L2', 'L3'])
+    expect(ids(layers()[2])).toEqual(['d', 'e'])
+  })
+
+  it('hostile references change nothing and throw nothing', () => {
+    const stray = document.createElementNS('http://www.w3.org/2000/svg', 'g') // a group that is no layer of this drawing
+    const rectEl = layers()[0].querySelector('#a')
+    const refs = [undefined, null, 7, '', 'no such layer', stray, rectEl, document.body]
+    for (const ref of refs) {
+      expect(canvas.layersOf([ref])).toEqual([])
+      expect(canvas.mergeLayers([ref, 'L1'])).toBe(false)
+      expect(canvas.reverseLayers([ref, 'L1'])).toBe(false)
+      if (ref !== undefined) expect(canvas.flattenLayers(ref)).toBe(false) // (no ref: the current layer)
+    }
+    expect(canvas.setOtherLayersVisible(false, [stray])).toBe(true) // nothing is kept: every layer is "other"
+    expect(canvas.setOtherLayersVisible(true, [])).toBe(true)
+    expect(names()).toEqual(['L1', 'L2', 'L3'])
+    expect(ids(layers()[0])).toEqual(['a', 'b'])
+  })
+
+  it('a one-layer drawing: flatten, merge and reverse have nothing to do', () => {
+    canvas.mergeAllLayers()
+    expect(layers()).toHaveLength(1)
+    expect(canvas.flattenLayers()).toBe(false)
+    expect(canvas.mergeLayers()).toBe(false)
+    expect(canvas.reverseLayers()).toBe(false)
+    expect(canvas.setOtherLayersVisible(false)).toBe(false)
+  })
+
+  it('mergeLayers: fewer than two layers does nothing', () => {
+    expect(canvas.mergeLayers(['L1'])).toBe(false)
+    expect(canvas.mergeLayers(['nope'])).toBe(false)
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(0)
+  })
+
+  it('flattenLayers: lower art goes behind, upper art in front, hidden layers are deleted, comment layers stay', () => {
+    canvas.createLayer('L4'); rect('f')
+    drawing().setLayerComment('L4', true)
+    canvas.setLayerVisibility('L3', false)
+    canvas.undoMgr.resetUndoStack()
+    expect(canvas.flattenLayers('L2')).toBe(true)
+    expect(names()).toEqual(['L2', 'L4'])
+    expect(ids(layers()[0])).toEqual(['a', 'b', 'c']) // L3 was hidden: its d, e are gone
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(1)
+    canvas.undoMgr.undo()
+    expect(names()).toEqual(['L1', 'L2', 'L3', 'L4'])
+  })
+
+  it('flattenLayers into the middle layer keeps the whole stacking order', () => {
+    expect(canvas.flattenLayers('L2')).toBe(true)
+    expect(ids(layers()[0])).toEqual(['a', 'b', 'c', 'd', 'e'])
+    canvas.undoMgr.undo()
+    canvas.createLayer('L4'); rect('f')
+    canvas.undoMgr.resetUndoStack()
+    expect(canvas.flattenLayers('L3')).toBe(true)
+    expect(ids(layers()[0])).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
+  })
+
+  it('reverseLayers: the given layers swap places, the rest stay', () => {
+    expect(canvas.reverseLayers(['L1', 'L3'])).toBe(true)
+    expect(names()).toEqual(['L3', 'L2', 'L1'])
+    expect(canvas.reverseLayers()).toBe(true)
+    expect(names()).toEqual(['L1', 'L2', 'L3'])
+    expect(canvas.reverseLayers(['L2'])).toBe(false)
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(2)
+  })
+
+  it('collectInNewLayer: the selection moves to a new top layer in one undo step', () => {
+    expect(canvas.collectInNewLayer('Picked')).toBe(false) // nothing selected
+    canvas.selectOnly([layers()[0].querySelector('#a'), layers()[1].querySelector('#c')], true)
+    expect(canvas.collectInNewLayer('Picked')).toBe(true)
+    expect(names()).toEqual(['L1', 'L2', 'L3', 'Picked'])
+    expect(ids(layers()[3]).sort()).toEqual(['a', 'c'])
+    expect(drawing().getCurrentLayerName()).toBe('Picked')
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(1)
+    canvas.undoMgr.undo()
+    expect(names()).toEqual(['L1', 'L2', 'L3'])
+    expect(ids(layers()[0])).toEqual(['a', 'b'])
+  })
+
+  it('hide / lock the others: all layers but the kept ones, comment layers untouched, one undo step each', () => {
+    drawing().setLayerComment('L2', true)
+    canvas.undoMgr.resetUndoStack()
+    expect(canvas.setOtherLayersVisible(false, ['L3'])).toBe(true)
+    expect(layers().map((g) => g.getAttribute('display') === 'none')).toEqual([true, false, false])
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(1)
+    expect(canvas.setOtherLayersVisible(true, [])).toBe(true) // show all
+    expect(canvas.setOtherLayersVisible(true, [])).toBe(false)
+    expect(canvas.setOtherLayersLocked(true, ['L3'])).toBe(true)
+    expect(layers().map((g) => canvas.getLayerLocked(g))).toEqual([true, false, false])
+    expect(canvas.setOtherLayersLocked(false, [])).toBe(true)
+  })
+})
+
+describe('model edits for layers', () => {
+  const root = (xml) => parseSvg(xml).root
+  const ids = (m) => m.children.filter((c) => c.kind === 'element').map((c) => c.attrs.find((a) => a.name === 'id')?.value)
+
+  it('mergeInto at start puts the moved children after the target\'s title', () => {
+    const m = root('<svg xmlns="http://www.w3.org/2000/svg"><g id="a"><title>A</title><rect id="x"/></g><g id="b"><title>B</title><rect id="y"/></g></svg>')
+    const out = mergeInto(m, 'a', 'b', 'start')
+    expect(ids(out)).toEqual(['b'])
+    expect(serializeNode(out)).toMatch(/<title>B<\/title><rect id="x"\/><rect id="y"\/>/)
+  })
+
+  it('mergeInto a layer into itself is a no-op', () => {
+    const m = root('<svg xmlns="http://www.w3.org/2000/svg"><g id="a"><title>A</title></g></svg>')
+    expect(mergeInto(m, 'a', 'a')).toBe(m)
+  })
+
+  it('reverseIds swaps the slots of the ids and leaves the others', () => {
+    const m = root('<svg xmlns="http://www.w3.org/2000/svg"><g id="a"/><g id="m"/><g id="b"/><g id="c"/></svg>')
+    expect(ids(reverseIds(m, ['a', 'b', 'c']))).toEqual(['c', 'm', 'b', 'a'])
+    expect(reverseIds(m, ['a'])).toBe(m)
+  })
+})

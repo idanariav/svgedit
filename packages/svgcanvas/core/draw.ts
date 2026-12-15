@@ -6,7 +6,9 @@
  */
 
 import Layer from './layer.ts'
+import type { LayerRef } from './layer.ts'
 import { createLayerOps } from './layer-ops.ts'
+import { createLayerBatch } from './layer-batch.ts'
 
 import { NS } from './namespaces.ts'
 import { spaceHostOf } from './math.ts'
@@ -391,6 +393,15 @@ export class Drawing {
    * Check if layer with given name already exists.
    * @param name The layer name to check
    */
+  /**
+   * The layer a reference names: a layer's name, or its group element (which tells apart layers that share a name,
+   * as a loaded file may have, and needs no rename to be addressed).
+   */
+  layerOf (ref: LayerRef): Layer | undefined {
+    if (typeof ref === 'string') return this.layer_map[ref]
+    return this.all_layers.find((l) => l.getGroup() === ref)
+  }
+
   hasLayer (name: string): boolean {
     return this.layer_map[name] !== undefined
   }
@@ -415,8 +426,8 @@ export class Drawing {
    * Get a layer by name.
    * @returns The SVGGElement representing the named layer or null.
    */
-  getLayerByName (name: string): SVGGElement | null {
-    const layer = this.layer_map[name]
+  getLayerByName (name: LayerRef): SVGGElement | null {
+    const layer = this.layerOf(name)
     return layer ? layer.getGroup() : null
   }
 
@@ -593,8 +604,8 @@ export class Drawing {
    * @param name The name of the layer you want to switch to.
    * @returns `true` if the current layer was switched, otherwise `false`
    */
-  setCurrentLayer (name: string): boolean {
-    const layer = this.layer_map[name]
+  setCurrentLayer (name: LayerRef): boolean {
+    const layer = this.layerOf(name)
     if (layer) {
       this.current_layer = layer
       this.refreshLayerPointerEvents()
@@ -771,8 +782,8 @@ export class Drawing {
    * @param layerName The name of the layer which you want to query.
    * @returns The visibility state of the layer, or `false` if the layer name was invalid.
    */
-  getLayerVisibility (layerName: string): boolean {
-    const layer = this.layer_map[layerName]
+  getLayerVisibility (layerName: LayerRef): boolean {
+    const layer = this.layerOf(layerName)
     return layer ? layer.isVisible() : false
   }
 
@@ -785,11 +796,11 @@ export class Drawing {
    * @returns The SVGGElement representing the layer if the
    *   `layerName` was valid, otherwise `null`.
    */
-  setLayerVisibility (layerName: string, bVisible: boolean): SVGGElement | null {
+  setLayerVisibility (layerName: LayerRef, bVisible: boolean): SVGGElement | null {
     if (typeof bVisible !== 'boolean') {
       return null
     }
-    const layer = this.layer_map[layerName]
+    const layer = this.layerOf(layerName)
     if (!layer) {
       return null
     }
@@ -803,8 +814,8 @@ export class Drawing {
    * @param layerName The name of the layer which you want to query.
    * @returns The locked state of the layer, or `false` if the layer name was invalid.
    */
-  getLayerLocked (layerName: string): boolean {
-    const layer = this.layer_map[layerName]
+  getLayerLocked (layerName: LayerRef): boolean {
+    const layer = this.layerOf(layerName)
     return layer ? this.isLocked_(layer) : false
   }
 
@@ -839,11 +850,11 @@ export class Drawing {
    * @param bLocked Whether the layer should be locked.
    * @returns The layer group if `layerName` was valid, otherwise `null`.
    */
-  setLayerLocked (layerName: string, bLocked: boolean): SVGGElement | null {
+  setLayerLocked (layerName: LayerRef, bLocked: boolean): SVGGElement | null {
     if (typeof bLocked !== 'boolean') {
       return null
     }
-    const layer = this.layer_map[layerName]
+    const layer = this.layerOf(layerName)
     if (!layer) {
       return null
     }
@@ -858,8 +869,8 @@ export class Drawing {
    * @param layerName The name of the layer which you want to query.
    * @returns The comment-layer state of the layer, or `false` if the layer name was invalid.
    */
-  getLayerComment (layerName: string): boolean {
-    const layer = this.layer_map[layerName]
+  getLayerComment (layerName: LayerRef): boolean {
+    const layer = this.layerOf(layerName)
     return layer ? layer.isCommentLayer() : false
   }
 
@@ -874,11 +885,11 @@ export class Drawing {
    * @param bComment Whether the layer should be a comment layer.
    * @returns The layer group if `layerName` was valid, otherwise `null`.
    */
-  setLayerComment (layerName: string, bComment: boolean): SVGGElement | null {
+  setLayerComment (layerName: LayerRef, bComment: boolean): SVGGElement | null {
     if (typeof bComment !== 'boolean') {
       return null
     }
-    const layer = this.layer_map[layerName]
+    const layer = this.layerOf(layerName)
     if (!layer) {
       return null
     }
@@ -893,8 +904,8 @@ export class Drawing {
   /**
    * Returns whether the layer is a tracing template. Invalid names give `false`.
    */
-  getLayerTemplate (layerName: string): boolean {
-    const layer = this.layer_map[layerName]
+  getLayerTemplate (layerName: LayerRef): boolean {
+    const layer = this.layerOf(layerName)
     return layer ? layer.isTemplate() : false
   }
 
@@ -905,9 +916,9 @@ export class Drawing {
    * layer (and for an invalid name). Not undo-able, like locking.
    * @returns The layer group, or `null` when refused.
    */
-  setLayerTemplate (layerName: string, bTemplate: boolean): SVGGElement | null {
+  setLayerTemplate (layerName: LayerRef, bTemplate: boolean): SVGGElement | null {
     if (typeof bTemplate !== 'boolean') return null
-    const layer = this.layer_map[layerName]
+    const layer = this.layerOf(layerName)
     if (!layer || !layer.isCommentLayer()) return null
     layer.setTemplate(bTemplate)
     layer.setLocked(bTemplate)
@@ -949,8 +960,8 @@ export class Drawing {
    * @returns The opacity value of the given layer.  This will be a value between 0.0 and 1.0, or `null`
    * if `layerName` is not a valid layer
    */
-  getLayerOpacity (layerName: string): number | null {
-    const layer = this.layer_map[layerName]
+  getLayerOpacity (layerName: LayerRef): number | null {
+    const layer = this.layerOf(layerName)
     if (!layer) {
       return null
     }
@@ -968,11 +979,11 @@ export class Drawing {
    * @param layerName Name of the layer on which to set the opacity
    * @param opacity A float value in the range 0.0-1.0
    */
-  setLayerOpacity (layerName: string, opacity: number): void {
+  setLayerOpacity (layerName: LayerRef, opacity: number): void {
     if (typeof opacity !== 'number' || opacity < 0.0 || opacity > 1.0) {
       return
     }
-    const layer = this.layer_map[layerName]
+    const layer = this.layerOf(layerName)
     if (layer) {
       layer.setOpacity(opacity)
     }
@@ -1059,7 +1070,7 @@ export const contextSiblings = (group: Element | null, content: Element | null):
  */
 export const createDrawContext = (canvas: SvgCanvas): DrawContextApi => {
   const svgCanvas = canvas
-  Object.assign(canvas, createLayerOps(canvas))
+  Object.assign(canvas, createLayerOps(canvas), createLayerBatch(canvas))
   // inside a mask being edited, everything but the masked element (whose space the mask borrows, math.ts `lendSpace`)
   const dimmed = (): Element[] => {
     const group = svgCanvas.getCurrentGroup()

@@ -112,13 +112,21 @@
 
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
+| `layer_collect` | Collect in New Layer |  |  |  |
 | `layer_delete` | Delete Layer |  |  |  |
 | `layer_down` | Move Layer Down |  |  |  |
+| `layer_flatten` | Flatten Artwork |  | `layers: string` |  |
+| `layer_hide_others` | Hide Other Layers |  | `layers: string` |  |
 | `layer_locate` | Locate Object in Layers |  |  |  |
+| `layer_lock_others` | Lock Other Layers |  | `layers: string` |  |
+| `layer_merge_selected` | Merge Selected Layers |  | `layers: string` |  |
 | `layer_moreopts` | More options |  |  |  |
 | `layer_new` | New Layer |  |  |  |
 | `layer_rename` | Rename Layer |  |  |  |
+| `layer_reverse` | Reverse Layer Order |  | `layers: string` |  |
+| `layer_show_all` | Show All Layers |  |  |  |
 | `layer_template` | Toggle Tracing Template Layer |  |  |  |
+| `layer_unlock_all` | Unlock All Layers |  |  |  |
 | `layer_up` | Move Layer Up |  |  |  |
 
 ## Mask
