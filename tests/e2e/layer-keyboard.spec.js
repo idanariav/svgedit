@@ -97,3 +97,30 @@ test.describe('Layers panel keyboard access', () => {
     await expect(page.locator('#layerlist tr.object .objlabel', { hasText: 'Sun' })).toHaveCount(1)
   })
 })
+
+// A press on a row of a scrolled panel must not scroll it: the focusable table, taller than the panel, was
+// scrolled into view by the browser on every press, so the row moved from under the pointer and the click was lost.
+test.describe('Layers panel scrolled', () => {
+  test('pressing a row keeps the panel where it is and switches the layer', async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate(() => {
+      window.svgEditor.configObj.pref('uiMode', 'desktop', true)
+      document.querySelector('.svg_editor')?.classList.remove('ui-tablet')
+    })
+    await page.locator('div#sidepanel_handle').first().click()
+    await page.click('[data-tab="layers"]')
+    await page.waitForSelector('#layer_new', { state: 'visible' })
+    const layers = Array.from({ length: 30 }, (_, i) => `<g class="layer"><title>L${i}</title><rect id="r${i}" x="${i}" y="5" width="9" height="9"/></g>`).join('')
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">${layers}</svg>`)
+    const scroller = page.locator('#sidepanel_content')
+    await scroller.evaluate((s) => { s.scrollTop = s.scrollHeight })
+    const before = await scroller.evaluate((s) => s.scrollTop)
+    expect(before).toBeGreaterThan(100)
+    const row = page.locator('#layerlist tr.layer td.layername', { hasText: /^L3$/ })
+    await row.scrollIntoViewIfNeeded()
+    const at = await scroller.evaluate((s) => s.scrollTop)
+    await row.click()
+    expect(await scroller.evaluate((s) => s.scrollTop)).toBe(at)
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getCurrentDrawing().getCurrentLayerName())).toBe('L3')
+  })
+})

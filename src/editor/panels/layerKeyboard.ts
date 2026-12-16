@@ -64,6 +64,8 @@ export class LayerKeyboard {
   tree: LayerTree
   /** a layer / object element, `{more: parent}` for a "N more…" row, or null */
   active: RowKey | null
+  /** a press is focusing the table: `mark` must not scroll */
+  pressing = false
 
   /** The layers table (the tree builds it before the keyboard is attached). */
   get table (): HTMLTableElement { return this.tree.table as HTMLTableElement }
@@ -82,6 +84,19 @@ export class LayerKeyboard {
     table.setAttribute('role', 'treegrid')
     table.addEventListener('keydown', (evt: KeyboardEvent) => this.onKeyDown(evt))
     table.addEventListener('focus', () => this.onFocus())
+    // A press focuses the table (the one tab stop). Neither the browser (it scrolls a focused element taller than the
+    // panel to its top) nor `mark` (it scrolls the active row into view) may move the panel under the pointer: the row
+    // slid away and the click was lost. The pressed row becomes the active one, and nothing scrolls.
+    table.addEventListener('mousedown', (evt: MouseEvent) => {
+      const target = evt.target as Element
+      if (target.closest?.('input, textarea, select, button')) return
+      evt.preventDefault()
+      const tr = target.closest?.(ROW_SELECTOR) as Row | null | undefined
+      if (tr) this.active = this.keyOf(tr)
+      this.pressing = true
+      table.focus({ preventScroll: true })
+      this.pressing = false
+    })
     // A click moves the keyboard's place too.
     table.addEventListener('click', (evt: MouseEvent) => {
       const tr = (evt.target as Element).closest?.('tr.layer, tr.object, tr.objmore') as Row | null | undefined
@@ -140,7 +155,7 @@ export class LayerKeyboard {
       if (tr.classList.contains('layer')) tr.setAttribute('aria-selected', String(tr.classList.contains('layersel')))
       else if (tr.classList.contains('object')) tr.setAttribute('aria-selected', String(tr.classList.contains('objsel')))
     })
-    if (at >= 0 && this.table.contains(document.activeElement)) rows[at].scrollIntoView?.({ block: 'nearest' })
+    if (at >= 0 && !this.pressing && this.table.contains(document.activeElement)) rows[at].scrollIntoView?.({ block: 'nearest' })
   }
 
   onKeyDown (evt: KeyboardEvent): void {
