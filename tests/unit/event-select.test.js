@@ -21,6 +21,8 @@ const makeCanvas = () => withSession({
   gesture: createGestureState(),
   getStartX: () => 0,
   getStartY: () => 0,
+  snap: { settings: () => ({ bounds: 'visual' }), tolerance: () => 8, end: () => {}, move: (b, dx, dy) => ({ dx, dy }) },
+  showSnapOverlay: () => {},
   getCurConfig: () => ({}),
   getCurrentGroup: () => null,
   call: () => {}
@@ -342,6 +344,8 @@ describe('event-select a move cancelled before its release', () => {
       getSelectedElements: () => [],
       updateGroupSelector: () => {},
       pathActions: { clear: () => {} },
+      snap: { end: () => {} },
+      showSnapOverlay: () => {},
       selectorManager: { requestSelector: () => ({ resize () {} }) },
       call: () => {}
     })

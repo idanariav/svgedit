@@ -16,8 +16,16 @@
 | `align_middle` | Align Middle |  |  |  |
 | `align_right` | Align Right |  |  |  |
 | `align_top` | Align Top |  |  |  |
-| `distribute_horizontal` | tools.align_distrib_horiz |  |  |  |
-| `distribute_vertical` | tools.align_distrib_verti |  |  |  |
+| `distribute_bottom` | Distribute Bottom Edges |  |  |  |
+| `distribute_hcenter` | Distribute Horizontal Centres |  |  |  |
+| `distribute_horizontal` | Distribute Horizontally |  |  |  |
+| `distribute_left` | Distribute Left Edges |  |  |  |
+| `distribute_right` | Distribute Right Edges |  |  |  |
+| `distribute_space_h` | Distribute Horizontal Spacing |  |  |  |
+| `distribute_space_v` | Distribute Vertical Spacing |  |  |  |
+| `distribute_top` | Distribute Top Edges |  |  |  |
+| `distribute_vcenter` | Distribute Vertical Centres |  |  |  |
+| `distribute_vertical` | Distribute Vertically |  |  |  |
 
 ## Arrange
 
@@ -278,8 +286,10 @@
 | `corner_kind_c` | Chamfered corners |  |  |  |
 | `corner_kind_i` | Inverted round corners |  |  |  |
 | `corner_kind_r` | Round corners |  |  |  |
-| `distribute_h_btn` | tools.align_distrib_horiz |  |  |  |
-| `distribute_v_btn` | tools.align_distrib_verti |  |  |  |
+| `distribute_h_btn` | Distribute Horizontally |  |  |  |
+| `distribute_space_h_btn` | Distribute Horizontal Spacing |  |  |  |
+| `distribute_space_v_btn` | Distribute Vertical Spacing |  |  |  |
+| `distribute_v_btn` | Distribute Vertically |  |  |  |
 | `ext-panning` | Panning [Space / mouse wheel + drag] |  |  |  |
 | `glow_remove` | Remove glow, feather and grayscale |  |  |  |
 | `grayscale_toggle` | Grayscale: turn the selected objects fully grey |  |  |  |

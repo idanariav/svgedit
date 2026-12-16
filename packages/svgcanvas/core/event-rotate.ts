@@ -149,6 +149,8 @@ export const init = (canvas: SvgCanvas): {
       state,
       label: 'Rotate',
       onCancel: () => {
+        svgCanvas.showSnapOverlay?.(null)
+        svgCanvas.snap.end()
         svgCanvas.setStarted(false)
         svgCanvas.setCurrentMode('select')
         refreshSelectors(state)
@@ -188,7 +190,7 @@ export const init = (canvas: SvgCanvas): {
       state.pressAngle ??= state.press ? pointerAngle(cx, cy, state.press.x, state.press.y) : 0
       let angle = wrap(pointerAngle(cx, cy, x, y) - state.pressAngle)
       if (svgCanvas.getCurConfig().gridSnapping) { angle = svgCanvas.snapToGrid(angle) }
-      if (evt.shiftKey) { angle = Math.round(angle / 15) * 15 }
+      if (evt.shiftKey) { angle = Math.round(angle / 15) * 15 } else { angle = svgCanvas.snap.turn(angle, { x: cx, y: cy }, { exclude: state.elems, axesOnly: true }) }
       rotateGroup(svgCanvas, state, angle < -180 ? (360 + angle) : angle)
       return
     }
@@ -209,6 +211,9 @@ export const init = (canvas: SvgCanvas): {
     if (evt.shiftKey) { // restrict rotations to nice angles (WRS)
       const snap = 15
       angle = Math.round(angle / snap) * snap
+    } else {
+      // smart snapping: the axes and the turns of the other objects, with the angle shown (core/snap.ts)
+      angle = svgCanvas.snap.turn(angle, { x: cx, y: cy }, { exclude: state.elems })
     }
 
     const turn = angle < -180 ? (360 + angle) : angle

@@ -148,7 +148,7 @@ commit on the finishing one) or drop it with its `curCommand` / `filter` / `filt
 
 ## Selection: Edge-grip snapping, touch story for Shift / Alt / E, anchor-vs-box-corner preference (2026-12-16)
 
-Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; a drag by a box edge still uses the box-edge smart guides. The Select tool's marquee Shift-toggle, the E swap and Alt distance guides have no touch substitute (the marquee rule is an option, the rest are desktop-only). `snapPoint` picks the nearest target, so a stroked-box corner a pixel from a polygon anchor can win over the anchor; prefer anchors within the tolerance. Small each.
+Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; a drag by a box edge snaps the box edges (`snapMoveBox`). The Select tool's marquee Shift-toggle, the E swap and Alt distance guides have no touch substitute (the marquee rule is an option, the rest are desktop-only). `snapPoint` picks the nearest target, so a stroked-box corner a pixel from a polygon anchor can win over the anchor; prefer anchors within the tolerance. Small each.
 
 ## Ungroup still has a hand-built fallback (2026-12-16)
 
@@ -164,3 +164,11 @@ The baseline is for writes to the *drawing*, but it counts every `setAttribute`-
 overlay in `ext-smart-guides`) raised their files' entries when the select work landed (the baseline was refreshed with
 `--update` on 2026-12-16 for them). Move overlay writers to their own files and add those to the script's `EXEMPT` list, as
 `object-highlight.ts` and `mask-view.ts` are, so the ratchet stays about the drawing. Small.
+
+## Snapping engine (2026-12)
+
+- **Resize snapping is skipped** for rotated / skewed shapes and for groups under a transformed parent (`event-resize.ts` `snapFrame`): the affine edge functions assume an axis-aligned box in content space. A rotated shape's resize falls back to the old free drag.
+- **Node drags snap only to the same path's nodes** (`path-node-guides.ts`); snapping a node to other objects needs the engine's `snap.point` with the path's matrix.
+- **Tangent is a sampled approximation** (curves flattened to 16 pieces per segment, `snap-targets.ts`), not an analytic solve; fine at screen tolerance, wrong for an extreme zoom.
+- **The built-in Pen mode does not pass `from`**, so no construction angle from its previous anchor (registered tools can with `ToolDef.snapFrom`).
+- **Target budgets** (3000 boxes, 20000 anchors / outline pieces) cut the oldest, deepest art in a very large drawing; `SnapTargets.truncated` says so but nothing tells the user.

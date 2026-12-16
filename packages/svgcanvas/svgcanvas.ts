@@ -109,6 +109,7 @@ import type { TaperStrokeApi } from './core/taper-stroke.ts'
 import { createObjectState } from './core/object-state.ts'
 import type { ObjectStateApi } from './core/object-state.ts'
 import { createDrawSnap } from './core/draw-snap.ts'
+import { createSnap } from './core/snap.ts'
 import { createGestureState, gestureLeftovers } from './core/gesture-state.ts'
 import { createGuides } from './core/guides.ts'
 import type { GuidesApi } from './core/guides.ts'
@@ -163,9 +164,8 @@ import type { PathStateApi } from './core/path.ts'
 import { attachApi } from './common/initGuard.ts'
 
 import dataStorage from './core/dataStorage.ts'
-import type { SmartGuidesPayload } from './core/smart-guides.ts'
-import type { DrawGuidesPayload } from './core/smart-guides.ts'
-import type { PathNodeGuidesPayload } from './core/path-node-guides.ts'
+import type { SnapConfig } from './core/snap-settings.ts'
+import type { SnapMark } from './core/snap-overlay.ts'
 import type { ProportionSnapGuides } from './core/proportions.ts'
 import type { Drawing } from './core/draw.ts'
 import type { Units } from './core/units.ts'
@@ -200,11 +200,9 @@ export interface SVGElementJSON {
   namespace?: string
 }
 
-export interface Config {
+export interface Config extends SnapConfig {
   /** 'square' | 'isometric' | 'triangle' | 'perspective1' | 'perspective2'; set via the grid settings popover. */
   gridShape?: string
-  /** Object-to-object / drawing snapping guides; only `false` turns them off. */
-  smartSnapping?: boolean
   /** Ruler guides are drawn; only `false` hides them. */
   showGuides?: boolean
   /** Ruler guides cannot be grabbed; only `true` locks them. */
@@ -473,9 +471,10 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   declare gesture: import('./core/gesture-state.ts').GestureState
   // Gesture state shared by the select / rotate / resize handlers (null / false outside a gesture)
   /** Set by the editor's snapping overlay; absent in a bare canvas. */
-  /** Draw (or with `null` clear) the distance guides of the selection (the smart-guides extension draws them; core/distance-guides.ts). */
-  declare showDistanceGuides?: (payload: import('./core/distance-guides.ts').DistanceGuidesPayload | null) => void
-  declare showDrawGuides?: (payload: DrawGuidesPayload | null) => void
+  /** Draw (or with `null` clear) the snap overlay: alignment lines, rings, gaps, labels (the smart-guides extension draws them; core/snap-overlay.ts). */
+  declare showSnapOverlay?: (marks: readonly SnapMark[] | null) => void
+  /** Snapping of moves, scales, turns and drawn points (`core/snap.ts`). */
+  declare snap: import('./core/snap.ts').SnapApi
   // Resize gesture state
   /** The text-box resize in progress (its transaction stays open until mouse-up). */
   /** The live scale of a resize, for panels that show the in-progress size. */
@@ -486,9 +485,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   declare lastMoveDelta?: { dx: number, dy: number }
   /** Set by the editor's guide overlays; absent in a bare canvas. */
   declare showSnapGuides?: (snap: ProportionSnapGuides | null) => void
-  declare showSmartGuides?: (payload: SmartGuidesPayload | null) => void
-  /** Set by the editor's overlay while a path node is dragged. */
-  declare showPathNodeGuides?: (payload: PathNodeGuidesPayload | null) => void
   // Undo/Redo
   declare undoMgr: UndoManager
   /** Undo / redo by model snapshot (core/snapshot-history.ts). */
@@ -827,6 +823,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     attachApi(this, 'artBrush', createArtBrush(this), initGuardRegistry)
     attachApi(this, 'blend', createBlend(this), initGuardRegistry)
     attachApi(this, 'objectState', createObjectState(this), initGuardRegistry)
+    this.snap = createSnap(this)
     this.drawSnap = createDrawSnap(this)
     this.clipMask = createClipMask(this)
     this.transparency = createTransparency(this)

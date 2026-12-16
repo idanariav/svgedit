@@ -120,6 +120,9 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
   const eventSelect = eventSelectInit(svgCanvas)
   // Snap a point being drawn to other objects (core/draw-snap.ts).
   const snapDraw = (x: number, y: number, opts?: DrawSnapOptions) => svgCanvas.drawSnap.snapDrawPoint(x, y, opts)
+  /** Where the line being dragged out leaves from, for construction angles (a line's start; the other modes have no such point). */
+  const drawFrom = (): { x: number, y: number } | null =>
+    svgCanvas.getCurrentMode() === 'line' && svgCanvas.getStarted() ? { x: svgCanvas.getStartX(), y: svgCanvas.getStartY() } : null
 
   /**
    * Show where a press would snap while the pointer only hovers (core/draw-snap.ts).
@@ -183,7 +186,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       ({ x, y } = svgCanvas.snapPointToGrid(x, y))
     } else {
       // Drawing modes also snap to other objects (core/draw-snap.ts); the shape being drawn is not a target.
-      ({ x, y } = snapDraw(x, y, { exclude: shape ? [shape] : [] }))
+      ({ x, y } = snapDraw(x, y, { exclude: shape ? [shape] : [], from: drawFrom() }))
     }
 
     // A registered tool (core/tool-registry.js) owns the gesture: it gets normalised
@@ -348,7 +351,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     const pendingMove = move?.state.pending ?? null
     svgCanvas.showSnapGuides?.(null) // clear any proportion snap guide lines
     svgCanvas.drawSnap.clearDrawSnap()
-    svgCanvas.showSmartGuides?.(null) // clear any smart alignment guide lines (the drawing-time ones share the overlay)
+    svgCanvas.showSnapOverlay?.(null) // clear any smart alignment guide lines (the drawing-time ones share the overlay)
     if (evt.button === 2) { return }
     if (!svgCanvas.getStarted()) { return }
 

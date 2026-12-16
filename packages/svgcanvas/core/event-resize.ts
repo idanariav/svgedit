@@ -16,9 +16,10 @@
  */
 import { requireBBox } from './bbox-utils.ts'
 import { consolidateRotationFirst, getRotationAngle } from './dom-utils.ts'
-import { hasMatrixTransform, getTransformList, transformListToTransform, matrixMultiply } from './math.ts'
+import { getMatrixToContent, hasMatrixTransform, getTransformList, transformBox, transformListToTransform, matrixMultiply } from './math.ts'
 import { proportionalScale } from './placement.ts'
 import { isDrag } from './pointer-intent.ts'
+import type { Box } from './snap-targets.ts'
 import {
   isAreaText, getAreaBox, getWrapHeight, areaAttrsForBox, writeAreaAttrs, reflowAreaText, TEXT_LINE_HEIGHT
 } from './text-rows.ts'
@@ -51,12 +52,79 @@ export interface ResizeState {
    * a grip that wobbled once left its working `translate scale(1 1) translate` in the drawing)
    */
   dragging: boolean
+  /** what smart snapping needs of the box being scaled (null: a turned or skewed shape, a transformed group, is not snapped) */
+  snapFrame: ScaleSnapFrame | null
 }
+
+/**
+ * The box a resize scales, in content space, and how far the painted box (stroke) reaches past it on each side. `fixed`: the
+ * stroke keeps its width while the geometry scales (a shape shown through the model), else it scales with it.
+ */
+interface ScaleSnapFrame { box: Box, margin: { l: number, t: number, r: number, b: number }, fixed: boolean }
 
 const KIND = 'resize'
 
 interface DownContext { x: number, y: number, zoom: number, selectedElements: Element[], mouseTarget: Element }
 interface MoveContext { selected: Element, x: number, y: number, svgRoot: SVGSVGElement, selectedElements: Element[] }
+
+/** The snap frame of a group scale: the selection's box, in content space when its parent adds no transform. */
+const groupSnapFrame = (elems: Element[], initBox: BBoxObject): ScaleSnapFrame | null => {
+  const parent = elems[0]?.parentElement
+  const m = parent ? getMatrixToContent(parent) : null
+  if (m && !(m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1 && m.e === 0 && m.f === 0)) return null
+  return { box: { x: initBox.x, y: initBox.y, width: initBox.width, height: initBox.height }, margin: { l: 0, t: 0, r: 0, b: 0 }, fixed: false }
+}
+
+/**
+ * The snap frame of one shape: its geometry's box in content space, and the stroke's reach beyond it, read off the selection
+ * box. A turned or skewed shape (or one under a turned group) scales along axes that are not the page's: it is not snapped.
+ */
+const singleSnapFrame = (elem: Element, selectionBox: BBoxObject): ScaleSnapFrame | null => {
+  if (getRotationAngle(elem)) return null
+  const parent = elem.parentElement
+  const own = transformListToTransform(getTransformList(elem)).matrix
+  const m = parent ? matrixMultiply(getMatrixToContent(parent), own) : own
+  if (Math.abs(m.b) > 1e-9 || Math.abs(m.c) > 1e-9 || m.a <= 0 || m.d <= 0) return null
+  const local = requireBBox(elem)
+  const geo = transformBox(local.x, local.y, local.width, local.height, m).aabox
+  const reach = (v: number): number => Math.max(0, v)
+  return {
+    box: { x: geo.x, y: geo.y, width: geo.width, height: geo.height },
+    margin: {
+      l: reach(geo.x - selectionBox.x),
+      t: reach(geo.y - selectionBox.y),
+      r: reach(selectionBox.x + selectionBox.width - (geo.x + geo.width)),
+      b: reach(selectionBox.y + selectionBox.height - (geo.y + geo.height))
+    },
+    fixed: false
+  }
+}
+
+/** A scale's snapping: the factors the pointer asks for, moved to land the box's moving edges on targets (core/snap.ts). */
+const snapFactors = (svgCanvas: SvgCanvas, state: ResizeState, mode: string, sx: number, sy: number, proportional: boolean): { sx: number, sy: number } => {
+  const frame = state.snapFrame
+  if (!frame) return { sx, sy }
+  const { box, margin, fixed } = frame
+  const west = mode.includes('w')
+  const north = mode.includes('n')
+  // the pivot is the corner / side opposite the grip, as the scale itself takes it
+  const px = box.x + (west ? box.width : 0)
+  const py = box.y + (north ? box.height : 0)
+  const grow = (s: number): number => (fixed ? 1 : s) // a margin that scales with the shape or stays
+  const edgesX: Array<(s: number) => number> = []
+  const edgesY: Array<(s: number) => number> = []
+  if (/[ew]/.test(mode) || proportional) edgesX.push(west ? (s) => px - box.width * s - margin.l * grow(s) : (s) => px + box.width * s + margin.r * grow(s))
+  if (/[ns]/.test(mode) || proportional) edgesY.push(north ? (s) => py - box.height * s - margin.t * grow(s) : (s) => py + box.height * s + margin.b * grow(s))
+  if (!edgesX.length && !edgesY.length) return { sx, sy }
+  const boxAt = (fx: number, fy: number): Box => {
+    const w = box.width * fx
+    const h = box.height * fy
+    return { x: west ? px - w : px, y: north ? py - h : py, width: w, height: h }
+  }
+  const snapped = svgCanvas.snap.scale({ sx, sy, edgesX, edgesY, proportional, boxAt }, { exclude: state.elems })
+  // a snap must not turn the scale over or collapse it
+  return { sx: snapped.sx > 0.001 ? snapped.sx : sx, sy: snapped.sy > 0.001 ? snapped.sy : sy }
+}
 
 /**
  * Group scale for a multi-element selection. Scales every selected element by
@@ -90,6 +158,7 @@ const resizeGroup = (svgCanvas: SvgCanvas, state: ResizeState, x: number, y: num
   if (proportional) {
     sx = sy = proportionalScale(sx, sy, bw, bh, /[ns]/.test(mode) && /[ew]/.test(mode))
   }
+  ;({ sx, sy } = snapFactors(svgCanvas, state, mode, sx, sy, proportional))
 
   // pivot = the fixed corner/edge opposite the dragged grip
   const ax = bx + (mode.includes('w') ? bw : 0)
@@ -188,13 +257,14 @@ export const init = (canvas: SvgCanvas): {
     const elems = selectedElements.filter(Boolean)
     // The dummy translate/scale/translate transforms are only needed once a drag actually starts (`begun`, see move()):
     // a click on a resize grip without a drag leaves the element untouched.
-    const state: ResizeState = { elems, initBox: { x: 0, y: 0, width: 0, height: 0 }, groupStart: null, begun: false, startBox: null, area: null, plan: null, startTransforms: null, dragging: false }
+    const state: ResizeState = { elems, initBox: { x: 0, y: 0, width: 0, height: 0 }, groupStart: null, begun: false, startBox: null, area: null, plan: null, startTransforms: null, dragging: false, snapFrame: null }
     if (elems.length > 1) {
       // multi-selection: per-element start matrices and the union bbox; a move applies one group-scale matrix to each
       state.initBox = svgCanvas.getStrokedBBoxDefaultVisible(elems)
       state.groupStart = new Map(elems.map((elem) => [elem, transformListToTransform(getTransformList(elem)).matrix]))
       // the shared release body (event-select.ts) bakes from these
       state.startTransforms = new Map(elems.map((elem) => [elem, elem.getAttribute('transform') || '']))
+      state.snapFrame = groupSnapFrame(elems, state.initBox)
     } else {
       // Getting the BBox from the selection box, since we know we want to orient around it
       const selectedBox = requireBBox(svgCanvas.$id('selectedBox0') as Element)
@@ -203,12 +273,16 @@ export const init = (canvas: SvgCanvas): {
       const [only] = elems
       if (only && isAreaText(only) && !getTransformList(only)?.numberOfItems) {
         state.area = { elem: only, box: getAreaBox(only), fixedHeight: getWrapHeight(only) > 0, anchor: only.getAttribute('text-anchor') ?? 'start' }
+      } else if (only) {
+        state.snapFrame = singleSnapFrame(only, svgCanvas.getStrokedBBoxDefaultVisible([only]) as BBoxObject) // not the selector's outline: it sits half a stroke off
       }
     }
     svgCanvas.beginGesture<ResizeState>(KIND, {
       state,
       label: state.area ? 'Resize text box' : 'position',
       onCancel: () => {
+        svgCanvas.showSnapOverlay?.(null)
+        svgCanvas.snap.end()
         svgCanvas.stretch.cancel()
         svgCanvas.dragLiveResizeBox = undefined
         svgCanvas.setStarted(false)
@@ -275,6 +349,7 @@ export const init = (canvas: SvgCanvas): {
       // (a clipped shape's entry is a matrix to move, not a geometry to scale: it resizes the old way)
       if (state.plan?.get(selected)?.matrix) state.plan = null
       state.startBox = state.plan ? requireBBox(selected) : null
+      if (state.snapFrame) state.snapFrame.fixed = Boolean(state.plan)
       if (state.plan) {
         // nothing to insert
       } else if (hasMatrix) {
@@ -355,6 +430,7 @@ export const init = (canvas: SvgCanvas): {
       const mode = svgCanvas.getCurrentResizeMode()
       sx = sy = proportionalScale(sx, sy, width, height, /[ns]/.test(mode) && /[ew]/.test(mode))
     }
+    ;({ sx, sy } = snapFactors(svgCanvas, state, svgCanvas.getCurrentResizeMode(), sx, sy, maintainAspectRatio))
     scale.setScale(sx, sy)
 
     translateBack.setTranslate(left + tx, top + ty)

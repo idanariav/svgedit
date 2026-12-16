@@ -1,4 +1,5 @@
 // ConfigObj.ts — `pref(key)`, `setConfig(obj)`, localStorage persistence
+import { isAngleSet } from '@svgedit/svgcanvas/core/snap-settings.ts'
 import { mergeDeep } from '@svgedit/svgcanvas/common/util.ts'
 import { toUiMode } from './uiMode.ts'
 
@@ -44,6 +45,21 @@ export interface EditorConfig {
   dimensions: [number, number]
   gridSnapping: boolean
   wireframeSnapping: boolean
+  /** the snap engine's options (core/snap-settings.ts); each persisted as its `snap_*` preference */
+  snapTolerance: number
+  snapPoints: boolean
+  snapEdges: boolean
+  snapSpacing: boolean
+  snapGuides: boolean
+  snapPaths: boolean
+  snapLabels: boolean
+  snapAngles: import('@svgedit/svgcanvas/core/snap-settings.ts').AngleSet
+  snapLastLocation: boolean
+  pixelSnapping: boolean
+  pixelSnapDraw: boolean
+  pixelSnapMove: boolean
+  pixelSnapScale: boolean
+  alignBounds: 'visual' | 'geometric'
   gridColor: string
   baseUnit: string
   snappingStep: number
@@ -143,7 +159,22 @@ export default class ConfigObj {
       grid_snapping: false,
       grid_color: '#000',
       grid_snapping_step: 10,
-      grid_shape: 'square'
+      grid_shape: 'square',
+      // SNAPPING (persisted mirror of the curConfig snap options; see seedSnapConfigFromPrefs)
+      snap_tolerance: 8,
+      snap_points: true,
+      snap_edges: true,
+      snap_spacing: true,
+      snap_guides: true,
+      snap_paths: false,
+      snap_labels: true,
+      snap_angles: '90-45',
+      snap_last_location: false,
+      pixel_snapping: false,
+      pixel_snap_draw: true,
+      pixel_snap_move: true,
+      pixel_snap_scale: true,
+      align_bounds: 'visual'
     }
     /**
       * @tutorial ConfigOptions
@@ -235,6 +266,20 @@ export default class ConfigObj {
       // EDITOR OPTIONS
       // Change the following to preferences (already in the Editor Options dialog)?
       gridSnapping: false,
+      snapTolerance: 8,
+      snapPoints: true,
+      snapEdges: true,
+      snapSpacing: true,
+      snapGuides: true,
+      snapPaths: false,
+      snapLabels: true,
+      snapAngles: '90-45',
+      snapLastLocation: false,
+      pixelSnapping: false,
+      pixelSnapDraw: true,
+      pixelSnapMove: true,
+      pixelSnapScale: true,
+      alignBounds: 'visual',
       wireframeSnapping: false, // Synced at runtime by clickWireframe; snap to canvas proportion lines while wireframe is on
       gridColor: '#000',
       baseUnit: 'px',
@@ -484,6 +529,7 @@ have been read.
     this.loadContentAndPrefs()
     this.setupCurPrefs()
     this.seedGridConfigFromPrefs()
+    this.seedSnapConfigFromPrefs()
     this.seedPencilConfigFromPrefs()
     this.seedPenConfigFromPrefs()
     this.seedSelectConfigFromPrefs()
@@ -503,6 +549,33 @@ have been read.
     const step = parseFloat(this.pref('grid_snapping_step'))
     if (Number.isFinite(step) && step > 0) this.curConfig.snappingStep = step
     this.curConfig.gridShape = this.pref('grid_shape') || this.curConfig.gridShape
+  }
+
+  /**
+   * Copy the persisted `snap_*` / `pixel_snap*` preferences (strings from storage) into the `curConfig` options the snap
+   * engine reads (core/snap-settings.ts), coercing types. A missing or unusable value keeps the default.
+   */
+  seedSnapConfigFromPrefs (): void {
+    const bool = (key: string, dflt: boolean): boolean => {
+      const v = this.pref(key) as string | boolean | undefined
+      return v === undefined || v === '' ? dflt : v === true || v === 'true'
+    }
+    const tol = parseFloat(this.pref('snap_tolerance'))
+    if (Number.isFinite(tol) && tol > 0) this.curConfig.snapTolerance = tol
+    this.curConfig.snapPoints = bool('snap_points', true)
+    this.curConfig.snapEdges = bool('snap_edges', true)
+    this.curConfig.snapSpacing = bool('snap_spacing', true)
+    this.curConfig.snapGuides = bool('snap_guides', true)
+    this.curConfig.snapPaths = bool('snap_paths', false)
+    this.curConfig.snapLabels = bool('snap_labels', true)
+    const angles = this.pref('snap_angles')
+    this.curConfig.snapAngles = isAngleSet(angles) ? angles : this.curConfig.snapAngles
+    this.curConfig.snapLastLocation = bool('snap_last_location', false)
+    this.curConfig.pixelSnapping = bool('pixel_snapping', false)
+    this.curConfig.pixelSnapDraw = bool('pixel_snap_draw', true)
+    this.curConfig.pixelSnapMove = bool('pixel_snap_move', true)
+    this.curConfig.pixelSnapScale = bool('pixel_snap_scale', true)
+    this.curConfig.alignBounds = this.pref('align_bounds') === 'geometric' ? 'geometric' : 'visual'
   }
 
   /**

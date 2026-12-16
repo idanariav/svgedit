@@ -13,6 +13,7 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
+import { getBBox } from './bbox-utils.ts'
 import type { BBoxObject } from './bbox-utils.ts'
 import Layer from './layer.ts'
 import { NS } from './namespaces.ts'
@@ -50,27 +51,43 @@ export const canBeAlignBox = (el: Element): boolean => !!el.parentElement && isG
 
 type Measure = Pick<SvgCanvas, 'getStrokedBBoxDefaultVisible'>
 
+/** Which box align, distribute and snapping measure: the painted one (stroke included) or the geometry's own. */
+export type BoundsMode = 'visual' | 'geometric'
+
+/** The geometry's own box of `elem` (no stroke) in its parent's space: its `getBBox` under its own transform. */
+const geometricBox = (elem: Element): BBoxObject | null => {
+  const bb = getBBox(elem)
+  if (!bb) return null
+  const m = transformListToTransform(getTransformList(elem)).matrix
+  return transformBox(bb.x, bb.y, bb.width, bb.height, m).aabox
+}
+
+/** The box `elem` paints (or, `geometric`, its geometry fills) in its parent's space, whatever alignment box it has. */
+export const getPaintedBox = (canvas: Measure, elem: Element, bounds: BoundsMode = 'visual'): BBoxObject | null =>
+  bounds === 'geometric' ? geometricBox(elem) : canvas.getStrokedBBoxDefaultVisible([elem]) || null
+
 /**
- * The box `elem` is aligned and snapped by, in its parent's space: its painted box, or for a group with an alignment
- * box, that child's alignment box under the group's transform (the axis-aligned box of it when the group is turned).
+ * The box `elem` is aligned and snapped by, in its parent's space: its painted box (or, with `bounds: 'geometric'`, the
+ * geometry's own box without the stroke), or for a group with an alignment box, that child's alignment box under the
+ * group's transform (the axis-aligned box of it when the group is turned).
  */
-export const getAlignBox = (canvas: Measure, elem: Element): BBoxObject | null => {
+export const getAlignBox = (canvas: Measure, elem: Element, bounds: BoundsMode = 'visual'): BBoxObject | null => {
   const child = alignBoxChild(elem)
-  const inner = child && getAlignBox(canvas, child)
-  if (!inner) return canvas.getStrokedBBoxDefaultVisible([elem]) || null
+  const inner = child && getAlignBox(canvas, child, bounds)
+  if (!inner) return getPaintedBox(canvas, elem, bounds)
   const m = transformListToTransform(getTransformList(elem)).matrix
   return transformBox(inner.x, inner.y, inner.width, inner.height, m).aabox
 }
 
 /** The union of the alignment boxes of `elems` (their painted box when none of them has an alignment box). */
-export const getAlignBoxOf = (canvas: Measure, elems: Element[]): BBoxObject | null => {
-  if (!elems.some(alignBoxChild)) return canvas.getStrokedBBoxDefaultVisible(elems) || null
+export const getAlignBoxOf = (canvas: Measure, elems: Element[], bounds: BoundsMode = 'visual'): BBoxObject | null => {
+  if (bounds === 'visual' && !elems.some(alignBoxChild)) return canvas.getStrokedBBoxDefaultVisible(elems) || null
   let minX = Infinity
   let minY = Infinity
   let maxX = -Infinity
   let maxY = -Infinity
   for (const el of elems) {
-    const bb = getAlignBox(canvas, el)
+    const bb = getAlignBox(canvas, el, bounds)
     if (!bb) continue
     minX = Math.min(minX, bb.x)
     minY = Math.min(minY, bb.y)

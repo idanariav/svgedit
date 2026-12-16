@@ -1,7 +1,7 @@
 /**
  * Path-node alignment guides — node-to-node alignment math for pathedit mode.
  *
- * Pure geometry helpers, mirroring `smart-guides.js`'s object-to-object model
+ * Pure geometry helpers, mirroring the object-to-object model of `snap-engine.ts`
  * but for a single dragged anchor node against the other anchor nodes of the
  * *same* path: while dragging a node grip, its candidate position is compared
  * against every other node's x/y to find an in-tolerance match, so
@@ -13,8 +13,8 @@
  * targets or draggable subjects.
  *
  * Consumed by the pathedit-drag branch in `path-actions.js`'s `mouseMove`;
- * rendering of the guide line is delegated to `svgCanvas.showPathNodeGuides`
- * (implemented by the `ext-smart-guides` extension), gated behind the same
+ * the guide line is drawn through the snap overlay (`nodeGuideMarks`, `svgCanvas.showSnapOverlay`,
+ * implemented by the `ext-smart-guides` extension), gated behind the same
  * `smartSnapping` config flag object-to-object guides use.
  *
  * @module path-node-guides
@@ -28,9 +28,6 @@ export interface AxisSnap {
   delta: number
   target: NodeTarget
 }
-
-/** What `showPathNodeGuides` draws while a path node is dragged (`null` clears it). */
-export interface PathNodeGuidesPayload { x: AxisSnap | null, y: AxisSnap | null, from: { x: number, y: number } }
 
 /** The edited path: only the segment list is read. */
 interface EditedPath {

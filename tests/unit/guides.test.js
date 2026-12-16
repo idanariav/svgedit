@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
 import { GUIDES_ATTR, parseGuides, formatGuides, validateGuides, visibleGuides, createGuides as init } from '../../packages/svgcanvas/core/guides.ts'
 import { checkDrawing } from '../../packages/svgcanvas/core/drawing-invariants.ts'
-import { collectSnapTargets, snapMovingBBox, findEqualSpacing, collectPointTargets, snapPoint } from '../../packages/svgcanvas/core/smart-guides.ts'
+import { collectSnapTargets } from '../../packages/svgcanvas/core/snap-targets.ts'
+import { snapMoveBox, snapPoint } from '../../packages/svgcanvas/core/snap-engine.ts'
+import { readSnapSettings } from '../../packages/svgcanvas/core/snap-settings.ts'
 
 describe('parseGuides / formatGuides', () => {
   it('reads vertical and horizontal lists, sorted and de-duplicated', () => {
@@ -111,40 +113,43 @@ describe('guides as snap targets', () => {
   })
   afterEach(() => { document.body.textContent = '' })
 
+  const settings = readSnapSettings({})
+
   it('a moving box aligns to a vertical guide on x only, and a horizontal one on y only', () => {
-    const targets = collectSnapTargets(canvas, [])
+    const targets = collectSnapTargets(canvas)
     // right edge 3 units past the guide at x=100 -> pull left; nothing near any horizontal line
-    const snap = snapMovingBBox({ x: 83, y: 300, width: 20, height: 20 }, 0, 0, targets, 8)
-    expect(snap.x).toMatchObject({ pos: 100, delta: -3 })
-    expect(snap.x.target.isGuide).toBe(true)
-    expect(snap.y).toBeNull()
-    const snapY = snapMovingBBox({ x: 500, y: 203, width: 20, height: 20 }, 0, 0, targets, 8)
-    expect(snapY.y).toMatchObject({ pos: 200, delta: -3 })
-    expect(snapY.x).toBeNull()
+    const snap = snapMoveBox(targets, settings, { box: { x: 83, y: 300, width: 20, height: 20 }, dx: 0, dy: 0, tol: 8 })
+    expect(snap.dx).toBe(-3)
+    expect(snap.dy).toBe(0)
+    expect(snap.snapped).toEqual({ x: true, y: false })
+    const snapY = snapMoveBox(targets, settings, { box: { x: 500, y: 203, width: 20, height: 20 }, dx: 0, dy: 0, tol: 8 })
+    expect(snapY.dy).toBe(-3)
+    expect(snapY.snapped).toEqual({ x: false, y: true })
   })
 
-  it('equal-spacing detection ignores guides', () => {
-    const targets = collectSnapTargets(canvas, [])
-    const spacing = findEqualSpacing({ x: 300, y: 100, width: 20, height: 20 }, 0, 0, targets, 8)
-    expect(spacing).toEqual({ x: null, y: null })
+  it('guides are line targets with the guide role, and the snap-to-guides switch turns them off', () => {
+    const targets = collectSnapTargets(canvas)
+    expect(targets.xLines.some((l) => l.role === 'guide' && l.pos === 100)).toBe(true)
+    const off = readSnapSettings({ snapGuides: false })
+    const snap = snapMoveBox(targets, off, { box: { x: 83, y: 300, width: 20, height: 20 }, dx: 0, dy: 0, tol: 8 })
+    expect(snap.snapped.x).toBe(false)
   })
 
   it('hidden guides are not targets', () => {
     canvas.getCurConfig = () => ({ showGuides: false })
-    expect(collectSnapTargets(canvas, []).some((t) => t.isGuide)).toBe(false)
-    expect(collectPointTargets(canvas).xLines.some((l) => l.pos === 100 && l.hi === res.h && l.lo === 0 && l.guide)).toBe(false)
+    expect(collectSnapTargets(canvas).xLines.some((l) => l.role === 'guide')).toBe(false)
   })
 
   it('drawing snaps a point to a guide line per axis, but a point target still wins', () => {
-    const targets = collectPointTargets(canvas)
-    const hit = snapPoint({ x: 103, y: 405 }, targets, 8)
+    const targets = collectSnapTargets(canvas)
+    const hit = snapPoint(targets, settings, { pt: { x: 103, y: 405 }, tol: 8 })
     expect(hit.x).toBe(100)
-    expect(hit.xLine).toMatchObject({ pos: 100, lo: 0, hi: 480 })
+    expect(hit.xLine).toMatchObject({ pos: 100, role: 'guide' })
     expect(hit.y).toBe(405)
-    const onGuideCross = snapPoint({ x: 103, y: 198 }, targets, 8)
+    const onGuideCross = snapPoint(targets, settings, { pt: { x: 103, y: 198 }, tol: 8 })
     expect(onGuideCross).toMatchObject({ x: 100, y: 200 })
     // near the page corner (a point target) the point target wins over the guide
-    const corner = snapPoint({ x: 3, y: 4 }, targets, 8)
-    expect(corner.point).toEqual({ x: 0, y: 0 })
+    const corner = snapPoint(targets, settings, { pt: { x: 3, y: 4 }, tol: 8 })
+    expect(corner.point).toMatchObject({ x: 0, y: 0 })
   })
 })

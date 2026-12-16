@@ -17,6 +17,9 @@ import {
 } from './dom-utils.ts'
 import { getBBox, requireBBox } from './bbox-utils.ts'
 import { collectPathNodeTargets, snapPathNodeToTargets } from './path-node-guides.ts'
+import { nodeGuideMarks } from './snap-overlay.ts'
+import { alignType, distributeAxis, planAlign, planDistribute, referenceBox } from './align.ts'
+import type { AlignOptions, RelativeTo, Shifts } from './align.ts'
 import { warn as logWarn } from '../common/logger.ts'
 import { deleteNodesD, averageNodesD, addAnchorPointsD } from './path-edit.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -63,6 +66,10 @@ export interface PathActionsApi {
   clonePathNode: () => void
   deletePathNode: () => void
   averageSelectedNodes: (axis?: 'h' | 'v' | 'both') => void
+  /** Align (two or more selected nodes) or distribute (three or more) the selected nodes, as Align does objects (core/align.ts). One undo step. */
+  alignSelectedNodes: (type: string, relativeTo: RelativeTo, options?: AlignOptions) => void
+  /** How many nodes of the path being edited are selected (0 outside Edit Nodes). */
+  selectedNodeCount: () => number
   addAnchorPoints: () => void
   smoothPolylineIntoPath: (element: Element) => Element
   setSegType: (type: number) => void
@@ -565,9 +572,9 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
             this.#snapOffset = { x: to.x - raw.x, y: to.y - raw.y }
             moveX = to.x - curSeg.item.x
             moveY = to.y - curSeg.item.y
-            svgCanvas.showPathNodeGuides?.({ x: match.x, y: match.y, from: to })
+            svgCanvas.showSnapOverlay?.(nodeGuideMarks(match.x, match.y, to))
           } else {
-            svgCanvas.showPathNodeGuides?.(null)
+            svgCanvas.showSnapOverlay?.(null)
           }
           path.movePts(moveX, moveY)
         }
@@ -616,7 +623,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         path.dragging = false
         path.dragctrl = false
         path.update()
-        svgCanvas.showPathNodeGuides?.(null)
+        svgCanvas.showSnapOverlay?.(null)
 
         if (this.#hasMoved) {
           path.endChanges('Move path point(s)', {
@@ -762,7 +769,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       this.#downOnPath = false
       this.#snappedDuringDrag = false
       this.#snapOffset = { x: 0, y: 0 }
-      svgCanvas.showPathNodeGuides?.(null)
+      svgCanvas.showSnapOverlay?.(null)
       if (!path) return
       path.dragging = false
       path.dragctrl = false
@@ -1104,6 +1111,43 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       path.init()
       path.clearSelection()
       path.endChanges('Average path node(s)', { axis })
+    }
+
+    selectedNodeCount (): number {
+      return svgCanvas.getCurrentMode() === 'pathedit' && path ? path.selected_pts.length : 0
+    }
+
+    alignSelectedNodes (type: string, relativeTo: RelativeTo, options: AlignOptions = {}): void {
+      if (!path || path.selected_pts.length < 2) { return }
+      const nodes = [...path.selected_pts].sort((a, b) => a - b)
+        .filter((i) => typeof path.segs[i]?.item?.x === 'number' && typeof path.segs[i]?.item?.y === 'number')
+      if (nodes.length < 2) { return }
+      // a node is a box with no size, in content space (the path's own matrix takes its coordinates there)
+      const m = path.matrix
+      const boxes = nodes.map((i) => {
+        const { x, y } = path.segs[i].item as { x: number, y: number }
+        const p = m ? transformPoint(x, y, m) : { x, y }
+        return { x: p.x, y: p.y, width: 0, height: 0 }
+      })
+      const page = { w: svgCanvas.getContentW(), h: svgCanvas.getContentH() }
+      const axis = distributeAxis(type)
+      let shifts: Shifts
+      if (axis) {
+        shifts = planDistribute(boxes, axis, { mode: options.mode ?? 'start', spacing: options.spacing, page: relativeTo === 'page' && !options.spacing ? page : null })
+      } else {
+        const kind = alignType(type)
+        if (!kind) { return }
+        shifts = planAlign(boxes, kind, referenceBox(boxes, relativeTo, page))
+      }
+      const inv = path.imatrix
+      path.storeD()
+      nodes.forEach((i, k) => {
+        // a shift in content space is a vector: only the linear part of the inverse matrix maps it back
+        const dx = inv ? inv.a * shifts.dx[k] + inv.c * shifts.dy[k] : shifts.dx[k]
+        const dy = inv ? inv.b * shifts.dx[k] + inv.d * shifts.dy[k] : shifts.dy[k]
+        if (dx || dy) path.segs[i].move(dx, dy)
+      })
+      path.endChanges('Align path node(s)', { type })
     }
 
     /**

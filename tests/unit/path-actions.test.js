@@ -132,7 +132,7 @@ describe('PathActions', () => {
       getPointFromGrip: vi.fn((point) => point),
       getGripPt: vi.fn((seg) => ({ x: seg.item.x, y: seg.item.y })),
       getCurConfig: vi.fn(() => ({ smartSnapping: true })),
-      showPathNodeGuides: vi.fn(),
+      showSnapOverlay: vi.fn(),
       getContainer: vi.fn(() => svgRoot),
       getMouseTarget: vi.fn(() => pathElement),
       getMouseTargetFromNode: vi.fn((node) => node),
@@ -291,12 +291,9 @@ describe('PathActions', () => {
       pathActionsMethod.mouseMove(62, 100) // raw diff: dx=-38, dy=0
 
       expect(mockPath.movePts).toHaveBeenCalledWith(-38, 0)
-      expect(svgCanvas.showPathNodeGuides).toHaveBeenCalledWith(
-        expect.objectContaining({
-          x: expect.objectContaining({ pos: 50 }),
-          y: expect.objectContaining({ pos: 10 })
-        })
-      )
+      const marks = svgCanvas.showSnapOverlay.mock.calls.at(-1)[0]
+      expect(marks.filter((m) => m.t === 'line').length).toBe(2)
+      expect(marks.filter((m) => m.t === 'ring').length).toBe(2)
     })
 
     it('does not show alignment guides for node drags when smart snapping is off', () => {
@@ -309,7 +306,7 @@ describe('PathActions', () => {
       pathActionsMethod.mouseMove(62, 100)
 
       expect(mockPath.movePts).toHaveBeenCalledWith(-38, 0)
-      expect(svgCanvas.showPathNodeGuides).toHaveBeenCalledWith(null)
+      expect(svgCanvas.showSnapOverlay).toHaveBeenCalledWith(null)
     })
   })
 
@@ -679,6 +676,50 @@ describe('PathActions', () => {
 
       expect(result.x).toBeDefined()
       expect(result.y).toBeDefined()
+    })
+  })
+
+  describe('alignSelectedNodes', () => {
+    beforeEach(() => {
+      svgCanvas.getContentW = () => 640
+      svgCanvas.getContentH = () => 480
+      svgCanvas.getPath_.mockReturnValue(mockPath)
+      pathActionsMethod.toEditMode(pathElement)
+      svgCanvas.getCurrentMode.mockReturnValue('pathedit')
+    })
+
+    it('counts the selected nodes only in Edit Nodes', () => {
+      mockPath.selected_pts = [0, 2]
+      expect(pathActionsMethod.selectedNodeCount()).toBe(2)
+      svgCanvas.getCurrentMode.mockReturnValue('select')
+      expect(pathActionsMethod.selectedNodeCount()).toBe(0)
+    })
+
+    it('aligns the selected nodes to the left-most one, in one undo step', () => {
+      mockPath.selected_pts = [0, 1, 2]
+      pathActionsMethod.alignSelectedNodes('l', 'selected')
+      expect(mockPath.storeD).toHaveBeenCalled()
+      expect(mockPath.segs[0].move).not.toHaveBeenCalled() // already the left-most
+      expect(mockPath.segs[1].move).toHaveBeenCalledWith(-40, 0)
+      expect(mockPath.segs[2].move).toHaveBeenCalledWith(-80, 0)
+      expect(mockPath.endChanges).toHaveBeenCalledTimes(1)
+    })
+
+    it('aligns to the page when asked, and distributes three nodes to equal steps', () => {
+      mockPath.selected_pts = [0, 1, 2]
+      pathActionsMethod.alignSelectedNodes('t', 'page')
+      expect(mockPath.segs[0].move).toHaveBeenCalledWith(0, -10)
+      expect(mockPath.segs[1].move).toHaveBeenCalledWith(0, -50)
+      for (const seg of mockPath.segs) seg.move.mockClear()
+      mockPath.segs[1].item.x = 20
+      pathActionsMethod.alignSelectedNodes('dh', 'selected', { mode: 'center' })
+      expect(mockPath.segs[1].move).toHaveBeenCalledWith(30, 0) // 10..90: the middle node lands on 50
+    })
+
+    it('needs two selected nodes', () => {
+      mockPath.selected_pts = [1]
+      pathActionsMethod.alignSelectedNodes('l', 'selected')
+      expect(mockPath.endChanges).not.toHaveBeenCalled()
     })
   })
 

@@ -215,6 +215,11 @@ export interface ToolDef {
    * when grid snapping is off. Opt in only if the tool places points with `x` / `y` (not `rawX` / `rawY`) on press AND drag.
    */
   snap?: boolean
+  /**
+   * With `snap`: where the line being drawn leaves from (the last anchor, the start of a segment), in the same space as `x` / `y`,
+   * or null when the tool has no such point yet. Construction angles, perpendicular and tangent snapping measure from it.
+   */
+  snapFrom?: () => { x: number, y: number } | null
 }
 
 /** The members `tool-registry.ts` gives its canvas. */
@@ -278,7 +283,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     if (isCreateInCurrentGroup(svgCanvas)) ({ x, y } = toCurrentGroupLocalPoint(svgCanvas, x, y))
     const raw = { x, y }
     if (svgCanvas.getCurConfig().gridSnapping) ({ x, y } = svgCanvas.snapPointToGrid(x, y))
-    else if (tool?.snap) ({ x, y } = svgCanvas.drawSnap.snapDrawPoint(x, y, { tool: true }))
+    else if (tool?.snap) ({ x, y } = svgCanvas.drawSnap.snapDrawPoint(x, y, { tool: true, from: tool.snapFrom?.() }))
     const mac = isMac()
     return {
       x,
@@ -436,7 +441,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
       const ev = toToolEvent(evt)
       // A tool that opted in with `snap` sees the point a press would land on, as the guides show.
       if (tool.snap && !svgCanvas.getCurConfig().gridSnapping) {
-        ({ x: ev.x, y: ev.y } = svgCanvas.drawSnap.hoverDrawSnap(ev.x, ev.y, { tool: true }))
+        ({ x: ev.x, y: ev.y } = svgCanvas.drawSnap.hoverDrawSnap(ev.x, ev.y, { tool: true, from: tool.snapFrom?.() }))
       }
       tool.pointerMove?.(ctx, ev)
     } catch (err) {

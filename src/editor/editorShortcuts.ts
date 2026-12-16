@@ -25,6 +25,10 @@ const inPathEdit = (editor: EditorInstance): true | string => editor.svgCanvas.g
  * below would otherwise silently ignore. Applied at the end of `buildEditorShortcuts`
  * to every entry that doesn't declare its own.
  */
+/** Every distribute command: the equal-gap pair, the edge and centre rules, and the gap-value pair. */
+const DISTRIBUTE_IDS = ['distribute_horizontal', 'distribute_vertical', 'distribute_left', 'distribute_hcenter', 'distribute_right',
+  'distribute_top', 'distribute_vcenter', 'distribute_bottom', 'distribute_space_h', 'distribute_space_v']
+
 const GATES: Record<string, (editor: EditorInstance) => true | string> = {
   ...Object.fromEntries(['rotate_ccw_fine', 'rotate_cw_fine', 'rotate_ccw', 'rotate_cw'].map((id) => [id, canRotate])),
   ...Object.fromEntries(['raise', 'lower', 'move_to_front', 'move_to_back',
@@ -34,8 +38,7 @@ const GATES: Record<string, (editor: EditorInstance) => true | string> = {
     .map((id) => [id, needsSelection])),
   ...Object.fromEntries(['align_left', 'align_center', 'align_right', 'align_top', 'align_middle', 'align_bottom']
     .map((id) => [id, canAlign])),
-  distribute_horizontal: canDistribute,
-  distribute_vertical: canDistribute,
+  ...Object.fromEntries(DISTRIBUTE_IDS.map((id) => [id, canDistribute])),
   ...Object.fromEntries(BOOL_OPS.map(({ id }) => [`bool_${id}`, needsShapes])),
   delete_selected: canDelete,
   switch_zorder: needsTwoSiblings,
@@ -465,6 +468,25 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
       editor.topPanel.clickAlign('dv')
     }
   },
+  ...([
+    ['distribute_left', 'dh', 'start'], ['distribute_hcenter', 'dh', 'center'], ['distribute_right', 'dh', 'end'],
+    ['distribute_top', 'dv', 'start'], ['distribute_vcenter', 'dv', 'center'], ['distribute_bottom', 'dv', 'end']
+  ] as const).map(([id, axis, mode]) => ({
+    id,
+    group: 'Align',
+    label: `tools.${id}`,
+    fn: () => {
+      editor.topPanel.clickAlign(axis, mode)
+    }
+  })),
+  ...([['distribute_space_h', 'dh'], ['distribute_space_v', 'dv']] as const).map(([id, axis]) => ({
+    id,
+    group: 'Align',
+    label: `tools.${id}`,
+    fn: () => {
+      editor.topPanel.clickAlign(axis, 'gaps', true)
+    }
+  })),
   {
     id: 'path_average_h',
     group: 'Path',

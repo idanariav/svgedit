@@ -155,7 +155,7 @@ Done: rect / ellipse / line / frame / image / text corners, pen anchors, shape-f
 - **Tools that did not opt in** (`snap: true`): brush, shaper and eyedropper (free-hand or sampling tools, where a snapped point has no meaning). Curvature, the cutter and shape library placement opted in once they used `x` / `y` throughout; the target collection skips `data-se-ephemeral` nodes, so a tool's own preview is never a target (curvature's earlier anchors are not targets either, its own hit-test handles closing).
 - **Not inside a group context** (the children's boxes are in the group's local space; same limit as object-to-object snapping), and targets are only the top level of each layer: shapes nested in closed groups contribute their group's box.
 - **The pen's own earlier anchors are not targets** (the draft is a tool overlay, outside the drawing, so the target collection never sees it); a press near one picks it by the pen's own reach (6 screen px, on the raw pointer, before snapping) and closes, retracts or converts instead.
-- No equal-spacing or angle-from-last-point hints while drawing (VectorCraft has neither either); Shift still constrains angle/ratio after snapping.
+- Drawing snaps to construction angles from the start of a line (`snapAngles`, `snap-engine.ts`), as VectorCraft does; the Pen does not yet pass its previous anchor as `from` (`ToolDef.snapFrom` exists, built-in pen mode is not wired). No equal-spacing hint while drawing.
 
 ## Shape-family tools (ext-shape-family): follow-ups from T1.5
 

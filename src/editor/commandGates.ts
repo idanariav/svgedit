@@ -41,8 +41,11 @@ export const needsShapes: Gate = (editor) => {
 /** aligning needs a selection: one object aligns to the page, several to what "Relative to" says */
 export const canAlign: Gate = (editor) => selectedOf(editor).length ? true : 'Select something first'
 
-/** distributing spaces three or more objects evenly */
-export const canDistribute: Gate = (editor) => selectedOf(editor).length >= 3 ? true : 'Select three or more objects'
+/** distributing spaces three or more objects (or, editing a path's nodes, three or more selected nodes) evenly */
+export const canDistribute: Gate = (editor) => {
+  if (editor.svgCanvas.getMode() === 'pathedit' && editor.svgCanvas.pathActions.selectedNodeCount() >= 3) return true
+  return selectedOf(editor).length >= 3 ? true : 'Select three or more objects'
+}
 
 /** Release works on an element that has a clip path or a mask */
 export const hasClipOrMask: Gate = (editor) => {

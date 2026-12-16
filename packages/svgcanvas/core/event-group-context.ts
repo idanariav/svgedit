@@ -14,6 +14,9 @@
 import { transformPoint, getMatrixToContent } from './math.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
+/** What the helpers read of the canvas. */
+type GroupHost = Pick<SvgCanvas, 'getCurrentGroup' | 'getCurrentMode'>
+
 /**
  * Modes that operate on existing elements / the selection, working in content
  * (user) space. Every other mode is a "create" mode whose new geometry must be
@@ -21,10 +24,10 @@ import type SvgCanvas from '../svgcanvas.ts'
  */
 export const CONTENT_SPACE_MODES = ['select', 'multiselect', 'resize', 'rotate', 'pathedit', 'textedit', 'zoom', 'puppetwarp']
 
-export const isCreateInCurrentGroup = (svgCanvas: SvgCanvas): boolean =>
+export const isCreateInCurrentGroup = (svgCanvas: GroupHost): boolean =>
   !CONTENT_SPACE_MODES.includes(svgCanvas.getCurrentMode()) && !!svgCanvas.getCurrentGroup()
 
-export const toCurrentGroupLocalDelta = (svgCanvas: SvgCanvas, dx: number, dy: number): { dx: number, dy: number } => {
+export const toCurrentGroupLocalDelta = (svgCanvas: GroupHost, dx: number, dy: number): { dx: number, dy: number } => {
   const g = svgCanvas.getCurrentGroup()
   if (!g) { return { dx, dy } }
   const inv = getMatrixToContent(g).inverse()
@@ -32,7 +35,7 @@ export const toCurrentGroupLocalDelta = (svgCanvas: SvgCanvas, dx: number, dy: n
   return { dx: inv.a * dx + inv.c * dy, dy: inv.b * dx + inv.d * dy }
 }
 
-export const toCurrentGroupLocalPoint = (svgCanvas: SvgCanvas, x: number, y: number): { x: number, y: number } => {
+export const toCurrentGroupLocalPoint = (svgCanvas: GroupHost, x: number, y: number): { x: number, y: number } => {
   const g = svgCanvas.getCurrentGroup()
   if (!g) { return { x, y } }
   const p = transformPoint(x, y, getMatrixToContent(g).inverse())
@@ -40,7 +43,7 @@ export const toCurrentGroupLocalPoint = (svgCanvas: SvgCanvas, x: number, y: num
 }
 
 /** The inverse of `toCurrentGroupLocalPoint`: a point in the current group's local space, in content (document) space. */
-export const fromCurrentGroupLocalPoint = (svgCanvas: SvgCanvas, x: number, y: number): { x: number, y: number } => {
+export const fromCurrentGroupLocalPoint = (svgCanvas: GroupHost, x: number, y: number): { x: number, y: number } => {
   const g = svgCanvas.getCurrentGroup()
   if (!g) { return { x, y } }
   const p = transformPoint(x, y, getMatrixToContent(g))

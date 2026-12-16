@@ -15,6 +15,33 @@ const SHAPES = [
   { value: 'center', label: 'Center cross' }
 ]
 
+/** The on / off options of the snap engine (core/snap-settings.ts): the `curConfig` key, its persisted preference and the label. */
+const SNAP_TOGGLES = [
+  ['snapPoints', 'snap_points', 'Anchors, corners & centres'],
+  ['snapEdges', 'snap_edges', 'Edges & centre lines'],
+  ['snapSpacing', 'snap_spacing', 'Equal spacing'],
+  ['snapGuides', 'snap_guides', 'Ruler guides & page'],
+  ['snapPaths', 'snap_paths', 'Paths, perpendicular & tangent'],
+  ['snapLabels', 'snap_labels', 'Name what it snaps to'],
+  ['snapLastLocation', 'snap_last_location', 'Back to where it began']
+] as const
+
+/** The construction-angle sets a drawn line can land on. */
+const ANGLE_CHOICES = [
+  ['off', 'None'], ['90', '90°'], ['45', '45°'], ['90-45', '90° & 45°'], ['30-60', '30° & 60°'], ['90-45-30', '90°, 45° & 30°']
+] as const
+
+/** What Snap to Pixel applies to. */
+const PIXEL_OPS = [
+  ['pixelSnapDraw', 'pixel_snap_draw', 'draw'], ['pixelSnapMove', 'pixel_snap_move', 'move'], ['pixelSnapScale', 'pixel_snap_scale', 'scale']
+] as const
+
+const snapRows = SNAP_TOGGLES.map(([key, , label]) => `
+      <div class="row">
+        <label for="snap_${key}">${label}</label>
+        <input class="toggle" type="checkbox" id="snap_${key}" />
+      </div>`).join('')
+
 const TEMPLATE_HTML = `
   <style>
   :host {
@@ -101,6 +128,12 @@ const TEMPLATE_HTML = `
     background: var(--field-bg, #F7F8FA);
     cursor: pointer;
   }
+  details { border-top: 1px solid var(--chrome-border, #E6E8EC); padding-top: 8px; }
+  summary { cursor: pointer; font-size: 12.5px; font-weight: 500; color: var(--fg, #1B1F24); }
+  details[open] summary { margin-bottom: 8px; }
+  details > div { display: flex; flex-direction: column; gap: 8px; }
+  .ops { display: flex; gap: 10px; font-size: 12px; color: var(--muted, #6B7280); }
+  .ops label { display: inline-flex; align-items: center; gap: 4px; font-weight: 400; color: inherit; }
   .sep { height: 1px; background: var(--chrome-border, #E6E8EC); margin: 2px 0; border: 0; }
   </style>
   <button class="trigger" title="Grid settings" aria-haspopup="dialog" aria-expanded="false">
@@ -128,6 +161,28 @@ const TEMPLATE_HTML = `
       <label for="grid_col">Grid color</label>
       <input type="color" id="grid_col" />
     </div>
+    <details id="snap_details">
+      <summary>Snapping options</summary>
+      <div>
+        <div class="row">
+          <label for="snap_tol">Snap distance (px)</label>
+          <input type="number" id="snap_tol" min="2" max="24" step="1" />
+        </div>${snapRows}
+        <div class="row">
+          <label for="snap_angles">Construction angles</label>
+          <select id="snap_angles">${ANGLE_CHOICES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
+        </div>
+        <div class="row">
+          <label for="snap_pixel">Snap to whole pixels</label>
+          <input class="toggle" type="checkbox" id="snap_pixel" />
+        </div>
+        <div class="ops">${PIXEL_OPS.map(([key, , label]) => `<label><input type="checkbox" id="snap_${key}" />${label}</label>`).join('')}</div>
+        <div class="row">
+          <label for="snap_bounds">Align &amp; snap by</label>
+          <select id="snap_bounds"><option value="visual">Painted box</option><option value="geometric">Shape only</option></select>
+        </div>
+      </div>
+    </details>
   </div>
 `
 
@@ -168,6 +223,18 @@ class SeGridSettings extends SeSettingsPopover {
       const step = parseFloat(this.$step.value)
       if (Number.isFinite(step) && step > 0) this._commit('snappingStep', 'grid_snapping_step', step)
     })
+
+    // the snap engine's options (core/snap-settings.ts)
+    const field = (id: string): HTMLInputElement => this._shadowRoot.querySelector(`#${id}`) as HTMLInputElement
+    for (const [key, pref] of SNAP_TOGGLES) field(`snap_${key}`).addEventListener('change', (e) => this._commit(key, pref, (e.target as HTMLInputElement).checked))
+    for (const [key, pref] of PIXEL_OPS) field(`snap_${key}`).addEventListener('change', (e) => this._commit(key, pref, (e.target as HTMLInputElement).checked))
+    field('snap_pixel').addEventListener('change', (e) => this._commit('pixelSnapping', 'pixel_snapping', (e.target as HTMLInputElement).checked))
+    field('snap_tol').addEventListener('change', (e) => {
+      const tol = parseFloat((e.target as HTMLInputElement).value)
+      if (Number.isFinite(tol) && tol > 0) this._commit('snapTolerance', 'snap_tolerance', Math.min(24, Math.max(2, tol)))
+    })
+    field('snap_angles').addEventListener('change', (e) => this._commit('snapAngles', 'snap_angles', (e.target as unknown as HTMLSelectElement).value))
+    field('snap_bounds').addEventListener('change', (e) => this._commit('alignBounds', 'align_bounds', (e.target as unknown as HTMLSelectElement).value))
   }
 
   connectedCallback () {
@@ -196,6 +263,14 @@ class SeGridSettings extends SeSettingsPopover {
     this.$shape.value = cfg.gridShape || 'square'
     this.$step.value = String(cfg.snappingStep ?? 10)
     this.$color.value = this._toHex(cfg.gridColor || '#000000')
+    const field = (id: string): HTMLInputElement => this._shadowRoot.querySelector(`#${id}`) as HTMLInputElement
+    const on = (v: unknown, dflt: boolean): boolean => (v === undefined ? dflt : v !== false)
+    for (const [key] of SNAP_TOGGLES) field(`snap_${key}`).checked = on(cfg[key], key !== 'snapPaths' && key !== 'snapLastLocation')
+    for (const [key] of PIXEL_OPS) field(`snap_${key}`).checked = on(cfg[key], true)
+    field('snap_pixel').checked = cfg.pixelSnapping === true
+    field('snap_tol').value = String(cfg.snapTolerance ?? 8)
+    field('snap_angles').value = String(cfg.snapAngles ?? '90-45')
+    field('snap_bounds').value = cfg.alignBounds === 'geometric' ? 'geometric' : 'visual'
     this._updateTriggerState()
   }
 

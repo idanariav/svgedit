@@ -50,6 +50,31 @@ describe('ConfigObj', () => {
     expect(cfg.curConfig.penReadout).toBe(false)
   })
 
+  it('seeds the snap options from the stored preferences, coercing types and keeping defaults for junk', () => {
+    const cfg = new ConfigObj(stubEditor())
+    cfg.setupCurConfig()
+    cfg.seedSnapConfigFromPrefs()
+    expect(cfg.curConfig).toMatchObject({ snapTolerance: 8, snapPoints: true, snapPaths: false, snapAngles: '90-45', pixelSnapping: false, alignBounds: 'visual' })
+
+    cfg.pref('snap_tolerance', '14', true)
+    cfg.pref('snap_paths', 'true', true)
+    cfg.pref('snap_edges', 'false', true)
+    cfg.pref('snap_angles', '30-60', true)
+    cfg.pref('pixel_snapping', 'true', true)
+    cfg.pref('pixel_snap_move', 'false', true)
+    cfg.pref('align_bounds', 'geometric', true)
+    cfg.seedSnapConfigFromPrefs()
+    expect(cfg.curConfig).toMatchObject({
+      snapTolerance: 14, snapPaths: true, snapEdges: false, snapAngles: '30-60', pixelSnapping: true, pixelSnapMove: false, pixelSnapDraw: true, alignBounds: 'geometric'
+    })
+
+    cfg.pref('snap_angles', 'bogus', true)
+    cfg.pref('snap_tolerance', 'x', true)
+    cfg.seedSnapConfigFromPrefs()
+    expect(cfg.curConfig.snapAngles).toBe('30-60')
+    expect(cfg.curConfig.snapTolerance).toBe(14)
+  })
+
   describe('disabledFeatures', () => {
     it('leaves the named built-ins out of the defaults, with or without the ext- prefix', () => {
       const cfg = new ConfigObj(stubEditor())

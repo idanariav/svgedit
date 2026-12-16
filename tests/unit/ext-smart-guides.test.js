@@ -55,52 +55,41 @@ describe('ext-smart-guides', () => {
     vi.restoreAllMocks()
   })
 
-  describe('showPathNodeGuides', () => {
-    it('clears the overlay when there is no match', () => {
-      svgCanvas.showPathNodeGuides({ x: null, y: null, from: { x: 5, y: 5 } })
+  describe('showSnapOverlay', () => {
+    it('clears the overlay for null or an empty list', () => {
+      svgCanvas.showSnapOverlay([{ t: 'ring', x: 1, y: 2 }])
+      expect(overlay().children.length).toBe(1)
+      svgCanvas.showSnapOverlay([])
       expect(overlay().children.length).toBe(0)
-
-      svgCanvas.showPathNodeGuides(null)
+      svgCanvas.showSnapOverlay([{ t: 'ring', x: 1, y: 2 }])
+      svgCanvas.showSnapOverlay(null)
       expect(overlay().children.length).toBe(0)
     })
 
-    it('draws a guide line and a ring around the exact target node', () => {
-      svgCanvas.showPathNodeGuides({
-        x: { pos: 50, target: { x: 50, y: 50, index: 1 } },
-        y: null,
-        from: { x: 50, y: 10 }
-      })
-
-      const lines = overlay().querySelectorAll('line')
+    it('draws a line, and a ring around the exact target', () => {
+      svgCanvas.showSnapOverlay([{ t: 'line', x1: 50, y1: 10, x2: 50, y2: 50 }, { t: 'ring', x: 50, y: 50 }])
+      expect(overlay().querySelectorAll('line').length).toBe(1)
       const rings = overlay().querySelectorAll('circle')
-      expect(lines.length).toBe(1)
       expect(rings.length).toBe(1)
-
-      const ring = rings[0]
-      expect(ring.getAttribute('cx')).toBe('50')
-      expect(ring.getAttribute('cy')).toBe('50')
-      expect(ring.getAttribute('fill')).toBe('none')
+      expect(rings[0].getAttribute('cx')).toBe('50')
+      expect(rings[0].getAttribute('cy')).toBe('50')
+      expect(rings[0].getAttribute('fill')).toBe('none')
     })
 
-    it('draws one ring per distinct target node when x and y snap to different nodes', () => {
-      svgCanvas.showPathNodeGuides({
-        x: { pos: 50, target: { x: 50, y: 50, index: 1 } },
-        y: { pos: 10, target: { x: 10, y: 10, index: 0 } },
-        from: { x: 52, y: 10 }
-      })
-
-      expect(overlay().querySelectorAll('line').length).toBe(2)
-      expect(overlay().querySelectorAll('circle').length).toBe(2)
+    it('draws a label as text, a gap as a segment with ticks, a box as a rect', () => {
+      svgCanvas.showSnapOverlay([
+        { t: 'label', x: 5, y: 5, text: 'Corner' },
+        { t: 'gap', x1: 0, y1: 0, x2: 10, y2: 0 },
+        { t: 'box', x: 1, y: 1, width: 4, height: 4 }
+      ])
+      expect(overlay().querySelector('text').textContent).toBe('Corner')
+      expect(overlay().querySelectorAll('line').length).toBeGreaterThanOrEqual(1)
+      expect(overlay().querySelector('rect')).not.toBeNull()
     })
 
-    it('draws a single ring when x and y both snap to the same target node', () => {
-      const target = { x: 50, y: 50, index: 1 }
-      svgCanvas.showPathNodeGuides({
-        x: { pos: 50, target },
-        y: { pos: 50, target },
-        from: { x: 52, y: 52 }
-      })
-
+    it('replaces the previous marks each call', () => {
+      svgCanvas.showSnapOverlay([{ t: 'ring', x: 1, y: 1 }, { t: 'ring', x: 2, y: 2 }])
+      svgCanvas.showSnapOverlay([{ t: 'ring', x: 3, y: 3 }])
       expect(overlay().querySelectorAll('circle').length).toBe(1)
     })
   })

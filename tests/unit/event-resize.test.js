@@ -42,6 +42,8 @@ describe('event-resize', () => {
       updateGroupSelector: vi.fn(),
       getStrokedBBoxDefaultVisible: vi.fn(() => ({ x: 100, y: 100, width: 250, height: 100 })),
       $id: vi.fn(() => rect),
+      snap: { settings: () => ({ bounds: 'visual' }), tolerance: () => 8, end: vi.fn(), scale: ({ sx, sy }) => ({ sx, sy }), move: (b, dx, dy) => ({ dx, dy }), turn: (a) => a },
+      showSnapOverlay: vi.fn(),
       getCurConfig: vi.fn(() => ({ gridSnapping: false })),
       getZoom: () => 1,
       getCurrentResizeMode: vi.fn(() => 'se'),

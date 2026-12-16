@@ -3,7 +3,7 @@ import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
 import {
   alignBoxChild, canBeAlignBox, clearAlignBoxMarks, createAlignBox, getAlignBox, getAlignBoxOf, isAlignBoxMark
 } from '../../packages/svgcanvas/core/align-box.ts'
-import { collectSnapTargets } from '../../packages/svgcanvas/core/smart-guides.ts'
+import { collectSnapTargets } from '../../packages/svgcanvas/core/snap-targets.ts'
 import { readDom } from '../../packages/svgcanvas/core/model-render.ts'
 import { findById } from '../../packages/svgcanvas/core/model/edit.ts'
 import { getAttr } from '../../packages/svgcanvas/core/model/node.ts'
@@ -169,7 +169,7 @@ describe('smart snapping', () => {
       getResolution: () => ({ w: 640, h: 480 }),
       getCurConfig: () => ({}),
       getGuides: () => ({ v: [], h: [] })
-    }, [])
-    expect(targets[0]).toMatchObject({ left: 0, right: 100, top: 0, bottom: 50 })
+    })
+    expect(targets.boxes[0]).toMatchObject({ x: 0, y: 0, width: 100, height: 50 })
   })
 })

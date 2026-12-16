@@ -166,4 +166,54 @@ describe('se-grid-settings', () => {
     expect(el.$shape.value).toBe('perspective2')
     expect(el.isOpen).toBe(true)
   })
+
+  describe('snapping options', () => {
+    const q = (el, id) => el.shadowRoot.querySelector(`#${id}`)
+
+    it('reflects the snap options of curConfig, with the engine defaults for what is unset', () => {
+      installGridMock({ snapPaths: true, snapTolerance: 12, snapAngles: '30-60', alignBounds: 'geometric', pixelSnapping: true, pixelSnapMove: false })
+      const el = mountElement('se-grid-settings')
+      expect(q(el, 'snap_snapPaths').checked).toBe(true)
+      expect(q(el, 'snap_snapPoints').checked).toBe(true) // default on
+      expect(q(el, 'snap_snapLastLocation').checked).toBe(false) // default off
+      expect(q(el, 'snap_tol').value).toBe('12')
+      expect(q(el, 'snap_angles').value).toBe('30-60')
+      expect(q(el, 'snap_bounds').value).toBe('geometric')
+      expect(q(el, 'snap_pixel').checked).toBe(true)
+      expect(q(el, 'snap_pixelSnapMove').checked).toBe(false)
+      expect(q(el, 'snap_pixelSnapDraw').checked).toBe(true)
+    })
+
+    it('commits a toggle to curConfig, the preference and the canvas', () => {
+      const mock = installGridMock()
+      const el = mountElement('se-grid-settings')
+      const box = q(el, 'snap_snapEdges')
+      box.checked = false
+      box.dispatchEvent(new Event('change'))
+      expect(mock.configObj.curConfig.snapEdges).toBe(false)
+      expect(mock._prefCalls).toContainEqual(['snap_edges', 'false', true])
+      expect(mock.svgCanvas.setConfig).toHaveBeenCalledWith(expect.objectContaining({ snapEdges: false }))
+    })
+
+    it('clamps the snap distance and commits the angle set, pixel switch and bounds', () => {
+      const mock = installGridMock()
+      const el = mountElement('se-grid-settings')
+      const tol = q(el, 'snap_tol')
+      tol.value = '99'
+      tol.dispatchEvent(new Event('change'))
+      expect(mock.configObj.curConfig.snapTolerance).toBe(24)
+      const angles = q(el, 'snap_angles')
+      angles.value = 'off'
+      angles.dispatchEvent(new Event('change'))
+      expect(mock.configObj.curConfig.snapAngles).toBe('off')
+      const pixel = q(el, 'snap_pixel')
+      pixel.checked = true
+      pixel.dispatchEvent(new Event('change'))
+      expect(mock.configObj.curConfig.pixelSnapping).toBe(true)
+      const bounds = q(el, 'snap_bounds')
+      bounds.value = 'geometric'
+      bounds.dispatchEvent(new Event('change'))
+      expect(mock.configObj.curConfig.alignBounds).toBe('geometric')
+    })
+  })
 })

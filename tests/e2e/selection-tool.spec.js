@@ -235,11 +235,13 @@ test.describe('Select tool', () => {
     test('Alt over another object measures the selection to it, and leaving clears it', async ({ page }) => {
       await page.evaluate(() => { const c = window.svgEditor.svgCanvas; c.selectOnly([c.getElement('a')]) })
       const guides = (page) => page.evaluate(() => document.querySelectorAll('#smartGuides text').length)
-      await page.evaluate(() => window.svgEditor.svgCanvas.showDistanceGuides?.({
-        measures: [{ x1: 360, y1: 80, x2: 400, y2: 80, value: 40 }], from: { x: 300, y: 50, width: 60, height: 60 }, to: { x: 400, y: 50, width: 60, height: 60 }, labels: ['40 px']
-      }))
+      await page.evaluate(() => window.svgEditor.svgCanvas.showSnapOverlay([
+        { t: 'box', x: 400, y: 50, width: 60, height: 60 },
+        { t: 'gap', x1: 360, y1: 80, x2: 400, y2: 80 },
+        { t: 'label', x: 380, y: 80, text: '40 px', dx: 0, dy: -6, anchor: 'middle' }
+      ]))
       expect(await guides(page)).toBe(1)
-      await page.evaluate(() => window.svgEditor.svgCanvas.showDistanceGuides?.(null))
+      await page.evaluate(() => window.svgEditor.svgCanvas.showSnapOverlay(null))
       expect(await guides(page)).toBe(0)
     })
   })

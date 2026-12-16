@@ -15,6 +15,8 @@ import { planPlacement, moveEdit } from './placement.ts'
 import { getGroupDetachTarget, applyGroupDetachTransform } from './group-detach.ts'
 import { createGroupOps } from './group-ops.ts'
 import { getAlignBox } from './align-box.ts'
+import { alignType, distributeAxis, planAlign, planDistribute, referenceBox } from './align.ts'
+import type { AlignOptions, Shifts } from './align.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BBoxObject } from './bbox-utils.ts'
 import type { HistoryCommand } from '../svgcanvas.ts'
@@ -34,7 +36,7 @@ export interface SelectedElemApi {
   cloneSelectedElements(x: number, y: number): void
   transformAgain(): void
   matchStrokes(): void
-  alignSelectedElements(type: string, relativeTo: string): void
+  alignSelectedElements(type: string, relativeTo: string, options?: AlignOptions): void
   updateCanvas(w: number, h: number): { x: number, y: number, old_x: number, old_y: number, d_x: number, d_y: number }
   /** Select the next (true) or previous (false) element in the current layer. */
   cycleElement(next: boolean): void
@@ -332,269 +334,37 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
     }
   }
   /**
- * Aligns selected elements.
- * @param type - String with single character indicating the alignment type
- */
-  const alignSelectedElements = (type: string, relativeTo: 'selected' | 'largest' | 'smallest' | 'page'): void => {
-    const selectedElements = svgCanvas.getSelectedElements()
-    const bboxes: Box[] = [] // angles = [];
-    const len = selectedElements.length
-    if (!len) {
-      return
-    }
-    let minx = Number.MAX_VALUE
-    let maxx = Number.MIN_VALUE
-    let miny = Number.MAX_VALUE
-    let maxy = Number.MIN_VALUE
-
-    const isHorizontalAlign = (type: string): boolean => ['l', 'c', 'r', 'left', 'center', 'right'].includes(type)
-    const isVerticalAlign = (type: string): boolean => ['t', 'm', 'b', 'top', 'middle', 'bottom'].includes(type)
-
-    for (let i = 0; i < len; ++i) {
-      if (!selectedElements[i]) {
-        break
-      }
-      const elem = selectedElements[i]
-      // a group with an alignment box is aligned by that child (core/align-box.ts)
-      bboxes[i] = getAlignBox(svgCanvas, elem) as Box
-    }
-
-    // distribute horizontal and vertical align is not support smallest and largest
-    if (['smallest', 'largest'].includes(relativeTo) && ['dh', 'distrib_horiz', 'dv', 'distrib_verti'].includes(type)) {
-      relativeTo = 'selected'
-    }
-
-    switch (relativeTo) {
-      case 'smallest':
-        if (isHorizontalAlign(type) || isVerticalAlign(type)) {
-          const sortedBboxes = bboxes.slice().sort((a, b) => a.width - b.width)
-          const minBbox = sortedBboxes[0]
-          minx = minBbox.x
-          miny = minBbox.y
-          maxx = minBbox.x + minBbox.width
-          maxy = minBbox.y + minBbox.height
-        }
-        break
-      case 'largest':
-        if (isHorizontalAlign(type) || isVerticalAlign(type)) {
-          const sortedBboxes = bboxes.slice().sort((a, b) => a.width - b.width)
-          const maxBbox = sortedBboxes[bboxes.length - 1]
-          minx = maxBbox.x
-          miny = maxBbox.y
-          maxx = maxBbox.x + maxBbox.width
-          maxy = maxBbox.y + maxBbox.height
-        }
-        break
-      case 'page':
-        minx = 0
-        miny = 0
-        maxx = svgCanvas.getContentW()
-        maxy = svgCanvas.getContentH()
-        break
-      default: {
-      // 'selected': the selection's own box, or, when one object is the key object, that object's alone (the others line
-      // up to it and it stays put; core/key-object.ts). Distributing spaces the whole selection either way.
-        const key = isHorizontalAlign(type) || isVerticalAlign(type) ? svgCanvas.keyObject.get() : null
-        const keyBox = key ? bboxes[selectedElements.indexOf(key)] : undefined
-        const ref = keyBox ? [keyBox] : bboxes
-        minx = Math.min(...ref.map(box => box.x))
-        miny = Math.min(...ref.map(box => box.y))
-        maxx = Math.max(...ref.map(box => box.x + box.width))
-        maxy = Math.max(...ref.map(box => box.y + box.height))
-        break
-      }
-    } // adjust min/max
-
-    let dx: number[] = []
-    let dy: number[] = []
-
-    if (['dh', 'distrib_horiz'].includes(type)) { // distribute horizontal align
-      [dx, dy] = _getDistributeHorizontalDistances(relativeTo, selectedElements, bboxes, minx, maxx, miny, maxy)
-    } else if (['dv', 'distrib_verti'].includes(type)) { // distribute vertical align
-      [dx, dy] = _getDistributeVerticalDistances(relativeTo, selectedElements, bboxes, minx, maxx, miny, maxy)
-    } else { // normal align (top, left, right, ...)
-      [dx, dy] = _getNormalDistances(type, selectedElements, bboxes, minx, maxx, miny, maxy)
-    }
-
-    moveSelectedElements(dx, dy)
-  }
-
-  /**
- * get distribution horizontal distances.
- * (internal call only)
- *
- * @param selectedElements - the array with selected DOM elements
- * @param bboxes - bounding box objects
- * @param minx - selected area min-x
- * @param maxx - selected area max-x
- * @param miny - selected area min-y
- * @param maxy - selected area max-y
- * @returns x and y distances array, one distance per selected element each
- * @private
- */
-  const _getDistributeHorizontalDistances = (relativeTo: string, selectedElements: Element[], bboxes: Box[], minx: number, maxx: number, miny: number, maxy: number): number[][] => {
-    const dx: number[] = []
-    const dy: number[] = []
-
-    for (let i = 0; i < selectedElements.length; i++) {
-      dy[i] = 0
-    }
-
-    const bboxesSortedClone = bboxes
-      .slice()
-      .sort((firstBox, secondBox) => {
-        const firstMaxX = firstBox.x + firstBox.width
-        const secondMaxX = secondBox.x + secondBox.width
-
-        if (firstMaxX === secondMaxX) { return 0 } else if (firstMaxX > secondMaxX) { return 1 } else { return -1 }
+   * Aligns or distributes the selection (core/align.ts plans it; this measures the boxes and moves the objects).
+   * @param type an align (`l c r t m b` or the long names) or a distribute (`dh` / `dv`: along x / y)
+   * @param relativeTo what an align lines up with (the selection, its largest or smallest object, the page); a distribute
+   *   against the page spreads the objects from page edge to page edge
+   * @param options how a distribute spaces the objects (equal gaps, or equal steps of their edges / centres, or a fixed gap)
+   */
+  const alignSelectedElements = (type: string, relativeTo: 'selected' | 'largest' | 'smallest' | 'page', options: AlignOptions = {}): void => {
+    const selected = svgCanvas.getSelectedElements().filter((el): el is Element => Boolean(el))
+    if (!selected.length) return
+    // a group with an alignment box is measured by that child (core/align-box.ts); the bounds setting picks painted or geometric
+    const bounds = svgCanvas.snap.settings().bounds
+    const boxes = selected.map((el) => getAlignBox(svgCanvas, el, bounds) as Box)
+    const keyEl = svgCanvas.keyObject.get()
+    const key = keyEl && selected.includes(keyEl) ? selected.indexOf(keyEl) : null
+    const axis = distributeAxis(type)
+    let shifts: Shifts
+    if (axis) {
+      // largest / smallest mean nothing to a distribute: it spaces the selection, or spreads it over the page
+      shifts = planDistribute(boxes, axis, {
+        mode: options.mode,
+        spacing: options.spacing,
+        key,
+        page: relativeTo === 'page' && !options.spacing ? { w: svgCanvas.getContentW(), h: svgCanvas.getContentH() } : null
       })
-
-    if (relativeTo === 'page') {
-      bboxesSortedClone.unshift({ x: 0, y: 0, width: 0, height: maxy }) // virtual left box
-      bboxesSortedClone.push({ x: maxx, y: 0, width: 0, height: maxy }) // virtual right box
+    } else {
+      const kind = alignType(type)
+      if (!kind) return
+      const ref = referenceBox(boxes, relativeTo, { w: svgCanvas.getContentW(), h: svgCanvas.getContentH() }, key)
+      shifts = planAlign(boxes, kind, ref)
     }
-
-    const totalWidth = maxx - minx
-    const totalBoxWidth = bboxesSortedClone.map(b => b.width).reduce((w1, w2) => w1 + w2, 0)
-    const space = (totalWidth - totalBoxWidth) / (bboxesSortedClone.length - 1)
-    const _dx: number[] = []
-
-    for (let i = 0; i < bboxesSortedClone.length; ++i) {
-      _dx[i] = 0
-
-      if (i === 0) { continue }
-
-      const orgX = bboxesSortedClone[i].x
-      bboxesSortedClone[i].x = bboxesSortedClone[i - 1].x + bboxesSortedClone[i - 1].width + space
-      _dx[i] = bboxesSortedClone[i].x - orgX
-    }
-
-    bboxesSortedClone.forEach((boxClone, idx) => {
-      const orgIdx = bboxes.findIndex(box => box === boxClone)
-      if (orgIdx !== -1) {
-        dx[orgIdx] = _dx[idx]
-      }
-    })
-
-    return [dx, dy]
-  }
-
-  /**
- * get distribution vertical distances.
- * (internal call only)
- *
- * @param selectedElements - the array with selected DOM elements
- * @param bboxes - bounding box objects
- * @param minx - selected area min-x
- * @param maxx - selected area max-x
- * @param miny - selected area min-y
- * @param maxy - selected area max-y
- * @returns x and y distances array, one distance per selected element each
- * @private
- */
-  const _getDistributeVerticalDistances = (relativeTo: string, selectedElements: Element[], bboxes: Box[], minx: number, maxx: number, miny: number, maxy: number): number[][] => {
-    const dx: number[] = []
-    const dy: number[] = []
-
-    for (let i = 0; i < selectedElements.length; i++) {
-      dx[i] = 0
-    }
-
-    const bboxesSortedClone = bboxes
-      .slice()
-      .sort((firstBox, secondBox) => {
-        const firstMaxY = firstBox.y + firstBox.height
-        const secondMaxY = secondBox.y + secondBox.height
-
-        if (firstMaxY === secondMaxY) { return 0 } else if (firstMaxY > secondMaxY) { return 1 } else { return -1 }
-      })
-
-    if (relativeTo === 'page') {
-      bboxesSortedClone.unshift({ x: 0, y: 0, width: maxx, height: 0 }) // virtual top box
-      bboxesSortedClone.push({ x: 0, y: maxy, width: maxx, height: 0 }) // virtual bottom box
-    }
-
-    const totalHeight = maxy - miny
-    const totalBoxHeight = bboxesSortedClone.map(b => b.height).reduce((h1, h2) => h1 + h2, 0)
-    const space = (totalHeight - totalBoxHeight) / (bboxesSortedClone.length - 1)
-    const _dy: number[] = []
-
-    for (let i = 0; i < bboxesSortedClone.length; ++i) {
-      _dy[i] = 0
-
-      if (i === 0) { continue }
-
-      const orgY = bboxesSortedClone[i].y
-      bboxesSortedClone[i].y = bboxesSortedClone[i - 1].y + bboxesSortedClone[i - 1].height + space
-      _dy[i] = bboxesSortedClone[i].y - orgY
-    }
-
-    bboxesSortedClone.forEach((boxClone, idx) => {
-      const orgIdx = bboxes.findIndex(box => box === boxClone)
-      if (orgIdx !== -1) {
-        dy[orgIdx] = _dy[idx]
-      }
-    })
-
-    return [dx, dy]
-  }
-
-  /**
- * get normal align distances.
- * (internal call only)
- *
- * @param selectedElements - the array with selected DOM elements
- * @param bboxes - bounding box objects
- * @param minx - selected area min-x
- * @param maxx - selected area max-x
- * @param miny - selected area min-y
- * @param maxy - selected area max-y
- * @returns x and y distances array, one distance per selected element each
- * @private
- */
-  const _getNormalDistances = (type: string, selectedElements: Element[], bboxes: Box[], minx: number, maxx: number, miny: number, maxy: number): number[][] => {
-    const len = selectedElements.length
-    const dx: number[] = new Array(len)
-    const dy: number[] = new Array(len)
-
-    for (let i = 0; i < len; ++i) {
-      if (!selectedElements[i]) {
-        break
-      }
-      // const elem = selectedElements[i];
-      const bbox = bboxes[i]
-      dx[i] = 0
-      dy[i] = 0
-
-      switch (type) {
-        case 'l': // left (horizontal)
-        case 'left': // left (horizontal)
-          dx[i] = minx - bbox.x
-          break
-        case 'c': // center (horizontal)
-        case 'center': // center (horizontal)
-          dx[i] = (minx + maxx) / 2 - (bbox.x + bbox.width / 2)
-          break
-        case 'r': // right (horizontal)
-        case 'right': // right (horizontal)
-          dx[i] = maxx - (bbox.x + bbox.width)
-          break
-        case 't': // top (vertical)
-        case 'top': // top (vertical)
-          dy[i] = miny - bbox.y
-          break
-        case 'm': // middle (vertical)
-        case 'middle': // middle (vertical)
-          dy[i] = (miny + maxy) / 2 - (bbox.y + bbox.height / 2)
-          break
-        case 'b': // bottom (vertical)
-        case 'bottom': // bottom (vertical)
-          dy[i] = maxy - (bbox.y + bbox.height)
-          break
-      }
-    }
-
-    return [dx, dy]
+    moveSelectedElements(shifts.dx, shifts.dy)
   }
 
   /**

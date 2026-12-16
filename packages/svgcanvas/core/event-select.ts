@@ -15,9 +15,9 @@
  * @license MIT
  */
 import { assignAttributes, consolidateRotationFirst, consolidateTransformList, getRotationAngle, normalTransform, restoreTransformAttr } from './dom-utils.ts'
-import { getTransformList, hasMatrixTransform, transformListToTransform } from './math.ts'
+import { getMatrixToContent, getTransformList, hasMatrixTransform, transformListToTransform } from './math.ts'
 import { proportionLines } from './proportions.ts'
-import { collectSnapTargets, collectPointTargets, snapMovingBBox, findEqualSpacing, snapPoint } from './smart-guides.ts'
+import { boxToContent } from './snap-targets.ts'
 import { findGrab, snappingSuspended } from './grab-snap.ts'
 import { getAlignBoxOf } from './align-box.ts'
 import { toCurrentGroupLocalDelta } from './event-group-context.ts'
@@ -30,7 +30,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
 import type { Gesture } from './gesture-session.ts'
 import type { DragEntry } from './model-commands.ts'
-import type { SnapTarget, DrawSnapTargets, Pt } from './smart-guides.ts'
+import type { Pt } from './snap-targets.ts'
 
 const { BatchCommand, ChangeElementCommand } = hstry
 
@@ -47,18 +47,14 @@ export interface MoveState {
   startTransforms: Map<Element, string> | null
   /** a drag shown through the model (core/model-commands.ts `dragPlan`): what each element's transform amounts to */
   plan: Map<Element, DragEntry> | null
-  /** the selection's box at the first movement: what proportion and smart snapping test */
+  /** the selection's box at the first movement, in content space: what proportion and smart snapping test */
   startBBox: BBox | null
   /** the pointer has moved past the click / drag threshold */
   moved: boolean
   /** the delta transformAgain repeats once the drag is committed */
   pending: { dx: number, dy: number } | null
-  /** what smart snapping snaps to, collected at its first use */
-  snapTargets: SnapTarget[] | null
   /** the point the press took the selection by (an anchor or the centre), `null` when it took hold of nothing in particular, `undefined` before the drag begins (core/grab-snap.ts) */
   grab?: Pt | null
-  /** what the grabbed point snaps to (anchors, box points and lines, guides, the page), collected at its first use */
-  pointTargets?: DrawSnapTargets | null
   /** Cmd / Ctrl was already down at the press: it is part of the gesture, not a request to lift snapping */
   modAtPress?: boolean
 }
@@ -216,7 +212,8 @@ export const init = (canvas: SvgCanvas): {
   /** The guides a drag shows, and the selection boxes, go back with a rolled-back gesture. */
   const clearDragOverlays = (): void => {
     svgCanvas.showSnapGuides?.(null)
-    svgCanvas.showSmartGuides?.(null)
+    svgCanvas.showSnapOverlay?.(null)
+    svgCanvas.snap.end()
     svgCanvas.dragLiveMoveDelta = undefined
   }
 
@@ -239,7 +236,6 @@ export const init = (canvas: SvgCanvas): {
         startBBox: null,
         moved: false,
         pending: null,
-        snapTargets: null,
         modAtPress: evt.metaKey || evt.ctrlKey
       }
       svgCanvas.beginGesture<MoveState>('move', {
@@ -390,11 +386,15 @@ export const init = (canvas: SvgCanvas): {
       // Snapshot the selection bbox at drag start so proportion snapping can
       // test edge/center positions against the candidate (post-delta) bbox.
       // (a group with an alignment box snaps by that child, core/align-box.ts)
-      state.startBBox = getAlignBoxOf(svgCanvas, selectedElements.filter(Boolean))
+      // The box and the grab are in content space, also while a group is being edited (its children's own space is the group's).
+      const parent = selectedElements.find(Boolean)?.parentElement
+      const toContent = parent ? getMatrixToContent(parent) : null
+      const own = getAlignBoxOf(svgCanvas, selectedElements.filter(Boolean), svgCanvas.snap.settings().bounds)
+      state.startBBox = own && boxToContent(own, toContent)
       // What the press took the selection by, if it took hold of an anchor or the centre point (core/grab-snap.ts)
       const bb = state.startBBox
       state.grab = findGrab(selectedElements.filter(Boolean), { x: svgCanvas.getRStartX(), y: svgCanvas.getRStartY() },
-        bb ? { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 } : null, 8 / zoom)
+        bb ? { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 } : null, svgCanvas.snap.tolerance(), toContent)
     }
     // we temporarily use a translate on the element(s) being dragged
     // this transform is removed upon mousing up and the element is
@@ -430,59 +430,21 @@ export const init = (canvas: SvgCanvas): {
         if (sy) dy += sy.delta
         svgCanvas.showSnapGuides?.({ x: sx, y: sy })
       }
-      // Snapping lifts while Cmd / Ctrl is held, if it went down after the press (so a Cmd-drag that began with the key down
-      // keeps snapping, and a held key never changes what a drag began as).
-      const snapOn = svgCanvas.getCurConfig().smartSnapping !== false && !svgCanvas.getCurrentGroup() &&
-        !snappingSuspended(evt, Boolean(state.modAtPress))
-      // A drag that took hold of an anchor or the centre snaps that point onto other objects' anchors, box points and
-      // lines, ruler guides and the page; the box-edge guides below serve a drag that took hold of nothing. (Skipped with
-      // grid snapping on: the grid decides, as it does for drawing.)
-      let grabbed = false
-      if (snapOn && state.grab && !svgCanvas.getCurConfig().gridSnapping) {
-        state.pointTargets ??= collectPointTargets(svgCanvas, selectedElements)
-        const at = { x: state.grab.x + dx, y: state.grab.y + dy }
-        const hit = snapPoint(at, state.pointTargets, 8 / zoom)
-        // a grab by the centre takes only a point (an anchor or a box point): its lines would drown the edge guides every drag has
-        const byCentre = Boolean(state.startBBox) && state.grab.x === state.startBBox!.x + state.startBBox!.width / 2 && state.grab.y === state.startBBox!.y + state.startBBox!.height / 2
-        if (hit.point || (!byCentre && (hit.xLine || hit.yLine))) {
-          grabbed = true
-          dx += hit.x - at.x
-          dy += hit.y - at.y
-          svgCanvas.showDrawGuides?.({ at: { x: hit.x, y: hit.y }, ...hit })
-        }
-      }
-      // Smart object-to-object snapping: align the moving selection's
-      // edges/centers to other elements' edges/centers (or the page), and
-      // snap to the midpoint between its two nearest neighbors (equal
-      // spacing). Skipped inside a group context — bboxes of children of a
-      // transformed group are not in content space.
-      if (snapOn && !grabbed && state.startBBox) {
-        state.snapTargets ??= collectSnapTargets(svgCanvas, selectedElements)
-        const tol = 8 / zoom // ~8 screen px
+      // Smart snapping (core/snap.ts): a drag that took hold of an anchor or the centre point snaps that point onto other
+      // objects' anchors, box points and lines, ruler guides and the page; one that took hold of nothing in particular
+      // snaps the selection's box edges and centre to lines, to an equal gap, or back to where it began. Shift locks the
+      // drag to its dominant axis *first*, so the locked axis neither snaps nor draws a guide and the free one still does.
+      // Snapping lifts while Cmd / Ctrl is held, if it went down after the press (so a Cmd-drag that began with the key
+      // down keeps snapping, and a held key never changes what a drag began as). Grid and pixel snapping replace it.
+      const axis = evt.shiftKey ? (Math.abs(dx) > Math.abs(dy) ? 'x' : 'y') : null
+      if (state.startBBox && !snappingSuspended(evt, Boolean(state.modAtPress))) {
         const bb = state.startBBox
-        const snap = snapMovingBBox(bb, dx, dy, state.snapTargets, tol)
-        const spacing = findEqualSpacing(bb, dx, dy, state.snapTargets, tol)
-        // Per-axis precedence: same-kind alignment (edge↔edge/center↔center)
-        // > equal spacing > mixed alignment (edge↔center).
-        const useSpacingX = spacing.x && !(snap.x?.same)
-        const useSpacingY = spacing.y && !(snap.y?.same)
-        if (useSpacingX) { dx += (spacing.x as { delta: number }).delta } else if (snap.x) { dx += snap.x.delta }
-        if (useSpacingY) { dy += (spacing.y as { delta: number }).delta } else if (snap.y) { dy += snap.y.delta }
-        svgCanvas.showSmartGuides?.({
-          x: useSpacingX ? null : snap.x,
-          y: useSpacingY ? null : snap.y,
-          spacingX: useSpacingX ? spacing.x : null,
-          spacingY: useSpacingY ? spacing.y : null,
-          moving: { x: bb.x + dx, y: bb.y + dy, width: bb.width, height: bb.height }
-        })
-      } else if (!grabbed) {
-        // nothing snaps (lifted, off, or inside a group): no guide stays up from an earlier move
-        svgCanvas.showSmartGuides?.(null)
+        const centre = state.grab && state.grab.x === bb.x + bb.width / 2 && state.grab.y === bb.y + bb.height / 2
+        ;({ dx, dy } = svgCanvas.snap.move(bb, dx, dy, { exclude: selectedElements, axis, grab: state.grab, grabIsCentre: Boolean(centre) }))
+      } else {
+        svgCanvas.showSnapOverlay?.(null)
       }
-      // Shift locks movement to the dominant axis (match Excalidraw)
-      if (evt.shiftKey) {
-        if (Math.abs(dx) > Math.abs(dy)) { dy = 0 } else { dx = 0 }
-      }
+      if (axis === 'x') { dy = 0 } else if (axis === 'y') { dx = 0 }
 
       // Inside a transformed group the children's translate lives in the
       // group's local space, so map the content-space delta accordingly

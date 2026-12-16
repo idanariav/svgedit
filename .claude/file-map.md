@@ -28,6 +28,7 @@
 | File | What it is |
 |---|---|
 | `align-box.ts` | Alignment boxes: a group (or link) can name one of its children as the box it is aligned by, so a figure with a dangling cape or a desk grouped with its shadow lines up by the part that matters, not by everything it… |
+| `align.ts` | Align and distribute, as pure planning: boxes in, a shift for each out |
 | `anchor-path.ts` | Anchor-based path model — a small, DOM-free representation of a path as subpaths of anchors with in/out Bézier handles, plus the geometry helpers the live-effect pipeline needs (non-linear mapping, Catmull-Rom… |
 | `arrow-align.ts` | Arrowhead alignment: where a marker head sits on the end of its line |
 | `art-brush-canvas.ts` | Art and pattern brushes on the canvas: the elements, the brush library and the canvas API |
@@ -54,7 +55,7 @@
 | `document-changes.ts` | The announcer of changes to the drawing: raises `documentChanged` when, and only when, the drawing the DOM shows differs from the one last announced (roadmap R8) |
 | `dom-utils.ts` | DOM/element manipulation, lookup, and misc canvas-state utilities |
 | `draw-inside.ts` | Draw Inside: art drawn after it lands inside one shape, clipped to it, with the shape's outline kept on top (shading, highlights, textures and pattern details on a base shape) |
-| `draw-snap.ts` | Snapping while drawing: the point a drawing tool places (the corner of a rectangle, a line's end, a pen anchor, a polygon's centre) snaps to other objects' anchors, bounding-box corners / midpoints / centres and edge… |
+| `draw-snap.ts` | Snapping while drawing: the point a drawing tool places (the corner of a rectangle, a line's end, a pen anchor, a polygon's centre) snaps through the canvas's snap service (`svgCanvas.snap`, core/snap.ts): to other… |
 | `draw.ts` | The drawing: the layer list, element id minting and the nonce, plus the group-context (isolation) functions the canvas attaches |
 | `drawing-invariants.ts` | Structural invariants of a healthy drawing, as a pure DOM check |
 | `elem-get-set.ts` | `changeSelectedAttribute()` and attribute I/O |
@@ -149,7 +150,12 @@
 | `shape-family.ts` | Generators for the "Line Segment family" shape tools: Spiral, Arc, Rectangular Grid and Polar Grid, plus the drag geometry (Shift = equal axes, Alt = from the centre) the tools share |
 | `shape-input.ts` | Drawn elements as the shapes of a planar map (`planar-map.ts`), shared by the Pathfinder operations (`boolean-ops.ts`) and the Shape Builder (`shape-builder.ts`): a path-convertible element, or a `<g>`/`<a>` whose… |
 | `shape-recognize.ts` | Shape recognition for the Shaper tool: a rough freehand stroke becomes a clean shape |
-| `smart-guides.ts` | Smart alignment guides — object-to-object snapping math |
+| `snap-engine.ts` | The snap engine: pure geometry over `SnapTargets` (snap-targets.ts) and `SnapSettings` (snap-settings.ts) |
+| `snap-overlay.ts` | The snap overlay: what every kind of snap shows, as one list of marks in content space |
+| `snap-settings.ts` | Snapping settings: what the snap engine may snap to and how near a target pulls, read from the canvas config in one place so a tool never reads a config key of its own |
+| `snap-spacing.ts` | Spacing guides: while a selection moves, it lands where its gap to a neighbour equals a gap that already exists in its row (or column) between two other objects, or where it sits halfway between its two neighbours, and… |
+| `snap-targets.ts` | Snap targets: everything a moving, scaled, turned or drawn thing can land on, collected once, in content (document) space, for every kind of snap |
+| `snap.ts` | The snap service (`svgCanvas.snap`): the one door every gesture goes through to snap |
 | `snapshot-history.ts` | Undo and redo as model snapshots (R1 step d): the drawing after every command, and a step is `reconcile(dom, now, snapshot)` |
 | `split-grid.ts` | Split Into Grid: replace a shape with `rows × cols` rectangles that fill its bounding box, in the shape's own coordinates (so a rotated rect keeps its rotation) and with its look |
 | `stretch.ts` | Stretch a group (or a multi-selection) without distorting its ends, and set the selection's size by number |
@@ -654,7 +660,7 @@
 
 | File | What it is |
 |---|---|
-| `ext-smart-guides.ts` | Renders the smart alignment guides: while dragging a selection, core `event.js` snaps it to other elements' edges/centers (or the page) and to equal spacing between neighbors — see… |
+| `ext-smart-guides.ts` | Draws the snap overlay: every snap of the canvas (a dragged selection lining up with other objects or sitting at an equal gap, a scaled box meeting a line, a turn landing on an angle, a drawn point taking hold of an… |
 
 ### `src/editor/extensions/ext-smooth-tool/`
 

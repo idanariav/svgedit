@@ -7,6 +7,9 @@
 import { t } from './locale.ts'
 import { MARQUEE_MODES, normalizeMarqueeMode } from '@svgedit/svgcanvas/core/hit.ts'
 import { measureBetween, measureToPage, type Measure } from '@svgedit/svgcanvas/core/distance-guides.ts'
+import { distanceMarks } from '@svgedit/svgcanvas/core/snap-overlay.ts'
+import { boxToContent } from '@svgedit/svgcanvas/core/snap-targets.ts'
+import { getMatrixToContent } from '@svgedit/svgcanvas/core/math.ts'
 
 /** The pointer as the hover last saw it: the move event and the document point under it. */
 interface Hover { evt: MouseEvent, x: number, y: number }
@@ -38,25 +41,31 @@ export const initSelectTool = (editor: EditorInstance): void => {
     return `${Number(v.toFixed(2))} ${unit()}`
   }
 
+  /** The painted box of `els` in content space (they share a parent, a layer or the group being edited). */
+  const contentBox = (els: Element[]) => {
+    const box = svgCanvas.getStrokedBBoxDefaultVisible(els)
+    const parent = els[0]?.parentElement
+    return box ? boxToContent(box, parent ? getMatrixToContent(parent) : null) : null
+  }
+
   /** Alt over another object, or over empty page: how far the selection is from it (core/distance-guides.ts). */
   const measure = (at: { x: number, y: number }, target: Element | null): void => {
     const selected = svgCanvas.getSelectedElements().filter((el): el is Element => Boolean(el))
     let show = false
-    // inside a group the boxes are in the group's space: measuring there is left out
-    if (selected.length && !svgCanvas.getCurrentGroup()) {
-      const from = svgCanvas.getStrokedBBoxDefaultVisible(selected)
+    if (selected.length) {
+      const from = contentBox(selected)
       if (from) {
-        const to = target && !selected.includes(target) ? svgCanvas.getStrokedBBoxDefaultVisible([target]) : null
+        const to = target && !selected.includes(target) ? contentBox([target]) : null
         const res = svgCanvas.getResolution()
         const onPage = at.x >= 0 && at.y >= 0 && at.x <= res.w && at.y <= res.h
         const measures = to ? measureBetween(from, to) : target || !onPage ? [] : measureToPage(from, res)
         if (measures.length) {
-          svgCanvas.showDistanceGuides?.({ measures, from, to, labels: measures.map(label) })
+          svgCanvas.showSnapOverlay?.(distanceMarks(measures, to, measures.map(label)))
           show = true
         }
       }
     }
-    if (!show && measuring) svgCanvas.showDistanceGuides?.(null)
+    if (!show && measuring) svgCanvas.showSnapOverlay?.(null)
     measuring = show
   }
 

@@ -82,6 +82,8 @@ interface ElementIdMap {
   dialog_container: HTMLDivElement
   dialog_content: HTMLDivElement
   distribute_h_btn: HTMLElementTagNameMap['se-button']
+  distribute_space_h_btn: HTMLElementTagNameMap['se-button']
+  distribute_space_v_btn: HTMLElementTagNameMap['se-button']
   distribute_v_btn: HTMLElementTagNameMap['se-button']
   doc_height: HTMLElementTagNameMap['se-spin-input']
   doc_width: HTMLElementTagNameMap['se-spin-input']
@@ -394,6 +396,11 @@ interface ElementIdMap {
   'sl-shapes-area': HTMLDivElement
   smooth_stats: HTMLDivElement
   smooth_strength: HTMLElementTagNameMap['se-spin-input']
+  snap_angles: HTMLSelectElement
+  snap_bounds: HTMLSelectElement
+  snap_details: HTMLDetailsElement
+  snap_pixel: HTMLInputElement
+  snap_tol: HTMLInputElement
   spinner: HTMLDivElement
   star_panel: HTMLDivElement
   starNumPoints: HTMLElementTagNameMap['se-spin-input']
@@ -470,6 +477,7 @@ interface ElementIdMap {
   tool_cutter: HTMLElementTagNameMap['se-button']
   tool_dash_fit: HTMLElementTagNameMap['se-button']
   tool_distort: HTMLElementTagNameMap['se-button']
+  tool_distribute_spacing: HTMLElementTagNameMap['se-spin-input']
   tool_docprops_back: HTMLDivElement
   tool_docprops_cancel: HTMLButtonElement
   tool_docprops_save: HTMLButtonElement

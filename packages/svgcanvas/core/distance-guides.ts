@@ -1,7 +1,7 @@
 /**
  * Distance guides: how far a selection is from another object (or from the page's edges), as measure segments between their
- * boxes, shown while Alt is held over the object (or over empty page). Pure geometry; the editor words and draws them
- * (`showDistanceGuides`). VectorCraft's `distance_guides` (`guides.rs`) is the model.
+ * boxes, shown while Alt is held over the object (or over empty page). Pure geometry; the editor words them and draws them
+ * as snap overlay marks (`distanceMarks`, `showSnapOverlay`). VectorCraft's `distance_guides` (`guides.rs`) is the model.
  * @module distance-guides
  * @license MIT
  */
@@ -9,9 +9,6 @@ import type { Box } from './hit.ts'
 
 /** One measure: a segment in content space and its length. */
 export interface Measure { x1: number, y1: number, x2: number, y2: number, value: number }
-/** What `showDistanceGuides` draws (`null` clears it): the measures and the boxes they run between. */
-export interface DistanceGuidesPayload { measures: Measure[], from: Box, to: Box | null, labels: string[] }
-
 const EPS = 1e-6
 
 const horizontal = (y: number, x1: number, x2: number): Measure => ({ x1, y1: y, x2, y2: y, value: Math.abs(x2 - x1) })

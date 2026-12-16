@@ -60,6 +60,21 @@ describe('editor shortcut gates', () => {
     expect(gate('distribute_vertical')).toBe(true)
   })
 
+  it('every distribute rule is gated like the equal-gap pair, and path nodes count in Edit Nodes', () => {
+    const ids = ['distribute_left', 'distribute_hcenter', 'distribute_right', 'distribute_top', 'distribute_vcenter', 'distribute_bottom',
+      'distribute_space_h', 'distribute_space_v']
+    state.selected = [svg('rect'), svg('rect')]
+    for (const id of ids) expect(gate(id)).toBe('Select three or more objects')
+    state.selected = [svg('rect'), svg('rect'), svg('rect')]
+    for (const id of ids) expect(gate(id)).toBe(true)
+    state.selected = []
+    state.mode = 'pathedit'
+    editor.svgCanvas.pathActions.selectedNodeCount = () => 3
+    expect(gate('distribute_hcenter')).toBe(true)
+    editor.svgCanvas.pathActions.selectedNodeCount = () => 2
+    expect(gate('distribute_hcenter')).toBe('Select three or more objects')
+  })
+
   it('boolean operations take two or more shapes, no text or images', () => {
     state.selected = [svg('rect')]
     expect(gate('bool_union')).toBe('Select two or more shapes')

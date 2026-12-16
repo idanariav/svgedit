@@ -13,6 +13,7 @@ import { runBoolOp } from '../pathfinderOps.ts'
 import { updateContextPanel, round1 } from './topPanelContext.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { selectSameAs } from '@svgedit/svgcanvas/core/select-same.ts'
+import type { DistributeMode, RelativeTo } from '@svgedit/svgcanvas/core/align.ts'
 import { selectionStrokeWidth } from './BottomPanel.ts'
 
 const { getTypeMap } = SvgCanvas
@@ -502,14 +503,21 @@ class TopPanel {
 
   /**
    * Align (l c r t m b) or distribute (dh dv) the selection, relative to what the Arrange section's "Relative to" says;
-   * one object has nothing to align against, so it aligns to the page.
+   * one object has nothing to align against, so it aligns to the page. While editing a path's nodes, two or more selected
+   * nodes are aligned (three or more distributed) instead of the object.
    * @param pos the alignment
+   * @param mode how a distribute spaces the selection: equal gaps (default), or equal steps of its start edges, centres or end edges
+   * @param byValue a distribute with equal gaps takes the gap from the Gap field (from the key object, or the first object)
    */
-  clickAlign (pos: string): void {
+  clickAlign (pos: string, mode?: DistributeMode, byValue = false): void {
     const { $req, svgCanvas } = this.editor // container-scoped lookups (see EditorStartup constructor)
-    let value = $req('tool_align_relative').value || 'selected'
-    if (svgCanvas.getSelectedElements().filter(Boolean).length === 1) value = 'page'
-    svgCanvas.alignSelectedElements(pos, value)
+    let value = ($req('tool_align_relative').value || 'selected') as RelativeTo
+    const nodes = svgCanvas.pathActions.selectedNodeCount()
+    if (nodes < 2 && svgCanvas.getSelectedElements().filter(Boolean).length === 1) value = 'page'
+    const gap = parseFloat($req('tool_distribute_spacing').value)
+    const options = { mode, spacing: byValue && Number.isFinite(gap) ? gap : null }
+    if (nodes >= 2) svgCanvas.pathActions.alignSelectedNodes(pos, value, options)
+    else svgCanvas.alignSelectedElements(pos, value, options)
   }
 
   attrChanger (e: Event): boolean {
