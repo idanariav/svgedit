@@ -16,6 +16,7 @@ import { BatchCommand } from './history.js'
 import { readDom } from './model-render.ts'
 import { findById, withChildren, moveToEnd, moveToStart, moveNextTo, swapSiblings, removeIds, setAttrsById } from './model/edit.ts'
 import { getRotationAngle } from './dom-utils.ts'
+import { getMatrixToContent, isIdentity, transformBox } from './math.ts'
 import { BBOX_AFFECTING_ATTRS } from './history.js'
 import { LAYOUT_ATTRS, isAreaText } from './text-rows.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -145,7 +146,11 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
    */
   const moveOne = (selected: Element, dir: 'Up' | 'Down'): void => {
     svgCanvas.setCurBBoxes([])
-    const list = svgCanvas.getIntersectionList(svgCanvas.getStrokedBBoxDefaultVisible([selected])) as Element[]
+    // The candidates are boxed in document space; the selected box is in its parent's, so a transformed group (entered) needs mapping.
+    const own = svgCanvas.getStrokedBBoxDefaultVisible([selected])
+    const toContent = selected.parentNode?.nodeType === 1 ? getMatrixToContent(selected.parentNode as Element) : null
+    const box = own && toContent && !isIdentity(toContent) ? transformBox(own.x, own.y, own.width, own.height, toContent).aabox : own
+    const list = svgCanvas.getIntersectionList(box) as Element[]
     if (dir === 'Down') list.reverse()
     const here = list.indexOf(selected)
     const closest = here < 0 ? undefined : list[here + 1]
