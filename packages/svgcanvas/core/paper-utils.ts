@@ -108,18 +108,22 @@ export const toAbsolutePathData = (d: string, svgCanvas: Pick<SvgCanvas, 'pathAc
  * own transform applied. Returns null if the element cannot be converted.
  * @param opts.asCompoundPath - Use `CompoundPath` instead of `Path`
  *  (needed for shapes with holes / multiple subpaths, e.g. offset/region ops).
+ * @param opts.detached - Keep the item out of the scope's project (nothing to `remove()` when done).
  * @param opts.flatten - When set, flatten curves to line segments
  *  at this tolerance (user units) after building the item.
  */
 export const svgToPaper = (
-  elem: Element, scope: paper.PaperScope, opts: { asCompoundPath?: boolean, flatten?: number } = {}
+  elem: Element, scope: paper.PaperScope, opts: { asCompoundPath?: boolean, flatten?: number, detached?: boolean } = {}
 ): paper.Path | paper.CompoundPath | null => {
   if (NON_PATH_TAGS.has(elem.tagName)) return null
 
   const d = getPathDFromElement(elem)
   if (!d) return null
 
-  const item = opts.asCompoundPath ? new scope.CompoundPath(d) : new scope.Path(d)
+  // detached: not inserted in the scope's project, so there is nothing to remove afterwards
+  const item = opts.asCompoundPath
+    ? (opts.detached ? new scope.CompoundPath({ pathData: d, insert: false }) : new scope.CompoundPath(d))
+    : (opts.detached ? new scope.Path({ pathData: d, insert: false }) : new scope.Path(d))
 
   const tlist = getTransformList(elem)
   if (tlist && tlist.numberOfItems > 0) {

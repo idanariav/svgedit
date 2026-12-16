@@ -30,10 +30,10 @@ export const needsTwoSiblings: Gate = (editor) => {
   return list[0].parentNode === list[1].parentNode ? true : 'Both objects must be in the same layer or group'
 }
 
-/** boolean operations and clip / mask take two path-convertible shapes */
-export const needsTwoShapes: Gate = (editor) => {
+/** the Pathfinder operations take two or more path-convertible shapes */
+export const needsShapes: Gate = (editor) => {
   const list = selectedOf(editor)
-  if (list.length !== 2) return 'Select exactly two shapes'
+  if (list.length < 2) return 'Select two or more shapes'
   const bad = list.find((el) => ['text', 'image'].includes(el.tagName.toLowerCase()))
   return bad ? 'Text and images can’t be combined' : true
 }

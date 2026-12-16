@@ -1,0 +1,322 @@
+import { test, expect } from './fixtures.js'
+import { setSvgSource, visitAndApproveStorage } from './helpers.js'
+
+// Pathfinder operations (core/boolean-ops.ts, pathfinder.ts) and the Shape Builder session (core/shape-builder.ts), both
+// on the planar map (core/planar-map.ts), driven through the registered commands and the canvas API.
+
+const RECTS = `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+  <g class="layer"><title>Layer 1</title>
+    <rect id="a" x="0" y="0" width="100" height="100" fill="#ff0000" />
+    <rect id="b" x="50" y="50" width="100" height="100" fill="#00ff00" />
+    <rect id="c" x="120" y="0" width="60" height="80" fill="#0000ff" />
+  </g>
+</svg>`
+
+const load = async (page, markup = RECTS) => {
+  await visitAndApproveStorage(page)
+  await page.evaluate(() => window.svgEditor.setConfig({ gridSnapping: false }))
+  await setSvgSource(page, markup)
+}
+
+const select = (page, ids) => page.evaluate((ids) => {
+  const c = window.svgEditor.svgCanvas
+  c.selectOnly(ids.map((id) => document.querySelector(`#svgcontent #${id}`)), true)
+}, ids)
+
+const run = (page, id) => page.evaluate((id) => window.svgEditor.commands.run(id), id)
+
+const paths = (page) => page.evaluate(() => [...document.querySelectorAll('#svgcontent path')].map((p) => ({ id: p.id, d: p.getAttribute('d'), fill: p.getAttribute('fill') })))
+
+/** the fills of the paths whose area contains the point */
+const fillsAt = (page, x, y) => page.evaluate(({ x, y }) => [...document.querySelectorAll('#svgcontent path')]
+  .filter((p) => p.isPointInFill(new DOMPoint(x, y))).map((p) => p.getAttribute('fill')), { x, y })
+
+test.describe('Pathfinder operations', () => {
+  test('union of three shapes is one path, in the look of the front-most, and one undo step', async ({ page }) => {
+    await load(page)
+    await select(page, ['a', 'b', 'c'])
+    await run(page, 'bool_union')
+    const result = await paths(page)
+    expect(result).toHaveLength(1)
+    expect(result[0].fill).toBe('#0000ff')
+    expect(await page.locator('#svgcontent rect').count()).toBe(0)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await page.locator('#svgcontent rect').count()).toBe(3)
+    expect(await page.locator('#svgcontent path').count()).toBe(0)
+  })
+
+  test('subtract cuts everything in front out of the back shape', async ({ page }) => {
+    await load(page)
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_subtract')
+    const result = await paths(page)
+    expect(result).toHaveLength(1)
+    expect(result[0].fill).toBe('#ff0000')
+    expect(await fillsAt(page, 10, 10)).toEqual(['#ff0000'])
+    expect(await fillsAt(page, 75, 75)).toEqual([])
+  })
+
+  test('minus back keeps the front shape without what is behind it', async ({ page }) => {
+    await load(page)
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_minus_back')
+    expect(await fillsAt(page, 120, 120)).toEqual(['#00ff00'])
+    expect(await fillsAt(page, 75, 75)).toEqual([])
+  })
+
+  test('divide gives each face the look of the front-most shape over it', async ({ page }) => {
+    await load(page)
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_divide')
+    expect(await page.locator('#svgcontent path').count()).toBe(3)
+    expect(await fillsAt(page, 10, 10)).toEqual(['#ff0000'])
+    expect(await fillsAt(page, 75, 75)).toEqual(['#00ff00'])
+    expect(await fillsAt(page, 120, 120)).toEqual(['#00ff00'])
+  })
+
+  test('trim keeps the shapes separate and cuts away what is hidden', async ({ page }) => {
+    await load(page)
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_trim')
+    expect(await page.locator('#svgcontent path').count()).toBe(2)
+    expect(await fillsAt(page, 75, 75)).toEqual(['#00ff00'])
+    expect(await fillsAt(page, 10, 10)).toEqual(['#ff0000'])
+  })
+
+  test('merge joins touching pieces that look the same', async ({ page }) => {
+    await load(page)
+    await page.evaluate(() => document.querySelector('#svgcontent #b').setAttribute('fill', '#ff0000'))
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_merge')
+    expect(await page.locator('#svgcontent path').count()).toBe(1)
+  })
+
+  test('crop keeps what the shapes show inside the front shape, which goes', async ({ page }) => {
+    await load(page)
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_crop')
+    expect(await fillsAt(page, 75, 75)).toEqual(['#ff0000'])
+    expect(await fillsAt(page, 120, 120)).toEqual([])
+    expect(await fillsAt(page, 10, 10)).toEqual([])
+  })
+
+  test('a group counts as one shape', async ({ page }) => {
+    await load(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title>
+      <g id="grp"><rect x="0" y="0" width="60" height="60" fill="#ff0000" /><rect x="40" y="40" width="60" height="60" fill="#ff0000" /></g>
+      <rect id="r" x="90" y="90" width="50" height="50" fill="#00ff00" />
+    </g></svg>`)
+    await select(page, ['grp', 'r'])
+    await run(page, 'bool_union')
+    const result = await paths(page)
+    expect(result).toHaveLength(1)
+    expect(await fillsAt(page, 20, 20)).toHaveLength(1)
+    expect(await fillsAt(page, 120, 120)).toHaveLength(1)
+  })
+
+  test('an evenodd shape keeps its hole', async ({ page }) => {
+    await load(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title>
+      <path id="ring" fill-rule="evenodd" fill="#ff0000" d="M0 0H100V100H0Z M25 25H75V75H25Z" />
+      <rect id="r" x="200" y="0" width="20" height="20" fill="#00ff00" />
+    </g></svg>`)
+    await select(page, ['ring', 'r'])
+    await run(page, 'bool_union')
+    expect(await fillsAt(page, 10, 10)).toHaveLength(1)
+    expect(await fillsAt(page, 50, 50)).toEqual([])
+  })
+
+  test('says why when nothing is left', async ({ page }) => {
+    await load(page)
+    await page.evaluate(() => { window.__alerts = []; window.seAlert = (t) => window.__alerts.push(t) })
+    await select(page, ['a', 'c'])
+    await run(page, 'bool_intersect')
+    const alerts = await page.evaluate(() => window.__alerts)
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]).toMatch(/nothing/i)
+    // the drawing is untouched
+    expect(await page.locator('#svgcontent rect').count()).toBe(3)
+  })
+
+  test('the commands need two or more shapes', async ({ page }) => {
+    await load(page)
+    await select(page, ['a'])
+    const state = await page.evaluate(() => window.svgEditor.commands.list().filter((c) => c.id.startsWith('bool_')).map((c) => [c.id, c.enabled]))
+    expect(state.length).toBe(9)
+    expect(state.every(([, enabled]) => enabled === false)).toBe(true)
+    await select(page, ['a', 'b', 'c'])
+    const enabled = await page.evaluate(() => window.svgEditor.commands.list().filter((c) => c.id.startsWith('bool_')).every((c) => c.enabled))
+    expect(enabled).toBe(true)
+  })
+})
+
+test.describe('Shape builder session', () => {
+  test('merging picked regions replaces the sources with the carved shapes and the merged one', async ({ page }) => {
+    await load(page)
+    const result = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const els = ['a', 'b'].map((id) => document.querySelector(`#svgcontent #${id}`))
+      const begun = c.shapeBuilder.begin(els)
+      const lens = c.shapeBuilder.hitTest(75, 75)
+      const out = c.shapeBuilder.apply([lens], 'merge')
+      return { regions: begun.regions.length, lens, out: out.length }
+    })
+    expect(result.regions).toBe(3)
+    expect(result.lens).toBeGreaterThanOrEqual(0)
+    // a and b carved, plus the merged lens
+    expect(result.out).toBe(3)
+    expect(await page.locator('#svgcontent path').count()).toBe(3)
+    expect(await page.locator('#svgcontent rect').count()).toBe(1) // c untouched
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await page.locator('#svgcontent rect').count()).toBe(3)
+  })
+
+  test('an open path cuts a shape into regions', async ({ page }) => {
+    await load(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title>
+      <rect id="a" x="0" y="0" width="100" height="100" fill="#ff0000" />
+      <path id="cut" d="M50 -20V120" fill="none" stroke="#000" />
+    </g></svg>`)
+    const regions = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const begun = c.shapeBuilder.begin(['a', 'cut'].map((id) => document.querySelector(`#svgcontent #${id}`)))
+      return begun.regions.length
+    })
+    expect(regions).toBe(2)
+  })
+
+  test('a region enclosed by lines is a region, and merging it makes a shape', async ({ page }) => {
+    await load(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title>
+      <path id="l1" d="M0 0L100 0" fill="none" stroke="#000" />
+      <path id="l2" d="M0 0L50 80" fill="none" stroke="#000" />
+      <path id="l3" d="M100 0L50 80" fill="none" stroke="#000" />
+    </g></svg>`)
+    const out = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const begun = c.shapeBuilder.begin(['l1', 'l2', 'l3'].map((id) => document.querySelector(`#svgcontent #${id}`)))
+      const hit = c.shapeBuilder.hitTest(50, 30)
+      const made = c.shapeBuilder.apply([hit], 'merge')
+      return { regions: begun.regions.length, hit, made: made.length }
+    })
+    expect(out.regions).toBe(1)
+    expect(out.hit).toBeGreaterThanOrEqual(0)
+    expect(out.made).toBe(4) // the three lines stay, the region is new
+  })
+
+  test('gap detection closes the loose end of an open outline', async ({ page }) => {
+    await load(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title>
+      <path id="u" d="M0 0H100V100H0V4" fill="none" stroke="#000" />
+      <rect id="far" x="300" y="300" width="20" height="20" fill="#0f0" />
+    </g></svg>`)
+    const counts = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const els = ['u', 'far'].map((id) => document.querySelector(`#svgcontent #${id}`))
+      const off = c.shapeBuilder.begin(els, { openFilledAsClosed: true, gap: 0 })
+      const on = c.shapeBuilder.begin(els, { openFilledAsClosed: true, gap: 6 })
+      return { off: off.regions.length, on: on.regions.length }
+    })
+    expect(counts).toEqual({ off: 1, on: 2 })
+  })
+
+  test('an open filled path closes into a region unless the option says it cuts', async ({ page }) => {
+    await load(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title>
+      <path id="tri" d="M0 0H100V100" fill="#ff0000" stroke="none" />
+      <rect id="far" x="300" y="300" width="20" height="20" fill="#0f0" />
+    </g></svg>`)
+    const counts = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const els = ['tri', 'far'].map((id) => document.querySelector(`#svgcontent #${id}`))
+      return {
+        closed: c.shapeBuilder.begin(els, { openFilledAsClosed: true, gap: 0 }).regions.length,
+        cuts: c.shapeBuilder.begin(els, { openFilledAsClosed: false, gap: 0 }).regions.length
+      }
+    })
+    expect(counts).toEqual({ closed: 2, cuts: 1 })
+  })
+
+  test('more than twelve shapes build (no shape cap)', async ({ page }) => {
+    const rects = Array.from({ length: 30 }, (_, i) => `<rect id="r${i}" x="${i * 12}" y="${(i % 5) * 10}" width="60" height="40" fill="#${(i * 77777 % 0xffffff).toString(16).padStart(6, '0')}" />`).join('')
+    await load(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title>${rects}</g></svg>`)
+    const out = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const els = [...document.querySelectorAll('#svgcontent rect')]
+      const begun = c.shapeBuilder.begin(els)
+      return 'regions' in begun ? begun.regions.length : begun.failure
+    })
+    expect(typeof out).toBe('number')
+    expect(out).toBeGreaterThan(30)
+  })
+
+  test('a straight line picks the regions it crosses, in order', async ({ page }) => {
+    await load(page)
+    const hits = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.shapeBuilder.begin(['a', 'b'].map((id) => document.querySelector(`#svgcontent #${id}`)))
+      // from inside a only, through the lens, to inside b only
+      const along = c.shapeBuilder.hitAlong(10, 10, 140, 140)
+      return { along, first: c.shapeBuilder.hitTest(10, 10), middle: c.shapeBuilder.hitTest(75, 75), last: c.shapeBuilder.hitTest(140, 140) }
+    })
+    expect(hits.along).toEqual([hits.first, hits.middle, hits.last])
+    expect(new Set(hits.along).size).toBe(3)
+  })
+})
+
+test.describe('Shape builder tool', () => {
+  const enter = async (page, ids) => {
+    await select(page, ids)
+    await run(page, 'tool_shape_builder')
+    await page.waitForFunction(() => window.svgEditor.svgCanvas.getMode() === 'shapebuilder')
+  }
+  const pointer = (page, events) => page.evaluate((events) => window.svgEditor.automation.pointer(events), events)
+
+  test('a click on a region merges it; Escape leaves the tool', async ({ page }) => {
+    await load(page)
+    await enter(page, ['a', 'b'])
+    expect(await page.locator('#shapeBuilderOverlay path').count()).toBe(3)
+    await pointer(page, [{ kind: 'click', x: 75, y: 75 }])
+    // the session goes on with the carved shapes and the merged lens
+    expect(await page.locator('#shapeBuilderOverlay path').count()).toBeGreaterThanOrEqual(3)
+    expect(await page.locator('#svgcontent path').count()).toBe(3)
+    await page.keyboard.press('Escape')
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getMode())).toBe('select')
+  })
+
+  test('Alt-click deletes a region', async ({ page }) => {
+    await load(page)
+    await enter(page, ['a', 'b'])
+    await pointer(page, [{ kind: 'click', x: 75, y: 75, mods: { alt: true } }])
+    expect(await fillsAt(page, 75, 75)).toEqual([])
+    expect(await fillsAt(page, 10, 10)).toEqual(['#ff0000'])
+  })
+
+  test('the options bar offers straight line, gap detection and closing filled open paths', async ({ page }) => {
+    await load(page)
+    await enter(page, ['a', 'b'])
+    const ids = await page.evaluate(() => window.svgEditor.svgCanvas.getToolOptions().map((o) => [o.id, o.hidden === true]))
+    expect(ids).toEqual([['straight', false], ['closeOpen', false], ['gap', false], ['gapLength', true]])
+    await page.evaluate(() => window.svgEditor.svgCanvas.setToolOption('gap', true))
+    const after = await page.evaluate(() => window.svgEditor.svgCanvas.getToolOptions().find((o) => o.id === 'gapLength').hidden)
+    expect(after).toBe(false)
+    // an option change begins the session again from the same shapes
+    expect(await page.locator('#shapeBuilderOverlay path').count()).toBe(3)
+  })
+
+  test('with Straight line a drag picks what the straight line crosses, not what the pointer passed over', async ({ page }) => {
+    await load(page)
+    await enter(page, ['a', 'b'])
+    await page.evaluate(() => window.svgEditor.svgCanvas.setToolOption('straight', true))
+    // a bent drag that wanders out of the shapes would pick nothing extra; the straight line from the corner of a to the
+    // far corner of b crosses all three regions
+    await pointer(page, [{ kind: 'drag', x: 10, y: 10, to: { x: 140, y: 140 } }])
+    // all three regions merged into one shape: nothing of a or b is left but the merged outline
+    expect(await page.locator('#svgcontent path').count()).toBe(1)
+    await page.evaluate(() => window.svgEditor.svgCanvas.setToolOption('straight', false))
+  })
+
+  test('an outside change (undo) ends the session instead of acting on stale regions', async ({ page }) => {
+    await load(page)
+    await enter(page, ['a', 'b'])
+    await pointer(page, [{ kind: 'click', x: 75, y: 75 }])
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    await page.waitForFunction(() => window.svgEditor.svgCanvas.getMode() === 'select')
+    expect(await page.locator('#svgcontent rect').count()).toBe(3)
+    expect(await page.locator('#shapeBuilderOverlay path').count()).toBe(0)
+  })
+})

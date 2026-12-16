@@ -141,3 +141,7 @@ outside `#svgcontent` needs their coordinates mapped into the layer's frame (R12
 `setBlur` call finishes it. It mutates the drawing before its step lands, which is how a press in between could fold a
 half-made blur into the step before it (debug log of 2026-12-14). Port it onto a transaction (begin on the first call,
 commit on the finishing one) or drop it with its `curCommand` / `filter` / `filterHidden` state. Small.
+
+## Pathfinder / Shape Builder: shapes in different parents share one frame (2026-12-16)
+
+`elementToShape` bakes an element's own transform (and a group's leaves into the group's frame), not its ancestors'. Two selected shapes with different parents (two layers, or a layer and a group with a transform) are therefore combined as if their parents had the same frame, and the result is put in the parent of the shape whose look it takes. It was always so (the old boolean ops did the same) and a plain document has untransformed layers, so nothing breaks; a transformed group next to a sibling outside it is combined wrongly. The fix is a common frame (`svgCanvas.frames`, R12): bake each shape's matrix to the content root, and place the result with the inverse of its parent's.

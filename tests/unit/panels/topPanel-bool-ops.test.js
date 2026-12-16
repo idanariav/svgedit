@@ -13,14 +13,20 @@ vi.mock('@svgedit/svgcanvas', () => ({
 const { default: TopPanel } = await import('../../../src/editor/panels/TopPanel.ts')
 
 const makeTopPanel = () => {
+  const ok = () => vi.fn(() => ({ ok: true }))
   const editor = {
+    i18next: { t: (key) => key },
     svgCanvas: {
       booleanOps: {
-        union: vi.fn(),
-        intersect: vi.fn(),
-        subtract: vi.fn(),
-        exclude: vi.fn(),
-        divide: vi.fn()
+        union: ok(),
+        intersect: ok(),
+        subtract: ok(),
+        exclude: ok(),
+        divide: ok(),
+        trim: ok(),
+        merge: ok(),
+        crop: ok(),
+        minusBack: ok()
       }
     }
   }
@@ -36,7 +42,11 @@ describe('TopPanel: boolean ops dropdown dispatch', () => {
     ['intersect', 'intersect'],
     ['subtract', 'subtract'],
     ['exclude', 'exclude'],
-    ['divide', 'divide']
+    ['divide', 'divide'],
+    ['trim', 'trim'],
+    ['merge', 'merge'],
+    ['crop', 'crop'],
+    ['minus_back', 'minusBack']
   ])('routes "%s" to svgCanvas.booleanOps.%s', (value, method) => {
     const { topPanel, editor } = makeTopPanel()
     topPanel.clickBoolOps({ detail: { value } })
@@ -47,5 +57,13 @@ describe('TopPanel: boolean ops dropdown dispatch', () => {
     const { topPanel, editor } = makeTopPanel()
     topPanel.clickBoolOps({ detail: { value: 'nope' } })
     Object.values(editor.svgCanvas.booleanOps).forEach((fn) => expect(fn).not.toHaveBeenCalled())
+  })
+
+  it('says why when an operation does nothing', () => {
+    const { topPanel, editor } = makeTopPanel()
+    editor.svgCanvas.booleanOps.intersect.mockReturnValue({ ok: false, reason: 'too-complex' })
+    window.seAlert = vi.fn()
+    topPanel.clickBoolOps({ detail: { value: 'intersect' } })
+    expect(window.seAlert).toHaveBeenCalledWith('notification.pathfinder_too_complex')
   })
 })

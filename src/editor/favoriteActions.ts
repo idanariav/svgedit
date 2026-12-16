@@ -35,7 +35,11 @@ const ACTION_ICONS: Record<string, string> = {
   bool_intersect: 'bool_intersect.svg',
   bool_subtract: 'bool_subtract.svg',
   bool_exclude: 'bool_exclude.svg',
-  bool_divide: 'bool_divide.svg'
+  bool_divide: 'bool_divide.svg',
+  bool_trim: 'bool_trim.svg',
+  bool_merge: 'bool_merge.svg',
+  bool_crop: 'bool_crop.svg',
+  bool_minus_back: 'bool_minus_back.svg'
 }
 
 /** a stateful control the quick-action menu renders as a live widget */

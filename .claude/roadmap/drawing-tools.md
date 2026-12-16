@@ -165,3 +165,14 @@ Done: Spiral, Arc, Rectangular Grid and Polar Grid drag tools with Shift / Alt /
 - **In the tablet shell's Shapes flyout** (`TabletShell.ts` `SHAPES`, shown when `ext-shape-family` is loaded).
 - **No keyboard shortcuts** (their cursors are the static arrow-plus-glyph ones).
 - **Alt held at release keeps the tool** — core `mouseUpEvent` skips `setMode('select')` when `evt.altKey` is set for every shape tool; with Alt now meaning "from the centre" for arc/grids, releasing the mouse before Alt leaves the tool active (the shape is still selected). Pre-existing core rule, only more visible here.
+
+## Pathfinder and Shape Builder (`core/planar-map.ts`, `pathfinder.ts`, `shape-builder.ts`): follow-ups from the VectorCraft comparison (2026-12)
+
+Done: one planar-map kernel behind both tools, n-shape operations with per-result looks, Trim / Merge / Crop / Minus Back, `fill-rule`, failure notices, open paths as cutting edges, regions nothing fills, Straight line and Gap detection options, no shape cap, a map memo. Remaining (VectorCraft has them; none is needed for the above):
+- **Outline** (Pathfinder): the open edge pieces of the arrangement, split at every junction. The map has the edges; no command yet.
+- **Live compound shapes** (make / release / expand, a live Pathfinder effect): results are plain `<path>`s here. A live version needs a document-model decision (what the group stores, how undo and the round trip see it).
+- **Shape Builder: erase an edge piece** (Alt over a cutting line deletes the piece between two junctions), **Click stroke splits the path**, **colour pick from swatches / artwork** (a region nothing fills takes the current fill and stroke, `curStyles`), **cursor swatch preview**, and Illustrator's **Highlight Fill / Stroke** options.
+- **Live Paint** (bucket and selection tools) and the **Fill Area** tool (a click inside an area the visible paths enclose copies it): both are one more consumer of `buildPlanarMap` (`faceAt` + `outline`).
+- **The map is rebuilt after every gesture** (the shapes changed). Only an unchanged selection and options reuse it (`signature` in `shape-builder.ts`), so Done and enter again is free, a drag-merge is not. VectorCraft keeps the map and re-keys it when only view settings changed; an incremental update (merge the picked faces' vertices, re-source the rest) would remove the rebuild.
+- **Gap detection** scans every edge for each dangling end (`closeGaps`), quadratic in the worst case; fine at the budget (`MAX_PIECES`), a spatial index would fix it. Gaps up to 72 units only (VectorCraft's cap).
+- **A tangent or exactly-coincident curve pair that paper.js cannot intersect** (it reports nothing, or a touch at the wrong time) makes a face with a sliver edge, or fails the Euler check (`degenerate`). The random-shape test (`planar-map.test.js`) passes 400 seeds; add a seed's shapes to it when a drawing breaks.

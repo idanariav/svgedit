@@ -224,6 +224,7 @@
   "src/editor/panels/viewMenu.ts",
   "src/editor/pasteClipboardText.ts",
   "src/editor/pasteFallbackArmer.ts",
+  "src/editor/pathfinderOps.ts",
   "src/editor/runSteps.ts",
   "src/editor/styleCopy.ts",
   "src/editor/themeUtil.ts",

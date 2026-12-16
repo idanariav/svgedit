@@ -9,6 +9,7 @@ import { initBlendModeRow } from './blendModeRow.ts'
 import { fitToolOptions, unfoldToolOptions } from './toolOptionsBar.ts'
 import { initViewMenu, type ViewMenu } from './viewMenu.ts'
 import { runSteps } from '../runSteps.ts'
+import { runBoolOp } from '../pathfinderOps.ts'
 import { updateContextPanel, round1 } from './topPanelContext.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { selectSameAs } from '@svgedit/svgcanvas/core/select-same.ts'
@@ -406,43 +407,12 @@ class TopPanel {
    * boolean-op handler, mirroring `clickArrange`'s value-switch pattern.
    */
   clickBoolOps (evt: Event): void {
-    switch (detailValue(evt)) {
-      case 'union':
-        this.clickBoolUnion()
-        break
-      case 'intersect':
-        this.clickBoolIntersect()
-        break
-      case 'subtract':
-        this.clickBoolSubtract()
-        break
-      case 'exclude':
-        this.clickBoolExclude()
-        break
-      case 'divide':
-        this.clickBoolDivide()
-        break
-    }
+    this.clickBoolOp(detailValue(evt))
   }
 
-  clickBoolUnion (): void {
-    this.editor.svgCanvas.booleanOps.union()
-  }
-
-  clickBoolIntersect (): void {
-    this.editor.svgCanvas.booleanOps.intersect()
-  }
-
-  clickBoolSubtract (): void {
-    this.editor.svgCanvas.booleanOps.subtract()
-  }
-
-  clickBoolExclude (): void {
-    this.editor.svgCanvas.booleanOps.exclude()
-  }
-
-  clickBoolDivide (): void {
-    this.editor.svgCanvas.booleanOps.divide()
+  /** Run the Pathfinder operation `id` (`pathfinderOps.ts`) on the selection. */
+  clickBoolOp (id: string): void {
+    runBoolOp(this.editor, id)
   }
 
   clickClipSet (): void {

@@ -37,7 +37,7 @@
 | `blend-canvas.ts` | Blends on the canvas: the group, its keys and generated steps, and the canvas API |
 | `blend.ts` | Blends: the geometry and paint of the steps between two key shapes |
 | `blur-event.ts` | Tools for blur event |
-| `boolean-ops.ts` | Boolean path operations: union, intersect, subtract, exclude, divide |
+| `boolean-ops.ts` | Pathfinder operations on the selected shapes: union, intersect, subtract (minus front), exclude, divide, trim, merge, crop and minus back |
 | `brush-stroke.ts` | Custom brush geometry: centerline smoothing + a nib-based variable-width outline generator for the freehand "brush" tool (see `ext-brush`) |
 | `canvas-state.ts` | The session/UI state of one canvas (`svgCanvas.state`), grouped by concern: zoom, selection, current styles, history scratch and the drawing gesture's working values |
 | `clear.ts` | Resets the `#svgcontent` element to a blank document |
@@ -116,10 +116,12 @@
 | `path-types.ts` | Types of the path node editor: a path segment as `path-seg-shim.js` models it, the `Segment` and `Path` wrappers that `path-method.ts` builds over it, and the `pathSegList` API of a path element |
 | `path-utils.ts` | Path `d`-attribute construction and element-to-path conversion utilities |
 | `path.ts` | Path functionality |
+| `pathfinder.ts` | The Pathfinder operations as choices of faces of a planar map (`planar-map.ts`), over shapes ordered back to front (index 0 is the back-most) |
 | `pen-continue.ts` | The Pen's "continue" and "join" gestures: pressing on an end of an existing open path carries that path on (or, while drawing, joins the drawing to it) |
 | `pen-draft.ts` | The Pen's drawing as pure data: a draft subpath (`{ closed, anchors }`, the model of `anchor-path.ts`) and the presses that shape it |
 | `pen-tool.ts` | The Pen tool (mode `path`), a registered tool (`tool-registry.ts`) over the pure draft in `pen-draft.ts` |
 | `placement.ts` | The placement policy (roadmap R12): where an element's position, size and turn are written, and what a move writes |
+| `planar-map.ts` | Planar map: the faces of an arrangement of shapes, the one geometry kernel behind the Pathfinder operations (`pathfinder.ts`) and the Shape Builder (`shape-builder.ts`) |
 | `pointer-intent.ts` | What a press means, decided in one place (roadmap R10): a press that moves less than `DRAG_PX` screen pixels from where it went down is a click; one that gets that far is a drag, and stays one |
 | `press-target.ts` | What a select-mode press is on, decided by one ranked list of rules (roadmap R10) |
 | `proportions.ts` | Shared definitions for wireframe-mode proportion markers + snapping |
@@ -135,8 +137,9 @@
 | `select.ts` | DOM element selection box tools |
 | `selected-elem.ts` | Tools for SVG selected element operation |
 | `selection.ts` | Tools for selection |
-| `shape-builder.ts` | Shape builder — region arithmetic for the interactive paint-to-merge tool (UI/mode in ext-shape-builder; this module owns the paper.js math and the document mutations) |
+| `shape-builder.ts` | Shape builder — the document side of the interactive paint-to-merge tool (the mode and overlay are ext-shape-builder; this module owns the arrangement and the document changes) |
 | `shape-family.ts` | Generators for the "Line Segment family" shape tools: Spiral, Arc, Rectangular Grid and Polar Grid, plus the drag geometry (Shift = equal axes, Alt = from the centre) the tools share |
+| `shape-input.ts` | Drawn elements as the shapes of a planar map (`planar-map.ts`), shared by the Pathfinder operations (`boolean-ops.ts`) and the Shape Builder (`shape-builder.ts`): a path-convertible element, or a `<g>`/`<a>` whose… |
 | `shape-recognize.ts` | Shape recognition for the Shaper tool: a rough freehand stroke becomes a clean shape |
 | `smart-guides.ts` | Smart alignment guides — object-to-object snapping math |
 | `snapshot-history.ts` | Undo and redo as model snapshots (R1 step d): the drawing after every command, and a step is `reconcile(dom, now, snapshot)` |
@@ -248,6 +251,7 @@
 | `panelI18n.ts` | Localise the literal English labels in the static panel templates (RightPanel.html / TopPanel.html) |
 | `pasteClipboardText.ts` | Shared parsing rule for pasted clipboard text |
 | `pasteFallbackArmer.ts` | Timing-coordinated fallback for Cmd/Ctrl+V paste |
+| `pathfinderOps.ts` | The Pathfinder operations as the editor lists them (command id, panel value, canvas method), and the notice shown when one does nothing |
 | `Rulers.ts` | Canvas ruler rendering and tick marks |
 | `runSteps.ts` | `runSteps(steps)`: runs labeled, independent steps so one that throws is logged and skipped instead of aborting the chain |
 | `styleCopy.ts` | Copy the look of one element onto others (the eyedropper's "Apply style" actions) |

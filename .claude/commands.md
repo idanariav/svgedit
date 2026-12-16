@@ -33,10 +33,14 @@
 
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
+| `bool_crop` | Crop |  |  |  |
 | `bool_divide` | Divide |  |  |  |
 | `bool_exclude` | Exclude |  |  |  |
 | `bool_intersect` | Intersect |  |  |  |
+| `bool_merge` | Merge |  |  |  |
+| `bool_minus_back` | Minus Back |  |  |  |
 | `bool_subtract` | Subtract |  |  |  |
+| `bool_trim` | Trim |  |  |  |
 | `bool_union` | Union |  |  |  |
 
 ## Canvas

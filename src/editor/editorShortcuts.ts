@@ -10,7 +10,8 @@
  * every handler acts on the given editor instance.
  */
 
-import { canAlign, canDelete, canDistribute, canRotate, hasObjects, needsSelection, needsTwoShapes, needsTwoSiblings } from './commandGates.ts'
+import { BOOL_OPS } from './pathfinderOps.ts'
+import { canAlign, canDelete, canDistribute, canRotate, hasObjects, needsSelection, needsShapes, needsTwoSiblings } from './commandGates.ts'
 
 /** @returns node editing needs the path editor open */
 const inPathEdit = (editor: EditorInstance): true | string => editor.svgCanvas.getMode() === 'pathedit' ? true : 'Edit a path’s nodes first'
@@ -31,8 +32,7 @@ const GATES: Record<string, (editor: EditorInstance) => true | string> = {
     .map((id) => [id, canAlign])),
   distribute_horizontal: canDistribute,
   distribute_vertical: canDistribute,
-  ...Object.fromEntries(['bool_union', 'bool_intersect', 'bool_subtract', 'bool_exclude', 'bool_divide']
-    .map((id) => [id, needsTwoShapes])),
+  ...Object.fromEntries(BOOL_OPS.map(({ id }) => [`bool_${id}`, needsShapes])),
   delete_selected: canDelete,
   switch_zorder: needsTwoSiblings,
   select_all: hasObjects,
@@ -520,46 +520,14 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
       editor.topPanel.clickSelectSame(new CustomEvent('change', { detail: { value: criterion } }))
     }
   })),
-  {
-    id: 'bool_union',
+  ...BOOL_OPS.map(({ id }) => ({
+    id: `bool_${id}`,
     group: 'Boolean',
-    label: 'tools.bool_union_label',
+    label: `tools.bool_${id}_label`,
     fn: () => {
-      editor.topPanel.clickBoolUnion()
+      editor.topPanel.clickBoolOp(id)
     }
-  },
-  {
-    id: 'bool_intersect',
-    group: 'Boolean',
-    label: 'tools.bool_intersect_label',
-    fn: () => {
-      editor.topPanel.clickBoolIntersect()
-    }
-  },
-  {
-    id: 'bool_subtract',
-    group: 'Boolean',
-    label: 'tools.bool_subtract_label',
-    fn: () => {
-      editor.topPanel.clickBoolSubtract()
-    }
-  },
-  {
-    id: 'bool_exclude',
-    group: 'Boolean',
-    label: 'tools.bool_exclude_label',
-    fn: () => {
-      editor.topPanel.clickBoolExclude()
-    }
-  },
-  {
-    id: 'bool_divide',
-    group: 'Boolean',
-    label: 'tools.bool_divide_label',
-    fn: () => {
-      editor.topPanel.clickBoolDivide()
-    }
-  },
+  })),
   {
     id: 'add_to_shape_library',
     group: 'Edit',

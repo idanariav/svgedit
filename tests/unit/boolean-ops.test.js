@@ -1,5 +1,5 @@
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
-import { collectLeaves, getAncestorMatrix, getStyleSourceElem } from '../../packages/svgcanvas/core/boolean-ops.ts'
+import { collectLeaves, getAncestorMatrix, getStyleSourceElem } from '../../packages/svgcanvas/core/shape-input.ts'
 
 describe('boolean-ops', function () {
   const svg = document.createElementNS(NS.SVG, 'svg')
@@ -144,12 +144,12 @@ describe('boolean-ops', function () {
 })
 
 describe('svgCanvas.booleanOps (service)', () => {
-  it('is one member per canvas, with the five operations and no flat boolean* members left on it', async () => {
+  it('is one member per canvas, with the nine operations and no flat boolean* members left on it', async () => {
     const { default: SvgCanvas } = await import('../../packages/svgcanvas/svgcanvas.ts')
     const config = { dimensions: [640, 480], initFill: { color: 'FF0000', opacity: 1 }, initStroke: { width: 5, color: '000000', opacity: 1 }, initOpacity: 1, imgPath: '', extensions: [], initTool: 'select' }
     const a = new SvgCanvas(document.createElement('div'), config)
     const b = new SvgCanvas(document.createElement('div'), config)
-    expect(Object.keys(a.booleanOps).sort()).toEqual(['divide', 'exclude', 'intersect', 'subtract', 'union'])
+    expect(Object.keys(a.booleanOps).sort()).toEqual(['crop', 'divide', 'exclude', 'intersect', 'merge', 'minusBack', 'subtract', 'trim', 'union'])
     expect(a.booleanOps).not.toBe(b.booleanOps)
     for (const name of ['booleanUnion', 'booleanIntersect', 'booleanSubtract', 'booleanExclude', 'booleanDivide']) expect(a[name]).toBeUndefined()
   })

@@ -60,15 +60,15 @@ describe('editor shortcut gates', () => {
     expect(gate('distribute_vertical')).toBe(true)
   })
 
-  it('boolean operations take exactly two shapes, no text or images', () => {
+  it('boolean operations take two or more shapes, no text or images', () => {
     state.selected = [svg('rect')]
-    expect(gate('bool_union')).not.toBe(true)
+    expect(gate('bool_union')).toBe('Select two or more shapes')
     state.selected = [svg('rect'), svg('circle')]
     expect(gate('bool_union')).toBe(true)
     state.selected = [svg('rect'), svg('text')]
     expect(gate('bool_subtract')).toBe('Text and images can’t be combined')
     state.selected = [svg('rect'), svg('circle'), svg('path')]
-    expect(gate('bool_union')).not.toBe(true)
+    for (const id of ['bool_union', 'bool_divide', 'bool_trim', 'bool_merge', 'bool_crop', 'bool_minus_back']) expect(gate(id)).toBe(true)
   })
 
   it('Switch z-order needs two siblings', () => {
