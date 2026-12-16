@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 
 import Editor from '../../src/editor/Editor.ts'
+import { CommandRegistry } from '../../src/editor/commands.ts'
+import { registerCoreCommands } from '../../src/editor/coreCommands.ts'
 
 /** The methods under test only read a few members of `this`, so they run on a stand-in. */
 const call = (name, self, ...args) => Editor.prototype[name].call(self, ...args)
@@ -104,6 +106,9 @@ describe('Editor.cancelTool (Escape)', () => {
       leftPanel: { clickSelect: vi.fn() },
       topPanel: { updateContextPanel: vi.fn() }
     }
+    // Escape runs the Exit Isolation command, as the breadcrumb's Exit does
+    self.commands = new CommandRegistry(self)
+    registerCoreCommands(self.commands)
     call('cancelTool', self)
     return Object.assign(self.leftPanel.clickSelect, { endMaskEdit: clipMask.endMaskEdit, exitInside: drawInside.exit, setContext, leaveContext, layer })
   }

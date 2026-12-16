@@ -43,6 +43,7 @@ const GATES: Record<string, (editor: EditorInstance) => true | string> = {
   select_inverse: hasObjects,
   select_next_above: needsSelection,
   select_next_below: needsSelection,
+  select_behind: needsSelection,
   ...Object.fromEntries(SELECT_KINDS.map((kind) => [selectKindId(kind), hasObjects])),
   cycle_prev: hasObjects,
   cycle_next: hasObjects
@@ -544,6 +545,14 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
       editor.svgCanvas.selectOps.next(direction)
     }
   })),
+  {
+    id: 'select_behind',
+    group: 'Select',
+    label: 'tools.select_behind',
+    fn: () => {
+      editor.svgCanvas.selectOps.behind()
+    }
+  },
   ...SELECT_KINDS.map((kind) => ({
     id: selectKindId(kind),
     group: 'Select',

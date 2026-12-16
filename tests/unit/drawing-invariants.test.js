@@ -83,6 +83,13 @@ describe('checkDrawing', () => {
     expect(codes(wrap('<g data-se-ephemeral=""><path/></g>'))).toEqual([])
   })
 
+  it('group-too-deep (groups nested past what the editor makes)', () => {
+    const nest = (n) => '<g>'.repeat(n) + '<rect id="r"/>' + '</g>'.repeat(n)
+    expect(codes(wrap(nest(32)))).toEqual([])
+    expect(codes(wrap(nest(33)))).toEqual(['group-too-deep'])
+    expect(codes(wrap(nest(40)))).toEqual(['group-too-deep']) // once, on the first group past the limit
+  })
+
   it('retraced-path (a closed line that runs out and back over itself)', () => {
     expect(codes(wrap('<path id="p" d="M 434 391 L 403 407 L 434 391 Z"/>'))).toEqual(['retraced-path'])
     expect(codes(wrap('<path id="p" d="m449,472.9l-31.14,15.97l31.14,-15.97z"/>'))).toEqual(['retraced-path'])

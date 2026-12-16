@@ -75,13 +75,14 @@ describe('command id stability', () => {
     expect(corners).toContain('id="corner_kind_$' + '{k}"')
   })
 
-  it('the core (pilot) command ids are exactly the ids buttons / favorites already used, plus the object-state, alignment box and Edit Points commands', () => {
+  it('the core (pilot) command ids are exactly the ids buttons / favorites already used, plus the object-state, isolation, grouping, alignment box and Edit Points commands', () => {
     const reg = new CommandRegistry({})
     registerCoreCommands(reg)
     expect([...reg.table.keys()].sort()).toEqual([
       'group_align_box', 'group_align_box_clear',
-      'object_hide_selection', 'object_lock_selection', 'object_show_all', 'object_unlock_all',
-      'paste', 'paste_in_place', 'path_edit_nodes', 'tool_clone', 'tool_delete', 'tool_group_elements',
+      'object_exit_isolation', 'object_group_columns', 'object_group_overlapping', 'object_group_rows', 'object_hide_selection',
+      'object_isolate', 'object_lock_selection', 'object_send_to_current_layer', 'object_show_all', 'object_unlock_all',
+      'paste', 'paste_in_back', 'paste_in_front', 'paste_in_place', 'path_edit_nodes', 'tool_clone', 'tool_delete', 'tool_group_elements',
       'tool_redo', 'tool_undo', 'tool_ungroup', 'zoom_fit'
     ])
   })

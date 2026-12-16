@@ -55,6 +55,8 @@
   "core/grab-snap.ts",
   "core/hit.ts",
   "core/select-ops.ts",
+  "core/group-by.ts",
+  "core/group-depth.ts",
   "core/key-object.ts",
   "core/marquee-tool.ts",
   "core/event-shape-draw.ts",

@@ -18,6 +18,7 @@
 
 import type SvgCanvas from '../svgcanvas.ts'
 import Layer from './layer.ts'
+import { nestingIssue } from './group-depth.ts'
 import { NS } from './namespaces.ts'
 import {
   getMatrixToContent, getTransformList, isIdentity, matrixMultiply, transformListToTransform
@@ -106,6 +107,14 @@ const keepPosition = (el: Element, oldParent: Element, newParent: Element): void
   else el.setAttribute('transform', `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`)
 }
 
+/**
+ * Where Show All and Unlock All look: the `document` (every layer), the `group` (inside the groups that hold the selected
+ * objects, a selected group holding its own members; with nothing selected, the group being edited), or `auto`: inside the group
+ * being edited when one is entered (an isolated group is a world of its own), else the document.
+ */
+export type ObjectScope = 'auto' | 'document' | 'group'
+export const OBJECT_SCOPES: readonly ObjectScope[] = Object.freeze(['auto', 'document', 'group'])
+
 /** The members `object-state.ts` gives its canvas. */
 export interface ObjectStateApi {
   /** Every element (current group, else visible layers) sharing the criterion with `ref`, `ref` included; selects nothing. */
@@ -116,10 +125,14 @@ export interface ObjectStateApi {
   setObjectsHidden(elems: Element[], hidden: boolean): boolean
   /** Lock (`se:locked`) or unlock objects as one undo step; locked objects (and what is inside a locked group) cannot be selected. False when nothing changed. */
   setObjectsLocked(elems: Element[], locked: boolean): boolean
-  hasLockedObjects(): boolean
-  hasHiddenObjects(): boolean
-  unlockAllObjects(): boolean
-  showAllObjects(): boolean
+  /** Is any object locked, in `scope` (default `auto`)? */
+  hasLockedObjects(scope?: ObjectScope): boolean
+  /** Is any object hidden, in `scope` (default `auto`)? */
+  hasHiddenObjects(scope?: ObjectScope): boolean
+  /** Unlock every locked object in `scope` as one undo step. False when nothing was locked. */
+  unlockAllObjects(scope?: ObjectScope): boolean
+  /** Show every hidden object in `scope` as one undo step. False when nothing was hidden. */
+  showAllObjects(scope?: ObjectScope): boolean
   /** Set or clear an object's `data-name` as one undo step. */
   setObjectName(el: Element, name: string): boolean
   /** Why the objects cannot be moved into `parent` (a layer or plain group) in front of `before`, or null. */
@@ -153,7 +166,7 @@ export const createObjectState = (canvas: SvgCanvas): ObjectStateApi => {
    * that satisfy `test`.
    * @param firstOnly stop at the first match
    */
-  const collectObjects = (test: (el: Element) => boolean, firstOnly = false): Element[] => {
+  const collectObjects = (test: (el: Element) => boolean, firstOnly = false, scope: ObjectScope = 'auto'): Element[] => {
     const found: Element[] = []
     /** @returns true to stop */
     const walk = (parent: Element): boolean => {
@@ -167,10 +180,27 @@ export const createObjectState = (canvas: SvgCanvas): ObjectStateApi => {
       }
       return false
     }
-    for (const layer of svgCanvas.getSvgContent().children) {
-      if (isLayer(layer) && walk(layer)) break
+    for (const root of scopeRoots(scope)) {
+      if (walk(root)) break
     }
     return found
+  }
+
+  /** The layers and groups an object scan covers (see `ObjectScope`). */
+  const scopeRoots = (scope: ObjectScope): Element[] => {
+    const entered = svgCanvas.getCurrentGroup()
+    if (scope === 'auto') scope = entered ? 'group' : 'document'
+    if (scope === 'document') return Array.from(svgCanvas.getSvgContent().children).filter(isLayer)
+    const holders = new Set<Element>()
+    if (entered && !svgCanvas.getSelectedElements().some(Boolean)) holders.add(entered)
+    else {
+      for (const el of svgCanvas.getSelectedElements()) {
+        const holder = el && (isExpandableGroup(el) ? el : el.parentElement)
+        if (holder) holders.add(holder)
+      }
+    }
+    // a holder inside another is scanned with it
+    return [...holders].filter((h) => ![...holders].some((o) => o !== h && o.contains(h)))
   }
 
   /**
@@ -236,10 +266,10 @@ export const createObjectState = (canvas: SvgCanvas): ObjectStateApi => {
       })
       return true
     },
-    hasLockedObjects: () => collectObjects(hasLockMark, true).length > 0,
-    hasHiddenObjects: () => collectObjects(isObjectHidden, true).length > 0,
-    unlockAllObjects: () => svgCanvas.setObjectsLocked(collectObjects(hasLockMark), false),
-    showAllObjects: () => svgCanvas.setObjectsHidden(collectObjects(isObjectHidden), false),
+    hasLockedObjects: (scope) => collectObjects(hasLockMark, true, scope).length > 0,
+    hasHiddenObjects: (scope) => collectObjects(isObjectHidden, true, scope).length > 0,
+    unlockAllObjects: (scope) => svgCanvas.setObjectsLocked(collectObjects(hasLockMark, false, scope), false),
+    showAllObjects: (scope) => svgCanvas.setObjectsHidden(collectObjects(isObjectHidden, false, scope), false),
     setObjectName: (el, name) => {
       const clean = String(name ?? '').trim()
       if ((el.getAttribute('data-name') ?? '') === clean) return false
@@ -254,6 +284,8 @@ export const createObjectState = (canvas: SvgCanvas): ObjectStateApi => {
       if (!canHoldObjects(parent)) return 'target cannot hold objects'
       if (isLockedWithin(parent)) return 'target is locked'
       if (elems.some((e) => e === parent || e.contains(parent))) return 'cannot move a group into itself'
+      const deep = nestingIssue(parent, elems)
+      if (deep) return deep
       if (before && before.parentNode !== parent) return 'bad insertion point'
       return null
     },

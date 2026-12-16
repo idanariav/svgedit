@@ -32,6 +32,7 @@ import { registerPenTool } from './core/pen-tool.ts'
 import { registerMarqueeTool } from './core/marquee-tool.ts'
 import { createKeyObject } from './core/key-object.ts'
 import { createSelectOps } from './core/select-ops.ts'
+import { createGroupBy } from './core/group-by.ts'
 import type { ToolRegistryApi } from './core/tool-registry.ts'
 import { createSelection } from './core/selection.ts'
 import type { SelectionApi } from './core/selection.ts'
@@ -457,6 +458,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   /** The key object of a multi-selection, the reference Align lines the others up to (core/key-object.ts). */
   /** Invert / step / by-kind selection commands (core/select-ops.ts). */
   declare selectOps: import('./core/select-ops.ts').SelectOps
+  /** Group by Row / Column / Overlapping Objects (core/group-by.ts). */
+  declare groupBy: import('./core/group-by.ts').GroupByApi
   declare keyObject: import('./core/key-object.ts').KeyObject
   /** Union / intersect / subtract / exclude / divide of two selected shapes (`core/boolean-ops.ts`). */
   declare booleanOps: import('./core/boolean-ops.ts').BooleanOps
@@ -832,6 +835,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     this.objectHighlight = createObjectHighlight(this)
     this.keyObject = createKeyObject(this)
     this.selectOps = createSelectOps(this)
+    this.groupBy = createGroupBy(this)
     attachApi(this, 'guides', createGuides(this), initGuardRegistry)
     attachApi(this, 'dashFit', createDashFit(this), initGuardRegistry)
     attachApi(this, 'arrowAlign', createArrowAlign(this), initGuardRegistry)

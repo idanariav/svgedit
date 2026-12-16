@@ -25,7 +25,9 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
   const PASTE_STREAK_STEP = 20
 
   /**
-* @param type `'point'` pastes at (`x`, `y`); `'in_place'` where it was copied; omitted at the last click
+* @param type `'point'` pastes at (`x`, `y`); `'in_place'` where it was copied; `'in_front'` / `'in_back'` where it was copied and
+*   stacked directly in front of / behind the selection, in the selection's own parent (as `'in_place'` with nothing selected);
+*   omitted at the last click
 * @param x Expected if type is "point"
 * @param y Expected if type is "point"
 * @param data Already-parsed clipboard contents (e.g. from a native `paste` event's `e.clipboardData`). When
@@ -45,7 +47,8 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
     if (!Array.isArray(clipb) || !clipb.length) return
 
     const signature = JSON.stringify(clipb)
-    if (type === 'in_place') {
+    const stacked = type === 'in_front' || type === 'in_back'
+    if (type === 'in_place' || stacked) {
       pasteStreak = 0
     } else if (signature === lastPasteSignature) {
       pasteStreak++
@@ -131,16 +134,26 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
     // behavior). A paste — unlike drawing — should always produce independent
     // top-level content, so detach it from the group nesting here, baking in
     // the group's combined transform so it lands in the same visual spot.
+    // Pasting in front of / behind the selection puts the copies in the selection's own parent, next to it
+    const reference = stacked
+      ? svgCanvas.getSelectedElements().filter((el): el is Element => Boolean(el?.parentNode))
+        .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+      : []
+    const stackAt = reference.length
+      ? type === 'in_front'
+        ? { parent: reference[reference.length - 1].parentNode as Element, before: reference[reference.length - 1].nextElementSibling }
+        : { parent: reference[0].parentNode as Element, before: reference[0] as Element | null }
+      : null
     const currentGroup = svgCanvas.getCurrentGroup()
-    const detachTarget = currentGroup ? getGroupDetachTarget(currentGroup) : null
+    const detachTarget = currentGroup && !stackAt ? getGroupDetachTarget(currentGroup) : null
 
     // Move elements to lastClickPoint
     if (!elemEntries.length) { tx.cancel(); return }
-    const container = detachTarget ? detachTarget.targetParent : (currentGroup || svgCanvas.getDrawing().getTargetLayerGroup())
+    const container = stackAt ? stackAt.parent : detachTarget ? detachTarget.targetParent : (currentGroup || svgCanvas.getDrawing().getTargetLayerGroup())
     const loose = [...elemEntries].reverse()
       .map((elem) => svgCanvas.buildElementFromJson(withId(elem)))
       .filter((el): el is Element => Boolean(el))
-    const inserted = svgCanvas.insertLooseElements(loose.map((el) => ({ parent: container as Element, el })), 'Paste elements')
+    const inserted = svgCanvas.insertLooseElements(loose.map((el) => ({ parent: container as Element, el, before: stackAt?.before })), 'Paste elements')
     for (const copy of inserted) {
       if (detachTarget) applyGroupDetachTransform(copy, detachTarget.matrix) // baking in needs the element in the drawing
       pasted.push(copy)
@@ -150,7 +163,7 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
     if (!pasted.length) { tx.cancel(); return }
     svgCanvas.selectOnly(pasted, true) // show grips so the pasted element is ready to resize
 
-    if (type !== 'in_place') {
+    if (type !== 'in_place' && !stacked) {
       let ctrX: number | undefined
       let ctrY: number | undefined
 

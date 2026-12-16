@@ -878,14 +878,16 @@ host restore) leave this false to avoid polluting history.
    * keydown fallback, the context menu and the menu run the commands). `text` is the system clipboard's content when the
    * source has it: the editor's own shapes or an external SVG are pasted from it; anything else, or no text, pastes what this
    * editor copied. It lands in the centre of the view, at the context menu's point (`at: 'pointer'`), or where it was copied
-   * (`inPlace`).
+   * (`inPlace`), or also stacked directly in front of / behind the selection (`stack`).
    * @returns whether something was pasted
    */
-  paste ({ text, at = 'center', inPlace = false }: { text?: string, at?: 'center' | 'pointer', inPlace?: boolean } = {}): boolean {
+  paste ({ text, at = 'center', inPlace = false, stack }: { text?: string, at?: 'center' | 'pointer', inPlace?: boolean, stack?: 'front' | 'back' } = {}): boolean {
     if (this.viewOnly) return false
     if (!inPlace && text && this.applyClipboardText(text)) return true
     if (!this.hasStoredClipboard()) return false
-    if (inPlace) this.svgCanvas.pasteElements('in_place')
+    // `stack` puts the copies directly in front of / behind the selection (where they were copied; in place with no selection)
+    if (inPlace && stack) this.svgCanvas.pasteElements(stack === 'front' ? 'in_front' : 'in_back')
+    else if (inPlace) this.svgCanvas.pasteElements('in_place')
     else if (at === 'pointer') this.svgCanvas.pasteElements() // the last right-click point
     else this.pasteInCenter()
     return true

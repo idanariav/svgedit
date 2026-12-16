@@ -26,6 +26,7 @@
 
 import SvgPath from 'svgpath'
 import { NS } from './namespaces.ts'
+import { MAX_GROUP_DEPTH, groupDepth } from './group-depth.ts'
 
 /**
  * A path the old Pen close made by finishing on its last point: one straight-line subpath, closed, whose points sit on at
@@ -279,6 +280,12 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
     // editor-cursor-style: the text edit's cursor saved on the <text>
     if (tag === 'text' && EDITOR_CURSOR_RE.test(inline)) {
       add('editor-cursor-style', `<text> style="${inline.length > 60 ? inline.slice(0, 60) + '…' : inline}" holds the text edit's cursor`, el)
+    }
+
+    // group-too-deep: groups nested past what the editor will make (group-depth.ts). Reported once, on the first group past the
+    // limit; the ones inside it are deeper still.
+    if ((tag === 'g' || tag === 'a') && groupDepth(el) === MAX_GROUP_DEPTH + 1) {
+      add('group-too-deep', `<${tag}> is nested more than ${MAX_GROUP_DEPTH} groups deep`, el)
     }
 
     // retraced-path: a closed two-point line (the Pen once closed a path finished on its last point)

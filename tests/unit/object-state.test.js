@@ -98,14 +98,16 @@ describe('locked and hidden state', () => {
 })
 
 describe('canvas methods', () => {
-  let canvas, selected, lay, a, b, grp
+  let canvas, selected, lay, a, b, grp, entered
 
   beforeEach(() => {
     selected = []
+    entered = null
     canvas = {
       transact: vi.fn((label, fn) => fn()),
       getSvgContent: () => document.body,
       getSelectedElements: () => selected,
+      getCurrentGroup: () => entered,
       selectOnly: vi.fn((els) => { selected = els })
     }
     Object.assign(canvas, init(canvas))
@@ -153,6 +155,16 @@ describe('canvas methods', () => {
     expect(canvas.moveObjects([grp], inner)).toBe(false)
   })
 
+  it('refuses a move that would nest groups past the limit', () => {
+    let deepest = grp
+    for (let i = 1; i < 32; i++) deepest = make('g', {}, deepest) // grp is 1 deep: this one is 32 deep
+    expect(canvas.objectMoveIssue([a], deepest)).toBeNull() // a shape may go into the deepest allowed group
+    const stack = make('g', {}, lay)
+    make('g', {}, stack)
+    expect(canvas.objectMoveIssue([stack], deepest)).toMatch(/nested more than 32/)
+    expect(canvas.moveObjects([stack], deepest)).toBe(false)
+  })
+
   it('reorders within a parent and reports a no-op', () => {
     expect(canvas.moveObjects([b], lay, a)).toBe(true)
     expect([...lay.children].map(e => e.id)).toEqual(['b', 'a', 'grp'])
@@ -184,6 +196,57 @@ describe('canvas methods', () => {
       b.setAttribute('display', 'none')
       expect(canvas.hasHiddenObjects()).toBe(true)
       expect(deep.isConnected).toBe(true)
+    })
+
+    describe('scope', () => {
+      it('document finds objects in every layer; group finds those inside the groups that hold the selection', () => {
+        const other = layer(document.body)
+        const far = make('rect', { 'se:locked': 'true' }, other)
+        const inGrp = make('rect', { 'se:locked': 'true' }, grp)
+        expect(canvas.hasLockedObjects('document')).toBe(true)
+        selected = [a] // a sits in the layer, which holds the locked one in grp too (a layer holds its descendants)
+        expect(canvas.hasLockedObjects('group')).toBe(true)
+        selected = [inGrp.previousElementSibling ?? inGrp]
+        canvas.unlockAllObjects('group')
+        expect(hasLockMark(far)).toBe(true) // the other layer is outside the group scope
+        expect(hasLockMark(inGrp)).toBe(false)
+      })
+
+      it('a selected group holds its own members, and nothing outside it is touched', () => {
+        const inside = make('rect', { 'se:locked': 'true' }, grp)
+        const outside = make('rect', { 'se:locked': 'true' }, lay)
+        selected = [grp]
+        expect(canvas.unlockAllObjects('group')).toBe(true)
+        expect(hasLockMark(inside)).toBe(false)
+        expect(hasLockMark(outside)).toBe(true)
+      })
+
+      it('auto stays inside an entered group, and covers the document otherwise', () => {
+        const inside = make('rect', { display: 'none' }, grp)
+        const outside = make('rect', { display: 'none' }, lay)
+        entered = grp
+        expect(canvas.showAllObjects()).toBe(true)
+        expect(inside.hasAttribute('display')).toBe(false)
+        expect(outside.getAttribute('display')).toBe('none')
+        entered = null
+        expect(canvas.showAllObjects()).toBe(true)
+        expect(outside.hasAttribute('display')).toBe(false)
+      })
+
+      it('group with nothing selected and no group entered finds nothing', () => {
+        make('rect', { 'se:locked': 'true' }, grp)
+        selected = []
+        expect(canvas.hasLockedObjects('group')).toBe(false)
+        expect(canvas.unlockAllObjects('group')).toBe(false)
+      })
+
+      it('an explicit document scope reaches the whole drawing from inside a group', () => {
+        const outside = make('rect', { 'se:locked': 'true' }, lay)
+        entered = grp
+        expect(canvas.hasLockedObjects()).toBe(false)
+        expect(canvas.hasLockedObjects('document')).toBe(true)
+        expect(outside.isConnected).toBe(true)
+      })
     })
 
     it('unlocks and shows everything in one undo step each', () => {

@@ -149,3 +149,18 @@ commit on the finishing one) or drop it with its `curCommand` / `filter` / `filt
 ## Selection: Edge-grip snapping, touch story for Shift / Alt / E, anchor-vs-box-corner preference (2026-12-16)
 
 Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; a drag by a box edge still uses the box-edge smart guides. The Select tool's marquee Shift-toggle, the E swap and Alt distance guides have no touch substitute (the marquee rule is an option, the rest are desktop-only). `snapPoint` picks the nearest target, so a stroked-box corner a pixel from a polygon anchor can win over the anchor; prefer anchors within the tolerance. Small each.
+
+## Ungroup still has a hand-built fallback (2026-12-16)
+
+`releaseGroup` (`core/group-ops.ts`) states the ungroup on the model when the group and every child has an id (the normal
+case); a group or child without one goes through the older DOM path with a hand-built `BatchCommand` (`MoveElementCommand`,
+`RemoveElementCommand`). Imported files can still hold such groups. Give them ids on import (or on first ungroup) and delete
+the fallback. Small.
+
+## `check-dom-writes` counts overlay writes (2026-12-16)
+
+The baseline is for writes to the *drawing*, but it counts every `setAttribute`-style call in a file, so overlay-only writes
+(the selector rect's key-object mark in `key-object.ts`, the marquee's `data-rule` in `event-select.ts`, the smart-guide
+overlay in `ext-smart-guides`) raised their files' entries when the select work landed (the baseline was refreshed with
+`--update` on 2026-12-16 for them). Move overlay writers to their own files and add those to the script's `EXEMPT` list, as
+`object-highlight.ts` and `mask-view.ts` are, so the ratchet stays about the drawing. Small.

@@ -26,6 +26,7 @@
 | `lower` | Lower | `meta+[` |  |  |
 | `move_to_back` | Send to Back |  |  |  |
 | `move_to_front` | Bring to Front |  |  |  |
+| `object_send_to_current_layer` | Send to Current Layer |  |  |  |
 | `raise` | Raise | `meta+]` |  |  |
 | `switch_zorder` | Switch Layers |  |  |  |
 
@@ -79,9 +80,11 @@
 | `flip_vertical` | Flip vertically | `shift+v` |  |  |
 | `object_hide_selection` | Hide Selection | `meta+3` |  |  |
 | `object_lock_selection` | Lock Selection | `meta+2` |  |  |
-| `object_show_all` | Show All | `alt+meta+3` |  |  |
-| `object_unlock_all` | Unlock All | `alt+meta+2` |  |  |
+| `object_show_all` | Show All | `alt+meta+3` | `scope: "auto" \| "document" \| "group" = "auto"` |  |
+| `object_unlock_all` | Unlock All | `alt+meta+2` | `scope: "auto" \| "document" \| "group" = "auto"` |  |
 | `paste` | Paste |  | `text: string`<br>`at: "center" \| "pointer" = "center"` |  |
+| `paste_in_back` | Paste in Back |  |  |  |
+| `paste_in_front` | Paste in Front |  |  |  |
 | `paste_in_place` | Paste in Place |  |  |  |
 | `tool_clone` | Duplicate Element(s) | `d` |  |  |
 | `tool_clone_multi` | Duplicate Element(s) |  |  | hidden |
@@ -106,6 +109,11 @@
 |---|---|---|---|---|
 | `group_align_box` | Use as Alignment Box |  |  |  |
 | `group_align_box_clear` | Clear Alignment Box |  |  |  |
+| `object_exit_isolation` | Exit Isolation |  |  |  |
+| `object_group_columns` | Group by Column |  |  |  |
+| `object_group_overlapping` | Group Overlapping Objects |  |  |  |
+| `object_group_rows` | Group by Row |  |  |  |
+| `object_isolate` | Isolate Group |  |  |  |
 | `tool_group_elements` | Group Elements | `g` |  |  |
 | `tool_make_link` | Make |  |  |  |
 | `tool_make_link_multi` | Make |  |  |  |
@@ -203,6 +211,7 @@
 
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
+| `select_behind` | Select object behind |  |  |  |
 | `select_inverse` | Select inverse |  |  |  |
 | `select_next_above` | Select next object above |  |  |  |
 | `select_next_below` | Select next object below |  |  |  |

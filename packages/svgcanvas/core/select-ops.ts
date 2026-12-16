@@ -56,6 +56,11 @@ export interface SelectOps {
   inverse(): number
   /** Select the object just above (`above`) or below the selection in its parent's stacking order. @returns whether one was selected */
   next(direction: 'above' | 'below'): boolean
+  /**
+   * Select the object right behind the selection: the nearest one below the selection's lowest object, in the editing scope,
+   * whose box meets the selection's. Repeating it digs down through a pile. @returns whether one was selected
+   */
+  behind(): boolean
   /** Select every object of `kind` in the editing scope. @returns how many were selected */
   byKind(kind: SelectKind): number
 }
@@ -87,6 +92,22 @@ export const createSelectOps = (canvas: SvgCanvas): SelectOps => {
       const siblings = all.filter((el) => el.parentNode === from.parentNode)
       const at = siblings.indexOf(from)
       const target = siblings[direction === 'above' ? at + 1 : at - 1]
+      if (!target) return false
+      put([target])
+      return true
+    },
+
+    behind () {
+      const sel = selected()
+      if (!sel.length) return false
+      const box = canvas.getStrokedBBoxDefaultVisible(sel)
+      canvas.setCurBBoxes([])
+      const list = box ? canvas.getIntersectionList(box) : null
+      if (!list) return false
+      const lowest = [...sel].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))[0]
+      // bottom first: the last one that lies below the selection is the one right behind it
+      const below = list.filter((el) => !sel.includes(el) && !el.contains(lowest) && !isObjectLocked(el) && Boolean(lowest.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING))
+      const target = below[below.length - 1]
       if (!target) return false
       put([target])
       return true

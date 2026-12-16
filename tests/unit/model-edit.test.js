@@ -74,6 +74,40 @@ describe('wrapIds', () => {
   })
 })
 
+describe('wrapIds keeps the stacking', () => {
+  const ids = (n) => n.children.filter((c) => c.kind === 'element' && c.name !== 'title').map((c) => c.attrs.find((x) => x.name === 'id').value)
+  const grp = async () => (await import('../../packages/svgcanvas/core/model/index.ts')).element('g', [{ name: 'id', value: 'grp' }], [])
+  const layer = async (inner) => (await import('../../packages/svgcanvas/core/model/index.ts')).parseSvg(`<svg><g id="l"><title>L</title>${inner}</g></svg>`).root
+
+  it('puts the group where the front-most member was', async () => {
+    const { wrapIds, findById } = await import('../../packages/svgcanvas/core/model/edit.ts')
+    const root = await layer('<rect id="a"/><rect id="b"/><rect id="c"/><rect id="d"/>')
+    expect(ids(findById(wrapIds(root, 'l', await grp(), ['b', 'c']), 'l'))).toEqual(['a', 'grp', 'd'])
+  })
+
+  it('counts the members taken out below it', async () => {
+    const { wrapIds, findById } = await import('../../packages/svgcanvas/core/model/edit.ts')
+    const root = await layer('<rect id="a"/><rect id="b"/><rect id="c"/><rect id="d"/><rect id="e"/>')
+    // a and d wrapped: d stood at index 3, a is taken out below it, so the group is third (a is gone: b c grp e)
+    expect(ids(findById(wrapIds(root, 'l', await grp(), ['a', 'd']), 'l'))).toEqual(['b', 'c', 'grp', 'e'])
+  })
+
+  it('keeps a title first and a group of the very last member last', async () => {
+    const { wrapIds, findById } = await import('../../packages/svgcanvas/core/model/edit.ts')
+    const root = await layer('<rect id="a"/><rect id="b"/>')
+    const out = findById(wrapIds(root, 'l', await grp(), ['a']), 'l')
+    expect(out.children[0].name).toBe('title')
+    expect(ids(out)).toEqual(['grp', 'b'])
+    expect(ids(findById(wrapIds(root, 'l', await grp(), ['b']), 'l'))).toEqual(['a', 'grp'])
+  })
+
+  it('goes last when no member is a child of the container', async () => {
+    const { wrapIds, findById } = await import('../../packages/svgcanvas/core/model/edit.ts')
+    const root = (await import('../../packages/svgcanvas/core/model/index.ts')).parseSvg('<svg><g id="l"><rect id="a"/></g><g id="m"><rect id="x"/></g></svg>').root
+    expect(ids(findById(wrapIds(root, 'l', await grp(), ['x']), 'l'))).toEqual(['a', 'grp'])
+  })
+})
+
 describe('wrapIds with a group and a child of it', () => {
   it('wraps the inner one once', async () => {
     const { wrapIds, findById } = await import('../../packages/svgcanvas/core/model/edit.ts')

@@ -163,11 +163,18 @@ export const setAttrsById = (root: ModelElement, id: string, attrs: Readonly<Rec
 }
 
 /**
- * Wrap the elements with these ids in `group`, which becomes the last child of the element `containerId` names. The group's
- * children are the wrapped elements in the order given (each keeps what is inside it). Returns `root` when nothing was found
- * to wrap or the container is not there.
+ * Wrap the elements with these ids in `group`, which goes into the element `containerId` names, where the front-most of the
+ * wrapped elements that were its children stood (less the wrapped ones below it), so grouping never changes what covers what;
+ * with none of them a child of the container it goes last. The group's children are the wrapped elements in the order given
+ * (each keeps what is inside it). Returns `root` when nothing was found to wrap or the container is not there.
+ * (VectorCraft's `Document::wrap`, MIT OR Apache-2.0.)
  */
 export const wrapIds = (root: ModelElement, containerId: string, group: ModelElement, ids: readonly string[]): ModelElement => {
+  // The slot is read before anything moves: the container's children that are being wrapped, and where the last of them is.
+  const before = findById(root, containerId)
+  const wanted = new Set(ids)
+  const direct = before ? before.children.map((c, i) => (wanted.has(idOf(c) ?? '\0') ? i : -1)).filter((i) => i >= 0) : []
+  const slot = direct.length ? direct[direct.length - 1] - (direct.length - 1) : -1
   // One at a time, each looked up after the last was taken out: when a selection holds a group and something inside it, the
   // inner one is not wrapped twice.
   const nodes: ModelElement[] = []
@@ -182,7 +189,10 @@ export const wrapIds = (root: ModelElement, containerId: string, group: ModelEle
   const at = pathOfId(stripped, containerId)
   if (!at) return root
   const wrapped = element(group.name, group.attrs, [...group.children, ...nodes])
-  return withChildren(stripped, at, (kids) => [...kids, wrapped])
+  return withChildren(stripped, at, (kids) => {
+    const i = slot < 0 ? kids.length : Math.min(slot, kids.length)
+    return [...kids.slice(0, i), wrapped, ...kids.slice(i)]
+  })
 }
 
 /** Move the elements with these ids to the end of the element `containerId` names, in the order given. */

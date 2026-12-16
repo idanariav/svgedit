@@ -8,7 +8,7 @@ import { initActionBar, type ActionBar } from './actionBar.ts'
 import { initToolHints, type ToolHints } from './toolHints.ts'
 import { initSelectTool } from './selectTool.ts'
 import { initLassoTool } from './lassoTool.ts'
-import { initContextBreadcrumb, parentContext, type ContextBreadcrumb } from './contextBreadcrumb.ts'
+import { initContextBreadcrumb, type ContextBreadcrumb } from './contextBreadcrumb.ts'
 import { initTooltips } from './tooltips.ts'
 import { setUserDataAdapter } from './userDataAdapter.ts'
 import editorTemplate from './templates/editorTemplate.html'
@@ -1153,7 +1153,7 @@ class EditorStartup {
   /**
    * Listens for Esc key to be pressed to cancel active mode, sets mode to Select; in Select, ends a mask edit
    */
-  cancelTool () {
+  cancelTool (this: EditorInstance) {
     const mode = this.svgCanvas.getMode()
     // Every tool exits to Select, except the modes that own their Escape (image crop
     // cancels its session) and text editing (the textarea has the keyboard).
@@ -1169,10 +1169,7 @@ class EditorStartup {
       this.topPanel.updateContextPanel()
     } else if (mode === 'select' && this.svgCanvas.getCurrentGroup()) {
       // and goes up one level out of an entered group (the breadcrumb's Exit)
-      const group = this.svgCanvas.getCurrentGroup() as Element
-      const up = parentContext(group, this.svgCanvas.getCurrentDrawing().getCurrentLayer())
-      if (up) this.svgCanvas.setContext(up)
-      else this.svgCanvas.leaveContext()
+      this.commands.run('object_exit_isolation')
     }
   }
 }

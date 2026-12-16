@@ -92,6 +92,18 @@ Done: fill / stroke / fill & stroke / stroke weight / opacity / type, a colour t
 - **A mark that leaves its group by a route other than Ungroup** (Layers-panel drag, move to layer, release from a group) stays on the element; it is ignored outside a group and the first mark in a group wins, so a later Group with it can pick it up. Clear those routes too if it surprises anyone. Children without an id cannot be marked (model edits go by id).
 - **A turned group** is measured by the axis-aligned box of its turned alignment box, like every other align box.
 
+## Grouping and stacking (from a comparison with VectorCraft)
+
+Done: a group takes its front-most member's place (`wrapIds`), Ungroup takes every selected group apart in place, Bring Forward / Send Backward keep a multi-selection's order, Paste in Front / Back, Send to Current Layer, Select Behind, Group by Row / Column / Overlapping, scoped Show All / Unlock All, Isolate Group / Exit Isolation commands, and a 32-group nesting limit (`core/group-depth.ts`, `checkDrawing` rule `group-too-deep`). Remaining:
+
+- **Bring Forward / Send Backward step past the nearest overlapping object** (Illustrator's rule, kept on purpose and covered by `arrange-in-transformed-group.spec.js`), not one slot in the sibling list as VectorCraft does; an object under another one that does not overlap it cannot be nudged one slot. A "step one slot" variant would be a second command, not a change to this one.
+- **Isolation is still the canvas's `currentGroup`**, not an engine state: Lock / Hide act on the selection, Select All on the entered group, and Show All / Unlock All on it by default, but a command that should scope itself to an isolated group has to ask for `getCurrentGroup()` itself. VectorCraft's Draw Inside / Edit Contents modes and its `object.isolate` also isolate a single path or a compound path; here only a plain group can be entered.
+- **Group by Row / Column / Overlapping measure each object's stroked box** (`getStrokedBBoxDefaultVisible`), as VectorCraft measures visual bounds; a turned object is measured by its axis-aligned box, so a diagonal line's row is its whole diagonal span. At most 20,000 objects.
+- **Paste in Front / Back put the copies in the selection's own parent with their own transform**: copied out of a transformed group and pasted into a differently transformed one they move (as Paste in Place does from inside a group; `getGroupDetachTarget` handles only the entered group).
+- **Send to Current Layer ignores sublayers** (svgedit has none) and a layer's `se:locked` is not checked (a locked layer only redirects new drawing here); the command refuses a hidden layer, a tracing-template layer and a move that would nest groups too deep.
+- **No Select Next Above across parents**: it steps among the siblings of the topmost (or bottom) selected object only.
+- **A drawing already nested past 32 groups loads as it is** (no load-time sanitizer, by policy): `checkDrawing` reports `group-too-deep`, Group and the Layers-panel drag refuse to go deeper, nothing flattens it.
+
 ## Ungroup and imported resources (`core/group-ops.ts`, `core/hoist-resources.ts`): follow-ups (2026-11-25)
 
 - Done: converting an imported `<use>` to a group moves the file's `<defs>` / `<style>` / referenced masks, clips, filters,

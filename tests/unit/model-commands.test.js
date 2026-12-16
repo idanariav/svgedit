@@ -245,6 +245,83 @@ describe('model-first commands', () => {
     })
   })
 
+  describe('grouping and ungrouping keep the stacking', () => {
+    const top = () => [...layer.children].filter((c) => c.tagName !== 'title').map((c) => c.id)
+
+    it('a group takes the place of its front-most member, not the top of the layer', () => {
+      canvas.selectOnly([els[1], els[2]])
+      canvas.groupSelectedElements()
+      const g = canvas.getSelectedElements()[0]
+      expect(top()).toEqual(['a', g.id, 'd'])
+      expect([...g.children].map((c) => c.id)).toEqual(['b', 'c'])
+    })
+
+    it('a group of members that are not next to each other sits where the front-most one was', () => {
+      canvas.selectOnly([els[0], els[2]])
+      canvas.groupSelectedElements()
+      const g = canvas.getSelectedElements()[0]
+      expect(top()).toEqual(['b', g.id, 'd'])
+      expect([...g.children].map((c) => c.id)).toEqual(['a', 'c'])
+    })
+
+    it('the selection order does not decide the order inside the group', () => {
+      canvas.selectOnly([els[2], els[0]])
+      canvas.groupSelectedElements()
+      expect([...canvas.getSelectedElements()[0].children].map((c) => c.id)).toEqual(['a', 'c'])
+    })
+
+    it('ungroup puts the children back where the group was, in order', () => {
+      canvas.selectOnly([els[1], els[2]])
+      canvas.groupSelectedElements()
+      canvas.ungroupSelectedElement()
+      expect(top()).toEqual(['a', 'b', 'c', 'd'])
+    })
+
+    it('ungroup takes every selected group apart in one step and leaves the other objects selected', () => {
+      canvas.selectOnly([els[0], els[1]])
+      canvas.groupSelectedElements()
+      const g1 = canvas.getSelectedElements()[0]
+      canvas.selectOnly([els[2], els[3]])
+      canvas.groupSelectedElements()
+      const g2 = canvas.getSelectedElements()[0]
+      const lone = make('lone')
+      canvas.selectOnly([g1, lone, g2])
+      canvas.undoMgr.resetUndoStack()
+      canvas.ungroupSelectedElement()
+      expect(top()).toEqual(['a', 'b', 'c', 'd', 'lone'])
+      expect(canvas.undoMgr.getUndoStackSize()).toBe(1)
+      expect(canvas.getSelectedElements().filter(Boolean).map((e) => e.id).sort()).toEqual(['a', 'b', 'c', 'd', 'lone'])
+      canvas.undoMgr.undo()
+      expect(top()).toEqual([g1.id, g2.id, 'lone'])
+    })
+
+    it('refuses to group past the nesting limit and says why; a smaller nest groups fine', () => {
+      let inner = els[0]
+      for (let i = 0; i < 31; i++) {
+        canvas.selectOnly([inner])
+        canvas.groupSelectedElements()
+        inner = canvas.getSelectedElements()[0]
+      }
+      expect(canvas.groupingIssue([inner])).toBeNull() // the 32nd group is the last allowed
+      canvas.selectOnly([inner])
+      canvas.groupSelectedElements()
+      const top32 = canvas.getSelectedElements()[0]
+      expect(top32.tagName).toBe('g')
+      const size = canvas.undoMgr.getUndoStackSize()
+      expect(canvas.groupingIssue([top32])).toMatch(/nested more than 32/)
+      expect(canvas.groupElements([top32])).toBeNull()
+      expect(canvas.undoMgr.getUndoStackSize()).toBe(size)
+    })
+
+    it('ungroup of a selection with no group does nothing and records nothing', () => {
+      canvas.selectOnly([els[1]])
+      canvas.undoMgr.resetUndoStack()
+      canvas.ungroupSelectedElement()
+      expect(canvas.undoMgr.getUndoStackSize()).toBe(0)
+      expect(top()).toEqual(['a', 'b', 'c', 'd'])
+    })
+  })
+
   describe('moving plain shapes', () => {
     it('shifts their own coordinates through the model, in one step, and undo gives them back', () => {
       canvas.selectOnly([els[0]])

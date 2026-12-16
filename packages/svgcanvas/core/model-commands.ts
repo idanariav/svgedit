@@ -141,10 +141,12 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
   const moveToBottomSelectedElement = (): void => reorder('Move to Bottom', (ids) => (root) => moveToStart(root, ids))
 
   /**
-   * Moves one selected element up or down the stack by a single step, past the nearest element it visibly overlaps.
+   * Moves one selected element up or down the stack by a single step, past the nearest element it visibly overlaps that is not
+   * itself part of the selection (a selected neighbour is stepped over with it, never past it, so a multi-selection keeps its
+   * order and stacks up against the edge instead of swapping inside itself).
    * Looking (the intersection list) reads the drawing; the move is an edit of the model.
    */
-  const moveOne = (selected: Element, dir: 'Up' | 'Down'): void => {
+  const moveOne = (selected: Element, dir: 'Up' | 'Down', moving: ReadonlySet<Element>): void => {
     svgCanvas.setCurBBoxes([])
     // The candidates are boxed in document space; the selected box is in its parent's, so a transformed group (entered) needs mapping.
     const own = svgCanvas.getStrokedBBoxDefaultVisible([selected])
@@ -153,7 +155,7 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
     const list = svgCanvas.getIntersectionList(box) as Element[]
     if (dir === 'Down') list.reverse()
     const here = list.indexOf(selected)
-    const closest = here < 0 ? undefined : list[here + 1]
+    const closest = here < 0 ? undefined : list.slice(here + 1).find((el) => !moving.has(el))
     if (!closest?.id || !selected.id) return
     svgCanvas.snapshotHistory.edit(`Move ${dir}`, (root) => moveNextTo(root, selected.id, closest.id, dir === 'Down' ? 'before' : 'after'))
   }
@@ -161,12 +163,13 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
   const moveUpDownSelected = (dir: 'Up' | 'Down'): void => {
     const selected = selectedWithIds().map(({ el }) => el)
     if (!selected.length) return
-    // The bottommost first when moving down and the topmost first when moving up, so a multi-selection steps past the
+    const moving = new Set(selected)
+    // The topmost first when moving up and the bottommost first when moving down, so a multi-selection steps past the
     // elements that are not selected instead of blocking itself.
     const ascending = [...selected].sort(byDocumentOrder)
     const ordered = dir === 'Down' ? ascending : ascending.reverse()
     svgCanvas.transact(`Move ${dir}`, () => {
-      for (const el of ordered) moveOne(el, dir)
+      for (const el of ordered) moveOne(el, dir, moving)
     })
   }
 

@@ -9,6 +9,7 @@
 import { NS } from './namespaces.ts'
 import { clearAlignBoxMarks } from './align-box.ts'
 import { hoistResources } from './hoist-resources.ts'
+import { nestingIssue } from './group-depth.ts'
 import { element } from './model/node.ts'
 import { wrapIds, unwrapId } from './model/edit.ts'
 import * as hstry from './history.js'
@@ -41,6 +42,14 @@ const {
 /** The members `group-ops.ts` gives its canvas. */
 export interface GroupOpsApi {
   groupSelectedElements(type?: string, urlArg?: string): void
+  /**
+   * Wrap `els` (any order) in a new group, as one undo step, where the front-most of them stood; the members keep their stacking
+   * order inside it. Does not touch the selection.
+   * @returns the group, or null when there was nothing to group or the groups would nest too deep (`groupingIssue`)
+   */
+  groupElements(els: readonly Element[], options?: { type?: string, url?: string, label?: string }): Element | null
+  /** Why `els` cannot be grouped (groups would nest past the limit, nothing to group), or null. */
+  groupingIssue(els: readonly Element[]): string | null
   pushGroupProperties(g: SVGAElement | SVGGElement, undoable: boolean): void | import('./history.js').BatchCommand
   ungroupSelectedElement(): void
 }
@@ -48,50 +57,53 @@ export interface GroupOpsApi {
 export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
   const svgCanvas = canvas // per-instance; functions below are closed over it
 
+  /** What a group made of `els` goes into: their shared parent, else the group being edited or the current layer. */
+  const containerFor = (els: readonly Element[]): Element | null => {
+    const parents = new Set(els.map((el) => (el.parentNode as Element | null)))
+    const [only] = parents
+    if (parents.size === 1 && only?.nodeType === 1) return only
+    return svgCanvas.getCurrentGroup() || (svgCanvas.getDrawing().getTargetLayerGroup() as Element | null)
+  }
+
+  /** The elements a group takes, in document order (bottom first); a lone child of an anchor goes with its anchor. */
+  const membersOf = (els: readonly Element[]): Element[] => {
+    const out = new Set<Element>()
+    for (const el of els) {
+      if (!el?.id) continue
+      const parent = el.parentNode as Element | null
+      out.add(parent?.tagName === 'a' && parent.childNodes.length === 1 && parent.id ? parent : el)
+    }
+    return [...out].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+  }
+
+  const groupingIssue = (els: readonly Element[]): string | null => {
+    const members = membersOf(els)
+    if (!members.length) return 'nothing to group'
+    return nestingIssue(containerFor(members), members, 1)
+  }
+
+  const groupElements = (els: readonly Element[], options: { type?: string, url?: string, label?: string } = {}): Element | null => {
+    const members = membersOf(els)
+    if (!members.length || groupingIssue(els)) return null
+    const type = options.type === 'a' ? 'a' : 'g'
+    const container = containerFor(members)
+    const groupId = svgCanvas.getNextId(type)
+    const attrs = [{ name: 'id', value: groupId }]
+    if (type === 'a') attrs.push({ name: 'href', value: options.url ?? '' })
+    const model = element(type, attrs, [])
+    const label = options.label ?? (type === 'a' ? 'Make hyperlink' : 'Group Elements')
+    svgCanvas.snapshotHistory.edit(label, (root) => wrapIds(root, container?.id ?? '', model, members.map((m) => m.id)))
+    return svgCanvas.getElement(groupId) ?? null
+  }
+
   /**
  * Wraps all the selected elements in a group (`g`) element.
  * @param type - type of element to group into, defaults to `<g>`
  */
   const groupSelectedElements = (type?: string, urlArg?: string): void => {
-    const selectedElements = svgCanvas.getSelectedElements()
-    if (!type) {
-      type = 'g'
-    }
-    let cmdStr = ''
-    let url: string | undefined
-
-    switch (type) {
-      case 'a': {
-        cmdStr = 'Make hyperlink'
-        url = urlArg || ''
-        break
-      }
-      default: {
-        type = 'g'
-        cmdStr = 'Group Elements'
-        break
-      }
-    }
-
-    // The container the group goes into (the current layer or group) and the elements it takes, bottom-most last in the list
-    const container = svgCanvas.getCurrentGroup() || svgCanvas.getDrawing().getTargetLayerGroup()
-    const ids: string[] = []
-    for (let i = selectedElements.length - 1; i >= 0; i--) {
-      let elem = selectedElements[i]
-      if (!elem) continue
-      const elemParent = elem.parentNode as Element
-      if (elemParent.tagName === 'a' && elemParent.childNodes.length === 1) elem = elemParent
-      ids.push(elem.id)
-    }
-    const groupId = svgCanvas.getNextId(type)
-    const attrs = [{ name: 'id', value: groupId }]
-    if (type === 'a') attrs.push({ name: 'href', value: url as string })
-    const model = element(type, attrs, [])
-    svgCanvas.snapshotHistory.edit(cmdStr, (root) => wrapIds(root, container?.id ?? '', model, ids))
-    const g = svgCanvas.getElement(groupId) as Element
-
+    const g = groupElements(svgCanvas.getSelectedElements().filter((el): el is Element => Boolean(el)), { type, url: urlArg })
     // update selection
-    svgCanvas.selectOnly([g], true)
+    if (g) svgCanvas.selectOnly([g], true)
   }
 
   /**
@@ -586,111 +598,130 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
   }
 
   /**
- * Unwraps all the elements in a selected group (`g`) element. This requires
- * significant recalculations to apply group's transforms, etc. to its children.
+   * Take one group (`g`, or an `a` anchor) apart: its properties go down to its children, which take its place in the order they
+   * had, and it goes. Does not touch the selection.
+   * @returns the children, in order
+   */
+  const releaseGroup = (group: Element): Element[] => {
+    const kids = Array.from(group.children).filter((c) => c.tagName !== 'title')
+    if (group.id && kids.every((c) => c.id)) {
+      // The properties go down to the children (measuring, still DOM work), then the model drops the group: one step
+      let children: Element[] = []
+      svgCanvas.transact('Ungroup Elements', () => {
+        pushGroupProperty(group as SVGGElement, true)
+        // the children leave the group: an alignment box mark would mean nothing (or the wrong thing in a later group)
+        svgCanvas.snapshotHistory.edit('Ungroup Elements', (root) => unwrapId(clearAlignBoxMarks(group)(root), group.id))
+        children = kids.map((c) => svgCanvas.getElement(c.id)).filter((c): c is Element => Boolean(c))
+      })
+      return children
+    }
+    const batchCmd = new BatchCommand('Ungroup Elements')
+    const cmd = pushGroupProperty(group as SVGGElement, true)
+    if (cmd) {
+      batchCmd.addSubCommand(cmd)
+    }
+
+    const parent = group.parentNode as Element
+    const anchor = group.nextSibling
+    const children: Element[] = []
+
+    while (group.firstChild) {
+      const elem = group.firstChild as Element
+      const oldNextSibling = elem.nextSibling as Element | null
+      const oldParent = elem.parentNode as Element
+
+      // Remove child title elements
+      if (elem.tagName === 'title') {
+        const { nextSibling } = elem
+        batchCmd.addSubCommand(
+          new RemoveElementCommand(elem, nextSibling, oldParent)
+        )
+        elem.remove()
+        continue
+      }
+
+      children.push(parent.insertBefore(elem, anchor) as Element)
+      batchCmd.addSubCommand(
+        new MoveElementCommand(elem, oldNextSibling, oldParent)
+      )
+    }
+
+    // delete the group element (but make undo-able)
+    const gNextSibling = group.nextSibling
+    group.remove()
+    batchCmd.addSubCommand(new RemoveElementCommand(group, gNextSibling, parent))
+
+    if (!batchCmd.isEmpty()) {
+      svgCanvas.addCommandToHistory(batchCmd)
+    }
+    return children
+  }
+
+  /** A plain group or anchor, which `releaseGroup` can take apart (not an imported `<svg>` or `<use>`, which convert instead). */
+  const isReleasable = (el: Element): boolean =>
+    (el.tagName === 'g' || el.tagName === 'a') && !svgCanvas.getDataStorage().has(el, 'gsvg') && !svgCanvas.getDataStorage().has(el, 'symbol')
+
+  /**
+ * Unwraps every selected group (`g`) element, as one undo step: each one's children take its place, in order, and the other
+ * selected objects stay selected beside them. A single selected imported `<svg>` or `<use>` is converted to a group instead.
+ * Requires significant recalculations to apply the group's transforms, etc. to its children.
  */
   const ungroupSelectedElement = (): void => {
-    const selectedElements = svgCanvas.getSelectedElements()
+    const selectedElements = svgCanvas.getSelectedElements().filter((el): el is Element => Boolean(el))
     const dataStorage = svgCanvas.getDataStorage()
-    let g = selectedElements[0]
+    let g: Element | undefined = selectedElements[0]
     if (!g) {
       return
     }
-    if (dataStorage.has(g, 'gsvg') || dataStorage.has(g, 'symbol')) {
-    // Is svg, so actually convert to group
-      convertToGroup(g)
-      return
-    }
-    if (g.tagName === 'use') {
-    // Somehow doesn't have data set, so retrieve
-      const href = getHref(g)
-      if (!href || !href.startsWith('#')) {
-        warn('Unexpected <use> without local reference:', g, 'selected-elem')
+    if (selectedElements.length === 1) {
+      if (dataStorage.has(g, 'gsvg') || dataStorage.has(g, 'symbol')) {
+        // Is svg, so actually convert to group
+        convertToGroup(g)
         return
       }
-      const symbol = svgCanvas.getElement(href.slice(1))
-      if (!symbol) {
-        warn('Unexpected <use> without resolved reference:', g, 'selected-elem')
-        return
-      }
-      dataStorage.put(g, 'symbol', symbol)
-      dataStorage.put(g, 'ref', symbol)
-      convertToGroup(g)
-      return
-    }
-    const parentsA = getParents(g.parentNode as Node, 'a')
-    if (parentsA?.length) {
-      g = parentsA[0]
-    }
-
-    // Look for parent "a"
-    if (g.tagName === 'g' || g.tagName === 'a') {
-      const group = g
-      const kids = Array.from(group.children).filter((c) => c.tagName !== 'title')
-      if (group.id && kids.every((c) => c.id)) {
-        // The properties go down to the children (measuring, still DOM work), then the model drops the group: one step
-        let children: Element[] = []
-        svgCanvas.transact('Ungroup Elements', () => {
-          pushGroupProperty(group as SVGGElement, true)
-          svgCanvas.clearSelection()
-          // the children leave the group: an alignment box mark would mean nothing (or the wrong thing in a later group)
-          svgCanvas.snapshotHistory.edit('Ungroup Elements', (root) => unwrapId(clearAlignBoxMarks(group)(root), group.id))
-          children = kids.map((c) => svgCanvas.getElement(c.id)).filter((c): c is Element => Boolean(c))
-        })
-        svgCanvas.addToSelection(children)
-        return
-      }
-      const batchCmd = new BatchCommand('Ungroup Elements')
-      const cmd = pushGroupProperty(g as SVGGElement, true)
-      if (cmd) {
-        batchCmd.addSubCommand(cmd)
-      }
-
-      const parent = g.parentNode as Element
-      const anchor = g.nextSibling
-      const children = new Array(g.childNodes.length)
-
-      let i = 0
-      while (g.firstChild) {
-        const elem = g.firstChild as Element
-        const oldNextSibling = elem.nextSibling as Element | null
-        const oldParent = elem.parentNode as Element
-
-        // Remove child title elements
-        if (elem.tagName === 'title') {
-          const { nextSibling } = elem
-          batchCmd.addSubCommand(
-            new RemoveElementCommand(elem, nextSibling, oldParent)
-          )
-          elem.remove()
-          continue
+      if (g.tagName === 'use') {
+        // Somehow doesn't have data set, so retrieve
+        const href = getHref(g)
+        if (!href || !href.startsWith('#')) {
+          warn('Unexpected <use> without local reference:', g, 'selected-elem')
+          return
         }
-
-        children[i++] = parent.insertBefore(elem, anchor)
-        batchCmd.addSubCommand(
-          new MoveElementCommand(elem, oldNextSibling, oldParent)
-        )
+        const symbol = svgCanvas.getElement(href.slice(1))
+        if (!symbol) {
+          warn('Unexpected <use> without resolved reference:', g, 'selected-elem')
+          return
+        }
+        dataStorage.put(g, 'symbol', symbol)
+        dataStorage.put(g, 'ref', symbol)
+        convertToGroup(g)
+        return
       }
-
-      // remove the group from the selection
-      svgCanvas.clearSelection()
-
-      // delete the group element (but make undo-able)
-      const gNextSibling = g.nextSibling
-      g.remove()
-      batchCmd.addSubCommand(new RemoveElementCommand(g, gNextSibling, parent))
-
-      if (!batchCmd.isEmpty()) {
-        svgCanvas.addCommandToHistory(batchCmd)
+      // Look for parent "a"
+      const parentsA = getParents(g.parentNode as Node, 'a')
+      if (parentsA?.length) {
+        g = parentsA[0]
       }
-
-      // update selection
-      svgCanvas.addToSelection(children)
     }
+
+    // The groups to take apart (an object inside another selected group goes with that one), in document order
+    const groups = (selectedElements.length === 1 ? [g] : selectedElements).filter(isReleasable)
+    const outermost = groups.filter((el) => !groups.some((other) => other !== el && other.contains(el)))
+    if (!outermost.length) return
+    outermost.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    const kept = selectedElements.filter((el) => !outermost.some((group) => group === el || group.contains(el)))
+    const children: Element[] = []
+    // the groups leave the selection before they leave the drawing
+    svgCanvas.clearSelection()
+    svgCanvas.transact('Ungroup Elements', () => {
+      for (const group of outermost) children.push(...releaseGroup(group))
+    })
+    svgCanvas.addToSelection([...kept, ...children])
   }
 
   return {
     groupSelectedElements, // Wraps all the selected elements in a group (`g`) element.
+    groupElements, // Wraps the given elements in a group where the front-most stood
+    groupingIssue, // Why they cannot be grouped, or null
     pushGroupProperties: pushGroupProperty, // Pushes all appropriate parent group properties down to its children
     ungroupSelectedElement // Unwraps all the elements in a selected group (`g`) element
   }

@@ -77,6 +77,8 @@
 | `grab-snap.ts` | Grabbing a selection by a point: a drag that began on an anchor of the selected shapes, or on their centre point, snaps that point (not the box) onto other objects' anchors, box corners / midpoints / centres, box edge… |
 | `gradient-edit.ts` | Gradient editing maths and DOM helpers for the on-canvas gradient tool (`ext-gradient-tool`) |
 | `grayscale-drawing.ts` | Grayscale drawing: a setting of the drawing, saved in it, that shows the whole drawing in greys wherever it is seen (the canvas, an Obsidian embed, an export), for rough drafts whose feedback should be about the layout,… |
+| `group-by.ts` | Group by Row, Group by Column and Group Overlapping Objects: sort the selected objects into clusters by where they sit and make one group of each cluster of two or more, at the stacking place of its front-most member,… |
+| `group-depth.ts` | How deep groups may nest |
 | `group-detach.ts` | Helpers for detaching content from group nesting so it becomes independent top-level content (used by Duplicate and Paste) while staying in the same visual position |
 | `group-ops.ts` | Grouping operations (group, ungroup, convert-to-group, push group properties down to children), split out of selected-elem.js |
 | `guides.ts` | Ruler guides: horizontal and vertical lines the user drags out of the rulers to align things by |
