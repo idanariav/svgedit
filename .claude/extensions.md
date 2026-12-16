@@ -270,7 +270,6 @@ that open a dialog / file picker with `interactive: true` so the sweep and autom
 
 Extensions can inject buttons or panels into:
 - **`#theme_panel`** in `#tools_top` — small icon-only controls (e.g. theme toggle)
-- **`#cur_context_panel`** — context strip shown in `rulerX` area when inside a group
 - **Left panel** — add a `<se-button>` via the `addToToolbar` helper or direct DOM manipulation
 - **Side panel content** — add a section to the Properties panel with `placeSection($id('tab_properties'), nodes, slot, order)` (`panels/panelSections.ts`; slots `document` · `transform` · `shape` · `appearance` · `effects` · `actions` · `identity`, `order` places it among the slot's sections: built-ins use multiples of 10, see `tools.md` › Right Side Panel). It returns false when there is no panel (fall back to `#tools_top`). Never insert next to another section: the order would depend on load order. A section with an id folds under that id (the user's choice is remembered); an `.fx_section` keeps its own fold-while-unused; `data-folded` folds it by default
 

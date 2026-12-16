@@ -78,7 +78,6 @@ interface ElementIdMap {
   cs_list: HTMLDivElement
   cs_search: HTMLInputElement
   cs_toolbar: HTMLDivElement
-  cur_context_panel: HTMLDivElement
   dialog_buttons: HTMLDivElement
   dialog_container: HTMLDivElement
   dialog_content: HTMLDivElement

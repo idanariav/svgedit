@@ -456,11 +456,18 @@ export default {
     clipmask_thumb_object: 'The masked object',
     clipmask_thumb_mask: 'The mask (white = shown). Click: edit its shapes. Alt-click: view only the mask. Shift-click: disable it'
   },
+  /** The group breadcrumb (contextBreadcrumb.ts) */
+  context: {
+    group: 'Group being edited',
+    go_to: 'Go to {{name}}',
+    exit: 'Exit group',
+    exit_title: 'Back out of this group (Esc)'
+  },
   /** The hint line (toolHints.ts): how each tool is used; `**…**` marks a key or gesture, a chord names modifiers as the menus do */
   hints: {
     search: 'Press **{{key}}** to search every command and setting',
     search_menu: 'Use **Search commands** in the main menu to find any command',
-    select: '**Click** to select · **Shift+Click** to add · **Alt+Click** selects what is behind · **Alt+Drag** duplicates · **Double-click** a path to edit its points',
+    select: '**Click** to select · **Shift+Click** to add · **Alt+Click** selects what is behind · **Alt+Drag** duplicates · **Double-click** a path to edit its points or a group to go inside it',
     fhpath: '**Drag** to draw · start on an end of the selected path to carry it on (**Alt** starts a new one) · **Alt** when you let go keeps the pencil',
     line: '**Drag** to draw a line · **Shift** snaps its angle · let go on a shape to attach the end (**Alt** leaves it free)',
     path: '**Click** for a corner · **Drag** for a curve (**Alt** keeps one handle, **Space** moves the point) · **Click** the first point to close · **Enter** or **double-click** to finish · **Alt** on a point or handle adjusts it · **Shift+Click** an end of a path to carry it on',

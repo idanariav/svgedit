@@ -93,12 +93,19 @@ describe('Editor.loadFromURL', () => {
 })
 
 describe('Editor.cancelTool (Escape)', () => {
-  const run = (mode, edited = null, inside = null) => {
+  const run = (mode, edited = null, inside = null, group = null) => {
     const clipMask = { editedMask: () => edited, endMaskEdit: vi.fn() }
     const drawInside = { active: () => inside, exit: vi.fn() }
-    const self = { svgCanvas: { getMode: () => mode, clipMask, drawInside }, leftPanel: { clickSelect: vi.fn() }, topPanel: { updateContextPanel: vi.fn() } }
+    const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+    const setContext = vi.fn()
+    const leaveContext = vi.fn()
+    const self = {
+      svgCanvas: { getMode: () => mode, clipMask, drawInside, getCurrentGroup: () => group, setContext, leaveContext, getCurrentDrawing: () => ({ getCurrentLayer: () => layer }) },
+      leftPanel: { clickSelect: vi.fn() },
+      topPanel: { updateContextPanel: vi.fn() }
+    }
     call('cancelTool', self)
-    return Object.assign(self.leftPanel.clickSelect, { endMaskEdit: clipMask.endMaskEdit, exitInside: drawInside.exit })
+    return Object.assign(self.leftPanel.clickSelect, { endMaskEdit: clipMask.endMaskEdit, exitInside: drawInside.exit, setContext, leaveContext, layer })
   }
 
   it('returns every tool to Select, the extension tools included', () => {
@@ -125,5 +132,28 @@ describe('Editor.cancelTool (Escape)', () => {
     const fromTool = run('rect', null, {})
     expect(fromTool).toHaveBeenCalledTimes(1)
     expect(fromTool.exitInside).not.toHaveBeenCalled()
+  })
+
+  it('in Select, goes up one level out of an entered group; a drawing tool returns to Select first and stays in it', () => {
+    const svg = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag)
+    const outer = svg('g')
+    const inner = svg('g')
+    outer.append(inner)
+    // a group directly in the layer: Escape leaves it
+    const layer = svg('g')
+    layer.classList.add('layer')
+    layer.append(outer)
+    const direct = run('select', null, null, outer)
+    expect(direct.leaveContext).toHaveBeenCalledTimes(1)
+    expect(direct.setContext).not.toHaveBeenCalled()
+    // a nested one: Escape goes to the group above
+    const nested = run('select', null, null, inner)
+    expect(nested.setContext).toHaveBeenCalledWith(outer)
+    expect(nested.leaveContext).not.toHaveBeenCalled()
+    // no group: nothing to leave
+    expect(run('select').leaveContext).not.toHaveBeenCalled()
+    const fromTool = run('rect', null, null, outer)
+    expect(fromTool).toHaveBeenCalledTimes(1)
+    expect(fromTool.leaveContext).not.toHaveBeenCalled()
   })
 })

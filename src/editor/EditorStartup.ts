@@ -6,6 +6,7 @@ import { addSelectedToShapeLibrary } from './addToShapeLibrary.ts'
 import { initToolShortcutBadges } from './toolShortcutBadges.ts'
 import { initActionBar, type ActionBar } from './actionBar.ts'
 import { initToolHints, type ToolHints } from './toolHints.ts'
+import { initContextBreadcrumb, parentContext, type ContextBreadcrumb } from './contextBreadcrumb.ts'
 import { initTooltips } from './tooltips.ts'
 import { setUserDataAdapter } from './userDataAdapter.ts'
 import editorTemplate from './templates/editorTemplate.html'
@@ -67,7 +68,7 @@ const injectSvgeditStyles = (): void => {
   document.head.append(styleEl)
 }
 
-const { $click, scopedId, scopedReq, scopedQa, scopedQq } = SvgCanvas
+const { scopedId, scopedReq, scopedQa, scopedQq } = SvgCanvas
 
 /**
  *
@@ -125,6 +126,8 @@ class EditorStartup {
   actionBar: ActionBar | undefined
   /** the hint line: how the current tool is used (toolHints.ts) */
   toolHints: ToolHints | undefined
+  /** the group breadcrumb over the canvas (contextBreadcrumb.ts) */
+  contextCrumb: ContextBreadcrumb | undefined
   topShortcutBadges: ReturnType<typeof initToolShortcutBadges> | undefined
   enableToolCancel: boolean
   /** 'toolbars' while a toolbar field has focus, 'canvas' after */ uiContext: string
@@ -345,6 +348,7 @@ class EditorStartup {
     }
     // before the extensions: their tools give the hint line their hints as they register
     initPanel('toolHints', () => { this.toolHints = initToolHints(this as unknown as EditorInstance) })
+    initPanel('contextBreadcrumb', () => { this.contextCrumb = initContextBreadcrumb(this as unknown as EditorInstance) })
     initPanel('leftPanel', () => this.leftPanel.init())
     initPanel('bottomPanel', () => this.bottomPanel.init())
     initPanel('rightPanel', () => this.rightPanel.init())
@@ -369,19 +373,6 @@ class EditorStartup {
     this.rightPanel.populateLayers()
     this.selectedElement = null
     this.multiselected = false
-
-    const aLink = $req('cur_context_panel')
-
-    $click(aLink, (evt) => {
-      const link = evt.target as Element
-      if (link.hasAttribute('data-root')) {
-        this.svgCanvas.leaveContext()
-      } else {
-        this.svgCanvas.setContext(link.textContent ?? '')
-      }
-      this.svgCanvas.clearSelection()
-      return false
-    })
 
     // bind the selected event to our function that handles updates to the UI
     this.svgCanvas.bind('selected', this.selectedChanged.bind(this))
@@ -1172,6 +1163,12 @@ class EditorStartup {
       // and stops drawing inside a shape (core/draw-inside.ts)
       this.svgCanvas.drawInside.exit()
       this.topPanel.updateContextPanel()
+    } else if (mode === 'select' && this.svgCanvas.getCurrentGroup()) {
+      // and goes up one level out of an entered group (the breadcrumb's Exit)
+      const group = this.svgCanvas.getCurrentGroup() as Element
+      const up = parentContext(group, this.svgCanvas.getCurrentDrawing().getCurrentLayer())
+      if (up) this.svgCanvas.setContext(up)
+      else this.svgCanvas.leaveContext()
     }
   }
 }

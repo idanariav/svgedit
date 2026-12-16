@@ -814,32 +814,16 @@ host restore) leave this false to avoid polluting history.
 
   /** @listens module:svgcanvas.SvgCanvas#event:contextset */
   contextChanged (win: Window, context: Element | null): void {
-    const { $req } = this // container-scoped lookup (see EditorStartup constructor)
-    let linkStr = ''
     if (context) {
       let str = ''
-      linkStr =
-        '<a href="#" data-root="y">' +
-        this.svgCanvas.getCurrentDrawing().getCurrentLayerName() +
-        '</a>'
       const parentsUntil = getParentsUntil(context, '#svgcontent') ?? []
       parentsUntil.forEach(function (parent) {
-        if (parent.id) {
-          str += ' > ' + parent.id
-          linkStr +=
-            parent !== context
-              ? ` > <a href="#">${parent.id}</a>`
-              : ` > ${parent.id}`
-        }
+        if (parent.id) str += ' > ' + parent.id
       })
-
       this.curContext = str
     } else {
       this.curContext = null
     }
-    // The layer > group breadcrumb is not useful in this fork — keep it hidden.
-    $req('cur_context_panel').style.display = 'none'
-    $req('cur_context_panel').innerHTML = linkStr
   }
 
   /**
