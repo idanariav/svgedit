@@ -161,8 +161,8 @@ export interface ToolDef {
   activate?: (ctx: ToolContext) => void
   /** the mode is being left */
   deactivate?: (ctx: ToolContext) => void
-  /** return `false` to decline (legacy pipeline handles it) */
-  pointerDown: (ctx: ToolContext, ev: ToolEvent) => void | false
+  /** return `false` to decline (legacy pipeline handles it); a tool without one never takes a press (Select: options, hover and keys only) */
+  pointerDown?: (ctx: ToolContext, ev: ToolEvent) => void | false
   /** during a press; also on hover when `wantsHover` */
   pointerMove?: (ctx: ToolContext, ev: ToolEvent) => void
   /**
@@ -389,7 +389,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
   /** @returns whether a registered tool handled the press */
   const toolPointerDown = (evt: MouseEvent): boolean => {
     const tool = tools.get(svgCanvas.getCurrentMode())
-    if (!tool) return false
+    if (!tool?.pointerDown) return false // no gesture is begun for a press the tool has no use for
     const start = toToolEvent(evt, undefined, tool)
     // a gesture still open (its release never came) is cancelled by the session as a 'new press'
     const gesture = svgCanvas.beginGesture<ToolGestureState>(TOOL_KIND + tool.id, {
@@ -537,8 +537,8 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
 
   /** Register a tool. Its id is the mode name `setMode(id)` switches to. */
   const registerTool = (def: ToolDef): void => {
-    if (!def || typeof def.id !== 'string' || !def.id || typeof def.pointerDown !== 'function') {
-      throw new TypeError('A tool needs an id and a pointerDown function')
+    if (!def || typeof def.id !== 'string' || !def.id || (def.pointerDown !== undefined && typeof def.pointerDown !== 'function')) {
+      throw new TypeError('A tool needs an id, and a pointerDown that is a function when it has one')
     }
     if (tools.has(def.id)) {
       warn(`Tool "${def.id}" is already registered; replacing it`, undefined, LOG)

@@ -35,8 +35,9 @@ import { describeElement, describePointer } from './debug-events.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { DrawSnapOptions } from './draw-snap.ts'
 import type { GestureStartedPayload, GestureMovedPayload, GestureReleasedPayload } from './extension-hooks.ts'
-import { HIT_PX } from './pointer-intent.ts'
-import { resolvePressTarget } from './press-target.ts'
+import { HIT_PX, ROTATE_ZONE_PX } from './pointer-intent.ts'
+import { isOpenShape } from './select-ops.ts'
+import { resolvePressTarget, type PressTarget } from './press-target.ts'
 
 const {
   InsertElementCommand
@@ -66,6 +67,10 @@ export interface EventApi {
   // View
   /** Zoom to `zoomlevel`, keeping the point under (clientX, clientY) fixed. */
   zoomAtPoint(zoomlevel: number, clientX: number, clientY: number): void
+  /** What a click at the pointer would select (the hover outline); null for nothing, a grip or outside Select. */
+  pressTargetUnder(evt: MouseEvent): Element | null
+  /** The E key during a marquee: take what the other rule would (touching / enclosed). False when no marquee is under way. */
+  invertMarquee(): boolean
 }
 
 export const createEvent = (canvas: SvgCanvas): EventApi => {
@@ -626,20 +631,6 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     return cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0
   }
 
-  // <line>/<polyline> never enclose an area, and a <path> only does if closed
-  // (ends in Z/z) — used by the bbox-as-move-handle block below to tell an
-  // open line/curve (whose bbox is mostly empty space with nothing conceptually
-  // "inside" it) apart from a closed shape (a hollow rect/circle, or a filled
-  // shape's rotated-corner gaps) whose whole bbox is a reasonable grab target.
-  const OPEN_LINE_TAGS = new Set(['line', 'polyline'])
-  const isOpenPathElement = (el: Element | null | undefined): boolean => {
-    if (!el) { return false }
-    if (OPEN_LINE_TAGS.has(el.tagName)) { return true }
-    if (el.tagName !== 'path') { return false }
-    const d = (el.getAttribute('d') || '').trim()
-    return d !== '' && !/[Zz]\s*$/.test(d)
-  }
-
   /**
  * Proximity hit-testing for fill-less elements. When a plain native hit-test
  * lands on a filled shape (or empty canvas), look in a small screen-space radius
@@ -712,6 +703,89 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     }
   }
 
+  /**
+   * The selection's rotate grip when (`clientX`, `clientY`) lies in the ring just outside one of its corner grips (the side
+   * away from the selection's centre), else null. A hidden grip (no box) has no ring.
+   */
+  const rotateGripNear = (clientX: number, clientY: number): Element | null => {
+    const parent = svgCanvas.selectorManager.selectorParentGroup
+    const rotate = parent.querySelector('#selectorGrip_rotate')
+    const corners = ['nw', 'ne', 'se', 'sw'].map((dir) => parent.querySelector(`#selectorGrip_resize_${dir}`)?.getBoundingClientRect())
+    if (!rotate || corners.some((r) => !r || r.width === 0)) return null
+    const centres = corners.map((r) => ({ x: (r as DOMRect).left + (r as DOMRect).width / 2, y: (r as DOMRect).top + (r as DOMRect).height / 2 }))
+    const cx = centres.reduce((n, c) => n + c.x, 0) / 4
+    const cy = centres.reduce((n, c) => n + c.y, 0) / 4
+    const inZone = centres.some((c) => {
+      const dist = Math.hypot(clientX - c.x, clientY - c.y)
+      const outward = (clientX - c.x) * (c.x - cx) + (clientY - c.y) * (c.y - cy) > 0
+      return outward && dist <= ROTATE_ZONE_PX
+    })
+    return inZone ? rotate : null
+  }
+
+  /**
+   * What a select-mode press at `evt` is on: the native hit `hit`, ranked by the press rules (core/press-target.ts: prefer a
+   * selected element under it, a stroke within reach, an area text's empty box, the selection's box, Alt's select-behind).
+   * `x` / `y` are the press in the space the drawing is edited in (the entered group's). The press and the hover share it, so
+   * what the hover outlines is what a click would select.
+   */
+  const pressTargetFor = (evt: MouseEvent, hit: Element, x: number, y: number, rightClick: boolean): PressTarget => {
+    const svgRoot = svgCanvas.getSvgRoot()
+    const selectedElements = svgCanvas.getSelectedElements()
+    return resolvePressTarget({
+      mode: svgCanvas.getCurrentMode(),
+      hit,
+      root: svgRoot,
+      grips: svgCanvas.selectorManager.selectorParentGroup,
+      selected: selectedElements.filter(Boolean),
+      shift: evt.shiftKey,
+      alt: evt.altKey,
+      rightClick,
+      probes: {
+        elementsAt: () => document.elementsFromPoint(evt.clientX, evt.clientY).map((n) => svgCanvas.clipMask.sourceOf(n) ?? n),
+        stackAt: () => {
+          const grips = svgCanvas.selectorManager.selectorParentGroup
+          const stack: Element[] = []
+          for (const node of document.elementsFromPoint(evt.clientX, evt.clientY)) {
+            const t = svgCanvas.getMouseTargetFromNode(node)
+            if (t && t !== svgRoot && t !== grips && !stack.includes(t)) stack.push(t)
+          }
+          return stack
+        },
+        strokeNear: (current) => findStrokeElementNearPoint(evt, current),
+        areaTextAt: () => {
+          const text = areaTextAtPoint(svgRoot, evt.clientX, evt.clientY)
+          return text ? svgCanvas.getMouseTargetFromNode(text) : null
+        },
+        inSelectionBox: (sel) => {
+          const bb = svgCanvas.getStrokedBBoxDefaultVisible(sel)
+          return Boolean(bb && x >= bb.x && x <= bb.x + bb.width && y >= bb.y && y <= bb.y + bb.height)
+        },
+        rotateGripAt: () => rotateGripNear(evt.clientX, evt.clientY),
+        isOpenPath: isOpenShape
+      }
+    })
+  }
+
+  /**
+   * What a click at the pointer would select, for the hover outline: the press rules at `evt`, with no editing context entered
+   * or left. Null outside Select, over the selection's grips or empty canvas, or while a press is on.
+   */
+  const pressTargetUnder = (evt: MouseEvent): Element | null => {
+    if (svgCanvas.getCurrentMode() !== 'select' || svgCanvas.activeGesture()) return null
+    const screenToDoc = svgCanvas.frames.screenToDoc()
+    if (!screenToDoc) return null
+    const pt = transformPoint(evt.clientX, evt.clientY, screenToDoc)
+    let { x, y } = pt
+    if (isCreateInCurrentGroup(svgCanvas)) ({ x, y } = toCurrentGroupLocalPoint(svgCanvas, x, y))
+    // read from the point, not from `evt.target`: the hover also asks again with the same point when a key changes (Alt)
+    let hit = svgCanvas.getMouseTargetFromNode(document.elementFromPoint(evt.clientX, evt.clientY))
+    if (!hit) return null
+    if (hit.tagName === 'a' && hit.childNodes.length === 1) hit = hit.firstChild as Element
+    const { target } = pressTargetFor(evt, hit, x, y, false)
+    return target === svgCanvas.getSvgRoot() || target === svgCanvas.selectorManager.selectorParentGroup ? null : target
+  }
+
   const mouseDownEventImpl = (evt: MouseEvent): void => {
     // A gesture still on is one whose release never came (it landed outside the window): it is rolled back before this
     // press is read, so the press sees the drawing, the selection and the mode as they were before it (core/gesture-session.ts)
@@ -758,6 +832,16 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       mouseTarget = mouseTarget.firstChild as Element
     }
 
+    // Ctrl/Cmd+Shift-click on one object of a multi-selection makes it the key object Align lines the others up to (the key
+    // again: no key; core/key-object.ts). It is a click, not a press: nothing begins and nothing is recorded.
+    if (
+      svgCanvas.getCurrentMode() === 'select' && (evt.metaKey || evt.ctrlKey) && evt.shiftKey && !rightClick &&
+      selectedElements.length > 1 && selectedElements.includes(mouseTarget)
+    ) {
+      svgCanvas.keyObject.toggle(mouseTarget)
+      return
+    }
+
     // Ctrl/Cmd-click drills straight into a group and selects the clicked child in
     // one click (Excalidraw parity), without leaving the group via double-click.
     // Reuses the same non-destructive entry path as dblClickEvent (no transform
@@ -801,38 +885,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     // What the press is on: the native hit, ranked by the press rules (core/press-target.ts: prefer a selected element under
     // it, a stroke within reach, an area text's empty box, the selection's box). `clickSelect` is what the release selects
     // when the press never became a drag (event-select.ts `up`).
-    const press = resolvePressTarget({
-      mode: svgCanvas.getCurrentMode(),
-      hit: mouseTarget,
-      root: svgRoot,
-      grips: svgCanvas.selectorManager.selectorParentGroup,
-      selected: selectedElements.filter(Boolean),
-      shift: evt.shiftKey,
-      alt: evt.altKey,
-      rightClick,
-      probes: {
-        elementsAt: () => document.elementsFromPoint(evt.clientX, evt.clientY).map((n) => svgCanvas.clipMask.sourceOf(n) ?? n),
-        stackAt: () => {
-          const grips = svgCanvas.selectorManager.selectorParentGroup
-          const stack: Element[] = []
-          for (const node of document.elementsFromPoint(evt.clientX, evt.clientY)) {
-            const t = svgCanvas.getMouseTargetFromNode(node)
-            if (t && t !== svgRoot && t !== grips && !stack.includes(t)) stack.push(t)
-          }
-          return stack
-        },
-        strokeNear: (current) => findStrokeElementNearPoint(evt, current),
-        areaTextAt: () => {
-          const text = areaTextAtPoint(svgRoot, evt.clientX, evt.clientY)
-          return text ? svgCanvas.getMouseTargetFromNode(text) : null
-        },
-        inSelectionBox: (sel) => {
-          const bb = svgCanvas.getStrokedBBoxDefaultVisible(sel)
-          return Boolean(bb && x >= bb.x && x <= bb.x + bb.width && y >= bb.y && y <= bb.y + bb.height)
-        },
-        isOpenPath: isOpenPathElement
-      }
-    })
+    const press = pressTargetFor(evt, mouseTarget, x, y, rightClick)
     mouseTarget = press.target
     const clickSelect = press.clickSelect
     pressRule = press.rule
@@ -874,7 +927,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       svgCanvas.getCurrentMode() === 'select' &&
     mouseTarget === svgCanvas.selectorManager.selectorParentGroup && selectedElements[0]
     ) {
-      const grip = evt.target as Element
+      const grip = press.grip ?? evt.target as Element
       const griptype = dataStorage.get(grip, 'type')
       // rotating
       if (griptype === 'rotate') {
@@ -1079,6 +1132,8 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     mouseUpEvent,
     mouseOutEvent,
     DOMMouseScrollEvent,
-    zoomAtPoint
+    zoomAtPoint,
+    invertMarquee: eventSelect.invertMarquee,
+    pressTargetUnder
   }
 }

@@ -145,3 +145,7 @@ commit on the finishing one) or drop it with its `curCommand` / `filter` / `filt
 ## Pathfinder / Shape Builder: shapes in different parents share one frame (2026-12-16)
 
 `elementToShape` bakes an element's own transform (and a group's leaves into the group's frame), not its ancestors'. Two selected shapes with different parents (two layers, or a layer and a group with a transform) are therefore combined as if their parents had the same frame, and the result is put in the parent of the shape whose look it takes. It was always so (the old boolean ops did the same) and a plain document has untransformed layers, so nothing breaks; a transformed group next to a sibling outside it is combined wrongly. The fix is a common frame (`svgCanvas.frames`, R12): bake each shape's matrix to the content root, and place the result with the inverse of its parent's.
+
+## Selection: Edge-grip snapping, touch story for Shift / Alt / E, anchor-vs-box-corner preference (2026-12-16)
+
+Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; a drag by a box edge still uses the box-edge smart guides. The Select tool's marquee Shift-toggle, the E swap and Alt distance guides have no touch substitute (the marquee rule is an option, the rest are desktop-only). `snapPoint` picks the nearest target, so a stroked-box corner a pixel from a polygon anchor can win over the anchor; prefer anchors within the tolerance. Small each.

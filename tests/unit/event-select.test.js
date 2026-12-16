@@ -192,27 +192,33 @@ describe('event-select up() after a rubber-band selection', () => {
 describe('event-select multiselectMove() marquee threshold', () => {
   // A press on empty canvas that jitters a pixel used to be a 1px marquee: it selected every element whose bounding box
   // covered that pixel (a big group, a background shape) instead of deselecting.
-  const makeMarqueeCanvas = () => {
-    const calls = { intersections: 0, added: [] }
-    const rubberBox = { setAttribute: () => {} }
+  /** `taken` is what the band takes (touching), `inside` what it encloses; `selected` the live selection. */
+  const makeMarqueeCanvas = ({ taken = ['hit'], inside = ['hit'], mode = 'touch', state = {}, selected = [] } = {}) => {
+    const calls = { intersections: 0, added: [], removed: [], rules: [], rule: [] }
+    const rubberBox = { setAttribute: (k, v) => { if (k === 'data-rule') calls.rule.push(v) } }
     const canvas = withSession({
       calls,
+      selected,
       gesture: createGestureState(),
       requireRubberBox: () => rubberBox,
+      getRubberBox: () => rubberBox,
       getRStartX: () => 100,
       getRStartY: () => 100,
-      getIntersectionList: () => { calls.intersections++; return ['hit'] },
-      removeFromSelection: () => {},
-      addToSelection: (els) => calls.added.push(...els)
+      getCurConfig: () => ({ marqueeMode: mode }),
+      getSelectedElements: () => canvas.selected,
+      getIntersectionList: (_rect, opts) => { calls.intersections++; calls.rules.push(Boolean(opts?.enclosed)); return opts?.enclosed ? inside : taken },
+      removeFromSelection: (els) => { calls.removed.push(...els); canvas.selected = canvas.selected.filter((e) => !els.includes(e)) },
+      addToSelection: (els) => { calls.added.push(...els); canvas.selected = [...canvas.selected, ...els] }
     })
-    canvas.beginGesture('marquee', { state: { moved: false } })
+    canvas.beginGesture('marquee', { state: { moved: false, base: [], toggle: false, inverted: false, rightward: false, startClientX: 100, ...state } })
     return canvas
   }
+  const move = (svgCanvas, ctx, evt = { clientX: 100 }) => eventSelectInit(svgCanvas).multiselectMove(evt, { selectedElements: [], zoom: 1, ...ctx })
 
   it('selects nothing while the band is within 4 screen px', () => {
     const svgCanvas = makeMarqueeCanvas()
     const { multiselectMove } = eventSelectInit(svgCanvas)
-    multiselectMove({}, { selectedElements: [], realX: 102, realY: 101, zoom: 1 })
+    multiselectMove({ clientX: 100 }, { selectedElements: [], realX: 102, realY: 101, zoom: 1 })
     expect(svgCanvas.calls.intersections).toBe(0)
     expect(svgCanvas.calls.added).toEqual([])
   })
@@ -221,10 +227,54 @@ describe('event-select multiselectMove() marquee threshold', () => {
     const svgCanvas = makeMarqueeCanvas()
     const { multiselectMove } = eventSelectInit(svgCanvas)
     // zoom 2: 2.5 content units are 5 screen px
-    multiselectMove({}, { selectedElements: [], realX: 52.5, realY: 50, zoom: 2 })
+    multiselectMove({ clientX: 100 }, { selectedElements: [], realX: 52.5, realY: 50, zoom: 2 })
     expect(svgCanvas.calls.added).toEqual(['hit'])
-    multiselectMove({}, { selectedElements: ['hit'], realX: 50.5, realY: 50, zoom: 2 })
+    multiselectMove({ clientX: 100 }, { selectedElements: ['hit'], realX: 50.5, realY: 50, zoom: 2 })
     expect(svgCanvas.calls.intersections).toBe(2)
+  })
+
+  it('touching takes what the band reaches; enclose takes only what it encloses; the band says which', () => {
+    const touching = makeMarqueeCanvas({ taken: ['a', 'b'], inside: ['a'] })
+    move(touching, { realX: 200, realY: 200 })
+    expect(touching.selected).toEqual(['a', 'b'])
+    expect(touching.calls.rule).toEqual(['touch'])
+    const enclosing = makeMarqueeCanvas({ taken: ['a', 'b'], inside: ['a'], mode: 'enclose' })
+    move(enclosing, { realX: 200, realY: 200 })
+    expect(enclosing.selected).toEqual(['a'])
+    expect(enclosing.calls.rule).toEqual(['enclose'])
+  })
+
+  it('by direction: left to right encloses, right to left touches, and the dead zone keeps the last reading', () => {
+    const svgCanvas = makeMarqueeCanvas({ taken: ['a', 'b'], inside: ['a'], mode: 'direction' })
+    move(svgCanvas, { realX: 200, realY: 200 }, { clientX: 200 })
+    expect(svgCanvas.selected).toEqual(['a'])
+    move(svgCanvas, { realX: 200, realY: 200 }, { clientX: 20 })
+    expect(svgCanvas.selected).toEqual(['a', 'b'])
+    move(svgCanvas, { realX: 200, realY: 200 }, { clientX: 101 }) // within 3 px of the press: stays right to left
+    expect(svgCanvas.calls.rules.at(-1)).toBe(false)
+  })
+
+  it('E reverses the rule for the drag and applies it at once', () => {
+    const svgCanvas = makeMarqueeCanvas({ taken: ['a', 'b'], inside: ['a'], state: { moved: true } })
+    const select = eventSelectInit(svgCanvas)
+    select.multiselectMove({ clientX: 100 }, { selectedElements: [], realX: 200, realY: 200, zoom: 1 })
+    expect(svgCanvas.selected).toEqual(['a', 'b'])
+    expect(select.invertMarquee()).toBe(true)
+    expect(svgCanvas.selected).toEqual(['a'])
+    expect(select.invertMarquee()).toBe(true)
+    expect(svgCanvas.selected).toEqual(['a', 'b'])
+  })
+
+  it('E does nothing when no marquee is under way', () => {
+    const svgCanvas = withSession({ gesture: createGestureState() })
+    expect(eventSelectInit(svgCanvas).invertMarquee()).toBe(false)
+  })
+
+  it('a Shift marquee flips what it takes against the selection at the press, and gives back what it leaves', () => {
+    const svgCanvas = makeMarqueeCanvas({ taken: ['b', 'c'], selected: ['a', 'b'], state: { base: ['a', 'b'], toggle: true } })
+    move(svgCanvas, { realX: 200, realY: 200 })
+    expect(svgCanvas.selected).toEqual(['a', 'c']) // b left (it was selected), c joined, a untouched
+    expect(svgCanvas.calls.removed).toEqual(['b'])
   })
 })
 

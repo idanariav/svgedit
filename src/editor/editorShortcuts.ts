@@ -10,8 +10,12 @@
  * every handler acts on the given editor instance.
  */
 
+import { SELECT_KINDS, type SelectKind } from '@svgedit/svgcanvas/core/select-ops.ts'
 import { BOOL_OPS } from './pathfinderOps.ts'
 import { canAlign, canDelete, canDistribute, canRotate, hasObjects, needsSelection, needsShapes, needsTwoSiblings } from './commandGates.ts'
+
+/** The command id that selects every object of `kind` (`select_object_open_paths`). */
+const selectKindId = (kind: SelectKind): string => `select_object_${kind.replace('-', '_')}`
 
 /** @returns node editing needs the path editor open */
 const inPathEdit = (editor: EditorInstance): true | string => editor.svgCanvas.getMode() === 'pathedit' ? true : 'Edit a path’s nodes first'
@@ -36,6 +40,10 @@ const GATES: Record<string, (editor: EditorInstance) => true | string> = {
   delete_selected: canDelete,
   switch_zorder: needsTwoSiblings,
   select_all: hasObjects,
+  select_inverse: hasObjects,
+  select_next_above: needsSelection,
+  select_next_below: needsSelection,
+  ...Object.fromEntries(SELECT_KINDS.map((kind) => [selectKindId(kind), hasObjects])),
   cycle_prev: hasObjects,
   cycle_next: hasObjects
 }
@@ -518,6 +526,30 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
     enabled: () => (editor.svgCanvas.getSelectedElements().some(Boolean) ? true : 'Select a shape first'),
     fn: () => {
       editor.topPanel.clickSelectSame(new CustomEvent('change', { detail: { value: criterion } }))
+    }
+  })),
+  {
+    id: 'select_inverse',
+    group: 'Select',
+    label: 'tools.select_inverse',
+    fn: () => {
+      editor.svgCanvas.selectOps.inverse()
+    }
+  },
+  ...(['above', 'below'] as const).map((direction) => ({
+    id: `select_next_${direction}`,
+    group: 'Select',
+    label: `tools.select_next_${direction}`,
+    fn: () => {
+      editor.svgCanvas.selectOps.next(direction)
+    }
+  })),
+  ...SELECT_KINDS.map((kind) => ({
+    id: selectKindId(kind),
+    group: 'Select',
+    label: `tools.${selectKindId(kind)}`,
+    fn: () => {
+      editor.svgCanvas.selectOps.byKind(kind)
     }
   })),
   ...BOOL_OPS.map(({ id }) => ({

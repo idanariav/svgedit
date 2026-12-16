@@ -2386,6 +2386,18 @@ ul li.current {
   fill: var(--accent);
   stroke: var(--accent);
 }
+/* The key object of a multi-selection (core/key-object.ts): Align lines the others up to the one with the solid, heavier box. */
+#selectorParentGroup [data-key] {
+  stroke-width: 2.5;
+  stroke-dasharray: none;
+}
+/* The rubber band says which rule it takes by: dashed takes whatever it touches, solid only what it encloses. */
+#selectorParentGroup #selectorRubberBand[data-rule="touch"] {
+  stroke-dasharray: 5 3;
+}
+#selectorParentGroup #selectorRubberBand[data-rule="enclose"] {
+  stroke-width: 1;
+}
 
 /* Hover tooltip bubble (tooltips.js): one element per editor, in the top layer. */
 .se-tooltip {

@@ -27,7 +27,7 @@ test.describe('Tablet shell tools', () => {
 
   test('More tools lists every editing tool and arms the one tapped', async ({ page }) => {
     await bar(page, 'More tools').click()
-    expect(await popItems(page)).toEqual(['Shaper', 'Scissors', 'Smooth', 'Width', 'Blend', 'Distort', '3D Rotate', 'Gradient', 'Corners', 'Measure', 'Magic Wand'])
+    expect(await popItems(page)).toEqual(['Shaper', 'Scissors', 'Smooth', 'Width', 'Blend', 'Distort', '3D Rotate', 'Gradient', 'Corners', 'Measure', 'Magic Wand', 'Lasso'])
     await page.locator('.ts-pop .menu-item', { hasText: 'Magic Wand' }).click()
     expect(await mode(page)).toBe('wand')
     await expect(page.locator('.ts-pop')).toHaveCount(0)
@@ -90,7 +90,8 @@ test.describe('Tablet shell tools', () => {
   }
 
   test('a tool with options shows them in the strip, and a change reaches the tool', async ({ page }) => {
-    await expect(strip(page)).toBeHidden()
+    // Select has the marquee rule on its own strip
+    expect(await strip(page).locator('[data-option]').evaluateAll((els) => els.map((e) => e.dataset.option))).toEqual(['marquee'])
     await runTool(page, 'Magic Wand')
     await expect(strip(page)).toBeVisible()
     expect(await strip(page).locator('[data-option]').evaluateAll((els) => els.map((e) => e.dataset.option))).toEqual(['criterion', 'click', 'tolerance'])
@@ -118,7 +119,7 @@ test.describe('Tablet shell tools', () => {
     await runTool(page, 'Magic Wand')
     await expect(strip(page)).toBeVisible()
     await page.evaluate(() => window.svgEditor.commands.run('tool_select'))
-    await expect(strip(page)).toBeHidden()
+    expect(await strip(page).locator('[data-option]').evaluateAll((els) => els.map((e) => e.dataset.option))).toEqual(['marquee'])
   })
 
   test('the strip stays inside the shell at 768px', async ({ page }) => {

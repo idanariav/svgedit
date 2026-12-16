@@ -17,10 +17,12 @@
 import { assignAttributes, consolidateRotationFirst, consolidateTransformList, getRotationAngle, normalTransform, restoreTransformAttr } from './dom-utils.ts'
 import { getTransformList, hasMatrixTransform, transformListToTransform } from './math.ts'
 import { proportionLines } from './proportions.ts'
-import { collectSnapTargets, snapMovingBBox, findEqualSpacing } from './smart-guides.ts'
+import { collectSnapTargets, collectPointTargets, snapMovingBBox, findEqualSpacing, snapPoint } from './smart-guides.ts'
+import { findGrab, snappingSuspended } from './grab-snap.ts'
 import { getAlignBoxOf } from './align-box.ts'
 import { toCurrentGroupLocalDelta } from './event-group-context.ts'
 import { isDrag } from './pointer-intent.ts'
+import { dragReadsRightward, marqueeEncloses, marqueeSelection, normalizeMarqueeMode } from './hit.ts'
 import { hidesRotation, rotationFirst } from './rotation-first.ts'
 import * as hstry from './history.js'
 import { parseMatrix } from './model/matrix.ts'
@@ -28,7 +30,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
 import type { Gesture } from './gesture-session.ts'
 import type { DragEntry } from './model-commands.ts'
-import type { SnapTarget } from './smart-guides.ts'
+import type { SnapTarget, DrawSnapTargets, Pt } from './smart-guides.ts'
 
 const { BatchCommand, ChangeElementCommand } = hstry
 
@@ -53,12 +55,28 @@ export interface MoveState {
   pending: { dx: number, dy: number } | null
   /** what smart snapping snaps to, collected at its first use */
   snapTargets: SnapTarget[] | null
+  /** the point the press took the selection by (an anchor or the centre), `null` when it took hold of nothing in particular, `undefined` before the drag begins (core/grab-snap.ts) */
+  grab?: Pt | null
+  /** what the grabbed point snaps to (anchors, box points and lines, guides, the page), collected at its first use */
+  pointTargets?: DrawSnapTargets | null
+  /** Cmd / Ctrl was already down at the press: it is part of the gesture, not a request to lift snapping */
+  modAtPress?: boolean
 }
 
 /** What a rubber-band selection keeps from its press to its release. */
 export interface MarqueeState {
   /** the band has spanned more than the click / drag threshold */
   moved: boolean
+  /** what was selected when the press went down: a Shift marquee flips what it takes against it, any other starts clean */
+  base: Element[]
+  /** Shift at the press: the objects the band takes leave the selection if they were in it, else join it */
+  toggle: boolean
+  /** the E key was pressed an odd number of times during the drag: the rule the mode gives is reversed (core/hit.ts) */
+  inverted: boolean
+  /** the drag reads left to right on screen (it keeps its last reading inside the dead zone at the press) */
+  rightward: boolean
+  /** where the press went down on screen, for the drag direction */
+  startClientX: number
 }
 
 /** The drag data the shared release body bakes from: the move gesture's, or the resize gesture's. */
@@ -137,6 +155,8 @@ export const init = (canvas: SvgCanvas): {
   currentMove: () => Gesture<MoveState> | null
   /** The rubber-band selection in progress, or null. */
   currentMarquee: () => Gesture<MarqueeState> | null
+  /** The E key during a marquee: swap the rule it takes by (touching / enclosed); false when no marquee is under way. */
+  invertMarquee: () => boolean
 } => {
   const svgCanvas = canvas
 
@@ -158,6 +178,31 @@ export const init = (canvas: SvgCanvas): {
     const value = rotationFirst(transformListToTransform(tlist).matrix,
       { x: box.x + box.width / 2, y: box.y + box.height / 2 }, getRotationAngle(el))
     svgCanvas.setElementsAttributes('position', [{ el, attrs: { transform: value || null } }])
+  }
+
+  /**
+   * Put the selection where the band says: what the band takes under the rule in force (the mode, the E key, the drag's
+   * direction), flipped against the selection at the press when Shift began it. The band says which rule it is (`data-rule`).
+   */
+  const applyMarquee = (state: MarqueeState): void => {
+    const enclosed = marqueeEncloses(normalizeMarqueeMode(svgCanvas.getCurConfig().marqueeMode), state.inverted, state.rightward)
+    svgCanvas.getRubberBox()?.setAttribute('data-rule', enclosed ? 'enclose' : 'touch')
+    const taken = svgCanvas.getIntersectionList(undefined, { enclosed }) ?? []
+    const want = new Set(marqueeSelection(state.base, taken, state.toggle))
+    const have = svgCanvas.getSelectedElements().filter((el): el is Element => Boolean(el))
+    const drop = have.filter((el) => !want.has(el))
+    const add = [...want].filter((el) => !have.includes(el))
+    if (drop.length) svgCanvas.removeFromSelection(drop)
+    if (add.length) svgCanvas.addToSelection(add)
+  }
+
+  /** The E key during a drag: the band takes what the other rule would (touching or enclosed). */
+  const invertMarquee = (): boolean => {
+    const gesture = currentMarquee()
+    if (!gesture) return false
+    gesture.state.inverted = !gesture.state.inverted
+    if (gesture.state.moved) applyMarquee(gesture.state)
+    return true
   }
 
   /** The rubber band goes when its gesture ends (released or rolled back). */
@@ -194,7 +239,8 @@ export const init = (canvas: SvgCanvas): {
         startBBox: null,
         moved: false,
         pending: null,
-        snapTargets: null
+        snapTargets: null,
+        modAtPress: evt.metaKey || evt.ctrlKey
       }
       svgCanvas.beginGesture<MoveState>('move', {
         state,
@@ -210,7 +256,14 @@ export const init = (canvas: SvgCanvas): {
       })
     } else if (!rightClick) {
       svgCanvas.beginGesture<MarqueeState>('marquee', {
-        state: { moved: false },
+        state: {
+          moved: false,
+          base: evt.shiftKey ? selectedElements.filter((el): el is Element => Boolean(el)) : [],
+          toggle: evt.shiftKey,
+          inverted: false,
+          rightward: false,
+          startClientX: evt.clientX
+        },
         label: 'select',
         onCancel: () => {
           svgCanvas.setStarted(false)
@@ -244,7 +297,8 @@ export const init = (canvas: SvgCanvas): {
       // recalculateDimensions on simple clicks. The dummy transform is only needed
       // when actually starting a drag operation.
     } else if (!rightClick) {
-      svgCanvas.clearSelection()
+      // A Shift marquee keeps the selection it started from (it flips what it takes against it)
+      if (!evt.shiftKey) svgCanvas.clearSelection()
       // Clicking empty canvas deselects, same as clicking a different element
       // above (which does call this). Without it, pathActions' double-click
       // arming state (#currentPath) keeps pointing at whatever path was
@@ -337,6 +391,10 @@ export const init = (canvas: SvgCanvas): {
       // test edge/center positions against the candidate (post-delta) bbox.
       // (a group with an alignment box snaps by that child, core/align-box.ts)
       state.startBBox = getAlignBoxOf(svgCanvas, selectedElements.filter(Boolean))
+      // What the press took the selection by, if it took hold of an anchor or the centre point (core/grab-snap.ts)
+      const bb = state.startBBox
+      state.grab = findGrab(selectedElements.filter(Boolean), { x: svgCanvas.getRStartX(), y: svgCanvas.getRStartY() },
+        bb ? { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 } : null, 8 / zoom)
     }
     // we temporarily use a translate on the element(s) being dragged
     // this transform is removed upon mousing up and the element is
@@ -372,13 +430,33 @@ export const init = (canvas: SvgCanvas): {
         if (sy) dy += sy.delta
         svgCanvas.showSnapGuides?.({ x: sx, y: sy })
       }
+      // Snapping lifts while Cmd / Ctrl is held, if it went down after the press (so a Cmd-drag that began with the key down
+      // keeps snapping, and a held key never changes what a drag began as).
+      const snapOn = svgCanvas.getCurConfig().smartSnapping !== false && !svgCanvas.getCurrentGroup() &&
+        !snappingSuspended(evt, Boolean(state.modAtPress))
+      // A drag that took hold of an anchor or the centre snaps that point onto other objects' anchors, box points and
+      // lines, ruler guides and the page; the box-edge guides below serve a drag that took hold of nothing. (Skipped with
+      // grid snapping on: the grid decides, as it does for drawing.)
+      let grabbed = false
+      if (snapOn && state.grab && !svgCanvas.getCurConfig().gridSnapping) {
+        state.pointTargets ??= collectPointTargets(svgCanvas, selectedElements)
+        const at = { x: state.grab.x + dx, y: state.grab.y + dy }
+        const hit = snapPoint(at, state.pointTargets, 8 / zoom)
+        // a grab by the centre takes only a point (an anchor or a box point): its lines would drown the edge guides every drag has
+        const byCentre = Boolean(state.startBBox) && state.grab.x === state.startBBox!.x + state.startBBox!.width / 2 && state.grab.y === state.startBBox!.y + state.startBBox!.height / 2
+        if (hit.point || (!byCentre && (hit.xLine || hit.yLine))) {
+          grabbed = true
+          dx += hit.x - at.x
+          dy += hit.y - at.y
+          svgCanvas.showDrawGuides?.({ at: { x: hit.x, y: hit.y }, ...hit })
+        }
+      }
       // Smart object-to-object snapping: align the moving selection's
       // edges/centers to other elements' edges/centers (or the page), and
       // snap to the midpoint between its two nearest neighbors (equal
       // spacing). Skipped inside a group context — bboxes of children of a
       // transformed group are not in content space.
-      if (svgCanvas.getCurConfig().smartSnapping !== false &&
-        state.startBBox && !svgCanvas.getCurrentGroup()) {
+      if (snapOn && !grabbed && state.startBBox) {
         state.snapTargets ??= collectSnapTargets(svgCanvas, selectedElements)
         const tol = 8 / zoom // ~8 screen px
         const bb = state.startBBox
@@ -397,6 +475,9 @@ export const init = (canvas: SvgCanvas): {
           spacingY: useSpacingY ? spacing.y : null,
           moving: { x: bb.x + dx, y: bb.y + dy, width: bb.width, height: bb.height }
         })
+      } else if (!grabbed) {
+        // nothing snaps (lifted, off, or inside a group): no guide stays up from an earlier move
+        svgCanvas.showSmartGuides?.(null)
       }
       // Shift locks movement to the dominant axis (match Excalidraw)
       if (evt.shiftKey) {
@@ -430,7 +511,7 @@ export const init = (canvas: SvgCanvas): {
   const multiselectMove = (evt: MouseEvent, ctx: MultiselectContext): void => {
     const gesture = currentMarquee()
     if (!gesture) return
-    const { selectedElements, zoom } = ctx
+    const { zoom } = ctx
     let { realX, realY } = ctx
     realX *= zoom
     realY *= zoom
@@ -446,35 +527,8 @@ export const init = (canvas: SvgCanvas): {
     gesture.state.moved ||= isDrag(realX - svgCanvas.getRStartX(), realY - svgCanvas.getRStartY())
     if (!gesture.state.moved) return
 
-    // for each selected:
-    // - if newList contains selected, do nothing
-    // - if newList doesn't contain selected, remove it from selected
-    // - for any newList that was not in selectedElements, add it to selected
-    const elemsToRemove = selectedElements.slice(); const elemsToAdd = []
-    const newList = svgCanvas.getIntersectionList() ?? []
-
-    // For every element in the intersection, add if not present in selectedElements.
-    const len = newList.length
-    for (let i = 0; i < len; ++i) {
-      const intElem = newList[i]
-      // Found an element that was not selected before, so we should add it.
-      if (!selectedElements.includes(intElem)) {
-        elemsToAdd.push(intElem)
-      }
-      // Found an element that was already selected, so we shouldn't remove it.
-      const foundInd = elemsToRemove.indexOf(intElem)
-      if (foundInd !== -1) {
-        elemsToRemove.splice(foundInd, 1)
-      }
-    }
-
-    if (elemsToRemove.length > 0) {
-      svgCanvas.removeFromSelection(elemsToRemove)
-    }
-
-    if (elemsToAdd.length > 0) {
-      svgCanvas.addToSelection(elemsToAdd)
-    }
+    gesture.state.rightward = dragReadsRightward(gesture.state.startClientX, evt.clientX, gesture.state.rightward)
+    applyMarquee(gesture.state)
   }
 
   // Handles the mouseUp fallthrough shared by 'resize', 'multiselect' and
@@ -664,5 +718,5 @@ export const init = (canvas: SvgCanvas): {
     }
   }
 
-  return { down, move, multiselectMove, up, currentMove, currentMarquee }
+  return { down, move, multiselectMove, up, currentMove, currentMarquee, invertMarquee }
 }

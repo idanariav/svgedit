@@ -54,9 +54,16 @@ describe('tool registry (registerTool)', () => {
   afterEach(() => { document.body.textContent = '' })
 
   describe('registration', () => {
-    it('needs an id and a pointerDown', () => {
-      expect(() => canvas.registerTool({ id: 'x' })).toThrow(TypeError)
+    it('needs an id, and a pointerDown that is a function when it has one', () => {
       expect(() => canvas.registerTool({ pointerDown () {} })).toThrow(TypeError)
+      expect(() => canvas.registerTool({ id: 'x', pointerDown: 'no' })).toThrow(TypeError)
+    })
+
+    it('takes a tool with no pointerDown (options, hover or keys only) and never begins a gesture for its press', () => {
+      canvas.registerTool({ id: 'optsonly' })
+      canvas.setMode('optsonly')
+      expect(canvas.toolPointerDown(new MouseEvent('mousedown'))).toBe(false)
+      expect(canvas.activeGesture()).toBeNull()
     })
 
     it('registers and unregisters', () => {

@@ -314,6 +314,7 @@ export default {
     align_right: 'Align Right',
     align_top: 'Align Top',
     mode_select: 'Select Tool',
+    mode_lasso: 'Lasso: drag across objects to select them',
     mode_fhpath: 'Pencil Tool',
     mode_line: 'Line Tool',
     mode_rect: 'Rectangle Tool',
@@ -391,6 +392,15 @@ export default {
     select_same_strokeweight: 'Select same stroke weight',
     select_same_opacity: 'Select same opacity',
     select_same_blendmode: 'Select same blend mode',
+    select_inverse: 'Select inverse',
+    select_next_above: 'Select next object above',
+    select_next_below: 'Select next object below',
+    select_object_open_paths: 'Select all open paths',
+    select_object_text: 'Select all text',
+    select_object_groups: 'Select all groups',
+    select_object_masked: 'Select all clipped and masked objects',
+    select_object_images: 'Select all images',
+    select_object_strays: 'Select stray points and empty objects',
     match_strokes: 'Match strokes (uniform width, round joins/caps)',
     flip_horizontal: 'Flip Horizontally',
     flip_vertical: 'Flip Vertically',
@@ -471,11 +481,29 @@ export default {
     exit: 'Exit group',
     exit_title: 'Back out of this group (Esc)'
   },
+  /** The Select tool's options bar (selectTool.ts) */
+  selectTool: {
+    marquee: 'Marquee',
+    marquee_title: 'Which objects a drag on empty canvas selects. E during the drag swaps the rule; Shift flips what the drag reaches against the selection.',
+    marquee_touch: 'Touching',
+    marquee_enclose: 'Enclosed',
+    marquee_direction: 'By direction'
+  },
+  /** The Lasso tool's options bar (lassoTool.ts) */
+  lassoTool: {
+    click: 'Click',
+    click_title: 'What a drag does with the selection: replace it, add to it or take away from it (Shift adds, Alt takes away)',
+    click_replace: 'Select',
+    click_add: 'Add',
+    click_subtract: 'Subtract',
+    outline_only: 'Outline only',
+    outline_only_title: 'Select only the objects whose outline the trail crosses; a trail over a fill alone takes nothing'
+  },
   /** The hint line (toolHints.ts): how each tool is used; `**…**` marks a key or gesture, a chord names modifiers as the menus do */
   hints: {
     search: 'Press **{{key}}** to search every command and setting',
     search_menu: 'Use **Search commands** in the main menu to find any command',
-    select: '**Click** to select · **Shift+Click** to add · **Alt+Click** selects what is behind · **Alt+Drag** duplicates · **Double-click** a path to edit its points or a group to go inside it',
+    select: '**Click** to select · **Shift+Click** to add · **Alt+Click** selects what is behind · **Alt+Drag** duplicates · **Double-click** a path to edit its points or a group to go inside it · **Drag** on empty canvas for a marquee (**E** swaps touch / enclose) · **Alt** over an object measures to it · **Cmd+Shift+Click** sets the key object for Align · **Cmd** held while dragging lifts snapping',
     fhpath: '**Drag** to draw · start on an end of the selected path to carry it on (**Alt** starts a new one) · **Alt** when you let go keeps the pencil',
     line: '**Drag** to draw a line · **Shift** snaps its angle · let go on a shape to attach the end (**Alt** leaves it free)',
     path: '**Click** for a corner · **Drag** for a curve (**Alt** keeps one handle, **Space** moves the point) · **Click** the first point to close · **Enter** or **double-click** to finish · **Alt** on a point or handle adjusts it · **Shift+Click** an end of a path to carry it on',
@@ -498,6 +526,7 @@ export default {
     gradient: '**Drag** on a shape for a gradient along the drag · **Click** for the default one · **Drag** a stop to move it',
     corners: '**Drag** a corner\'s widget to round it · **Alt+Click** a widget for round, inverted or chamfer · **Shift+Click** picks several',
     blend: '**Click** one shape, then another, to blend them',
+    lasso: '**Drag** across objects to select every one the trail touches · **Shift** adds · **Alt** takes away',
     wand: '**Click** a shape to select every shape like it · **Shift+Click** adds · **Alt+Click** removes',
     measure: '**Drag** between two points to measure · **Shift** keeps 45° steps',
     eyedropper: '**Click** a shape to take its fill, then choose what to do with it',

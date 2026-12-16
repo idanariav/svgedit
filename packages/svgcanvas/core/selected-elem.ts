@@ -391,13 +391,18 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
         maxx = svgCanvas.getContentW()
         maxy = svgCanvas.getContentH()
         break
-      default:
-      // 'selected'
-        minx = Math.min(...bboxes.map(box => box.x))
-        miny = Math.min(...bboxes.map(box => box.y))
-        maxx = Math.max(...bboxes.map(box => box.x + box.width))
-        maxy = Math.max(...bboxes.map(box => box.y + box.height))
+      default: {
+      // 'selected': the selection's own box, or, when one object is the key object, that object's alone (the others line
+      // up to it and it stays put; core/key-object.ts). Distributing spaces the whole selection either way.
+        const key = isHorizontalAlign(type) || isVerticalAlign(type) ? svgCanvas.keyObject.get() : null
+        const keyBox = key ? bboxes[selectedElements.indexOf(key)] : undefined
+        const ref = keyBox ? [keyBox] : bboxes
+        minx = Math.min(...ref.map(box => box.x))
+        miny = Math.min(...ref.map(box => box.y))
+        maxx = Math.max(...ref.map(box => box.x + box.width))
+        maxy = Math.max(...ref.map(box => box.y + box.height))
         break
+      }
     } // adjust min/max
 
     let dx: number[] = []

@@ -29,6 +29,9 @@ import { createGestureSession } from './core/gesture-session.ts'
 import type { GestureSessionApi } from './core/gesture-session.ts'
 import { createToolRegistry } from './core/tool-registry.ts'
 import { registerPenTool } from './core/pen-tool.ts'
+import { registerMarqueeTool } from './core/marquee-tool.ts'
+import { createKeyObject } from './core/key-object.ts'
+import { createSelectOps } from './core/select-ops.ts'
 import type { ToolRegistryApi } from './core/tool-registry.ts'
 import { createSelection } from './core/selection.ts'
 import type { SelectionApi } from './core/selection.ts'
@@ -214,6 +217,8 @@ export interface Config {
   penAutoEdit?: boolean
   /** The Pen shows a handle's length and angle while one is pulled; only `false` turns it off. */
   penReadout?: boolean
+  /** Which objects a rubber band takes: `touch` (default), `enclose` or `direction` (core/hit.ts `MarqueeMode`). */
+  marqueeMode?: string
   pencilStabilization?: number
   pencilFidelity?: number
   /** Only `false` keeps the legacy every-3-points smoothing. */
@@ -449,6 +454,10 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   declare drawInside: import('./core/draw-inside.ts').DrawInside
   /** The outline of one object drawn above everything, for finding a covered one (`core/object-highlight.ts`). */
   declare objectHighlight: import('./core/object-highlight.ts').ObjectHighlight
+  /** The key object of a multi-selection, the reference Align lines the others up to (core/key-object.ts). */
+  /** Invert / step / by-kind selection commands (core/select-ops.ts). */
+  declare selectOps: import('./core/select-ops.ts').SelectOps
+  declare keyObject: import('./core/key-object.ts').KeyObject
   /** Union / intersect / subtract / exclude / divide of two selected shapes (`core/boolean-ops.ts`). */
   declare booleanOps: import('./core/boolean-ops.ts').BooleanOps
   /** The image-crop session (`core/image-crop.ts`). */
@@ -461,6 +470,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   declare gesture: import('./core/gesture-state.ts').GestureState
   // Gesture state shared by the select / rotate / resize handlers (null / false outside a gesture)
   /** Set by the editor's snapping overlay; absent in a bare canvas. */
+  /** Draw (or with `null` clear) the distance guides of the selection (the smart-guides extension draws them; core/distance-guides.ts). */
+  declare showDistanceGuides?: (payload: import('./core/distance-guides.ts').DistanceGuidesPayload | null) => void
   declare showDrawGuides?: (payload: DrawGuidesPayload | null) => void
   // Resize gesture state
   /** The text-box resize in progress (its transaction stays open until mouse-up). */
@@ -750,6 +761,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     attachApi(this, 'path', pathModule.createPathState(this), initGuardRegistry)
 
     attachApi(this, 'event', createEvent(this), initGuardRegistry)
+    registerMarqueeTool(this) // the rubber band's keys: the registered tool of mode `multiselect` (core/marquee-tool.ts)
     this.textActions = createTextActions(this)
     attachApi(this, 'svg', createSvgExec(this), initGuardRegistry)
     attachApi(this, 'svgDefs', createSvgDefs(this), initGuardRegistry)
@@ -818,6 +830,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     this.grayscaleDrawing = createGrayscaleDrawing(this)
     this.drawInside = createDrawInside(this)
     this.objectHighlight = createObjectHighlight(this)
+    this.keyObject = createKeyObject(this)
+    this.selectOps = createSelectOps(this)
     attachApi(this, 'guides', createGuides(this), initGuardRegistry)
     attachApi(this, 'dashFit', createDashFit(this), initGuardRegistry)
     attachApi(this, 'arrowAlign', createArrowAlign(this), initGuardRegistry)

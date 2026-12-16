@@ -51,7 +51,8 @@ const MORE_TOOLS: ToolEntry[] = [
   ['gradient', 'gradient-tool.svg', 'Gradient'],
   ['corners', 'corner-tool.svg', 'Corners'],
   ['measure', 'measure.svg', 'Measure'],
-  ['wand', 'magic-wand.svg', 'Magic Wand']
+  ['wand', 'magic-wand.svg', 'Magic Wand'],
+  ['lasso', 'lasso.svg', 'Lasso']
 ]
 const MORE_MODES = new Set(MORE_TOOLS.map((t) => t[0]))
 // Modes that come from an extension, so their `tool_<mode>` command may be missing.

@@ -235,7 +235,7 @@ export interface DrawSnapTargets {
 }
 
 /** The anchors of a line, polyline, polygon or path, in the element's own coordinates. */
-const localAnchors = (el: Element): Pt[] => {
+export const localAnchors = (el: Element): Pt[] => {
   const num = (name: string): number => parseFloat(el.getAttribute(name) ?? '')
   switch (el.tagName) {
     case 'line':

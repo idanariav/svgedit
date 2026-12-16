@@ -49,6 +49,7 @@
 | `dash-fit.ts` | Fitted dashes: stretch or squeeze a dash pattern so a whole number of periods fits the stroke's length, with a dash centred on both ends of an open path |
 | `dataStorage.ts` | A storage solution aimed at replacing jQuery's data function |
 | `debug-events.ts` | Helpers for the discrete debug-event channel (`svgCanvas.logDebugEvent`): compact, privacy-safe descriptions of elements and input, so a host log can be read — by a person or an LLM — as the sequence of things the user… |
+| `distance-guides.ts` | Distance guides: how far a selection is from another object (or from the page's edges), as measure segments between their boxes, shown while Alt is held over the object (or over empty page) |
 | `distort.ts` | Free Distort and Perspective Distort live effects: the four corners of the shape's box move to new places and the geometry follows |
 | `document-changes.ts` | The announcer of changes to the drawing: raises `documentChanged` when, and only when, the drawing the DOM shows differs from the one last announced (roadmap R8) |
 | `dom-utils.ts` | DOM/element manipulation, lookup, and misc canvas-state utilities |
@@ -73,6 +74,7 @@
 | `geometry-remap-registry.ts` | Registry for attribute-driven derived-geometry remap hooks |
 | `gesture-session.ts` | The lifecycle every pointer gesture on the canvas shares: a press begins one (and opens its undo transaction), the release commits it, and every other way out rolls it back (roadmap R9,… |
 | `gesture-state.ts` | The state the canvas keeps between mouse events that is not one gesture's (`svgCanvas.gesture`): a key being held, the panel's "keep this style" offer and the deferred selection of a just-created element |
+| `grab-snap.ts` | Grabbing a selection by a point: a drag that began on an anchor of the selected shapes, or on their centre point, snaps that point (not the box) onto other objects' anchors, box corners / midpoints / centres, box edge… |
 | `gradient-edit.ts` | Gradient editing maths and DOM helpers for the on-canvas gradient tool (`ext-gradient-tool`) |
 | `grayscale-drawing.ts` | Grayscale drawing: a setting of the drawing, saved in it, that shows the whole drawing in greys wherever it is seen (the canvas, an Obsidian embed, an export), for rough drafts whose feedback should be about the layout,… |
 | `group-detach.ts` | Helpers for detaching content from group nesting so it becomes independent top-level content (used by Duplicate and Paste) while staying in the same visual position |
@@ -80,10 +82,12 @@
 | `guides.ts` | Ruler guides: horizontal and vertical lines the user drags out of the rulers to align things by |
 | `history.js` | The undo stack and the entries on it |
 | `historyrecording.js` | HistoryRecordingService component of history |
+| `hit.ts` | Geometric hit testing: what a rectangle (the marquee, a lasso's box) reaches, by the shapes themselves rather than by their boxes |
 | `hoist-resources.ts` | Takes the resources of an imported document out of the group it became, into the drawing's `<defs>` (a model edit) |
 | `image-crop.ts` | Destructive crop for imported raster `<image>` elements |
 | `interaction-style.ts` | The editor's interaction state on the drawing, as CSS rather than attributes on its elements (roadmap R11): which layers take presses, and the dimming of what lies outside the group being edited |
 | `json.ts` | Tools for SVG handle on JSON format |
+| `key-object.ts` | The key object: one object of a selection of two or more that Align lines the others up to, and that itself stays put |
 | `layer-batch.ts` | Layer operations on several layers at once (merge, flatten, reverse order, collect the selection in a new layer, hide or lock the others), each one undo step |
 | `layer-ops.ts` | Layer operations (create/clone/delete/rename/reorder/visibility/lock/merge, move-to-layer, all-layers mode), split out of draw.js |
 | `layer.ts` | Provides tools for the layer concept |
@@ -91,6 +95,7 @@
 | `live-effects.ts` | Live (re-editable) path-geometry effects — the shared foundation for Roughen, Zig Zag, Warp, … Each effect is a pure function over anchor subpaths registered here; this module owns the attribute plumbing so an effect is… |
 | `live-stack.ts` | The live stack: how corner radius, live effects and a variable-width stroke combine on one element |
 | `load-image.ts` | Load an image href into an `HTMLImageElement`, ready for `drawImage` |
+| `marquee-tool.ts` | The registered tool of mode `multiselect`, the rubber band's own mode: the keys of a marquee under way (E swaps the rule it takes by, touching or enclosed) |
 | `mask-edit.ts` | Mask-editing mode: the shapes of an object's mask become the drawing target, in place |
 | `mask-view.ts` | The mask view: only one object's mask on the canvas, as greyscale (white = shown), so what a mask does can be seen without releasing it |
 | `math.ts` | Mathematical utilities |
@@ -133,6 +138,7 @@
 | `scratch-bake.ts` | Bake a finished gesture's transform on a throwaway copy, and hand back what changed (R1: the gesture is stated on the model, the measuring stays where the browser can do it) |
 | `se-namespace.ts` | Helpers for the editor's `se:` attribute namespace |
 | `segment.ts` | Segment tool: divides a single selected shape into symmetric pieces using evenly-spaced dividing lines, in two generator modes: - radial: N lines radiating from a center point at 360/N apart (pie slices) - grid: N… |
+| `select-ops.ts` | Selection commands over the current editing scope (the entered group, or the layer, or every visible layer in All Layers mode): invert the selection, step to the next object above or below the selection in the stacking… |
 | `select-same.ts` | Select Same: extend the selection to every element that shares a property with the primary selected element |
 | `select.ts` | DOM element selection box tools |
 | `selected-elem.ts` | Tools for SVG selected element operation |
@@ -244,6 +250,7 @@
 | `framedTarget.ts` | Framed effect targets: the shape or group a box-handled effect tool (Distort, 3D Rotate) edits, and how its effect entry is read and written |
 | `hostApi.check.ts` | Compile-time conformance check: fails `npm run typecheck` if `Editor` stops satisfying the declared host API |
 | `Hotkeys.ts` | Central keyboard-shortcut registry for the editor |
+| `lassoTool.ts` | The Lasso (select by path): drag a freehand trail and every object it touches is selected, live, while the trail is drawn (Shift adds to the selection, Alt takes away, and the options bar has the same as a Click choice… |
 | `layerCommands.ts` | The registry commands that act on several layers at once (merge, flatten, reverse, collect, hide / lock the others), thin wrappers over `svgCanvas` `layer-batch` |
 | `locale.ts` | Localizing script for SVG-edit UI |
 | `MainMenu.ts` | Export, Preferences, Tablet / Mobile mode toggles (`clickTabletMode`, `clickMobileMode`), Hotkey Manager launcher (`tool_hotkeys` → opens `se-hotkey-dialog`), Favorites launcher (`tool_favorites` → opens… |
@@ -254,6 +261,7 @@
 | `pathfinderOps.ts` | The Pathfinder operations as the editor lists them (command id, panel value, canvas method), and the notice shown when one does nothing |
 | `Rulers.ts` | Canvas ruler rendering and tick marks |
 | `runSteps.ts` | `runSteps(steps)`: runs labeled, independent steps so one that throws is logged and skipped instead of aborting the chain |
+| `selectTool.ts` | The Select tool's editor side: its options bar (which objects a rubber band takes) and its hover (what a click would select, outlined before the press) |
 | `styleCopy.ts` | Copy the look of one element onto others (the eyedropper's "Apply style" actions) |
 | `themeUtil.ts` | `applyTheme(theme, rootEl)` — canonical theme helper |
 | `toolAutoFold.ts` | Fold the left column's last tools into "Additional tools" while the pane is too short to show them all, and bring them back when it grows |

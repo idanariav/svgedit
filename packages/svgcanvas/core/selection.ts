@@ -10,7 +10,6 @@ import { requireBBox } from './bbox-utils.ts'
 import {
   transformPoint,
   transformListToTransform,
-  rectsIntersect,
   getTransformList,
   getMatrixToContent,
   transformBox,
@@ -22,6 +21,7 @@ import * as hstry from './history.js'
 import { getClosest } from '../common/util.ts'
 import Layer from './layer.ts'
 import { isObjectLocked, isObjectHidden } from './object-state.ts'
+import { domProbe, takenByBox, takenByTrail, type Candidate, type FlatCache, type Mat, type Pt } from './hit.ts'
 import { isExtensionHook } from './extension-hooks.ts'
 import { sanitizeSvg } from './sanitize.ts'
 import { warn, error as logError } from '../common/logger.ts'
@@ -46,7 +46,19 @@ export interface SelectionApi {
   clearSelection(noCall?: boolean): void
   /** Strip disallowed elements/attributes from `node` in place (per-instance). */
   addToSelection(elemsToAdd: ArrayLike<Element>, showGrips?: boolean): void
-  getIntersectionList(rect?: BBox): Element[] | null
+  /**
+   * The elements the rubber band (or `rect`, in content units) takes. The band's own call is shape-accurate: a shape is
+   * taken where its outline or fill meets the band, not wherever its box does (`core/hit.ts`); `enclosed` takes only the
+   * shapes wholly inside. A call with a `rect` is a box test unless `shape` asks for more (stacking order uses boxes).
+   */
+  /**
+   * Every object a click or a band could select in the editing scope, bottom first: the entered group's children, or the
+   * current layer's (every visible layer's in All Layers mode); not hidden, not locked, with a box.
+   */
+  getSelectableElements(): Element[]
+  /** The elements a freehand trail (points in content units) touches: it crosses their outline or runs inside their fill (`ignoreFill`: only their outline). Bottom first. */
+  getTrailIntersectionList(trail: Array<{ x: number, y: number }>, opts?: { ignoreFill?: boolean }): Element[]
+  getIntersectionList(rect?: BBox, opts?: { enclosed?: boolean, shape?: boolean }): Element[] | null
   runExtensions(action: keyof ExtensionHookPayloads, vars: unknown, returnArray: true): ExtensionResult[]
   runExtensions(action: keyof ExtensionHookPayloads, vars?: unknown, returnArray?: false): ExtensionResult | false
   groupSvgElem(elem: Element): void
@@ -66,6 +78,7 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
  * single-element selector takes over.
  */
   const updateGroupSelectorMethod = (): void => {
+    svgCanvas.keyObject?.sync() // a selection change may end the key object
     const elems = svgCanvas.getSelectedElements().filter(Boolean)
     if (elems.length > 1) {
       svgCanvas.selectorManager.showGroupSelector(svgCanvas.getStrokedBBoxDefaultVisible(elems))
@@ -308,6 +321,8 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
     return returnArray ? results : result
   }) as SvgCanvas['runExtensions']
 
+  const plain = (m: SVGMatrix): Mat => ({ a: m.a, b: m.b, c: m.c, d: m.d, e: m.e, f: m.f })
+
   /**
  * Get all elements that have a BBox (excludes `<defs>`, `<title>`, etc).
  * Note that 0-opacity, off-screen etc elements are still considered "visible"
@@ -333,7 +348,7 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
     }
     Array.from(elements).forEach((elem) => {
       if ((elem as SVGGraphicsElement).getBBox && !isObjectLocked(elem) && !isObjectHidden(elem)) {
-        contentElems.push({ elem, bbox: mapBox(svgCanvas.getStrokedBBoxDefaultVisible([elem])) })
+        contentElems.push({ elem, bbox: mapBox(svgCanvas.getStrokedBBoxDefaultVisible([elem])), toContent: toContent ? plain(toContent) : undefined })
       }
     })
     return contentElems.reverse()
@@ -349,15 +364,56 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
  * Firefox does not implement `getIntersectionList()`, see {@link https://bugzilla.mozilla.org/show_bug.cgi?id=501421}.
  * @returns Bbox elements
  */
-  const getIntersectionListMethod = (rect?: BBox): Element[] | null => {
+  /** The shapes flattened for the marquee in progress, kept with the candidate list they belong to (a new list is a new marquee). */
+  const flatCaches = new WeakMap<object, FlatCache>()
+  const probe = domProbe((el) => plain(transformListToTransform(getTransformList(el)).matrix))
+
+  /** The parents whose children a click, a band or a trail may take: the entered group, or the layer (every visible one in All Layers mode). */
+  const selectionParents = (): Element[] => {
+    const group = svgCanvas.getCurrentGroup()
+    const drawing = svgCanvas.getCurrentDrawing()
+    if (svgCanvas.getAllLayersMode() && !group) {
+      const layers: Element[] = []
+      for (let li = 0; li < drawing.getNumLayers(); li++) {
+        const layerName = drawing.getLayerName(li)
+        if (drawing.getLayerVisibility(layerName)) layers.push(drawing.getLayerByName(layerName) as Element)
+      }
+      return layers
+    }
+    const parent = group || drawing.getCurrentLayer()
+    return parent ? [parent] : []
+  }
+
+  const getSelectableElementsMethod = (): Element[] =>
+    selectionParents().flatMap((parent) => getVisibleElementsAndBBoxes(parent).map(({ elem }) => elem).reverse())
+
+  /** The objects a band or a trail may take with their boxes, kept on the canvas while the gesture lasts (`setCurBBoxes([])` ends it). */
+  const loadCandidates = (): Candidate[] => {
+    if (svgCanvas.getCurBBoxes().length === 0) {
+      svgCanvas.setCurBBoxes(selectionParents().flatMap(getVisibleElementsAndBBoxes))
+    }
+    return svgCanvas.getCurBBoxes() as Candidate[]
+  }
+
+  const flatCacheOf = (candidates: Candidate[]): FlatCache => {
+    let cache = flatCaches.get(candidates)
+    if (!cache) { cache = new Map(); flatCaches.set(candidates, cache) }
+    return cache
+  }
+
+  /**
+ * The elements the rubber band (or `rect`) takes: the objects of the editing scope whose box meets it and, for the band
+ * itself, whose outline or fill does too (`core/hit.ts`); `enclosed` takes only those wholly inside.
+ *
+ * We brute-force this for browsers that do not support `getIntersectionList` (Firefox, see
+ * {@link https://bugzilla.mozilla.org/show_bug.cgi?id=501421}), and for shapes: the native list is by box.
+ * @returns the elements, bottom first
+ */
+  const getIntersectionListMethod = (rect?: BBox, opts: { enclosed?: boolean, shape?: boolean } = {}): Element[] | null => {
     const zoom = svgCanvas.getZoom()
     if (!svgCanvas.getRubberBox()) {
       return null
     }
-
-    const parent =
-    svgCanvas.getCurrentGroup() ||
-    svgCanvas.getCurrentDrawing().getCurrentLayer()
 
     // the rubber band in content units (from the rubber-band element's own box, or the caller's)
     let rubberBBox: BBox
@@ -368,40 +424,17 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
       rubberBBox = { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
     }
 
-    const resultList: Element[] = []
-    if (svgCanvas.getCurBBoxes().length === 0) {
-    // Cache all bboxes. In All Layers mode (and not isolated inside a
-    // group), gather bboxes from every visible layer instead of just
-    // the current one, so the rubber band can pick up elements anywhere.
-      if (svgCanvas.getAllLayersMode() && !svgCanvas.getCurrentGroup()) {
-        const drawing = svgCanvas.getCurrentDrawing()
-        let boxes: ElementAndBBox[] = []
-        for (let li = 0; li < drawing.getNumLayers(); li++) {
-          const layerName = drawing.getLayerName(li)
-          if (!drawing.getLayerVisibility(layerName)) { continue }
-          boxes = boxes.concat(getVisibleElementsAndBBoxes(drawing.getLayerByName(layerName) as Element))
-        }
-        svgCanvas.setCurBBoxes(boxes)
-      } else {
-        svgCanvas.setCurBBoxes(getVisibleElementsAndBBoxes(parent as Element))
-      }
-    }
-    let i = svgCanvas.getCurBBoxes().length
-    while (i--) {
-      const curBBoxes = svgCanvas.getCurBBoxes()
-      if (!rubberBBox.width) {
-        continue
-      }
-      const { bbox, elem } = curBBoxes[i]
-      if (bbox && rectsIntersect(rubberBBox, bbox)) {
-        resultList.push(elem)
-      }
-    }
+    const candidates = loadCandidates()
+    if (!rubberBBox.width) return []
+    const shape = opts.shape ?? !rect
+    // in document order (bottom first), as the list has always been
+    return takenByBox(candidates, rubberBBox, { enclosed: Boolean(opts.enclosed), probe: shape ? probe : null, cache: flatCacheOf(candidates) }).reverse()
+  }
 
-    // addToSelection expects an array, but it's ok to pass a NodeList
-    // because using square-bracket notation is allowed:
-    // https://www.w3.org/TR/DOM-Level-2-Core/ecma-script-binding.html
-    return resultList
+  /** The elements a freehand trail (points in content units) touches: its stroke crosses their outline, or runs inside their fill. */
+  const getTrailIntersectionListMethod = (trail: Pt[], opts: { ignoreFill?: boolean } = {}): Element[] => {
+    const candidates = loadCandidates()
+    return takenByTrail(candidates, trail, { probe, cache: flatCacheOf(candidates), ignoreFill: opts.ignoreFill }).reverse()
   }
 
   /**
@@ -500,7 +533,9 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
     getMouseTargetFromNode: getMouseTargetFromNode as SvgCanvas['getMouseTargetFromNode'],
     clearSelection: clearSelectionMethod,
     addToSelection: addToSelectionMethod,
+    getSelectableElements: getSelectableElementsMethod,
     getIntersectionList: getIntersectionListMethod,
+    getTrailIntersectionList: getTrailIntersectionListMethod,
     runExtensions: runExtensionsMethod,
     groupSvgElem,
     prepareSvg,

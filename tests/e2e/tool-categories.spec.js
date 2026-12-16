@@ -19,12 +19,12 @@ test.describe('Tool categories', () => {
 
   test('the column is in category order, every tool on it (none in the drawer by default)', async ({ page }) => {
     const ids = await column(page)
-    expect(ids.slice(0, 3)).toEqual(['tool_select', 'tool_wand', 'slot-tool_fhpath'])
+    expect(ids.slice(0, 3)).toEqual(['tool_select', 'slot-tool_wand', 'slot-tool_fhpath'])
     expect(ids.indexOf('slot-tool_path')).toBeLessThan(ids.indexOf('tools_shapes'))
     expect(ids.indexOf('tool_text')).toBeLessThan(ids.indexOf('slot-tool_gradient'))
     expect(await page.evaluate(() => document.querySelector('#tools_overflow').children.length)).toBe(0)
     // every drawing tool's button is in the column, on its face or in its slot's menu
-    const missing = await page.evaluate(() => ['tool_curvature', 'tool_smooth', 'tool_distort', 'tool_rotate3d', 'tool_measure', 'tool_eyedropper', 'tool_wand']
+    const missing = await page.evaluate(() => ['tool_curvature', 'tool_smooth', 'tool_distort', 'tool_rotate3d', 'tool_measure', 'tool_eyedropper', 'tool_wand', 'tool_lasso']
       .filter((id) => !document.querySelector(`#tools_left [id="${id}"]`)))
     expect(missing).toEqual([])
   })
@@ -73,7 +73,7 @@ test.describe('Tool categories', () => {
       saved: JSON.parse(localStorage.getItem('svg-edit-tool-order'))
     }))
     expect(r.drawer).toEqual(['slot-tool_gradient']) // the whole slot was tucked away
-    expect(r.main.slice(0, 2)).toEqual(['tool_select', 'tool_wand']) // the category order
+    expect(r.main.slice(0, 2)).toEqual(['tool_select', 'slot-tool_wand']) // the category order
     expect(r.main).toContain('slot-tool_path') // Pen was not tucked away
     expect(r.saved.v).toBe(2)
     // the drawer names the category of what it holds

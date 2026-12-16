@@ -79,7 +79,8 @@ test.describe('Click versus drag in select mode', () => {
   })
 
   test('a real marquee still selects what it touches', async ({ page }) => {
-    await drag(page, { x: 500, y: 100 }, { x: 530, y: 130 })
+    // the band reaches one of the group's rects (a band in the empty middle of the group's box takes nothing: shapes, not boxes)
+    await drag(page, { x: 440, y: 40 }, { x: 460, y: 60 })
     expect(await selected(page)).toEqual(['pair'])
   })
 

@@ -121,7 +121,9 @@ test.describe('Blend', () => {
     await run(page, 'tool_blend')
     await expect(page.locator('#tool_options_panel')).toBeVisible()
     await page.evaluate(() => window.svgEditor.svgCanvas.setMode('select'))
-    await expect(page.locator('#tool_options_panel')).toBeHidden()
+    // the bar is Select's now (the marquee rule), not Blend's
+    await expect(page.locator('#tool_options_panel [data-option="marquee"]')).toHaveCount(1)
+    await expect(page.locator('#tool_options_panel [data-option="mode"]')).toHaveCount(0)
   })
 
   test('moving a key regenerates the steps; undo puts them back', async ({ page }) => {

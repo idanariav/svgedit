@@ -10,7 +10,7 @@ The left panel is a column of tools in **categories** (Select · Draw · Shapes 
 
 | Category | Slots (the first tool is the default face) |
 |---|---|
-| Select | Select · Magic wand |
+| Select | Select · Magic wand / Lasso |
 | Draw | Pencil, Smooth · Brush · Pen, Curvature · Cutter |
 | Shapes | Shapes flyout · Line · Shaper · Shape library |
 | Modify | Width, Distort, Puppet warp, 3D rotate · Blend · Corners |
@@ -65,6 +65,14 @@ back). The choices are the `action_bar` pref (JSON). Short labels are `action_ba
 - `tool_gradient` (ext-gradient-tool): edit the selection's linear / radial gradient on the canvas; Fill / Stroke and New (Linear / Radial) on the options bar. Press-and-drag on a shape whose chosen paint is a plain colour (or none) makes a linear gradient along the drag, or a radial one centred on the press with the drag as its radius (its colour fading to white, black for a light colour, white to black for none), a click makes the default left-to-right one (a radial one filling the box); one undo step.
 - `tool_corners` (ext-corner-tool): a widget in each corner: drag to round (that corner, or the picked ones when it grabs a picked one), Alt-click cycles round / inverted / chamfer, click or Shift-click picks; Radius, Kind and Pick several on the options bar. The Design-tab Corners panel (ext-corner-radius) still edits every corner.
 - `tool_recolor` (ext-recolor; command in group Edit, button in Properties › Effects): opens `se-recolor-dialog` for the selection.
+- `tool_select` (`src/editor/selectTool.ts`, core `core/hit.ts`, `key-object.ts`, `select-ops.ts`, `grab-snap.ts`, `distance-guides.ts`): the Select tool is a registered tool shell (`select`) for its options bar, hover and E key (`multiselect`, `marquee-tool.ts`).
+  - **Marquee** rules (options bar, pref `marquee_mode`): *Touch* (a shape's outline or fill meets the band, shape-accurate through `core/hit.ts`, not by box), *Enclose*, *Direction* (right enclose, left touch). Shift flips each object against the selection at the press; **E** swaps the rule mid-drag; the band's `data-rule` styles it dashed (touch) or solid (enclose).
+  - **Hover** outlines what a click would select (the same `press-target.ts` resolver as the click). **Alt** over another object or empty page shows distance guides from the selection (`showDistanceGuides`, drawn by ext-smart-guides).
+  - **Key object**: Cmd/Ctrl+Shift-click a member of a multi-selection; Align lines the others up to its box (`svgCanvas.keyObject`).
+  - **Rotate zone**: a press just outside a corner of the selection box turns it (`rotate-zone` rule).
+  - **Grab snap**: a drag that took hold of an anchor (or the centre) snaps that point to other objects' anchors, box points, lines, guides and the page; holding Cmd/Ctrl after the press lifts all snapping.
+  - Select commands (group *Select*): `select_inverse`, `select_next_above/below`, `select_object_{open_paths,text,groups,masked,images,strays}`.
+- `tool_lasso` (`src/editor/lassoTool.ts`): drag a freehand trail; every object it touches (outline crossed or fill run over; *Outline only* leaves fills out) is selected live. Shift adds, Alt subtracts; a Click option stands in on touch. Geometry: `svgCanvas.getTrailIntersectionList`. Records no undo step.
 - `tool_wand` (ext-magic-wand): click a shape to select every shape sharing its fill / stroke / both / stroke weight / opacity / blend mode / type (colour tolerance); Shift adds, Alt subtracts, empty canvas clears; Match, Click (for touch) and Tolerance on the options bar. Records no undo step.
 - `tool_measure` (ext-measure): drag between two points to read distance, angle, Δx, Δy in the base unit (Shift = 45°, or the *45° steps* option for touch). Changes nothing.
 - `tool_transform_each` / `tool_split_grid` (ext-layout-ops; Layout section in Properties › Actions, folded by default, with a selection): `se-params-dialog` with a live preview.

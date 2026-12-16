@@ -16,6 +16,9 @@ export const DRAG_PX = 4
 /** How near, in screen pixels, a press must land to a stroke to pick a fill-less shape by it. */
 export const HIT_PX = 8
 
+/** How far, in screen pixels, outside a selection's corner grip a press still takes the rotate grip. */
+export const ROTATE_ZONE_PX = 24
+
 /** A press that has moved (`dx`, `dy`) screen pixels from where it went down is a drag. */
 export const isDrag = (dx: number, dy: number): boolean =>
   Number.isFinite(dx) && Number.isFinite(dy) && Math.hypot(dx, dy) >= DRAG_PX

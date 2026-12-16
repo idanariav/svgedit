@@ -14,9 +14,10 @@ const red = el('red') // a filled shape on top
 const blue = el('blue') // a shape under it
 const line = el('line') // a fill-less line
 const text = el('text') // an area text
+const rotateGrip = el('rotateGrip') // the selection's rotate handle
 
 /** A press: what the native hit test found, what is selected, and what the probes would answer. */
-const press = ({ hit = root, selected = [], shift = false, alt = false, stack = [], rightClick = false, mode = 'select', under = [], near = null, areaText = null, inBox = false, openPath = [] } = {}) =>
+const press = ({ hit = root, selected = [], shift = false, alt = false, stack = [], rightClick = false, mode = 'select', under = [], near = null, areaText = null, inBox = false, openPath = [], inRotateZone = false } = {}) =>
   resolvePressTarget({
     mode,
     hit,
@@ -32,15 +33,16 @@ const press = ({ hit = root, selected = [], shift = false, alt = false, stack = 
       strokeNear: () => near,
       areaTextAt: () => areaText,
       inSelectionBox: () => inBox,
+      rotateGripAt: () => (inRotateZone ? rotateGrip : null),
       isOpenPath: (e) => openPath.includes(e)
     }
   })
 
-const pick = (r) => ({ target: r.target.id, clickSelect: r.clickSelect?.id ?? null, rule: r.rule })
+const pick = (r) => ({ target: r.target.id, clickSelect: r.clickSelect?.id ?? null, rule: r.rule, ...(r.grip ? { grip: r.grip.id } : {}) })
 
 describe('press target rules', () => {
-  it('are ranked: prefer-selected, stroke-near, area-text, selection-box, select-behind', () => {
-    expect(PRESS_RULES.map((r) => r.name)).toEqual(['prefer-selected', 'stroke-near', 'area-text', 'selection-box', 'select-behind'])
+  it('are ranked: prefer-selected, stroke-near, rotate-zone, area-text, selection-box, select-behind', () => {
+    expect(PRESS_RULES.map((r) => r.name)).toEqual(['prefer-selected', 'stroke-near', 'rotate-zone', 'area-text', 'selection-box', 'select-behind'])
   })
 
   it.each([
@@ -87,6 +89,16 @@ describe('press target rules', () => {
     ['an Alt-click on one object alone is a plain press', { hit: red, alt: true, stack: [red] }, {}, { target: 'red', clickSelect: null, rule: 'hit' }],
     ['Shift+Alt adds, it does not walk the stack', { hit: red, selected: [blue], alt: true, shift: true, stack: [red, blue] }, {}, { target: 'red', clickSelect: null, rule: 'hit' }],
     ['an Alt-press on a grip is a grip (Alt-drag stretches)', { hit: grips, selected: [blue], alt: true, stack: [red, blue] }, {}, { target: 'grips', clickSelect: null, rule: 'hit' }],
+    ['a press just outside a corner grip takes the rotate grip',
+      { hit: root, selected: [blue], inRotateZone: true }, {}, { target: 'grips', clickSelect: null, rule: 'rotate-zone', grip: 'rotateGrip' }],
+    ['the rotate zone takes the press before the selection box does',
+      { hit: root, selected: [blue], inRotateZone: true, inBox: true }, {}, { target: 'grips', clickSelect: null, rule: 'rotate-zone', grip: 'rotateGrip' }],
+    ['the rotate zone does not take a press on a shape, nor a Shift press, nor one with nothing selected',
+      { hit: red, selected: [blue], inRotateZone: true }, {}, { target: 'red', clickSelect: null, rule: 'hit' }],
+    ['Shift in the rotate zone starts a marquee that adds', { hit: root, selected: [blue], inRotateZone: true, shift: true }, {}, { target: 'root', clickSelect: null, rule: 'hit' }],
+    ['no selection, no rotate zone', { hit: root, inRotateZone: true }, {}, { target: 'root', clickSelect: null, rule: 'hit' }],
+    ['an Alt press in the rotate zone is a grip press, not a walk down the stack',
+      { hit: root, selected: [blue], inRotateZone: true, alt: true, stack: [red, blue] }, {}, { target: 'grips', clickSelect: null, rule: 'rotate-zone', grip: 'rotateGrip' }],
     ['outside select mode no rule applies', { hit: red, near: line, mode: 'rect' }, {}, { target: 'red', clickSelect: null, rule: 'hit' }]
   ])('%s', (_name, situation, extra, expected) => {
     expect(pick(press({ ...situation, ...extra }))).toEqual(expected)

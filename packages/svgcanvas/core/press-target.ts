@@ -9,6 +9,8 @@
  *     filled shape or empty canvas under it. Not on a grip. A press right on a selected element keeps it for a drag; the
  *     line is what a click selects.
  *  3. `area-text`: on empty canvas, the empty part of an area text's box is the text.
+ *  3b. `rotate-zone`: on empty canvas just outside a corner grip of the selection, the press takes the rotate grip, so a
+ *     selection turns from a corner without hunting for the handle on its stalk (`PressTarget.grip`).
  *  4. `selection-box`: on empty canvas inside the selection's box, the selection (a move handle for fill-less shapes and the
  *     gaps beside them). Not with Shift, not for one open path alone (its box is mostly not the shape).
  *  5. `select-behind`: an Alt-click selects the object under the selected one at the press (Inkscape's Alt+click), the
@@ -36,6 +38,8 @@ export interface PressProbes {
   areaTextAt(): Element | null
   /** the selection's union box holds the press */
   inSelectionBox(selected: Element[]): boolean
+  /** the selection's rotate grip when the press lies in the zone just outside a corner grip, else null */
+  rotateGripAt(): Element | null
   /** `el` is an open line or path (no interior) */
   isOpenPath(el: Element): boolean
   /** the objects a click there could select (resolved through the editing context), topmost first, each once */
@@ -63,6 +67,8 @@ export interface PressTarget {
   target: Element
   /** what the release selects if the press never became a drag (event-select.ts `MoveState.clickSelect`) */
   clickSelect: Element | null
+  /** the grip the press takes, when the target is the grips' group and it is not the grip under the pointer (`rotate-zone`) */
+  grip?: Element
   /** the rule that made the choice (`hit` when none did) */
   rule: string
 }
@@ -98,6 +104,14 @@ export const PRESS_RULES: readonly Rule[] = Object.freeze([
       // stroke-less path, moving an eyebrow instead); a click without a drag still picks the line within reach.
       if (cur.target === ctx.hit && ctx.selected.includes(cur.target)) return { clickSelect: near }
       return { target: near, clickSelect: null }
+    }
+  },
+  {
+    name: 'rotate-zone',
+    apply: (ctx, cur) => {
+      if (cur.target !== ctx.root || !ctx.selected.length || ctx.shift) return null
+      const grip = ctx.probes.rotateGripAt()
+      return grip ? { target: ctx.grips, grip, clickSelect: null } : null
     }
   },
   {

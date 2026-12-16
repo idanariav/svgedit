@@ -151,6 +151,7 @@ export const createSelect = (canvas: SvgCanvas): SelectApi => {
     reset (e: Element, bbox?: BBoxObject | null): void {
       this.locked = true
       this.selectedElement = e
+      this.selectorRect.removeAttribute('data-key') // a recycled selector is not the key object's (core/key-object.ts)
       this.resize(bbox)
       this.selectorGroup.setAttribute('display', 'inline')
     }

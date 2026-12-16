@@ -203,6 +203,15 @@
 
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
+| `select_inverse` | Select inverse |  |  |  |
+| `select_next_above` | Select next object above |  |  |  |
+| `select_next_below` | Select next object below |  |  |  |
+| `select_object_groups` | Select all groups |  |  |  |
+| `select_object_images` | Select all images |  |  |  |
+| `select_object_masked` | Select all clipped and masked objects |  |  |  |
+| `select_object_open_paths` | Select all open paths |  |  |  |
+| `select_object_strays` | Select stray points and empty objects |  |  |  |
+| `select_object_text` | Select all text |  |  |  |
 | `select_same_blendmode` | Select same blend mode |  |  |  |
 | `select_same_fill` | Select same fill |  |  |  |
 | `select_same_fillstroke` | Select same fill & stroke |  |  |  |
@@ -292,6 +301,7 @@
 | `tool_import` | Import SVG |  |  | dialog |
 | `tool_join_paths` | Close path |  |  |  |
 | `tool_join_paths_multi` | Join paths |  |  |  |
+| `tool_lasso` | Lasso: drag across objects to select them |  |  |  |
 | `tool_layerView` | Layer Focus |  |  |  |
 | `tool_line` | Line Tool | `l` |  |  |
 | `tool_match_strokes` | Match strokes |  |  |  |

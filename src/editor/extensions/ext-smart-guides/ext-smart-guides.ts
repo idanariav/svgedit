@@ -211,6 +211,56 @@ export default defineFeature({
       overlay.replaceChildren(frag)
     }
 
+    /**
+     * Draw the distance guides of the selection (core/distance-guides.ts): a dashed measure with end ticks and its length
+     * beside it, and the box it is measured to. `null` clears the overlay.
+     */
+    svgCanvas.showDistanceGuides = (payload): void => {
+      if (!payload || !payload.measures.length) {
+        overlay.replaceChildren()
+        return
+      }
+      const content = svgCanvas.getSvgContent()
+      for (const attr of ['x', 'y', 'width', 'height']) {
+        overlay.setAttribute(attr, content.getAttribute(attr) ?? '')
+      }
+      const zoom = svgCanvas.getZoom()
+      const frag = svgdoc.createDocumentFragment()
+      const box = (b: { x: number, y: number, width: number, height: number }) => {
+        const r = svgdoc.createElementNS(NS.SVG, 'rect')
+        assignAttributes(r, { x: b.x * zoom, y: b.y * zoom, width: b.width * zoom, height: b.height * zoom, fill: 'none', stroke: GUIDE_COLOR, 'stroke-width': 1 })
+        frag.append(r)
+      }
+      if (payload.to) box(payload.to)
+      payload.measures.forEach((m, i) => {
+        const x1 = m.x1 * zoom; const y1 = m.y1 * zoom; const x2 = m.x2 * zoom; const y2 = m.y2 * zoom
+        const vertical = Math.abs(x2 - x1) < Math.abs(y2 - y1)
+        addLine(frag, x1, y1, x2, y2, '4 2')
+        if (vertical) {
+          addLine(frag, x1 - TICK, y1, x1 + TICK, y1)
+          addLine(frag, x2 - TICK, y2, x2 + TICK, y2)
+        } else {
+          addLine(frag, x1, y1 - TICK, x1, y1 + TICK)
+          addLine(frag, x2, y2 - TICK, x2, y2 + TICK)
+        }
+        const text = svgdoc.createElementNS(NS.SVG, 'text')
+        assignAttributes(text, {
+          x: (x1 + x2) / 2 + (vertical ? 6 : 0),
+          y: (y1 + y2) / 2 + (vertical ? 4 : -6),
+          'text-anchor': vertical ? 'start' : 'middle',
+          'font-size': 11,
+          'font-family': 'system-ui, sans-serif',
+          fill: GUIDE_COLOR,
+          stroke: '#fff',
+          'stroke-width': 3,
+          'paint-order': 'stroke'
+        })
+        text.textContent = payload.labels[i] ?? String(m.value)
+        frag.append(text)
+      })
+      overlay.replaceChildren(frag)
+    }
+
     return {
       name: svgEditor.i18next.t(`${name}:name`),
       callback () {

@@ -102,3 +102,7 @@ Done: fill / stroke / fill & stroke / stroke weight / opacity / type, a colour t
 - **Ungroup drops the group's `mask` / `clip-path`**: an Excalidraw label group masked out of an arrow loses the cut-out when it
   is ungrouped (`pushGroupProperty` pushes opacity and filters down, not masks). Push the mask to each child, or keep the
   group masked and refuse to ungroup it.
+
+## Oriented selection box for a rotated multi-selection (deferred 2026-12-16)
+
+After a group rotation the selection box is the axis-aligned union again (it is oriented only during the live turn, `showGroupSelector(angle)`). VectorCraft keeps the rotation: the box and grips stay turned, and a resize scales along the turned axes. It needs a persisted group angle (on the selection, dropped when the selection changes), `showGroupSelector` drawing from it, and `resizeGroup` (`core/event-resize.ts`) scaling in the turned frame (`T·R·S·R⁻¹·T⁻¹`). Risky: it touches every group-resize path and the undo of both. Medium.

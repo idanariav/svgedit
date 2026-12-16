@@ -126,6 +126,8 @@ export default class ConfigObj {
       pencil_stabilization: 30,
       /** Pencil fidelity, 0.5-10 screen pixels (user units at 100% zoom): the most the committed curve may stray from the stroke (mirrors `curConfig.pencilFidelity`) */
       pencil_fidelity: 2,
+      /** Which objects a rubber band takes: 'touch', 'enclose' or 'direction' (mirrors `curConfig.marqueeMode`; the Select tool's options bar sets it) */
+      marquee_mode: 'touch',
       /** The Pen adds / deletes an anchor on a click on the selected path; a stored 'false' turns it off (mirrors `curConfig.penAutoEdit`) */
       pen_auto_edit: true,
       /** The Pen shows a handle's length and angle while one is pulled; a stored 'false' turns it off (mirrors `curConfig.penReadout`) */
@@ -264,6 +266,9 @@ export default class ConfigObj {
       // (paper.js units), which is no longer read. `pencilSimplify: false` keeps the legacy
       // every-3-points smoothing.
       pencilFidelity: 2,
+      // SELECT TOOL
+      // Which objects a rubber band takes (pref `marquee_mode`): 'touch', 'enclose' or 'direction' (core/hit.ts).
+      marqueeMode: 'touch',
       // PEN TOOL
       // A click on the selected path adds / deletes an anchor; only `false` turns it off (pref `pen_auto_edit`).
       penAutoEdit: true,
@@ -481,6 +486,7 @@ have been read.
     this.seedGridConfigFromPrefs()
     this.seedPencilConfigFromPrefs()
     this.seedPenConfigFromPrefs()
+    this.seedSelectConfigFromPrefs()
   }
 
   /**
@@ -508,6 +514,12 @@ have been read.
     if (Number.isFinite(stabilization)) this.curConfig.pencilStabilization = Math.min(95, Math.max(0, stabilization)) / 100
     const fidelity = parseFloat(this.pref('pencil_fidelity'))
     if (Number.isFinite(fidelity)) this.curConfig.pencilFidelity = Math.min(10, Math.max(0.5, fidelity))
+  }
+
+  /** Copy the stored rubber-band rule into `curConfig`; anything but a known mode is touching. */
+  seedSelectConfigFromPrefs (): void {
+    const mode = String(this.pref('marquee_mode'))
+    this.curConfig.marqueeMode = mode === 'enclose' || mode === 'direction' ? mode : 'touch'
   }
 
   /** Copy the stored Pen switches into `curConfig`: auto add / delete and the handle readout are on unless the preference is `false`. */

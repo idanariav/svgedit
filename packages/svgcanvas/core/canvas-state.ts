@@ -14,7 +14,12 @@ export interface XY { x: number, y: number }
 export interface PaintState { type: string }
 
 /** An element and its stroked bounding box, as the rubber band caches them (`getIntersectionList`). */
-export interface ElementAndBBox { elem: Element, bbox: BBox | null }
+export interface ElementAndBBox {
+  elem: Element
+  bbox: BBox | null
+  /** the matrix of the space the element sits in, to content space (the shape test, `core/hit.ts`); absent: identity */
+  toContent?: { a: number, b: number, c: number, d: number, e: number, f: number }
+}
 
 /** The current fill/stroke/text style (snake_case keys, as the editor's panels read them). */
 export interface StyleProps {

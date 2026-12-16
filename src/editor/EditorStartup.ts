@@ -6,6 +6,8 @@ import { addSelectedToShapeLibrary } from './addToShapeLibrary.ts'
 import { initToolShortcutBadges } from './toolShortcutBadges.ts'
 import { initActionBar, type ActionBar } from './actionBar.ts'
 import { initToolHints, type ToolHints } from './toolHints.ts'
+import { initSelectTool } from './selectTool.ts'
+import { initLassoTool } from './lassoTool.ts'
 import { initContextBreadcrumb, parentContext, type ContextBreadcrumb } from './contextBreadcrumb.ts'
 import { initTooltips } from './tooltips.ts'
 import { setUserDataAdapter } from './userDataAdapter.ts'
@@ -349,7 +351,9 @@ class EditorStartup {
     // before the extensions: their tools give the hint line their hints as they register
     initPanel('toolHints', () => { this.toolHints = initToolHints(this as unknown as EditorInstance) })
     initPanel('contextBreadcrumb', () => { this.contextCrumb = initContextBreadcrumb(this as unknown as EditorInstance) })
+    initPanel('selectTool', () => initSelectTool(this as unknown as EditorInstance))
     initPanel('leftPanel', () => this.leftPanel.init())
+    initPanel('lassoTool', () => initLassoTool(this as unknown as EditorInstance))
     initPanel('bottomPanel', () => this.bottomPanel.init())
     initPanel('rightPanel', () => this.rightPanel.init())
     initPanel('topPanel', () => this.topPanel.init())

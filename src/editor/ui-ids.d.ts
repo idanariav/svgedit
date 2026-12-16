@@ -494,6 +494,7 @@ interface ElementIdMap {
   tool_image_crop_cancel: HTMLElementTagNameMap['se-button']
   tool_import: HTMLElementTagNameMap['se-menu-item']
   tool_italic: HTMLElementTagNameMap['se-button']
+  tool_lasso: HTMLElementTagNameMap['se-button']
   tool_layerView: HTMLElementTagNameMap['se-button']
   tool_length_adjust: HTMLElementTagNameMap['se-select']
   tool_letter_spacing: HTMLElementTagNameMap['se-spin-input']
