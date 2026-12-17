@@ -110,6 +110,7 @@
 | `namespaces.ts` | Namespaces or tools therefor |
 | `object-highlight.ts` | The object highlight: an outline of one object drawn above everything on the canvas, so an object can be found while it is covered (the Layers panel outlines the object of the row under the pointer) |
 | `object-state.ts` | Per-object state for the Layers panel's object rows: hidden (`display="none"`, the same mechanism as a hidden layer), locked (`se:locked="true"`, the same attribute a locked layer carries) and moving objects between… |
+| `paint-layers.ts` | Paint layers: an object with more than one fill or stroke, a stroke aligned inside or outside its shape, a stroke with a blend mode of its own, and a live Outline Stroke |
 | `paint.ts` | Fill, stroke, color management |
 | `paper-utils.ts` | Shared paper.js helpers for the boolean/geometry tools (boolean-ops, cutter, path-offset, shape-builder, taper-stroke, path-simplify) |
 | `paste-elem.ts` | Paste handler |
@@ -127,6 +128,7 @@
 | `path-utils.ts` | Path `d`-attribute construction and element-to-path conversion utilities |
 | `path.ts` | Path functionality |
 | `pathfinder.ts` | The Pathfinder operations as choices of faces of a planar map (`planar-map.ts`), over shapes ordered back to front (index 0 is the back-most) |
+| `pattern-paint.ts` | Pattern paint: a fill or stroke that tiles a small motif (stripes, dots, a grid, a checkerboard) in two colours |
 | `pen-continue.ts` | The Pen's "continue" and "join" gestures: pressing on an end of an existing open path carries that path on (or, while drawing, joins the drawing to it) |
 | `pen-draft.ts` | The Pen's drawing as pure data: a draft subpath (`{ closed, anchors }`, the model of `anchor-path.ts`) and the presses that shape it |
 | `pen-tool.ts` | The Pen tool (mode `path`), a registered tool (`tool-registry.ts`) over the pure draft in `pen-draft.ts` |
@@ -164,6 +166,7 @@
 | `svg-defs.ts` | Defs / reference maintenance for the document: id uniquification, `<use>` wiring, unused-def cleanup, and the load-time gradient and drop-shadow-filter conversions |
 | `svg-exec.ts` | SVG text in and out of the canvas: serializing the drawing (`svgToString`, `svgCanvasToString`), loading it (`setSvgString`), importing and inserting fragments, embedding images and fonts, and rasterising the result |
 | `svgroot.ts` | The `svgroot` element (with the canvas drop-shadow filter) a canvas starts from |
+| `swatches.ts` | Global swatches: named colours kept in the drawing that its objects can be linked to, so editing a swatch recolours every object painted with it (and a tint of it, the swatch mixed with white) |
 | `taper-stroke.ts` | Tapered strokes — turn a stroked open path into a filled outline whose width follows a start/middle/end profile (paper.js-assisted) |
 | `text-actions.ts` | Text edit session: the caret, the selection and the hidden textarea behind them (`verticalMove` / `lineEdge` for area text) |
 | `text-attrs.ts` | Text attribute operations (bold/italic/decoration, anchor and spacing, perspective, font family/size/colour, text content), split out of elem-get-set.js |
@@ -240,6 +243,7 @@
 | `actionBar.ts` | The action bar: a pill under the selection with its next likely steps (Group and Unite for two shapes, Ungroup for a group, Edit points for a path…), so an action is found where the user is looking rather than in a… |
 | `actionBarModel.ts` | What the action bar offers: the selection's kind, the default actions for each kind and the user's settings (which defaults are hidden, whether the favorites join them) |
 | `addToShapeLibrary.ts` | "Add to Shape Library": serialize the selection, ask for a label/category, store it, and tell the shape library component to refresh |
+| `appearanceCommands.ts` | The registry commands for an object's paint stack (more than one fill or stroke, an aligned stroke, a stroke's own blend mode, a live Outline Stroke): thin wrappers over `svgCanvas.paintLayers` (`core/paint-layers.ts`),… |
 | `automation.ts` | A stable in-page API for driving and inspecting the editor in **document coordinates**: `editor.automation` (also reachable as `window.svgEditor.automation`) |
 | `browser-not-supported.js` | Redirects to `browser-not-supported.html` when the browser has no SVG support |
 | `canvasCommands.ts` | The canvas page itself (size, background colour, saved layouts) as commands, so the Canvas Settings popover, the bottom panel's background swatch, a host and a debug log / LLM all go through one named, typed, logged… |
@@ -350,6 +354,7 @@
 | File | What it is |
 |---|---|
 | `LinearPanel.ts` | Linear gradient tab panel |
+| `PatternPanel.ts` | The tiling-pattern tab of the colour dialog: a motif (stripes, dots, grid, checkerboard), its colour and ground, the tile size, the motif's weight and the angle of the whole tiling, with a live preview of the tile |
 | `RadialPanel.ts` | Radial gradient tab panel |
 | `SolidPanel.ts` | Solid-color tab panel |
 
@@ -722,6 +727,7 @@
 
 | File | What it is |
 |---|---|
+| `appearancePanel.ts` | The Appearance section of the Properties panel: the selected shape's paint stack, topmost first |
 | `blendModeRow.ts` | The Blend mode row of the Stroke & Blending section: the blend-mode list (the 16 modes, grouped with dividers as Illustrator's Transparency panel groups them) and, for a selected group, the Isolate Blending toggle |
 | `BottomPanel.ts` | Color-picker handlers + zoom/stroke/opacity handler methods (listeners bound in TopPanel) |
 | `clipMaskRow.ts` | The mask row of the Clip & Mask panel: two thumbnails, the masked object and its mask (white = shown), with the Luminance and Invert switches; the mask thumbnail is pressed while the mask view or the switch-off is on |

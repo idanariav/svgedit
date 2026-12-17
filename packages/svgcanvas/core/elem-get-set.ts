@@ -6,6 +6,7 @@
  */
 
 import Paint from './paint.ts'
+import { readPattern, findPattern } from './pattern-paint.ts'
 import { NS } from './namespaces.ts'
 import { createTextAttrs } from './text-attrs.ts'
 import {
@@ -48,6 +49,8 @@ export interface ElemGetSetApi {
   setCurrentZoom(zoomLevel: number): void
   setColor(type: 'fill' | 'stroke' | string, val: string, preventUndo?: boolean): void
   setGradient(type: 'fill' | 'stroke'): void
+  /** Paint the selection's fill or stroke with a tiling pattern (the defs keep one `<pattern>` per set of settings). */
+  setPattern(type: 'fill' | 'stroke', pattern: SVGPatternElement): void
   setPaint(type: 'fill' | 'stroke' | string, paint: unknown): void
   setCircleArc(arcDegrees: number): void
   setCircleArcAttr(attr: string, val: number): void
@@ -386,7 +389,8 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     svgCanvas.setCurProperties(`${type}_paint`, { type: 'solidColor' })
     const elems: Element[] = []
     const addNonG = (e: Element): void => {
-      if (e.nodeName !== 'g') {
+      // a generated paint layer is drawn from its own spec, never painted over (core/paint-layers.ts)
+      if (e.nodeName !== 'g' && !e.hasAttribute('se:layer')) {
         elems.push(e)
       }
     }
@@ -437,6 +441,19 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       grad = duplicateGrad
     }
     svgCanvas.setColor(type, `url(#${grad.id})`)
+  }
+
+  /** Paint the selection with `pattern`: the defs' `<pattern>` made from the same settings, or `pattern` imported into them. */
+  const setPatternMethod = (type: 'fill' | 'stroke', pattern: SVGPatternElement): void => {
+    const params = readPattern(pattern)
+    const defs = svgCanvas.findDefs()
+    let target = params ? findPattern(defs, params) : null
+    if (!target) {
+      target = svgCanvas.getDOMDocument().importNode(pattern, true) as SVGPatternElement
+      defs.append(target)
+      target.id = svgCanvas.getNextId()
+    }
+    svgCanvas.setColor(type, `url(#${target.id})`)
   }
 
   /**
@@ -558,6 +575,9 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
           svgCanvas.setCanvas(type + 'Grad', p[p.type])
           svgCanvas.setGradient(type)
           break
+        case 'pattern':
+          if (p.pattern) svgCanvas.setPattern(type, p.pattern)
+          break
       }
     })
   }
@@ -572,7 +592,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     const selectedElements = svgCanvas.getSelectedElements()
     const elems: Element[] = []
     const addNonG = (e: Element): void => {
-      if (e.nodeName !== 'g') {
+      if (e.nodeName !== 'g' && !e.hasAttribute('se:layer')) {
         elems.push(e)
       }
     }
@@ -635,7 +655,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       const elem = selectedElements[i]
       if (elem) {
         if (elem.tagName === 'g') {
-          walkTree(elem, (e) => { if (e.nodeName !== 'g') { elems.push(e) } })
+          walkTree(elem, (e) => { if (e.nodeName !== 'g' && !e.hasAttribute('se:layer')) { elems.push(e) } })
         } else {
           elems.push(elem)
         }
@@ -1089,6 +1109,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     setCurrentZoom: setZoomMethod, // Sets the zoom to the given level.
     setColor: setColorMethod, // Change the current stroke/fill color/gradien
     setGradient: setGradientMethod, // Apply the current gradient to selected element's fill or stroke.
+    setPattern: setPatternMethod, // Paint the selection with a tiling pattern.
     setPaint: setPaintMethod, // Set a color/gradient to a fill/stroke.
     setCircleArc: setCircleArcMethod, // Convert a circle/ellipse to a pie-sector arc path (or back) with the given arc angle.
     setCircleArcAttr: setCircleArcAttrMethod // Update cx/cy/r/rx/ry on an arc path element.

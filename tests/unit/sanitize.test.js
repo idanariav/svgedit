@@ -70,6 +70,27 @@ describe('sanitize', function () {
     assert.equal(g.getAttribute('style'), 'isolation: isolate') // normal is the default: not kept
   })
 
+  it('sanitizeSvg() keeps the hidden stroke of a paint-layers base: the real colour stays in the attribute', function () {
+    const wrap = createSvgElement('g')
+    wrap.setAttributeNS(NS.SE, 'se:layers', '1')
+    const base = createSvgElement('rect')
+    base.setAttribute('stroke', '#000000')
+    base.setAttribute('style', 'stroke: none; mix-blend-mode: multiply')
+    const plain = createSvgElement('rect')
+    plain.setAttribute('stroke', '#000000')
+    plain.setAttribute('style', 'stroke: none')
+    wrap.append(base)
+    svg.append(wrap, plain)
+    sanitize.sanitizeSvg(canvas, base)
+    sanitize.sanitizeSvg(canvas, plain)
+
+    assert.equal(base.getAttribute('stroke'), '#000000')
+    assert.equal(base.getAttribute('style'), 'mix-blend-mode: multiply; stroke: none')
+    // outside a wrapper a style is an ordinary style: it becomes the attribute
+    assert.equal(plain.getAttribute('stroke'), 'none')
+    assert.equal(plain.hasAttribute('style'), false)
+  })
+
   it('sanitizeSvg() drops an unknown blend mode', function () {
     const rect = createSvgElement('rect')
     rect.setAttribute('style', 'mix-blend-mode: plus-lighter; stroke: blue')

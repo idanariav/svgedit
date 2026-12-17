@@ -27,6 +27,26 @@
 | `distribute_vcenter` | Distribute Vertical Centres |  |  |  |
 | `distribute_vertical` | Distribute Vertically |  |  |  |
 
+## Appearance
+
+| Id | Label | Keys | Params | |
+|---|---|---|---|---|
+| `appearance_add_fill` | Add fill |  | `paint: string`<br>`opacity: number 0..1`<br>`blend: "normal" \| "darken" \| "multiply" \| "color-burn" \| "lighten" \| "screen" \| "color-dodge" \| "overlay" \| "soft-light" \| "hard-light" \| "difference" \| "exclusion" \| "hue" \| "saturation" \| "color" \| "luminosity"` |  |
+| `appearance_add_stroke` | Add stroke |  | `paint: string`<br>`width: number 0..999`<br>`opacity: number 0..1`<br>`blend: "normal" \| "darken" \| "multiply" \| "color-burn" \| "lighten" \| "screen" \| "color-dodge" \| "overlay" \| "soft-light" \| "hard-light" \| "difference" \| "exclusion" \| "hue" \| "saturation" \| "color" \| "luminosity"`<br>`align: "center" \| "inside" \| "outside"` |  |
+| `appearance_layer_duplicate` | Duplicate paint layer |  | `id!: string` |  |
+| `appearance_layer_move` | Move paint layer |  | `id!: string`<br>`dir: "under" \| "over" = "over"` |  |
+| `appearance_layer_remove` | Remove paint layer |  | `id!: string` |  |
+| `appearance_layer_set` | Change paint layer |  | `id!: string`<br>`paint: string`<br>`width: number 0..999`<br>`opacity: number 0..1`<br>`blend: "normal" \| "darken" \| "multiply" \| "color-burn" \| "lighten" \| "screen" \| "color-dodge" \| "overlay" \| "soft-light" \| "hard-light" \| "difference" \| "exclusion" \| "hue" \| "saturation" \| "color" \| "luminosity"`<br>`align: "center" \| "inside" \| "outside"`<br>`visible: boolean` |  |
+| `appearance_outline_stroke` | Outline stroke |  |  |  |
+| `appearance_release` | Release paint layers |  |  |  |
+| `appearance_stroke_align` | Align stroke |  | `align: "center" \| "inside" \| "outside" = "inside"` |  |
+| `appearance_stroke_blend` | Stroke blend mode |  | `mode: "normal" \| "darken" \| "multiply" \| "color-burn" \| "lighten" \| "screen" \| "color-dodge" \| "overlay" \| "soft-light" \| "hard-light" \| "difference" \| "exclusion" \| "hue" \| "saturation" \| "color" \| "luminosity" = "multiply"` |  |
+| `swatch_add` | Add swatch |  | `color!: string`<br>`name: string` |  |
+| `swatch_apply` | Apply swatch |  | `name!: string`<br>`prop: "fill" \| "stroke" = "fill"`<br>`tint: number 0..100 = 100` |  |
+| `swatch_delete` | Delete swatch |  | `name!: string` |  |
+| `swatch_rename` | Rename swatch |  | `name!: string`<br>`to!: string` |  |
+| `swatch_update` | Edit swatch |  | `name!: string`<br>`color!: string` |  |
+
 ## Arrange
 
 | Id | Label | Keys | Params | |
@@ -100,7 +120,7 @@
 | `tool_clone_multi` | Duplicate Element(s) |  |  | hidden |
 | `tool_delete` | Delete Element(s) |  |  |  |
 | `tool_delete_multi` | Delete Element(s) |  |  | hidden |
-| `tool_recolor` | Recolor artwork: change the colours of the selection together |  |  | dialog |
+| `tool_recolor` | Recolor artwork: change the colours of the selection |  |  | dialog |
 | `tool_redo` | Redo | `meta+y` |  |  |
 | `tool_undo` | Undo | `meta+z` |  |  |
 | `transparency_blend_mode` | Blend mode |  | `mode: "normal" \| "darken" \| "multiply" \| "color-burn" \| "lighten" \| "screen" \| "color-dodge" \| "overlay" \| "soft-light" \| "hard-light" \| "difference" \| "exclusion" \| "hue" \| "saturation" \| "color" \| "luminosity" = "multiply"` |  |

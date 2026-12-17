@@ -7,6 +7,7 @@ import topPanelHTML from './TopPanel.html'
 import { localizePanelFragment } from '../panelI18n.ts'
 import { stepName } from '../historyLabels.ts'
 import { initBlendModeRow } from './blendModeRow.ts'
+import { initAppearancePanel } from './appearancePanel.ts'
 import { initTextStyles } from './textStyles.ts'
 import { fitToolOptions, unfoldToolOptions } from './toolOptionsBar.ts'
 import { initViewMenu, type ViewMenu } from './viewMenu.ts'
@@ -1129,6 +1130,7 @@ class TopPanel {
     )
     $req('opacity').addEventListener('change', e => bp.handleOpacity(e))
     initBlendModeRow(this.editor)
+    initAppearancePanel(this.editor)
 
     // all top panel attributes
     ;[

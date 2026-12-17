@@ -8,6 +8,7 @@ import { stateToPaint } from './PaintModel.ts'
 import { createSolidPanel } from './panels/SolidPanel.ts'
 import { createLinearPanel } from './panels/LinearPanel.ts'
 import { createRadialPanel } from './panels/RadialPanel.ts'
+import { createPatternPanel } from './panels/PatternPanel.ts'
 import { fetchSvgEl } from '../svgIconLoader.ts'
 import { closestRoot, ownerEditor } from '../../domScope.ts'
 import { warn as logWarn } from '@svgedit/svgcanvas/common/logger.ts'
@@ -161,6 +162,7 @@ export class SeColorDialog extends HTMLElement {
     const type = this._paint?.type
     if (type === 'linearGradient') return 'linear'
     if (type === 'radialGradient') return 'radial'
+    if (type === 'pattern') return 'pattern'
     return 'solid'
   }
 
@@ -200,6 +202,9 @@ export class SeColorDialog extends HTMLElement {
             </button>
             <button type="button" class="cp-tab ${this._activeTab === 'radial' ? 'is-active' : ''}" data-tab="radial" role="tab" aria-selected="${this._activeTab === 'radial'}">
               ${this._t('config.jgraduate_radial_gradient') || 'Radial Gradient'}
+            </button>
+            <button type="button" class="cp-tab ${this._activeTab === 'pattern' ? 'is-active' : ''}" data-tab="pattern" role="tab" aria-selected="${this._activeTab === 'pattern'}">
+              ${this._t('config.jgraduate_pattern') || 'Pattern'}
             </button>
           </div>
           <button type="button" class="cp-eyedropper" title="Pick color from canvas" aria-label="Pick color from canvas"></button>
@@ -276,6 +281,8 @@ export class SeColorDialog extends HTMLElement {
       panel = createLinearPanel(this._paint, this._i18next)
     } else if (tab === 'radial') {
       panel = createRadialPanel(this._paint, this._i18next)
+    } else if (tab === 'pattern') {
+      panel = createPatternPanel(this._paint)
     } else {
       panel = createSolidPanel(this._paint)
     }

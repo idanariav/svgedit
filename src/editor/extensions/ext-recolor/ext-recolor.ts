@@ -30,6 +30,12 @@ export default defineFeature({
     const tr = (key: string) => svgEditor.i18next.t(`${name}:${key}`)
 
     const selection = () => svgCanvas.getSelectedElements().filter(Boolean)
+    /** What a recolor reaches: the selection, or with nothing selected the whole drawing (its layers). */
+    const targets = (): Element[] => {
+      const sel = selection()
+      if (sel.length) return sel
+      return Array.from(svgCanvas.getSvgContent().children).filter((c) => c.tagName === 'g' && c.classList.contains('layer'))
+    }
 
     let dialog: (HTMLElement & { open: Function }) | null = null
     const dialogElement = () => {
@@ -42,7 +48,7 @@ export default defineFeature({
     }
 
     const open = () => {
-      const els = selection()
+      const els = targets()
       if (!els.length) return
       const scope = svgCanvas.getSvgContent()
       const uses = collectColors(scope, els)
@@ -79,7 +85,7 @@ export default defineFeature({
           group: 'Edit',
           pd: true,
           interactive: true,
-          enabled: () => (selection().length ? true : tr('selectFirst')),
+          enabled: () => (targets().length ? true : tr('selectFirst')),
           run: open
         })
 
@@ -96,11 +102,9 @@ export default defineFeature({
             </div>
           </div>`
         placeSection(panel, tpl.content.cloneNode(true), 'effects', 60)
-        // it recolours the selection: with nothing selected the panel shows the document instead
-        svgCanvas.bind('selectedChanged', () => {
-          const section = $id('recolor_panel')
-          if (section) section.style.display = selection().length ? '' : 'none'
-        })
+        // with nothing selected it recolours the whole drawing, so the panel stays
+        const section = $id('recolor_panel')
+        if (section) section.style.display = ''
       }
     }
   }

@@ -4,12 +4,15 @@
  */
 
 import Paint from '@svgedit/svgcanvas/core/paint.ts'
+import { readPattern, buildPattern, clampPattern, DEFAULT_PATTERN, type PatternParams } from '@svgedit/svgcanvas/core/pattern-paint.ts'
 
 /** `color` is hex without `#`, `position` and `alpha` 0-100 */
 export type GradientStop = { color: string, position: number, alpha: number }
 
 export interface PaintState {
-  tab: 'solid' | 'linear' | 'radial'
+  tab: 'solid' | 'linear' | 'radial' | 'pattern'
+  /** pattern: the settings the tile is made from */
+  pattern?: PatternParams
   /** solid: the colour, hex without `#` */
   hex?: string
   /** solid: wins over `hex` when set */
@@ -239,6 +242,10 @@ export function paintToState (paint: Paint | null | undefined): PaintState {
     }
   }
 
+  if (paint.type === 'pattern') {
+    return { tab: 'pattern', pattern: clampPattern(readPattern(paint.pattern) ?? DEFAULT_PATTERN), alpha: paint.alpha ?? 100 }
+  }
+
   const isLinear = paint.type === 'linearGradient'
   const el = isLinear ? paint.linearGradient : paint.radialGradient
   if (!el) {
@@ -326,6 +333,10 @@ function makeStop (doc: Document, color: string, position: number, alpha: number
 export function stateToPaint (state: PaintState) {
   if (state.tab === 'solid') {
     return new Paint({ solidColor: state.solidColor || state.hex, alpha: state.alpha })
+  }
+
+  if (state.tab === 'pattern') {
+    return new Paint({ pattern: buildPattern(document, state.pattern ?? DEFAULT_PATTERN), alpha: state.alpha ?? 100 })
   }
 
   const doc = document

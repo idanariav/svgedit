@@ -830,4 +830,14 @@ export const css = /* css */`
   :host(.popover) .cp-preview-big { height: 110px; }
   :host(.popover) .cp-grad-top { flex-direction: column; gap: 14px; }
   :host(.popover) .cp-grad-colors { flex: none; width: 100%; }
+
+  .cp-body-pattern { display: flex; flex-direction: column; gap: 10px; }
+  .cp-pattern-preview { display: block; border: 1px solid var(--cp-field-border, var(--field-border)); border-radius: 8px; background: repeating-conic-gradient(#d8d8d8 0% 25%, #fff 0% 50%) 0 0 / 12px 12px; }
+  .cp-pattern-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cp-pattern-kind { font: inherit; font-size: 12px; padding: 4px 10px; color: var(--fg); background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 6px; cursor: pointer; }
+  .cp-pattern-kind.is-active { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+  .cp-pattern-color { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--fg); }
+  .cp-pattern-color > span:first-child { width: 52px; color: var(--muted); }
+  .cp-pattern-color input[type="color"] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--field-border); border-radius: 4px; background: none; }
+  .cp-pattern-none { font-size: 12px; color: var(--muted); }
 `

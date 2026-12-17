@@ -30,7 +30,7 @@ const isLayer = (el: Element | null | undefined): boolean => Layer.isLayer(el)
 const NON_OBJECT_TAGS = new Set(['title', 'defs', 'desc', 'metadata', 'style', 'script', 'linearGradient', 'radialGradient', 'pattern', 'filter', 'marker', 'clipPath', 'mask', 'symbol'])
 
 /** Groups whose children are generated from a source: shown as one row, not expandable. */
-const LEAF_GROUP_ATTRS = ['se:blend', 'se:art-brush', 'se:repeat']
+const LEAF_GROUP_ATTRS = ['se:blend', 'se:art-brush', 'se:repeat', 'se:layers']
 
 /**
  * Is `el` something the Layers panel lists as an object row? Excludes
@@ -40,7 +40,7 @@ const LEAF_GROUP_ATTRS = ['se:blend', 'se:art-brush', 'se:repeat']
 export const isPanelObject = (el: Element | null | undefined): boolean => {
   if (!el || el.nodeType !== 1) return false
   if (NON_OBJECT_TAGS.has(el.tagName)) return false
-  if (el.hasAttribute('data-se-ephemeral') || el.hasAttribute('se:repeat-copy') || el.hasAttribute('se:draw-inside-stroke')) return false
+  if (el.hasAttribute('data-se-ephemeral') || el.hasAttribute('se:repeat-copy') || el.hasAttribute('se:draw-inside-stroke') || el.hasAttribute('se:layer')) return false
   return true
 }
 

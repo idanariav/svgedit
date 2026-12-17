@@ -422,6 +422,8 @@ class SeClassSelect extends HTMLElement {
       }
     })
     if (!batch.isEmpty()) svgCanvas.addCommandToHistory(batch)
+    // A paint stack is rebuilt on one object at a time (its own undo step, after the attributes above).
+    if (preset?.appearance && elems.length === 1) svgCanvas.paintLayers.applyAppearance(preset.appearance)
     // Refresh the panels so the stamped fill/size/etc. are reflected. These
     // also re-run refresh() on this control, keeping the dropdown in sync.
     requireOwnerEditor(this).topPanel.update()
@@ -519,6 +521,24 @@ class SeClassSelect extends HTMLElement {
       this.$checklist.append(row)
     }
 
+    // A paint stack (a second stroke, a halo, an aligned stroke) is captured whole: a graphic style.
+    const appearance = requireOwnerEditor(this).svgCanvas.paintLayers.capture() || editing?.appearance
+    if (appearance) {
+      const row = document.createElement('label')
+      row.className = 'checkrow'
+      const cb = document.createElement('input') as HTMLInputElement
+      cb.type = 'checkbox'
+      cb.dataset.appearance = 'true'
+      cb.checked = true
+      const nameEl = document.createElement('span')
+      nameEl.textContent = 'paint layers'
+      const valEl = document.createElement('span')
+      valEl.className = 'val'
+      valEl.textContent = `${appearance.layers.length} + ${appearance.base.align}`
+      row.append(cb, nameEl, valEl)
+      this.$checklist.append(row)
+    }
+
     // Glow (outer / inner) and feather are captured as structured params too.
     const glow = requireOwnerEditor(this).glowApi?.read(elem) || editing?.glow
     if (glow) {
@@ -571,6 +591,10 @@ class SeClassSelect extends HTMLElement {
     const glow = glowCb?.checked
       ? (requireOwnerEditor(this).glowApi?.read(elem) || this._editingPreset?.glow)
       : undefined
+    const appearanceCb = this.$checklist.querySelector('input[data-appearance]') as HTMLInputElement | null
+    const appearance = appearanceCb?.checked
+      ? (requireOwnerEditor(this).svgCanvas.paintLayers.capture() || this._editingPreset?.appearance)
+      : undefined
     const existing = getClass(name)
     if (existing && this._editingPreset?.name !== name) {
       if (!window.confirm(`A class named "${name}" already exists. Overwrite it?`)) {
@@ -581,6 +605,7 @@ class SeClassSelect extends HTMLElement {
     if (shadow) preset.shadow = shadow
     if (outline) preset.outline = outline
     if (glow) preset.glow = glow
+    if (appearance) preset.appearance = appearance
     saveClass(preset)
     // Persist the "default for new <tag> objects" toggle. Only clear the
     // existing default when it pointed at *this* preset (by its old name) —

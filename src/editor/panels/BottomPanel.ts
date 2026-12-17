@@ -160,6 +160,32 @@ class BottomPanel {
     this.editor.svgCanvas.setOpacity(val / 100)
   }
 
+  /** The drawing's global swatches: the palette shows them, a click paints the selection with a link (`svgCanvas.swatches`). */
+  initSwatches () {
+    const { $req, svgCanvas, commands } = this.editor
+    const palette = $req('palette')
+    const show = () => palette.setSwatches?.(svgCanvas.swatches.list())
+    ;['changed', 'elementInserted', 'updateCanvas', 'documentChanged'].forEach((ev) => svgCanvas.bind(ev, show))
+    show()
+    palette.addEventListener('swatch', (e: Event) => {
+      const { picker, name } = (e as CustomEvent).detail
+      commands.tryRun('swatch_apply', { name, prop: picker === 'stroke' ? 'stroke' : 'fill' }, 'palette')
+    })
+    palette.addEventListener('swatch-add', () => {
+      const paint = $req('fill_color').paintBox?.paint
+      const color = paint?.solidColor ? '#' + paint.solidColor : '#2962ff'
+      commands.tryRun('swatch_add', { color }, 'palette')
+    })
+    palette.addEventListener('swatch-edit', (e: Event) => {
+      const { name, color } = (e as CustomEvent).detail
+      const input = document.createElement('input')
+      input.type = 'color'
+      input.value = color
+      input.addEventListener('change', () => commands.tryRun('swatch_update', { name, color: input.value }, 'palette'))
+      input.click()
+    })
+  }
+
   handlePalette (e: Event) {
     e.preventDefault()
     // `picker` is the destination chosen by the palette (Alt/Shift-click = stroke).
@@ -218,6 +244,7 @@ class BottomPanel {
     this.editor.$svgEditor.append(template.content.cloneNode(true))
     $req('palette').addEventListener('change', this.handlePalette.bind(this))
     $req('palette').init(i18next)
+    this.initSwatches()
     // "Colors in this drawing" row: refresh (coalesced to one scan per frame) whenever
     // the drawing, the selection or the loaded document changes.
     let docColorsQueued = false

@@ -56,9 +56,22 @@ test.describe('Recolor Artwork', () => {
       const btn = document.querySelector('#tool_recolor')
       return Boolean(btn && document.querySelector('#tab_properties [data-slot="effects"]')?.contains(btn))
     })).toBe(true)
-    // nothing selected: the command explains why it is unavailable
+    // nothing selected: it recolors the whole drawing, so the command is available
     const info = await page.evaluate(() => window.svgEditor.commands.list().find((c) => c.id === 'tool_recolor'))
-    expect(info.enabled).toBe(false)
+    expect(info.enabled).toBe(true)
+  })
+
+  test('with nothing selected it recolors the whole drawing, as one undo step', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.svgCanvas.clearSelection())
+    const undo0 = await undoSize(page)
+    await recolor(page)
+    const list = await rows(page)
+    expect(list.map((r) => r.from[0])).toEqual(expect.arrayContaining(['#ff0000', '#00ff00', '#0000ff']))
+    await setRowColor(page, list.findIndex((r) => r.from[0] === '#ff0000'), '#123456')
+    await click(page, 'rc_ok')
+    expect(await attr(page, 'a', 'fill')).toBe('#123456')
+    expect(await attr(page, 'b', 'fill')).toBe('#00ff00')
+    expect(await undoSize(page)).toBe(undo0 + 1)
   })
 
   test('lists the distinct colours of the selection, black and white kept out', async ({ page }) => {

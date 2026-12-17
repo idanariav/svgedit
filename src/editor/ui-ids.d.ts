@@ -19,6 +19,13 @@ interface ElementIdMap {
   align_right_btn: HTMLElementTagNameMap['se-button']
   align_top_btn: HTMLElementTagNameMap['se-button']
   angle: HTMLElementTagNameMap['se-spin-input']
+  appearance_add_fill: HTMLButtonElement
+  appearance_add_stroke: HTMLButtonElement
+  appearance_hint: HTMLDivElement
+  appearance_outline_stroke: HTMLButtonElement
+  appearance_panel: HTMLDivElement
+  appearance_release: HTMLButtonElement
+  appearance_rows: HTMLDivElement
   arrange_lower: HTMLElementTagNameMap['se-button']
   arrange_raise: HTMLElementTagNameMap['se-button']
   arrange_switch: HTMLElementTagNameMap['se-button']
@@ -232,6 +239,8 @@ interface ElementIdMap {
   'js-se-doc': HTMLDivElement
   'js-se-palette': HTMLDivElement
   'js-se-recent': HTMLDivElement
+  'js-se-swatch-list': HTMLDivElement
+  'js-se-swatches': HTMLDivElement
   label: HTMLLabelElement
   layer_delete: HTMLElementTagNameMap['se-button']
   layer_down: HTMLElementTagNameMap['se-button']

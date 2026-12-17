@@ -8,6 +8,7 @@ import { runSteps } from '../runSteps.ts'
 import { refreshToolOptions } from './toolOptionsBar.ts'
 import { updateClipMaskRow } from './clipMaskRow.ts'
 import { updateBlendModeRow } from './blendModeRow.ts'
+import { updateAppearancePanel } from './appearancePanel.ts'
 import { missingFontsOf, stacksOf } from '@svgedit/svgcanvas/core/font-use.ts'
 import { refreshTextStyles } from './textStyles.ts'
 import { smoothTargets } from '@svgedit/svgcanvas/core/path-simplify.ts'
@@ -463,6 +464,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
   runSteps([
     ['selectionBar', () => updateSelectionBar(topPanel, isNode)],
     ['blendModeRow', () => updateBlendModeRow(topPanel.editor.svgCanvas, $id)],
+    ['appearancePanel', () => updateAppearancePanel(topPanel.editor, $id)],
     ['clipMaskRow', () => {
       const canvas = topPanel.editor.svgCanvas
       // while a mask is edited the row stays, for the masked element, whatever is selected in the mask

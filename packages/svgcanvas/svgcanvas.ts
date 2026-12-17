@@ -143,6 +143,8 @@ import { createClipMask } from './core/clip-mask.ts'
 import { createTransparency } from './core/transparency.ts'
 import { createGrayscaleDrawing } from './core/grayscale-drawing.ts'
 import { createDrawInside } from './core/draw-inside.ts'
+import { createPaintLayers } from './core/paint-layers.ts'
+import { createSwatches } from './core/swatches.ts'
 import { createObjectHighlight } from './core/object-highlight.ts'
 import { createCutter } from './core/cutter.ts'
 import type { CutterApi } from './core/cutter.ts'
@@ -486,6 +488,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   declare transparency: import('./core/transparency.ts').Transparency
   declare grayscaleDrawing: import('./core/grayscale-drawing.ts').GrayscaleDrawing
   declare drawInside: import('./core/draw-inside.ts').DrawInside
+  declare paintLayers: import('./core/paint-layers.ts').PaintLayers
+  declare swatches: import('./core/swatches.ts').SwatchesApi
   /** The outline of one object drawn above everything, for finding a covered one (`core/object-highlight.ts`). */
   declare objectHighlight: import('./core/object-highlight.ts').ObjectHighlight
   /** The key object of a multi-selection, the reference Align lines the others up to (core/key-object.ts). */
@@ -865,6 +869,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     this.transparency = createTransparency(this)
     this.grayscaleDrawing = createGrayscaleDrawing(this)
     this.drawInside = createDrawInside(this)
+    this.paintLayers = createPaintLayers(this)
+    this.swatches = createSwatches(this)
     this.objectHighlight = createObjectHighlight(this)
     this.keyObject = createKeyObject(this)
     this.selectOps = createSelectOps(this)

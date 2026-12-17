@@ -25,7 +25,8 @@ test.describe('Properties panel', () => {
   test('three tabs; nothing selected shows the document, whose size field resizes the canvas', async ({ page }) => {
     expect(await page.evaluate(() => [...document.querySelectorAll('.sidepanel_tab')].map((b) => b.textContent))).toEqual(['Properties', 'Layers', 'History'])
     expect(await page.textContent('#props_kind')).toBe('Document')
-    expect(await page.evaluate(sections)).toEqual(['Document', 'Stroke & Blending'])
+    // Recolor shows with nothing selected: it recolors the whole drawing then
+    expect(await page.evaluate(sections)).toEqual(['Document', 'Stroke & Blending', 'Recolor'])
     await page.evaluate(() => {
       const w = document.querySelector('#doc_width')
       w.value = 800

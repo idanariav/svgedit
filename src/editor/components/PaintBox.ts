@@ -56,6 +56,16 @@ class PaintBox {
         fillAttr = 'url(#' + id + ')'
         break
       }
+      case 'pattern': {
+        this.defs.querySelector('pattern')?.remove()
+        if (paint.pattern) {
+          const swatch = paint.pattern.cloneNode(true) as SVGPatternElement
+          swatch.id = 'patbox_' + this.type
+          this.defs.appendChild(swatch)
+          fillAttr = 'url(#' + swatch.id + ')'
+        }
+        break
+      }
     }
 
     this.rect.setAttribute('fill', fillAttr)
@@ -93,7 +103,8 @@ class PaintBox {
         return null
       case 'g':
       case 'a': {
-        const childs = selectedElement.getElementsByTagName('*')
+        // an object with paint layers reads as its shape; a layer is drawn from its own spec (core/paint-layers.ts)
+        const childs = Array.from(selectedElement.getElementsByTagName('*')).filter((c) => !c.hasAttribute('se:layer'))
 
         let gPaint = null
         for (let i = 0, len = childs.length; i < len; i++) {

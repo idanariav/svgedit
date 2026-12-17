@@ -99,7 +99,8 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
           // one of its paths is rewritten with the next change of the keys / spine, by design.
           let generated = false
           for (let up = el.parentElement; up && !generated; up = up.parentElement) generated = up.hasAttribute('se:blend-steps') || up.hasAttribute('se:art-out')
-          if (generated) continue
+          // a paint layer (core/paint-layers.ts) is likewise rewritten from its base
+          if (generated || el.hasAttribute('se:layer')) continue
           // One element per kind: the tag plus which `se:` features it carries (a plain line and a
           // connector-bound line, or two differently-live paths, are different cases).
           const kind = `${el.localName} ${[...el.attributes].map((a) => a.name).filter((n) => n.startsWith('se:')).sort().join(' ')}`

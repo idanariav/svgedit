@@ -38,6 +38,8 @@ export interface ClassPreset {
   kind?: 'character' | 'paragraph'
   shadow?: { angle: number, length: number, blur: number, opacity: number, color: string }
   outline?: { width: number, color: string, opacity: number }
+  /** A graphic style's paint stack: extra fills and strokes, stroke alignment and blend (`svgCanvas.paintLayers`, one object at a time) */
+  appearance?: import('@svgedit/svgcanvas/core/paint-layers.ts').AppearanceSpec
   glow?: { outer: { blur: number, color: string, opacity: number } | null, inner: { blur: number, color: string, opacity: number, source: string } | null, feather?: { radius: number } | null, grayscale?: { amount: number } | null }
 }
 /** One preset (see the shape above). */

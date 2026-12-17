@@ -267,6 +267,17 @@
             </div>
             </div>
             <div class="props_slot" data-slot="appearance">
+            <div data-order="9" id="appearance_panel" class="sidepanel_section" data-fold="appearance" style="display:none">
+                <div class="sidepanel_section_label">Appearance</div>
+                <div class="appearance_actions">
+                    <button type="button" class="appearance_btn" id="appearance_add_stroke">+ Stroke</button>
+                    <button type="button" class="appearance_btn" id="appearance_add_fill">+ Fill</button>
+                    <button type="button" class="appearance_btn" id="appearance_outline_stroke">Outline stroke</button>
+                    <button type="button" class="appearance_btn" id="appearance_release" style="display:none">Release</button>
+                </div>
+                <div id="appearance_rows" class="appearance_rows"></div>
+                <div id="appearance_hint" class="appearance_hint">Add strokes and fills under or over the shape, or align its stroke inside or outside.</div>
+            </div>
             <div data-order="10" id="sidepanel_stroke" class="sidepanel_section" data-fold="stroke">
                 <div class="sidepanel_section_label">Stroke &amp; Blending</div>
                 <div class="sidepanel_subsection" id="blend_mode_row">

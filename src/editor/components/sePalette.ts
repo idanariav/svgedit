@@ -201,6 +201,23 @@ template.innerHTML = `
   }
   /* Same swatch size as the palette at full width, so the two groups line up. */
   #js-se-recent div.palette_item { flex: 0 0 22px; min-width: 22px; max-width: 22px; }
+  #js-se-swatches {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    padding-right: 6px;
+    margin-right: 2px;
+    border-right: 1px solid var(--group-border, #E6E8EC);
+  }
+  #js-se-swatches.has-swatches { display: flex; }
+  #js-se-swatch-list { display: flex; align-items: center; gap: 2px; }
+  #js-se-swatch-list div.palette_item { flex: 0 0 22px; min-width: 22px; max-width: 22px; }
+  .swatch_add {
+    font: inherit; font-size: 13px; line-height: 1; width: 20px; height: 20px; padding: 0; cursor: pointer;
+    color: var(--muted); background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 4px;
+  }
+  .swatch_add:hover { color: var(--accent); border-color: var(--accent-border); }
   .group_label {
     font-size: 10px;
     font-weight: 600;
@@ -380,6 +397,11 @@ template.innerHTML = `
       <span class="group_label">Recent</span>
       <div id="js-se-recent"></div>
     </div>
+    <div id="js-se-swatches" title="Swatches in this drawing: click to paint the fill, Alt/Shift-click for the stroke. Objects stay linked to them.">
+      <span class="group_label">Swatches</span>
+      <div id="js-se-swatch-list"></div>
+      <button type="button" class="swatch_add" title="Add the current fill as a swatch" aria-label="Add swatch">+</button>
+    </div>
     <div id="js-se-palette"></div>
   </div>
   <button class="palette_edit_btn" title="Edit palette colors" aria-pressed="false">${PENCIL_SVG}</button>
@@ -395,6 +417,9 @@ export class SEPalette extends HTMLElement {
   $strip: HTMLDivElement
   $doc: HTMLDivElement
   $recent: HTMLDivElement
+  $swatches: HTMLDivElement
+  $swatchList: HTMLDivElement
+  _swatchKey: string | undefined
   $editBtn: HTMLButtonElement
   $resetBtn: HTMLButtonElement
   _docKey: string | undefined
@@ -412,6 +437,14 @@ export class SEPalette extends HTMLElement {
     this.$strip = (this._shadowRoot.getElementById('js-se-palette') as HTMLDivElement)
     this.$doc = (this._shadowRoot.getElementById('js-se-doc') as HTMLDivElement)
     this.$recent = (this._shadowRoot.getElementById('js-se-recent') as HTMLDivElement)
+    this.$swatches = (this._shadowRoot.getElementById('js-se-swatches') as HTMLDivElement)
+    this.$swatchList = (this._shadowRoot.getElementById('js-se-swatch-list') as HTMLDivElement)
+    this._swatchKey = undefined
+    const addBtn = this._shadowRoot.querySelector('.swatch_add') as HTMLButtonElement
+    $click(addBtn, (e) => {
+      e.stopPropagation()
+      this.dispatchEvent(new CustomEvent('swatch-add', { bubbles: false }))
+    })
     // Narrow panes: the strip scrolls; let the plain mouse wheel do it.
     this.$strip.addEventListener('wheel', (e) => {
       if (this.$strip.scrollWidth <= this.$strip.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
@@ -543,6 +576,36 @@ export class SEPalette extends HTMLElement {
       return swatch
     }))
     this.$doc.classList.toggle('has-colors', list.length > 0)
+  }
+
+  /**
+   * Show the drawing's global swatches (named colours objects can link to). The strip hides while there are none and
+   * the "+" is how the first one is made, so it stays visible: the row is shown when `canAdd` or when there are swatches.
+   * @param swatches name and `#rrggbb` of each
+   */
+  setSwatches (swatches: { name: string, color: string }[]): void {
+    const key = JSON.stringify(swatches)
+    if (key === this._swatchKey) return
+    this._swatchKey = key
+    this.$swatchList.replaceChildren(...swatches.map(({ name, color }) => {
+      const swatch = document.createElement('div')
+      swatch.classList.add('palette_item', 'global_item')
+      swatch.style.backgroundColor = color
+      swatch.dataset.rgb = color
+      swatch.dataset.swatch = name
+      swatch.title = `${name} ${color}`
+      $click(swatch, (evt) => {
+        evt.preventDefault()
+        if (this._editMode) return
+        this.dispatchEvent(new CustomEvent('swatch', { detail: { picker: targetOf(evt), name }, bubbles: false }))
+      })
+      swatch.addEventListener('dblclick', (evt) => {
+        evt.preventDefault()
+        this.dispatchEvent(new CustomEvent('swatch-edit', { detail: { name, color }, bubbles: false }))
+      })
+      return swatch
+    }))
+    this.$swatches.classList.add('has-swatches')
   }
 
   _buildSwatch (i: number) {

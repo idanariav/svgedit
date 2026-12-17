@@ -218,6 +218,10 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
 
       // For the style attribute, rewrite it in terms of XML presentational attributes
       if (attrName === 'style') {
+        // the base of a paint-layers wrapper whose stroke a generated layer draws hides its own with `style="stroke: none"`
+        // while `stroke` keeps the real colour (core/paint-layers.ts): the rewrite below would overwrite that colour
+        const hiddenStroke = node.hasAttribute('stroke') && node.getAttribute('stroke') !== 'none' && !node.hasAttribute('se:layer') &&
+          node.parentElement?.hasAttribute('se:layers') === true && /(^|;)\s*stroke\s*:\s*none\s*(;|$)/.test(attr.value)
         const props = attr.value.split(';')
         let p = props.length
         while (p--) {
@@ -226,12 +230,12 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
           // an attribute has no priority: `fill: #fff !important` is `fill="#fff"` (kept, the value is invalid and paints black)
           const styleAttrVal = (val || '').trim().replace(/\s*!important$/i, '')
           // Now check that this attribute is supported
-          if (allowedAttrs.includes(styleAttrName)) {
+          if (allowedAttrs.includes(styleAttrName) && !(hiddenStroke && styleAttrName === 'stroke')) {
             node.setAttribute(styleAttrName, styleAttrVal)
           }
         }
         // what has no attribute form stays CSS: a blend mode, a group's isolation (core/transparency.ts)
-        const kept = keptStyleDeclarations(attr.value, node.nodeName)
+        const kept = [keptStyleDeclarations(attr.value, node.nodeName), hiddenStroke ? 'stroke: none' : ''].filter(Boolean).join('; ')
         if (kept) node.setAttribute('style', kept)
         else node.removeAttribute('style')
       }

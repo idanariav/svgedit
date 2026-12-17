@@ -65,7 +65,8 @@ describe('se-class-select', () => {
     svgCanvas = {
       getSelectedElements: vi.fn(() => []),
       history: makeHistory(),
-      addCommandToHistory: vi.fn()
+      addCommandToHistory: vi.fn(),
+      paintLayers: { capture: vi.fn(() => null), applyAppearance: vi.fn() }
     }
     topPanel = { update: vi.fn(), updateContextPanel: vi.fn() }
     installMockSvgEditor({ svgCanvas, topPanel, shadowApi: undefined, outlineApi: undefined })
@@ -215,6 +216,28 @@ describe('se-class-select', () => {
       el.applyClass('neon')
 
       expect(glowApi.apply).toHaveBeenCalledWith(rect, glow, expect.anything())
+    })
+
+    it('rebuilds a captured paint stack on a single selected object', () => {
+      const rect = makeRect()
+      svgCanvas.getSelectedElements.mockReturnValue([rect])
+      const appearance = { base: { align: 'inside', blend: 'normal' }, layers: [] }
+      getClass.mockReturnValue({ name: 'halo', scope: 'shape', attrs: {}, appearance })
+      const el = mountElement('se-class-select')
+
+      el.applyClass('halo')
+
+      expect(svgCanvas.paintLayers.applyAppearance).toHaveBeenCalledWith(appearance)
+    })
+
+    it('leaves a paint stack alone when several objects are selected', () => {
+      svgCanvas.getSelectedElements.mockReturnValue([makeRect(), makeRect()])
+      getClass.mockReturnValue({ name: 'halo', scope: 'shape', attrs: {}, appearance: { base: { align: 'center', blend: 'normal' }, layers: [] } })
+      const el = mountElement('se-class-select')
+
+      el.applyClass('halo')
+
+      expect(svgCanvas.paintLayers.applyAppearance).not.toHaveBeenCalled()
     })
 
     it('does not add to history when nothing actually changed', () => {
@@ -370,6 +393,22 @@ describe('se-class-select', () => {
       el.save()
 
       expect(saveClass).toHaveBeenCalledWith(expect.objectContaining({ name: 'neon', glow }))
+    })
+
+    it('renders a paint-layers row when the object has a paint stack, and save() captures it', () => {
+      getClassesForScope.mockReturnValue([])
+      getClass.mockReturnValue(undefined)
+      const appearance = { base: { align: 'outside', blend: 'normal' }, layers: [{ kind: 'stroke', paint: '#fff', width: 8, opacity: 1, blend: 'normal', align: 'center', place: 'under' }] }
+      svgCanvas.paintLayers.capture.mockReturnValue(appearance)
+      const el = mountElement('se-class-select')
+      el.refresh(makeRect())
+
+      el.openSave()
+      expect(el.$checklist.querySelector('input[data-appearance]')?.checked).toBe(true)
+      el.$name.value = 'halo'
+      el.save()
+
+      expect(saveClass).toHaveBeenCalledWith(expect.objectContaining({ name: 'halo', appearance }))
     })
 
     it('openSave checks the default checkbox when this preset is the tag\'s current default', () => {

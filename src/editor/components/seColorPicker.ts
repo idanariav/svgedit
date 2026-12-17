@@ -276,7 +276,7 @@ export class SeColorPicker extends HTMLElement {
       ;(canvas.getSelectedElements?.() ?? []).forEach((el) => {
         if (!el) return
         if (el.tagName === 'g') {
-          el.querySelectorAll('*').forEach((c) => { if (c.tagName !== 'g') out.push(c) })
+          el.querySelectorAll('*').forEach((c) => { if (c.tagName !== 'g' && !c.hasAttribute('se:layer')) out.push(c) })
         } else if (attr !== 'fill' || (el.tagName !== 'polyline' && el.tagName !== 'line')) {
           out.push(el)
         }

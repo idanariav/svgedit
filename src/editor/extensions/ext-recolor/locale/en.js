@@ -1,8 +1,8 @@
 export default {
   name: 'Recolor Artwork',
   panelTitle: 'Recolor',
-  button: { title: 'Recolor artwork: change the colours of the selection together' },
-  selectFirst: 'Select something to recolor first',
+  button: { title: 'Recolor artwork: change the colours of the selection (or of the whole drawing when nothing is selected) together' },
+  selectFirst: 'Nothing to recolor',
   undo: 'Recolor artwork',
   dialog: {
     title: 'Recolor Artwork',

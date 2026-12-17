@@ -140,7 +140,7 @@ const base = (el: ModelElement, path: NodePath): ItemBase => {
     ...(transform === undefined ? {} : { transform }),
     hidden: getAttr(el, 'display') === 'none',
     locked: getAttr(el, 'se:locked') === 'true',
-    generated: getAttr(el, 'se:repeat-copy') !== undefined || getAttr(el, 'se:draw-inside-stroke') !== undefined,
+    generated: getAttr(el, 'se:repeat-copy') !== undefined || getAttr(el, 'se:draw-inside-stroke') !== undefined || getAttr(el, 'se:layer') !== undefined,
     se,
     features: readFeatures(se)
   }
