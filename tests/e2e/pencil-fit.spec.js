@@ -86,10 +86,11 @@ test.describe('Pencil and Smooth Path fit', () => {
     expect(grips).toBeGreaterThanOrEqual(3)
   })
 
-  test('the legacy smoothing is still available', async ({ page }) => {
-    await page.evaluate(() => { window.svgEditor.svgCanvas.getCurConfig().pencilSimplify = false })
+  test('with Live fit off the stroke is previewed raw and still fitted on release', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.configObj.pref('pencil_live_fit', false, true))
     await draw(page, strokeOf([{ x: 100, y: 300 }, { x: 220, y: 100 }, { x: 340, y: 300 }]))
     await expect(path(page)).toHaveAttribute('data-freehand', '1')
+    expect((await anchors(page)).segments).toBeLessThan(8)
   })
 
   test('Smooth Path is offered on a hand-built path, refits it, and is one undo step', async ({ page }) => {

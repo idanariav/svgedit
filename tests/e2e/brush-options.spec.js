@@ -63,7 +63,7 @@ test('a narrow bar folds the least used brush options and never clips one; the V
   expect(l.inline).toContain('thickness') // Size stays the longest
   expect(l.folded).toEqual(expect.arrayContaining(['smoothness', 'angle', 'roundness', 'taperStart', 'taperEnd']))
   // every option is somewhere
-  expect([...l.inline, ...l.folded].sort()).toEqual(['angle', 'delete', 'opacity', 'roundness', 'slot', 'smoothness', 'taperEnd', 'taperStart', 'thickness'].filter((id) => id !== 'delete'))
+  expect([...l.inline, ...l.folded].sort()).toEqual(['angle', 'angleAmount', 'angleMode', 'kind', 'opacity', 'roundAmount', 'roundMode', 'roundness', 'sizeAmount', 'sizeMode', 'slot', 'smoothness', 'taperEnd', 'taperStart', 'thickness'])
 
   // the view toggles are one "View" button, whatever the width; its menu opens over the canvas
   await page.locator('#view_menu_button').click()
@@ -76,5 +76,5 @@ test('a narrow bar folds the least used brush options and never clips one; the V
 
   // a wide pane: everything but the details back on the bar
   await page.setViewportSize({ width: 1440, height: 800 })
-  await expect.poll(async () => (await layout()).folded).toEqual(['smoothness', 'angle', 'roundness', 'taperStart', 'taperEnd'])
+  await expect.poll(async () => (await layout()).folded).toEqual(['smoothness', 'angle', 'roundness', 'taperStart', 'taperEnd', 'sizeAmount', 'angleAmount', 'roundAmount', 'sizeMode', 'angleMode', 'roundMode'])
 })

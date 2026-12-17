@@ -37,8 +37,10 @@
 | `bezier-fit.ts` | Least-squares cubic Bézier fitting of point sequences: fit a cubic with fixed end tangents, reparameterise with Newton steps, and split at the worst point when one cubic is not enough (the approach from Graphics Gems,… |
 | `blend-canvas.ts` | Blends on the canvas: the group, its keys and generated steps, and the canvas API |
 | `blend.ts` | Blends: the geometry and paint of the steps between two key shapes |
+| `blob-merge.ts` | The Blob Brush's merge: a finished blob is united with the filled shapes it overlaps, so painting over a shape grows it instead of stacking a second path on it (Illustrator's Blob Brush, VectorCraft's `blobBrush`) |
 | `blur-event.ts` | Tools for blur event |
 | `boolean-ops.ts` | Pathfinder operations on the selected shapes: union, intersect, subtract (minus front), exclude, divide, trim, merge, crop and minus back |
+| `brush-model.ts` | Live brush strokes: the data and the geometry behind a stroke drawn with the Brush tool |
 | `brush-stroke.ts` | Custom brush geometry: centerline smoothing + a nib-based variable-width outline generator for the freehand "brush" tool (see `ext-brush`) |
 | `canvas-state.ts` | The session/UI state of one canvas (`svgCanvas.state`), grouped by concern: zoom, selection, current styles, history scratch and the drawing gesture's working values |
 | `clear.ts` | Resets the `#svgcontent` element to a blank document |
@@ -65,13 +67,14 @@
 | `event-resize.ts` | Resize mode (`resize`) mouse handlers, extracted from the `resize` case of `event.js`'s mouseDown/mouseMove switches |
 | `event-rotate.ts` | Rotate mode (`rotate`) mouse handlers, extracted from the `rotate` case of `event.js`'s mouseDown/mouseMove/mouseUp switches |
 | `event-select.ts` | Selection mode (`select`/`multiselect`) mouse handlers, extracted from the `select`/`multiselect` cases of `event.js`'s mouseDown/mouseMove/mouseUp switches |
-| `event-shape-draw.ts` | Shape-creation mode mouse handlers, extracted from the rect/square/frame/foreignObject/image/circle/ellipse/line/text/ fhellipse/fhrect/fhpath cases of `event.js`'s mouseDown/mouseMove/mouseUp switches |
+| `event-shape-draw.ts` | Shape-creation mode mouse handlers, extracted from the rect/square/frame/foreignObject/image/circle/ellipse/line/text/ fhellipse/fhrect cases of `event.js`'s mouseDown/mouseMove/mouseUp switches |
 | `event-text-edit.ts` | Text-editing mode (`textedit`) mouse handlers, extracted from the `textedit` case of `event.js`'s mouseDown/mouseMove/mouseUp switches |
 | `event-zoom.ts` | Zoom-mode (rubber-band marquee zoom) mouse handlers, extracted from the `zoom` case of `event.js`'s mouseDown/mouseMove/mouseUp switches |
 | `event.ts` | Pointer and wheel dispatch for the canvas: press, move, release and double-click are routed to the per-mode `event-*` handlers, with the debug log and the creation epilogue |
 | `extension-hooks.ts` | Registry of extension hook names, with the payload each one receives |
 | `font-use.ts` | Which fonts a drawing's texts ask for, and whether this machine can draw them: the list the exporter embeds from and the "font is not installed" warning reads |
 | `frames.ts` | The coordinate frames of the canvas, in one place (roadmap R12): screen (client px), document units (`#svgcontent`'s user space, where layers and the tool overlay live), the space a press draws in (the entered group's,… |
+| `freehand-stroke.ts` | Freehand stroke helpers, DOM-free: what the Pencil, the Brush and the Blob Brush share between the pointer and the path |
 | `fx-region.ts` | The filter region of an effect filter (outline, outer / inner glow, drop shadow: the editor's fx-filter composer), read from the filter's own primitives by their `result` names |
 | `geometry-remap-registry.ts` | Registry for attribute-driven derived-geometry remap hooks |
 | `gesture-session.ts` | The lifecycle every pointer gesture on the canvas shares: a press begins one (and opens its undo transaction), the release commits it, and every other way out rolls it back (roadmap R9,… |
@@ -131,7 +134,9 @@
 | `pattern-paint.ts` | Pattern paint: a fill or stroke that tiles a small motif (stripes, dots, a grid, a checkerboard) in two colours |
 | `pen-continue.ts` | The Pen's "continue" and "join" gestures: pressing on an end of an existing open path carries that path on (or, while drawing, joins the drawing to it) |
 | `pen-draft.ts` | The Pen's drawing as pure data: a draft subpath (`{ closed, anchors }`, the model of `anchor-path.ts`) and the presses that shape it |
+| `pen-input.ts` | Pen input: what the mouse events a tool is driven by do not carry |
 | `pen-tool.ts` | The Pen tool (mode `path`), a registered tool (`tool-registry.ts`) over the pure draft in `pen-draft.ts` |
+| `pencil-tool.ts` | The Pencil (mode `fhpath`): a registered tool (`tool-registry.ts`) drawing a freehand stroke, fitted to as few cubics as stay within the stroke's fidelity (`path-fit.ts`) |
 | `placement.ts` | The placement policy (roadmap R12): where an element's position, size and turn are written, and what a move writes |
 | `planar-map.ts` | Planar map: the faces of an arrangement of shapes, the one geometry kernel behind the Pathfinder operations (`pathfinder.ts`) and the Shape Builder (`shape-builder.ts`) |
 | `pointer-intent.ts` | What a press means, decided in one place (roadmap R10): a press that moves less than `DRAG_PX` screen pixels from where it went down is a click; one that gets that far is a drag, and stays one |
@@ -154,6 +159,7 @@
 | `shape-family.ts` | Generators for the "Line Segment family" shape tools: Spiral, Arc, Rectangular Grid and Polar Grid, plus the drag geometry (Shift = equal axes, Alt = from the centre) the tools share |
 | `shape-input.ts` | Drawn elements as the shapes of a planar map (`planar-map.ts`), shared by the Pathfinder operations (`boolean-ops.ts`) and the Shape Builder (`shape-builder.ts`): a path-convertible element, or a `<g>`/`<a>` whose… |
 | `shape-recognize.ts` | Shape recognition for the Shaper tool: a rough freehand stroke becomes a clean shape |
+| `smooth-brush.ts` | The smoothing brush: dragging over part of a path refits only that part with as few cubics as stay within a tolerance |
 | `snap-engine.ts` | The snap engine: pure geometry over `SnapTargets` (snap-targets.ts) and `SnapSettings` (snap-settings.ts) |
 | `snap-overlay.ts` | The snap overlay: what every kind of snap shows, as one list of marks in content space |
 | `snap-settings.ts` | Snapping settings: what the snap engine may snap to and how near a target pulls, read from the canvas config in one place so a tool never reads a config key of its own |
@@ -282,6 +288,7 @@
 | `pasteClipboardText.ts` | Shared parsing rule for pasted clipboard text |
 | `pasteFallbackArmer.ts` | Timing-coordinated fallback for Cmd/Ctrl+V paste |
 | `pathfinderOps.ts` | The Pathfinder operations as the editor lists them (command id, panel value, canvas method), and the notice shown when one does nothing |
+| `pencilTool.ts` | The Pencil's editor side: its settings (read from the stored preferences and the canvas config) and its options bar |
 | `Rulers.ts` | Canvas ruler rendering and tick marks |
 | `runSteps.ts` | `runSteps(steps)`: runs labeled, independent steps so one that throws is logged and skipped instead of aborting the chain |
 | `selectTool.ts` | The Select tool's editor side: its options bar (which objects a rubber band takes) and its hover (what a click would select, outlined before the press) |
@@ -439,7 +446,7 @@
 | File | What it is |
 |---|---|
 | `brushOptions.ts` | The Brush tool's options bar: the five saved brushes as a row of buttons, each drawing a sample stroke of its brush (the one in use is highlighted, one edited since it was loaded is dashed), Size and Opacity, Save /… |
-| `ext-brush.ts` | Configurable freehand "brush" tool |
+| `ext-brush.ts` | The Brush tool: a freehand stroke drawn with a configurable brush |
 
 ### `src/editor/extensions/ext-color-shift/`
 

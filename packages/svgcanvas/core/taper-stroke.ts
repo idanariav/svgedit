@@ -38,6 +38,9 @@
 
 import type SvgCanvas from '../svgcanvas.ts'
 import { NS } from './namespaces.ts'
+import { BRUSH_ATTR, BRUSH_CONTROLS_ATTR, parseBrushSpec, parseControls, formatBrushSpec, formatControls, brushOutline, validateBrushSpec, validateControls } from './brush-model.ts'
+import type { BrushSpec, BrushControl } from './brush-model.ts'
+import { buildBrushOutline } from './brush-stroke.ts'
 import { warn } from '../common/logger.ts'
 import { getPaperScope, toAbsolutePathData } from './paper-utils.ts'
 import { registerGeometryRemap } from './geometry-remap-registry.ts'
@@ -47,7 +50,7 @@ import type { AttrView } from './live-stack.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
 import { widthOutline } from './width-outline.ts'
 import type { OutlineOptions } from './width-outline.ts'
-import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, WIDTH_PROFILE_ATTR, parseProfile, formatProfile, validateProfile, endPercents, isProfile } from './width-profile.ts'
+import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, WIDTH_PROFILE_ATTR, parseProfile, parseTaperStyle, formatProfile, validateProfile, endPercents, isProfile } from './width-profile.ts'
 import type { WidthPoint } from './width-profile.ts'
 
 export { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR } from './width-profile.ts'
@@ -130,6 +133,30 @@ export const buildTaperOutline = (d: string, width: number, startPct: number, en
   }
 }
 
+/**
+ * The attributes of a brush stroke, ready to become an element: the outline as its `d`, filled with `paint`, and the
+ * centerline, the width and paint, the brush and what the pen did along the stroke, which regenerate it.
+ * @param centerlineD the stroke's centerline (one open subpath, absolute)
+ * @returns null when there is no line to brush
+ */
+export const brushStrokeAttrs = (
+  centerlineD: string, spec: BrushSpec, controls: Array<{ t: number } & BrushControl> | null, paint: string
+): Record<string, string> | null => {
+  const outline = brushOutline(centerlineD, spec, controls, buildBrushOutline)
+  if (!outline) return null
+  const attrs: Record<string, string> = {
+    d: outline,
+    fill: paint,
+    stroke: 'none',
+    'fill-rule': 'nonzero',
+    [TAPER_SOURCE_ATTR]: centerlineD,
+    [TAPER_STYLE_ATTR]: `${spec.size}|${paint}`,
+    [BRUSH_ATTR]: formatBrushSpec(spec)
+  }
+  if (controls) attrs[BRUSH_CONTROLS_ATTR] = formatControls(controls)
+  return attrs
+}
+
 /** The caps and joins a width outline takes from the element's stroke attributes. */
 const outlineOptions = (elem: AttrView): OutlineOptions => ({
   cap: (['round', 'square'].includes(elem.getAttribute('stroke-linecap') ?? '') ? elem.getAttribute('stroke-linecap') : 'butt') as 'round' | 'square' | 'butt',
@@ -138,11 +165,13 @@ const outlineOptions = (elem: AttrView): OutlineOptions => ({
 })
 
 /**
- * The outline of `elem`'s stored centerline: from its width profile when it has one, else from its taper.
+ * The outline of `elem`'s stored centerline: from its brush when it is a brush stroke, else from its width profile when it has one, else from its taper.
  * @param srcD the centerline
  * @param width the full stroke width
  */
 const outlineOf = (elem: AttrView, srcD: string, width: number): string | null => {
+  const brush = parseBrushSpec(elem.getAttribute(BRUSH_ATTR))
+  if (brush) return brushOutline(srcD, brush, parseControls(elem.getAttribute(BRUSH_CONTROLS_ATTR)), buildBrushOutline)
   const profile = parseProfile(elem.getAttribute(WIDTH_PROFILE_ATTR))
   if (profile) return widthOutline(srcD, width, profile, outlineOptions(elem))
   const [start = 100, end = 0] = (elem.getAttribute(TAPER_ATTR) || '').split(',').map(Number)
@@ -183,8 +212,11 @@ export const remapTaperSource = (
   const absSrc = toAbsolutePathData(newSrc, svgCanvas)
   elem.setAttribute(TAPER_SOURCE_ATTR, absSrc)
   elem.setAttribute(TAPER_STYLE_ATTR, `${Math.round(width * 1e4) / 1e4}|${paint}`)
+  // a brush stroke's size is its own: it follows the width the remap scaled
+  const brush = parseBrushSpec(elem.getAttribute(BRUSH_ATTR))
+  if (brush) elem.setAttribute(BRUSH_ATTR, formatBrushSpec({ ...brush, size: Math.round(width * 1e4) / 1e4 }))
   const outline = outlineOf(elem, absSrc, width)
-  if (outline) elem.setAttribute('d', elem.hasAttribute(WIDTH_PROFILE_ATTR) ? outline : toAbsolutePathData(outline, svgCanvas))
+  if (outline) elem.setAttribute('d', elem.hasAttribute(WIDTH_PROFILE_ATTR) || elem.hasAttribute(BRUSH_ATTR) ? outline : toAbsolutePathData(outline, svgCanvas))
 }
 
 /**
@@ -195,13 +227,13 @@ registerLiveStage({
   id: 'width',
   order: 30,
   srcAttr: TAPER_SOURCE_ATTR,
-  attrs: [TAPER_SOURCE_ATTR, TAPER_ATTR, TAPER_STYLE_ATTR, WIDTH_PROFILE_ATTR],
+  attrs: [TAPER_SOURCE_ATTR, TAPER_ATTR, TAPER_STYLE_ATTR, WIDTH_PROFILE_ATTR, BRUSH_ATTR, BRUSH_CONTROLS_ATTR],
   run: (view, inputD, canvas) => {
     const style = view.getAttribute(TAPER_STYLE_ATTR)
     if (!style) return null
     const outline = outlineOf(view, inputD, parseFloat(style) || 1)
     if (!outline) return null
-    return view.hasAttribute(WIDTH_PROFILE_ATTR) || !canvas ? outline : toAbsolutePathData(outline, canvas as SvgCanvas)
+    return view.hasAttribute(WIDTH_PROFILE_ATTR) || view.hasAttribute(BRUSH_ATTR) || !canvas ? outline : toAbsolutePathData(outline, canvas as SvgCanvas)
   }
 })
 
@@ -221,6 +253,10 @@ export interface TaperStrokeApi {
   removeTaperStroke(): void
   getTaperParams(): { start: number, end: number } | null
   canTaperStroke(elem: Element): boolean
+  /** The brush of a brush stroke (the selection's first by default), or null for any other element. */
+  getBrushSpec(elem?: Element): BrushSpec | null
+  /** Re-brush the selected brush strokes (those among `elems`) with these settings, one undo step; returns the strokes changed. */
+  setBrushSpec(changes: Partial<BrushSpec>, elems?: Element[]): Element[]
 }
 
 export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
@@ -233,6 +269,8 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     return parts.length === 2 && parts.every(Number.isFinite) ? true : 'is not "start,end"'
   })
   registerAttrValidator(WIDTH_PROFILE_ATTR, validateProfile)
+  registerAttrValidator(BRUSH_ATTR, validateBrushSpec)
+  registerAttrValidator(BRUSH_CONTROLS_ATTR, validateControls)
   registerAttrValidator(TAPER_STYLE_ATTR, (value) => (/^[\d.]+\|.+$/.test(value) ? true : 'is not "width|paint"'))
 
   /**
@@ -242,6 +280,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
   const canTaperStroke = (elem: Element | null | undefined): boolean => {
     if (!elem) return false
     if (!canAddStage(elem, 'width')) return false // live-stack.js: a width stroke shares an element with effects or corners only
+    if (elem.hasAttribute(BRUSH_ATTR)) return false // a brush stroke's width is its brush's
     if (elem.hasAttribute(TAPER_SOURCE_ATTR)) return true
     if (!['line', 'polyline', 'path'].includes(elem.tagName)) return false
     if ((elem.getAttribute('stroke') || 'none') === 'none') return false
@@ -380,10 +419,14 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       [TAPER_ATTR]: elem.getAttribute(TAPER_ATTR),
       [TAPER_SOURCE_ATTR]: srcD,
       [TAPER_STYLE_ATTR]: style,
-      [WIDTH_PROFILE_ATTR]: elem.getAttribute(WIDTH_PROFILE_ATTR)
+      [WIDTH_PROFILE_ATTR]: elem.getAttribute(WIDTH_PROFILE_ATTR),
+      [BRUSH_ATTR]: elem.getAttribute(BRUSH_ATTR),
+      [BRUSH_CONTROLS_ATTR]: elem.getAttribute(BRUSH_CONTROLS_ATTR)
     }
     const restored = {
       [WIDTH_PROFILE_ATTR]: null,
+      [BRUSH_ATTR]: null,
+      [BRUSH_CONTROLS_ATTR]: null,
       d: srcD,
       fill: 'none',
       stroke: paint,
@@ -416,6 +459,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
   const canWidthStroke = (elem: Element | null | undefined): boolean => {
     if (!elem) return false
     if (!canAddStage(elem, 'width')) return false // live-stack.js
+    if (elem.hasAttribute(BRUSH_ATTR)) return false // a brush stroke's width is its brush's
     if (elem.hasAttribute(TAPER_SOURCE_ATTR)) return true
     if (!['line', 'polyline', 'path'].includes(elem.tagName)) return false
     if ((elem.getAttribute('stroke') || 'none') === 'none') return false
@@ -503,7 +547,39 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     return done
   }
 
+  const getBrushSpec = (elem: Element | undefined = svgCanvas.getSelectedElements().filter(Boolean)[0]): BrushSpec | null =>
+    elem ? parseBrushSpec(elem.getAttribute(BRUSH_ATTR)) : null
+
+  /** Write a brush's outline from the centerline the element keeps (no history). */
+  const rebrush = (elem: Element, spec: BrushSpec): boolean => {
+    const srcD = elem.getAttribute(TAPER_SOURCE_ATTR)
+    const style = parseTaperStyle(elem.getAttribute(TAPER_STYLE_ATTR))
+    if (!srcD || !style) return false
+    const outline = brushOutline(srcD, spec, parseControls(elem.getAttribute(BRUSH_CONTROLS_ATTR)), buildBrushOutline)
+    if (!outline) return false
+    elem.setAttribute(BRUSH_ATTR, formatBrushSpec(spec))
+    elem.setAttribute(TAPER_STYLE_ATTR, `${spec.size}|${style.paint}`)
+    elem.setAttribute('d', outline)
+    return true
+  }
+
+  const setBrushSpec = (changes: Partial<BrushSpec>, elems: Element[] = svgCanvas.getSelectedElements().filter(Boolean)): Element[] => {
+    const targets = elems.filter((el) => el.hasAttribute(BRUSH_ATTR))
+    const done: Element[] = []
+    if (!targets.length) return done
+    svgCanvas.transact('Brush stroke', () => {
+      for (const el of targets) {
+        const was = parseBrushSpec(el.getAttribute(BRUSH_ATTR))
+        if (was && rebrush(el, { ...was, ...changes })) done.push(el)
+      }
+    })
+    if (done.length) svgCanvas.call('changed', done)
+    return done
+  }
+
   return {
+    getBrushSpec,
+    setBrushSpec,
     canWidthStroke,
     getWidthProfile,
     widthStrokeAsPath: asPath,

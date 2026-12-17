@@ -201,7 +201,6 @@ describe('PathActions', () => {
         'deletePathNode',
         'averageSelectedNodes',
         'addAnchorPoints',
-        'smoothPolylineIntoPath',
         'setSegType',
         'moveNode',
         'fixEnd',
@@ -980,33 +979,6 @@ describe('PathActions', () => {
 
       const d = closedPath.elem.getAttribute('d')
       expect((d.match(/Z/gi) || []).length).toBe(1)
-    })
-  })
-
-  describe('smoothPolylineIntoPath', () => {
-    it('should convert polyline to smooth path', () => {
-      const polyline = document.createElementNS(NS.SVG, 'polyline')
-      polyline.setAttribute('points', '10,10 50,50 90,10 130,50')
-
-      const mockPoints = {
-        numberOfItems: 4,
-        getItem: vi.fn((i) => {
-          const points = [[10, 10], [50, 50], [90, 10], [130, 50]]
-          return { x: points[i][0], y: points[i][1] }
-        })
-      }
-      Object.defineProperty(polyline, 'points', {
-        get: () => mockPoints,
-        configurable: true
-      })
-
-      const result = pathActionsMethod.smoothPolylineIntoPath(polyline)
-
-      expect(svgCanvas.addSVGElementsFromJson).toHaveBeenCalled()
-      expect(result).toBeDefined()
-      // Marks the path as freehand-drawn so TopPanel can scope "Smooth Path"
-      // to paths this curve-fit algorithm is actually tuned for.
-      expect(result.getAttribute('data-freehand')).toBe('1')
     })
   })
 

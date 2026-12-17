@@ -526,6 +526,27 @@ export default {
     marquee_enclose: 'Enclosed',
     marquee_direction: 'By direction'
   },
+  /** The Pencil's options bar (pencilTool.ts) */
+  pencil: {
+    fidelity: 'Fidelity',
+    fidelity_title: 'How far (screen px) the finished curve may stray from your stroke: lower follows the hand closely with more points, higher gives fewer, smoother curves',
+    smoothing: 'Smooth',
+    smoothing_title: 'How much the pencil trails the pointer to damp tremor (0 draws the raw input)',
+    live_fit: 'Live fit',
+    live_fit_title: 'Show the finished curve while you draw. Off shows the raw line and fits it when you let go',
+    fill: 'Fill',
+    fill_title: 'Fill new strokes with the current fill',
+    keep_selected: 'Keep selected',
+    keep_selected_title: 'Select the stroke when you let go and return to Select. Off leaves nothing selected and keeps the Pencil armed for the next stroke',
+    pressure: 'Pen pressure',
+    pressure_title: 'A pen pressed harder or lighter along the stroke draws it wider or thinner',
+    close_within: 'Close within',
+    close_within_title: 'A stroke that ends this close (screen px) to its start closes. Alt when you let go closes it from anywhere',
+    edit_within: 'Edit within',
+    edit_within_title: 'Draw over part of the selected path, starting and ending within this many screen px of it, to redraw that part (0 turns it off)',
+    alt_smooth: 'Alt smooths',
+    alt_smooth_title: 'Alt held at the press smooths the selected paths under the drag instead of drawing (off: Alt draws a straight line at any angle)'
+  },
   /** The Lasso tool's options bar (lassoTool.ts) */
   lassoTool: {
     click: 'Click',
@@ -541,7 +562,7 @@ export default {
     search: 'Press **{{key}}** to search every command and setting',
     search_menu: 'Use **Search commands** in the main menu to find any command',
     select: '**Click** to select · **Shift+Click** to add · **Alt+Click** selects what is behind · **Alt+Drag** duplicates · **Double-click** a path to edit its points or a group to go inside it · **Drag** on empty canvas for a marquee (**E** swaps touch / enclose) · **Alt** over an object measures to it · **Cmd+Shift+Click** sets the key object for Align · **Cmd** held while dragging lifts snapping',
-    fhpath: '**Drag** to draw · start on an end of the selected path to carry it on (**Alt** starts a new one) · **Alt** when you let go keeps the pencil',
+    fhpath: '**Drag** to draw · start on an end of the selected path to carry it on, or on the path to redraw part of it · **Shift** draws a straight line (45° steps) · **Alt** smooths the selected path, or draws a free straight line · **Alt** when you let go closes the stroke',
     line: '**Drag** to draw a line · **Shift** snaps its angle · let go on a shape to attach the end (**Alt** leaves it free)',
     path: '**Click** for a corner · **Drag** for a curve (**Alt** keeps one handle, **Space** moves the point) · **Click** the first point to close · **Enter** or **double-click** to finish · **Alt** on a point or handle adjusts it · **Shift+Click** an end of a path to carry it on',
     rect: '**Drag** to draw · **Shift** makes a square · **Alt** when you let go keeps the tool for another',
@@ -550,6 +571,7 @@ export default {
     textedit: 'Type to edit · **Shift+Enter** for a new line · **Enter** to finish',
     pathedit: '**Click** a point to select it · **Drag** a point or a handle · **Shift** while dragging snaps to a point in line · **Delete** removes the selected points',
     frame: '**Drag** to mark an area to export · its edge selects it; clicks inside reach the shapes it frames',
+    blobbrush: '**Drag** to paint a shape · it merges into the same-coloured shapes it overlaps · the size and "merge selected only" are in the top bar',
     brush: '**Drag** to paint · pen pressure varies the width · the size and your saved brushes are in the top bar',
     shaper: 'Draw a rough rectangle, ellipse, triangle or line and it becomes a clean shape · scribble over shapes to delete them',
     smooth: '**Drag** over part of a path to smooth only that part',
@@ -682,6 +704,8 @@ export default {
       remove_live_effects: 'Remove live effects',
       remove_paragraph_style: 'Remove paragraph style',
       remove_taper: 'Remove taper',
+      brush_stroke: 'Brush stroke',
+      blob_brush: 'Blob brush',
       remove_text_decoration: 'Remove text decoration',
       rename: 'Rename',
       rename_layer: 'Rename Layer',

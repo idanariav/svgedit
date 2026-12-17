@@ -319,6 +319,8 @@
 | `brush_new_art` | New art brush |  |  |  |
 | `brush_new_pattern` | New pattern brush |  |  |  |
 | `brush_release` | Release |  |  |  |
+| `brush_stroke_apply` | Brush: apply the current brush to the selected strokes |  |  |  |
+| `brush_stroke_release` | Brush: release the selected strokes into plain strokes |  |  |  |
 | `corner_kind_c` | Chamfered corners |  |  |  |
 | `corner_kind_i` | Inverted round corners |  |  |  |
 | `corner_kind_r` | Round corners |  |  |  |
@@ -333,6 +335,7 @@
 | `outline_remove` | Remove outline |  |  |  |
 | `tool_arc` | Arc Tool |  |  |  |
 | `tool_blend` | Blend tool: click one shape, then another, to blend them. More clicks add more keys |  |  |  |
+| `tool_blobbrush` | Blob Brush | `shift+b` |  |  |
 | `tool_brush` | Brush | `w` |  |  |
 | `tool_command_search` | Command search | `meta+k` |  | dialog |
 | `tool_corners` | Corners tool: drag the widget inside a corner to round it |  |  |  |

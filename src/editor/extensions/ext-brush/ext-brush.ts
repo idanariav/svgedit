@@ -1,34 +1,44 @@
 /**
  * @file ext-brush.ts
  *
- * Configurable freehand "brush" tool. Produces a variable-width stroke
- * rendered as a filled <path> outline via `core/brush-stroke.js` — a
- * nib-based renderer supporting roundness, thickness, calligraphic angle,
- * taper start/end, opacity and smoothness. Its controls and up to 5 saved
- * presets are the tool's options bar (see `brushOptions.js`).
+ * The Brush tool: a freehand stroke drawn with a configurable brush. A stroke is **live**: it keeps its fitted centerline
+ * and the brush (kind, nib, tapers, variations) beside the outline it draws, as a width stage of the live stack
+ * (`core/brush-model.ts`, `core/taper-stroke.ts`), so it can be re-brushed, resized or released into a plain stroke
+ * afterwards. Kinds: calligraphic (a nib swept along the line), scatter (dots along it), bristle (many thin strands)
+ * and art (a path brushed with a library art brush, `ext-art-brush`). The controls and up to 5 saved presets are the
+ * tool's options bar (`brushOptions.ts`).
  *
- * Pen pressure (Apple Pencil, Wacom, Surface Pen, …) is read from PointerEvents
- * through a passive side-channel: the editor's drawing pipeline is mouse-based,
- * so coordinates still flow through the normal mouseDown/Move/Up hooks while the
- * latest pointer `pressure`/`pointerType` is captured separately. Pointer events
- * fire immediately before their compatibility mouse events, so the recorded
- * pressure is current when each hook runs. Non-pen input (mouse / finger) draws
- * at full, constant width — there is no velocity-based pressure simulation.
+ * Pen pressure, tilt and lean reach the tool as `ev.pen` / `ev.samples` (the registry reads them, `core/pen-input.ts`), so a
+ * stroke uses every coalesced pointer position and what the pen did at each: angle, roundness and size may follow them. A
+ * mouse or finger draws at full width (there is no velocity-based pressure simulation).
  *
  * @license MIT
  */
 
 import { BRUSH_SLOT_COUNT, getBrushSlot, saveBrushSlot, deleteBrushSlot, renameBrushSlot } from '../../customBrushes.ts'
 import { createBrushOptions } from './brushOptions.ts'
-import { createSmoother, buildBrushOutline, finalizeBrushOutline } from '@svgedit/svgcanvas/core/brush-stroke.ts'
+import { createSmoother, buildBrushOutline } from '@svgedit/svgcanvas/core/brush-stroke.ts'
+import { toSpec, controlsOf, outlineKinds, BRUSH_ATTR } from '@svgedit/svgcanvas/core/brush-model.ts'
+import type { BrushPoint } from '@svgedit/svgcanvas/core/brush-model.ts'
+import { brushStrokeAttrs } from '@svgedit/svgcanvas/core/taper-stroke.ts'
+import { mergeBlob } from '@svgedit/svgcanvas/core/blob-merge.ts'
+import { fitFreehand } from '@svgedit/svgcanvas/core/path-fit.ts'
+import { anchorsToD } from '@svgedit/svgcanvas/core/anchor-path.ts'
 import { defineFeature } from '../defineFeature.ts'
+import type { ToolSample } from '@svgedit/svgcanvas'
 
 const name = 'brush'
 
-// Most-recent pointer state. Module scope is sufficient: one canvas is active
-// at a time and the value is only read synchronously inside a draw hook.
-let lastPressure = 1
-let lastPointerType = 'mouse'
+/** The pen's tilt as the brush reads it: 1 upright, 0 lying flat, and the direction it leans (degrees). */
+const penPose = (s: ToolSample): { tilt?: number, bearing?: number } => {
+  if (s.tiltX === undefined || s.tiltY === undefined) return {}
+  const [tx, ty] = [Math.tan((s.tiltX * Math.PI) / 180), Math.tan((s.tiltY * Math.PI) / 180)]
+  const lean = (Math.atan(Math.hypot(tx, ty)) * 180) / Math.PI
+  return { tilt: 1 - lean / 90, bearing: lean >= 1 ? (Math.atan2(-ty, tx) * 180) / Math.PI : undefined }
+}
+
+/** A sample of the stroke: its position and what the pen did there (nothing for a mouse or a finger). */
+const pointOf = (s: ToolSample): BrushPoint => ({ x: s.rawX, y: s.rawY, pressure: s.pressure, ...penPose(s) })
 
 export default defineFeature({
   name,
@@ -36,76 +46,184 @@ export default defineFeature({
     const { svgCanvas } = svgEditor
     const { $req } = svgCanvas
     let element: Element | null = null
-    let points: import('@svgedit/svgcanvas/core/brush-stroke.ts').BrushPoint[] = []
-    let smoother = null
+    let points: BrushPoint[] = []
+    let smoother: ReturnType<typeof createSmoother> | null = null
+    /** the noise seed of the stroke being drawn: its random variation, scatter and bristles are the same on release */
+    let seed = 1
 
-    const recordPressure = (e: { pressure: number; pointerType: string; }) => {
-      lastPressure = e.pressure
-      lastPointerType = e.pointerType
+    const params = () => svgCanvas.getBrushParams() as unknown as Record<string, unknown>
+    const kind = (): string => String(params().kind ?? 'calligraphic')
+    const paint = (): string => {
+      const c = svgCanvas.getColor('stroke')
+      return c && c !== 'none' ? String(c) : '#000000'
     }
-    // Real pressure only for pens; mouse/finger always draw at full width.
-    const pressureNow = () => (lastPointerType === 'pen' ? lastPressure : 1)
+
+    /** The outline of the stroke so far (a plain line for the art kind, which is brushed when it ends). */
+    const previewD = (): string => {
+      if (kind() === 'art') return points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`).join(' ')
+      const spec = { ...toSpec(params()), seed }
+      if (spec.kind === 'calligraphic' || points.length < 2) return buildBrushOutline(points, spec)
+      return outlineKinds[spec.kind](points, spec)
+    }
     const redraw = () => {
-      element?.setAttribute('d', buildBrushOutline(points, svgCanvas.getBrushParams()))
+      element?.setAttribute('d', previewD())
+    }
+
+    const hasStrokes = (): boolean => svgCanvas.getSelectedElements().some((el) => Boolean(el) && el.hasAttribute(BRUSH_ATTR))
+    /** The live brush's settings as the spec fields a stroke keeps (`toSpec` of the tool's own, minus the seed: a stroke keeps its). */
+    const applyToSelected = (): void => {
+      const spec: Partial<ReturnType<typeof toSpec>> = toSpec(params())
+      delete spec.seed
+      svgCanvas.setBrushSpec(spec)
     }
 
     const brushOptions = createBrushOptions({
       slotCount: BRUSH_SLOT_COUNT,
-      getParams: () => ({ ...svgCanvas.getBrushParams() }),
-      setParams: (params) => svgCanvas.setBrushParams(params),
+      getParams: () => ({ ...params() }),
+      setParams: (p) => svgCanvas.setBrushParams(p),
       getSlot: getBrushSlot,
       saveSlot: saveBrushSlot,
       deleteSlot: deleteBrushSlot,
       renameSlot: renameBrushSlot,
-      askName: (i, current) => window.sePrompt(`Name for brush ${i + 1}`, current, {}, svgEditor.$container)
+      askName: (i, current) => window.sePrompt(`Name for brush ${i + 1}`, current, {}, svgEditor.$container),
+      artChoices: () => svgCanvas.getArtBrushLibrary().map((b) => ({ value: b.id, label: b.name })),
+      canApply: hasStrokes,
+      apply: applyToSelected
     })
 
-    // The brush as a registered tool: one undo step per stroke, rolled back on Escape
-    // or a tool switch. First point is the (grid-snapped) press, the rest are raw.
+    /** Press (or move) samples through the smoother into the stroke's points. */
+    const take = (samples: ToolSample[]) => {
+      for (const s of samples) points.push(smoother!.push(pointOf(s)))
+    }
+
+    // The brush as a registered tool: one undo step per stroke, rolled back on Escape or a tool switch.
     svgCanvas.registerTool({
       id: 'brush',
       undoLabel: 'Brush stroke',
       ...brushOptions,
       keepOpacity: true, // the stroke carries the brush's own opacity, not the shape style's
       pointerDown (ctx, ev) {
-        smoother = createSmoother(svgCanvas.getBrushParams().smoothness)
-        points = [smoother.push({ x: ev.x, y: ev.y, pressure: pressureNow() })]
+        smoother = createSmoother(Number(params().smoothness))
+        seed = 1 + Math.floor(Math.random() * 9998)
+        points = []
+        take(ev.samples.slice(-1))
+        const art = kind() === 'art'
         // a loose element shown in the tool overlay; the registry makes it through the model when the stroke ends
         element = svgCanvas.buildElementFromJson({
           element: 'path',
           attr: {
             id: svgCanvas.getNextId(),
             d: '',
-            // The outline is a closed filled shape, so the stroke colour is
-            // applied as fill and the path has no SVG stroke of its own.
-            fill: svgCanvas.getColor('stroke'),
+            // an outline is a closed filled shape: the stroke colour is its fill; the art kind previews a plain line
+            fill: art ? 'none' : paint(),
             'fill-rule': 'nonzero',
-            stroke: 'none',
-            opacity: svgCanvas.getBrushParams().opacity,
+            stroke: art ? paint() : 'none',
+            'stroke-width': art ? 2 : 0,
+            opacity: Number(params().opacity),
             style: 'pointer-events:none'
           }
         })
         if (element) ctx.addOverlay(element, 'drawing')
         redraw()
       },
-      pointerMove (ctx, ev) {
+      pointerMove (_ctx, ev) {
         if (!element) return
-        points.push(smoother.push({ x: ev.rawX, y: ev.rawY, pressure: pressureNow() }))
+        take(ev.samples)
         redraw()
       },
-      pointerUp () {
-        const el = element
-        if (!el) return 'cancel'
-        el.setAttribute('d', finalizeBrushOutline(el.getAttribute('d') ?? '', svgCanvas))
+      pointerUp (_ctx, ev) {
+        if (!element) return 'cancel'
+        take(ev.samples)
+        const spec = { ...toSpec(params()), seed }
+        const opacity = Number(params().opacity)
+        const pts = points
+        const preview = previewD()
         element = null
         points = []
         smoother = null
-        return { create: svgCanvas.getJsonFromSvgElements(el) }
+
+        const moved = pts.length > 1 && pts.some((p) => Math.hypot(p.x - pts[0].x, p.y - pts[0].y) > 1e-3)
+        // the centerline: the stroke fitted to as few cubics as stay within a fraction of the brush's width
+        const fitted = moved ? fitFreehand(pts, Math.min(2.5, Math.max(0.4, spec.size * 0.1))) : null
+        const centerline = fitted && fitted.anchors.length >= 2 ? anchorsToD([fitted]) : null
+
+        if (kind() === 'art') {
+          if (!centerline) return 'cancel'
+          const el = svgCanvas.insertElementFromJson({ element: 'path', curStyles: true, attr: { d: centerline, fill: 'none' } })
+          const id = String(params().artBrush ?? '')
+          if (!el) return 'cancel'
+          svgCanvas.selectOnly([el], true)
+          const [brushed] = id ? svgCanvas.applyArtBrush(id) : []
+          return { created: brushed ?? el }
+        }
+
+        const live = centerline ? brushStrokeAttrs(centerline, spec, controlsOf(pts), paint()) : null
+        // a tap, or a stroke with nothing to fit, is just the nib's footprint
+        const attr = live ?? { d: preview, fill: paint(), stroke: 'none', 'fill-rule': 'nonzero' }
+        if (!attr.d) return 'cancel'
+        return { create: { element: 'path', attr: { ...attr, opacity } } }
       },
       cancel () {
         element = null
         points = []
         smoother = null
+      }
+    })
+
+    // ---- the Blob Brush: a nib swept into a plain filled shape that merges into the shapes it overlaps ----
+    const blob = { size: 20, angle: 0, roundness: 100, pressure: true, onlySelected: false }
+    let blobEl: Element | null = null
+    let blobPts: BrushPoint[] = []
+    const blobSpec = () => toSpec({
+      thickness: blob.size, angle: blob.angle, roundness: blob.roundness, taperStart: 0, taperEnd: 0, sizeMode: blob.pressure ? 'pressure' : 'fixed', sizeAmount: 65
+    })
+    const blobD = () => buildBrushOutline(blobPts, blobSpec())
+    svgCanvas.registerTool({
+      id: 'blobbrush',
+      undoLabel: 'Blob brush',
+      keepOpacity: true,
+      options: () => [
+        { id: 'size', type: 'number', label: 'Size', value: blob.size, min: 1, max: 200, step: 1, rank: 9 },
+        { id: 'pressure', type: 'checkbox', label: 'Pressure', title: 'The pen\'s pressure sets the width', value: blob.pressure, rank: 5 },
+        { id: 'onlySelected', type: 'checkbox', label: 'Merge selected only', title: 'Merge only into the selected shapes, not every shape it overlaps', value: blob.onlySelected, rank: 4 },
+        { id: 'angle', type: 'number', label: 'Angle', value: blob.angle, min: 0, max: 180, step: 5, detail: true },
+        { id: 'roundness', type: 'number', label: 'Round', value: blob.roundness, min: 0, max: 100, step: 5, detail: true }
+      ],
+      setOption (id, value) {
+        if (id === 'pressure' || id === 'onlySelected') blob[id] = Boolean(value)
+        else if (id === 'size' || id === 'angle' || id === 'roundness') {
+          const n = Number(value)
+          if (Number.isFinite(n)) blob[id] = n
+        }
+      },
+      pointerDown (ctx, ev) {
+        blobPts = [pointOf(ev.samples[ev.samples.length - 1])]
+        blobEl = svgCanvas.buildElementFromJson({
+          element: 'path',
+          attr: { id: svgCanvas.getNextId(), d: '', fill: paint(), 'fill-rule': 'nonzero', stroke: 'none', style: 'pointer-events:none' }
+        })
+        if (blobEl) ctx.addOverlay(blobEl, 'drawing')
+        blobEl?.setAttribute('d', blobD())
+      },
+      pointerMove (_ctx, ev) {
+        if (!blobEl) return
+        blobPts.push(...ev.samples.map(pointOf))
+        blobEl.setAttribute('d', blobD())
+      },
+      pointerUp (_ctx, ev) {
+        if (!blobEl) return 'cancel'
+        blobPts.push(...ev.samples.map(pointOf))
+        const d = blobD()
+        blobEl = null
+        blobPts = []
+        if (!d) return 'cancel'
+        const el = svgCanvas.insertElementFromJson({ element: 'path', attr: { d, fill: paint(), stroke: 'none', 'fill-rule': 'nonzero' } })
+        if (!el) return 'cancel'
+        return { created: mergeBlob(svgCanvas, el, blob.onlySelected) }
+      },
+      cancel () {
+        blobEl = null
+        blobPts = []
       }
     })
 
@@ -116,14 +234,32 @@ export default defineFeature({
           <se-button id="tool_brush" command="tool_brush" title="Brush" src="brush.svg" shortcut="W"></se-button>
         `
         svgCanvas.insertChildAtIndex($req('tools_left'), buttonTemplate, 11)
+        svgCanvas.insertChildAtIndex($req('tools_left'), '<se-button id="tool_blobbrush" command="tool_blobbrush" title="Blob Brush" src="brush.svg" shortcut="shift+B"></se-button>', 12)
+        svgEditor.leftPanel.addModeCommand('tool_blobbrush', 'blobbrush', { label: 'Blob Brush', hint: 'hints.blobbrush' })
+        $req('tool_blobbrush').addEventListener('dblclick', () => svgEditor.leftPanel.lockTool($req('tool_blobbrush')))
         svgEditor.leftPanel.addModeCommand('tool_brush', 'brush', { label: 'Brush', hint: 'hints.brush' })
         // Double-click to lock, matching the other drawing tools (LeftPanel.js's
         // `lockable` list) — added dynamically here since #tool_brush doesn't
         // exist yet when LeftPanel.js wires up its own static lockable buttons.
         $req('tool_brush').addEventListener('dblclick', () => svgEditor.leftPanel.lockTool($req('tool_brush')))
-        // Passive pressure side-channel — never interferes with the mouse pipeline.
-        svgCanvas.svgroot.addEventListener('pointerdown', recordPressure, { passive: true })
-        svgCanvas.svgroot.addEventListener('pointermove', recordPressure, { passive: true })
+
+        const needStrokes = () => (hasStrokes() ? true : 'Select a brush stroke')
+        svgEditor.commands.register({
+          id: 'brush_stroke_apply',
+          label: 'Brush: apply the current brush to the selected strokes',
+          group: 'Tools',
+          pd: true,
+          enabled: needStrokes,
+          run: applyToSelected
+        })
+        svgEditor.commands.register({
+          id: 'brush_stroke_release',
+          label: 'Brush: release the selected strokes into plain strokes',
+          group: 'Tools',
+          pd: true,
+          enabled: needStrokes,
+          run: () => { svgCanvas.removeTaperStroke() }
+        })
       }
     }
   }

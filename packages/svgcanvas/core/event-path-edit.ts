@@ -25,7 +25,6 @@ const KIND = 'pathNode'
 export const init = (canvas: SvgCanvas): {
   down: (evt: MouseEvent, ctx: { mouseTarget: Element, zoom: number }) => void
   move: (evt: MouseEvent, ctx: { x: number, y: number, realX: number, realY: number, zoom: number }) => void
-  hover: (evt: MouseEvent) => void
   upPathEdit: (evt: MouseEvent) => { element: null, keep: true }
 } => {
   const svgCanvas = canvas
@@ -100,16 +99,6 @@ export const init = (canvas: SvgCanvas): {
     svgCanvas.pathActions.mouseMove(x, y, evt.shiftKey)
   }
 
-  // The pointer moving over the canvas with no button down in `fhpath` mode: the pencil marks the open end of the selected
-  // path a press would carry on. (The Pen marks its own, `pen-tool.ts`.) The root CTM is only cached on a press, so read it here.
-  const hover = (evt: MouseEvent): void => {
-    // The space a press draws in: the entered group's, else the layer's.
-    const pt = svgCanvas.frames.drawingPoint(evt.clientX, evt.clientY)
-    if (!pt) return
-    const zoom = svgCanvas.getZoom()
-    svgCanvas.pathActions.hover(pt.x * zoom, pt.y * zoom)
-  }
-
   const upPathEdit = (evt: MouseEvent): { element: null, keep: true } => {
     // detached while pathActions ends the drag (it may switch modes), committed after: its step is the gesture's
     const gesture = current()
@@ -124,5 +113,5 @@ export const init = (canvas: SvgCanvas): {
     return { element: null, keep: true as const }
   }
 
-  return { down, move, hover, upPathEdit }
+  return { down, move, upPathEdit }
 }

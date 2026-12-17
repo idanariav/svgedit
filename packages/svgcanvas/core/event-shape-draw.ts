@@ -1,7 +1,7 @@
 /**
  * Shape-creation mode mouse handlers, extracted from the
  * rect/square/frame/foreignObject/image/circle/ellipse/line/text/
- * fhellipse/fhrect/fhpath cases of `event.js`'s mouseDown/mouseMove/mouseUp
+ * fhellipse/fhrect cases of `event.js`'s mouseDown/mouseMove/mouseUp
  * switches. Each handler runs its own internal switch reproducing the
  * original grouped case labels (and fallthrough) verbatim.
  * @module event-shape-draw
@@ -12,7 +12,6 @@ import { snapToAngle } from './math.ts'
 import { areaAttrsForBox, writeAreaAttrs, TEXT_LINE_HEIGHT } from './text-rows.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { StyleProps } from './canvas-state.ts'
-import type { PenEnd } from './pen-continue.ts'
 import { isDrag } from './pointer-intent.ts'
 
 interface DownContext { x: number, y: number, realX: number, realY: number, curShape: StyleProps }
@@ -69,30 +68,15 @@ export const init = (canvas: SvgCanvas): {
   up: (evt: MouseEvent, ctx: UpContext) => UpContext
 } => {
   const svgCanvas = canvas
-  // Real-time jitter stabilization for the freehand pencil tool (EMA low-pass
-  // filter on raw pointer coordinates, applied before the B-spline capture
-  // below). Reset per-stroke in the fhpath mousedown case.
-  let pencilStabX: number | null = null
-  let pencilStabY: number | null = null
-  // The end of the selected open path the current pencil stroke started on (it carries that path on).
-  let pencilEnd: PenEnd | null = null
   // The Text tool press has been dragged into a box: it makes area text instead of point text.
   let textBoxDrag = false
   let textBoxEnd = { x: 0, y: 0 }
 
   const down = (evt: MouseEvent, ctx: DownContext): void => {
-    const { x, y, curShape } = ctx
-    let { realX, realY } = ctx
+    const { x, y, curShape, realX, realY } = ctx
     switch (svgCanvas.getCurrentMode()) {
       case 'fhellipse':
       case 'fhrect':
-      case 'fhpath':
-        pencilStabX = null
-        pencilStabY = null
-        svgCanvas.pathActions.hover(null, null)
-        pencilEnd = svgCanvas.getCurrentMode() === 'fhpath' && !evt.altKey ? svgCanvas.pencilEnd?.(realX, realY) ?? null : null
-        // Starting on an end of the selected open path: the stroke begins exactly there.
-        if (pencilEnd) ({ x: realX, y: realY } = pencilEnd.point)
         svgCanvas.setStart({ x: realX, y: realY })
         svgCanvas.setControllPoint1('x', 0)
         svgCanvas.setControllPoint1('y', 0)
@@ -382,22 +366,6 @@ export const init = (canvas: SvgCanvas): {
         svgCanvas.setFreehand('maxx', Math.max(realX, svgCanvas.getFreehand('maxx')))
         svgCanvas.setFreehand('miny', Math.min(realY, svgCanvas.getFreehand('miny')))
         svgCanvas.setFreehand('maxy', Math.max(realY, svgCanvas.getFreehand('maxy')))
-      }
-      // Fallthrough
-      case 'fhpath': {
-        // dAttr += + realX + ',' + realY + ' ';
-        // shape.setAttribute('points', dAttr);
-        // Low-pass filter raw pointer coords to damp hand tremor before it
-        // reaches the B-spline capture below (fhellipse/fhrect fall through to
-        // this case too, but they track true min/max extent above and must not
-        // be lagged, so this only applies in fhpath mode itself).
-        if (svgCanvas.getMode() === 'fhpath') {
-          const k = svgCanvas.getCurConfig().pencilStabilization ?? 0.3
-          pencilStabX = pencilStabX === null ? realX : pencilStabX * k + realX * (1 - k)
-          pencilStabY = pencilStabY === null ? realY : pencilStabY * k + realY * (1 - k)
-          realX = pencilStabX
-          realY = pencilStabY
-        }
         svgCanvas.setEnd('x', realX)
         svgCanvas.setEnd('y', realY)
         if (svgCanvas.getControllPoint2('x') && svgCanvas.getControllPoint2('y')) {
@@ -443,41 +411,7 @@ export const init = (canvas: SvgCanvas): {
     // the element the gesture drew (`element` is what we hand back, and may become another or null)
     const source = ctx.element as Element
     switch (svgCanvas.getCurrentMode()) {
-      case 'fhpath': {
-        // Check that the path contains at least 2 points; a degenerate one-point path
-        // causes problems.
-        // Webkit ignores how we set the points attribute with commas and uses space
-        // to separate all coordinates, see https://bugs.webkit.org/show_bug.cgi?id=29870
-        svgCanvas.setSumDistance(0)
-        svgCanvas.setControllPoint2('x', 0)
-        svgCanvas.setControllPoint2('y', 0)
-        svgCanvas.setControllPoint1('x', 0)
-        svgCanvas.setControllPoint1('y', 0)
-        svgCanvas.setStart({ x: 0, y: 0 })
-        svgCanvas.setEnd('x', 0)
-        svgCanvas.setEnd('y', 0)
-        const coords = source.getAttribute('points') as string
-        const commaIndex = coords.indexOf(',')
-        keep = commaIndex >= 0 ? coords.includes(',', commaIndex + 1) : coords.includes(' ', coords.indexOf(' ') + 1)
-        if (keep) {
-          // Fit smooth cubics through the raw points (sharp turns stay corners; see
-          // core/path-fit.js) unless disabled; falls back to the legacy
-          // every-3-points smoothing inside.
-          // Fidelity is screen pixels: the same stroke fits the same way at any zoom.
-          const fidelity = (svgCanvas.getCurConfig().pencilFidelity as number) / (svgCanvas.getZoom() || 1)
-          if (pencilEnd) {
-            // Added to the path the stroke started on; nothing new is inserted.
-            svgCanvas.continueFreehand(source, pencilEnd, fidelity)
-            element = null
-          } else {
-            element = svgCanvas.getCurConfig().pencilSimplify === false
-              ? svgCanvas.pathActions.smoothPolylineIntoPath(source)
-              : svgCanvas.simplifyFreehand(source, fidelity)
-          }
-        }
-        pencilEnd = null
-        break
-      } case 'line': {
+      case 'line': {
         const x1 = source.getAttribute('x1')
         const y1 = source.getAttribute('y1')
         const x2 = source.getAttribute('x2')

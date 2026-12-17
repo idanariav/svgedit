@@ -19,9 +19,7 @@
  * @license MIT
  */
 
-import { parseAnchors, anchorsToD, type SubPath, CLOSE_TOL } from '@svgedit/svgcanvas/core/anchor-path.ts'
-import { markAnchorsNear, smoothRegion } from '@svgedit/svgcanvas/core/path-fit.ts'
-import { LIVE_ATTRS } from '@svgedit/svgcanvas/core/path-join.ts'
+import { createSmoothBrush, isSmoothable } from '@svgedit/svgcanvas/core/smooth-brush.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { toolSpace } from '../../toolSpace.ts'
 
@@ -37,9 +35,7 @@ const TOLERANCE_PREF = 'smooth_tolerance'
 /** The brush ring's ink; the overlay is never saved. */
 const RING_STROKE = '#2b7fff'
 
-/** Can the tool rewrite this element's geometry? */
-export const isSmoothable = (el: Element | null): boolean =>
-  Boolean(el) && (el as Element).tagName === 'path' && !LIVE_ATTRS.some((a) => (el as Element).hasAttribute(a))
+export { isSmoothable }
 
 export default defineFeature({
   name,
@@ -55,8 +51,7 @@ export default defineFeature({
     const radius = () => numberPref(RADIUS_PREF, BRUSH_RADIUS_PX, 1)
     const tolerance = () => numberPref(TOLERANCE_PREF, TOLERANCE_PX, 0.5)
 
-    /** The paths being brushed, each with its state at the press and its screen → local mapping. */
-    let targets: Array<{ el: Element, d0: string, subpaths: SubPath[], marks: boolean[][], inverse: DOMMatrix, scale: number, touched: boolean }> = []
+    const brush = createSmoothBrush(radius, tolerance)
     let last: { x: number; y: number; } | null = null
     let ring: SVGCircleElement | null = null
     const space = toolSpace(svgCanvas)
@@ -67,35 +62,6 @@ export default defineFeature({
       if (selected.length) return selected
       const under = svgCanvas.getMouseTarget(ev.event)
       return isSmoothable(under) ? [under] : []
-    }
-
-    const prepare = (el: Element) => {
-      const ctm = (el as SVGGraphicsElement).getScreenCTM?.()
-      const det = ctm ? ctm.a * ctm.d - ctm.b * ctm.c : 0
-      if (!ctm || !Number.isFinite(det) || det === 0) return null
-      const d0 = el.getAttribute('d') || ''
-      const subpaths = parseAnchors(d0, CLOSE_TOL)
-      if (!subpaths.length) return null
-      return {
-        el,
-        d0,
-        subpaths,
-        marks: subpaths.map((sp) => sp.anchors.map(() => false)),
-        inverse: ctm.inverse(),
-        scale: Math.sqrt(Math.abs(det)),
-        touched: false
-      }
-    }
-
-    /** Brush the step `from` → `to` (client coordinates) over every target. */
-    const brush = (from: { x: number, y: number }, to: { x: number, y: number }) => {
-      for (const t of targets) {
-        const a = new DOMPoint(from.x, from.y).matrixTransform(t.inverse)
-        const b = new DOMPoint(to.x, to.y).matrixTransform(t.inverse)
-        if (!markAnchorsNear(t.subpaths, t.marks, a, b, radius() / t.scale)) continue
-        t.touched = true
-        t.el.setAttribute('d', anchorsToD(smoothRegion(t.subpaths, t.marks, tolerance() / t.scale)))
-      }
     }
 
     const moveRing = (ctx: import('@svgedit/svgcanvas').ToolContext, ev: import('@svgedit/svgcanvas').ToolEvent) => {
@@ -116,7 +82,7 @@ export default defineFeature({
     }
 
     const reset = () => {
-      targets = []
+      brush.end()
       last = null
     }
 
@@ -134,9 +100,9 @@ export default defineFeature({
       },
 
       pointerDown (ctx, ev) {
-        targets = pickTargets(ev).flatMap((el) => prepare(el) ?? [])
+        brush.begin(pickTargets(ev))
         last = { x: ev.screenX, y: ev.screenY }
-        brush(last, last)
+        brush.step(last, last)
         moveRing(ctx, ev)
       },
 
@@ -145,18 +111,18 @@ export default defineFeature({
         // Hover (no press): only the ring follows.
         if (!last) return
         const here = { x: ev.screenX, y: ev.screenY }
-        brush(last, here)
+        brush.step(last, here)
         last = here
       },
 
       pointerUp (ctx, ev) {
         if (!last) return 'cancel'
-        brush(last, { x: ev.screenX, y: ev.screenY })
-        const touched = targets.filter((t) => t.touched)
+        brush.step(last, { x: ev.screenX, y: ev.screenY })
+        const touched = brush.touched()
         reset()
         if (!touched.length) return 'cancel'
         const selected = svgCanvas.getSelectedElements()
-        for (const { el } of touched) {
+        for (const el of touched) {
           if (selected.includes(el)) svgCanvas.selectorManager.requestSelector(el).resize()
         }
         return undefined

@@ -149,7 +149,6 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     // if the mouse is move without dragging an element, just return.
     if (!svgCanvas.getStarted()) {
       svgCanvas.toolHover?.(evt) // registered tools that asked for hover (core/tool-registry.js)
-      if (svgCanvas.getCurrentMode() === 'fhpath') eventPathEdit.hover(evt)
       hoverSnap(evt)
       return
     }
@@ -220,8 +219,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       case 'circle':
       case 'ellipse':
       case 'fhellipse':
-      case 'fhrect':
-      case 'fhpath': {
+      case 'fhrect': {
         eventShapeDraw.move(evt, { x, y, realX, realY, shape: shape as SVGElement })
         break
       }
@@ -409,8 +407,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       case 'zoom': {
         eventZoom.up(evt, { realX, realY })
         return
-      } case 'fhpath':
-      case 'line':
+      } case 'line':
       case 'foreignObject':
       case 'frame':
       case 'square':
@@ -530,7 +527,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         // earlier path). Only touch mode/selection if nothing has been created
         // since — i.e. this is still the most recent element.
         if (svgCanvas.getCurConfig().selectNew && svgCanvas.gesture.pendingNewElement === created && created.isConnected) {
-          const modes = ['circle', 'ellipse', 'square', 'rect', 'fhpath', 'line', 'fhellipse', 'fhrect', 'star', 'polygon', 'spiral', 'arc', 'rectgrid', 'polargrid', 'shapelib', 'frame', 'brush']
+          const modes = ['circle', 'ellipse', 'square', 'rect', 'line', 'fhellipse', 'fhrect', 'star', 'polygon', 'spiral', 'arc', 'rectgrid', 'polargrid', 'shapelib', 'frame', 'brush']
           if (modes.indexOf(svgCanvas.getCurrentMode()) !== -1 && !evt.altKey && !svgCanvas.getToolLocked()) {
             svgCanvas.setMode('select')
           }
@@ -962,7 +959,6 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       }
       case 'fhellipse':
       case 'fhrect':
-      case 'fhpath':
       case 'image':
       case 'frame':
       case 'square':

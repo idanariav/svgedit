@@ -9,42 +9,73 @@
  */
 
 import { buildBrushOutline } from '@svgedit/svgcanvas/core/brush-stroke.ts'
+import { toSpec, paramsOf, formatBrushSpec, outlineKinds, DEFAULT_BRUSH, VARIATION_MODES } from '@svgedit/svgcanvas/core/brush-model.ts'
+import type { BrushPoint } from '@svgedit/svgcanvas/core/brush-model.ts'
 
-/** [param key (also the option id), scale between the stored value and the field, label, min, max, step]; the first two are on the bar, the rest are its "⋯" details (set once per brush) */
-const FIELDS = [
-  ['thickness', 1, 'Size', 1, 200, 1],
-  ['opacity', 100, 'Opacity', 0, 100, 5],
-  ['smoothness', 100, 'Smooth', 0, 100, 5],
-  ['angle', 1, 'Angle', 0, 180, 5],
-  ['roundness', 1, 'Round', 0, 100, 5],
-  ['taperStart', 1, 'Taper in', 0, 100, 5],
-  ['taperEnd', 1, 'Taper out', 0, 100, 5]
-] as const
-const KEYS = FIELDS.map(([key]) => key)
+/** The kinds of brush the tool draws: the three live nib kinds, and "art", which draws a path and brushes it with a library art brush. */
+const KINDS = [['calligraphic', 'Calligraphic'], ['scatter', 'Scatter'], ['bristle', 'Bristle'], ['art', 'Art brush']] as const
+const MODES: Array<[string, string]> = VARIATION_MODES.map((m) => [m, m[0].toUpperCase() + m.slice(1)])
 
-/** @returns whether both brushes have the same value for every parameter */
-export const sameBrush = (a: Record<string, unknown> | null | undefined, b: Record<string, unknown> | null | undefined): boolean => Boolean(a) && Boolean(b) && KEYS.every((k) => Number(a?.[k]) === Number(b?.[k]))
+type Kind = typeof KINDS[number][0]
+const NIB: Kind[] = ['calligraphic', 'scatter']
+const LIVE: Kind[] = ['calligraphic', 'scatter', 'bristle']
+
+/**
+ * The numeric controls: [param key (also the option id), scale between the stored value and the field, label, min, max, step,
+ * the kinds it applies to, whether it is a detail]. Size and Opacity are on the bar; the rest are its "⋯" details (set once per brush).
+ */
+const FIELDS: Array<readonly [string, number, string, number, number, number, Kind[], boolean]> = [
+  ['thickness', 1, 'Size', 1, 200, 1, LIVE, false],
+  ['opacity', 100, 'Opacity', 0, 100, 5, [...LIVE, 'art'], false],
+  ['smoothness', 100, 'Smooth', 0, 100, 5, [...LIVE, 'art'], true],
+  ['angle', 1, 'Angle', 0, 180, 5, NIB, true],
+  ['roundness', 1, 'Round', 0, 100, 5, NIB, true],
+  ['taperStart', 1, 'Taper in', 0, 100, 5, LIVE, true],
+  ['taperEnd', 1, 'Taper out', 0, 100, 5, LIVE, true],
+  ['spacing', 1, 'Spacing', 5, 400, 5, ['scatter'], true],
+  ['scatter', 1, 'Scatter', 0, 300, 5, ['scatter'], true],
+  ['density', 1, 'Bristles', 1, 100, 5, ['bristle'], true],
+  ['length', 1, 'Length', 25, 300, 5, ['bristle'], true],
+  ['sizeAmount', 1, 'Size by %', 0, 100, 5, LIVE, true],
+  ['angleAmount', 1, 'Angle by °', 0, 180, 5, NIB, true],
+  ['roundAmount', 1, 'Round by %', 0, 100, 5, NIB, true]
+]
+/** What the size, angle and roundness follow (a select each): [param key, label, the kinds it applies to] */
+const FOLLOWS: Array<readonly [string, string, Kind[]]> = [
+  ['sizeMode', 'Size follows', LIVE],
+  ['angleMode', 'Angle follows', NIB],
+  ['roundMode', 'Round follows', NIB]
+]
+const KEYS = ['kind', 'artBrush', ...FIELDS.map(([key]) => key), ...FOLLOWS.map(([key]) => key)]
+
+const kindOf = (params: Record<string, unknown>): Kind => (KINDS.some(([k]) => k === params.kind) ? params.kind as Kind : 'calligraphic')
+
+/** @returns whether both brushes are the same (a field a slot was saved without is the default there) */
+export const sameBrush = (a: Record<string, unknown> | null | undefined, b: Record<string, unknown> | null | undefined): boolean => {
+  if (!a || !b) return false
+  const num = (v: unknown, fallback: number): number => (Number.isFinite(Number(v)) && v !== undefined && v !== null && v !== '' ? Number(v) : fallback)
+  return formatBrushSpec(toSpec(a)) === formatBrushSpec(toSpec(b)) &&
+    num(a.opacity, 1) === num(b.opacity, 1) && num(a.smoothness, 0.3) === num(b.smoothness, 0.3) &&
+    String(a.artBrush ?? '') === String(b.artBrush ?? '')
+}
 
 /** The sample stroke a slot button draws: a gentle S across a 48 × 16 box. */
-const PREVIEW_POINTS = Array.from({ length: 25 }, (_, i) => {
+const PREVIEW_POINTS: BrushPoint[] = Array.from({ length: 25 }, (_, i) => {
   const t = i / 24
   return { x: 5 + t * 38, y: 8 - Math.sin(t * Math.PI * 2) * 3.5 }
 })
 
 /**
- * A brush drawn as a small sample stroke: its nib, angle and tapers as they are, its size squeezed into the button
+ * A brush drawn as a small sample stroke: its nib, angle, tapers and kind as they are, its size squeezed into the button
  * (a 1px and a 200px brush both have to show) and its opacity.
  */
 export const brushPreview = (params: Record<string, unknown>): import('@svgedit/svgcanvas').ToolOptionPreview => {
   const num = (k: string, fallback: number) => Number.isFinite(Number(params[k])) ? Number(params[k]) : fallback
-  const thickness = Math.min(9, 1.2 + Math.sqrt(Math.max(0, num('thickness', 6))) * 0.8)
-  const d = buildBrushOutline(PREVIEW_POINTS, {
-    thickness,
-    angle: num('angle', 0),
-    roundness: num('roundness', 100),
-    taperStart: num('taperStart', 0),
-    taperEnd: num('taperEnd', 0)
-  })
+  const spec = toSpec({ ...params, thickness: Math.min(9, 1.2 + Math.sqrt(Math.max(0, num('thickness', 6))) * 0.8) })
+  // the art kind has no nib of its own: it shows as a plain round line
+  const kind = LIVE.includes(spec.kind as Kind) ? spec.kind : 'calligraphic'
+  const shown = { ...spec, kind: kind as typeof spec.kind, spacing: Math.max(spec.spacing, 30) }
+  const d = shown.kind === 'calligraphic' ? buildBrushOutline(PREVIEW_POINTS, shown) : outlineKinds[shown.kind](PREVIEW_POINTS, shown)
   return { d, viewBox: '0 0 48 16', opacity: Math.max(0.25, Math.min(1, num('opacity', 1))) }
 }
 
@@ -58,6 +89,12 @@ export interface BrushDeps {
   deleteSlot: (i: number) => void
   renameSlot: (i: number, name: string) => void
   askName: (i: number, current: string) => Promise<string | null>
+  /** the library art brushes the 'art' kind can draw with */
+  artChoices: () => Array<{ value: string, label: string }>
+  /** the selection holds live brush strokes the live brush can be applied to */
+  canApply: () => boolean
+  /** re-brush the selected brush strokes with the live brush (one undo step) */
+  apply: () => void
 }
 
 export const createBrushOptions = (deps: BrushDeps): { options: () => import('@svgedit/svgcanvas').ToolOption[], setOption: (id: string, value: number | string | boolean) => void } => {
@@ -90,12 +127,31 @@ export const createBrushOptions = (deps: BrushDeps): { options: () => import('@s
         : { value: String(i), label: '+', title, state }
     })
     const current = lastSlot !== null ? slotState(lastSlot, live, anyActive) : 'empty'
+    const kind = kindOf(live)
+    const art = deps.artChoices()
+    // "art" is only offered once the drawing has an art brush to draw with
+    const kinds = KINDS.filter(([k]) => k !== 'art' || art.length > 0 || kind === 'art')
+    const defaults = paramsOf(DEFAULT_BRUSH)
     return ([
       { id: 'slot', type: 'buttons', label: 'Brushes', value: lastSlot === null ? '' : String(lastSlot), choices, rank: 7 },
       { id: 'update', type: 'button', label: 'Save', value: false, title: `Save the edits into slot ${(lastSlot ?? 0) + 1}`, hidden: current !== 'modified', rank: 6 },
       { id: 'delete', type: 'button', label: '✕', value: false, title: `Delete slot ${(lastSlot ?? 0) + 1}`, hidden: current === 'empty', rank: 3 },
-      ...FIELDS.slice(0, 2).map(([key, scale, label, min, max, step]) => ({ id: key, type: 'number', label, value: Number(live[key]) * scale, min, max, step, rank: key === 'thickness' ? 9 : 4 })),
-      ...FIELDS.slice(2).map(([key, scale, label, min, max, step]) => ({ id: key, type: 'number', label, value: Number(live[key]) * scale, min, max, step, detail: true }))
+      { id: 'kind', type: 'select', label: 'Brush', title: 'The kind of stroke: a nib swept along the line, dots spread along it, many bristle strands, or a library art brush', value: kind, choices: kinds.map(([value, label]) => ({ value, label })), rank: 8 },
+      { id: 'artBrush', type: 'select', label: 'Art', title: 'The art brush from the drawing\'s library the strokes are drawn with', value: String(live.artBrush ?? ''), choices: art, hidden: kind !== 'art', rank: 8 },
+      ...FIELDS.map(([key, scale, label, min, max, step, applies, detail]) => ({
+        id: key, type: 'number', label, value: Number(live[key] ?? defaults[key]) * scale, min, max, step, hidden: !applies.includes(kind), ...(detail ? { detail: true } : { rank: key === 'thickness' ? 9 : 4 })
+      })),
+      ...FOLLOWS.map(([key, label, applies]) => ({
+        id: key,
+        type: 'select',
+        label,
+        title: 'What it follows along the stroke: the pen\'s pressure, tilt or lean, or smooth chance. A mouse gives none of the first three.',
+        value: String(live[key] ?? defaults[key]),
+        choices: MODES.map(([value, text]) => ({ value, label: text })),
+        hidden: !applies.includes(kind),
+        detail: true
+      })),
+      { id: 'apply', type: 'button', label: 'Apply', title: 'Give the selected brush strokes this brush', value: false, hidden: !deps.canApply(), rank: 5 }
     ] as import('@svgedit/svgcanvas').ToolOption[])
   }
 
@@ -132,6 +188,10 @@ export const createBrushOptions = (deps: BrushDeps): { options: () => import('@s
       if (lastSlot === null) return
       deps.deleteSlot(lastSlot)
       lastSlot = null
+    } else if (id === 'apply') {
+      deps.apply()
+    } else if (id === 'kind' || id === 'artBrush' || FOLLOWS.some(([key]) => key === id)) {
+      deps.setParams({ [id]: String(value) })
     } else {
       const field = FIELDS.find(([key]) => key === id)
       const n = Number(value)

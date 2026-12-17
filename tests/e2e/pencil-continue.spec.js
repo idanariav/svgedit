@@ -151,7 +151,16 @@ test.describe('Pencil continues the selected open path', () => {
     expect(await pairs(page, 'other')).toEqual([[100, 400], [300, 400]])
   })
 
-  test('Alt starts a new path even on an end of the selected one', async ({ page }) => {
+  test('Alt at the press does not carry the path on: it smooths the selected path under the drag', async ({ page }) => {
+    await select(page, 'a')
+    await pencil(page)
+    await draw(page, strokeOf([{ x: 300, y: 200 }, { x: 360, y: 240 }]), { alt: true })
+    await expect(paths(page)).toHaveCount(2) // nothing was added
+    expect((await pairs(page, 'a')).at(-1)).toEqual([300, 200]) // and the end did not move
+  })
+
+  test('with Alt smooths off, Alt at the press draws a free straight line instead of carrying the path on', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.configObj.pref('pencil_alt_smooth', false, true))
     await select(page, 'a')
     await pencil(page)
     await draw(page, strokeOf([{ x: 300, y: 200 }, { x: 360, y: 240 }]), { alt: true })

@@ -28,6 +28,7 @@ import { describeElement } from './core/debug-events.ts'
 import { createGestureSession } from './core/gesture-session.ts'
 import type { GestureSessionApi } from './core/gesture-session.ts'
 import { createToolRegistry } from './core/tool-registry.ts'
+import { paramsOf, DEFAULT_BRUSH } from './core/brush-model.ts'
 import { registerPenTool } from './core/pen-tool.ts'
 import { registerMarqueeTool } from './core/marquee-tool.ts'
 import { createKeyObject } from './core/key-object.ts'
@@ -229,8 +230,6 @@ export interface Config extends SnapConfig {
   historySteps?: number
   /** About how much memory the undo history may take, in MB; 0 is no limit. */
   historyMemoryMB?: number
-  /** Only `false` keeps the legacy every-3-points smoothing. */
-  pencilSimplify?: boolean
   canvasName?: string
   canvas_expansion?: number
   initFill?: {
@@ -368,7 +367,7 @@ export interface RasterExportResult {
   windowName: string
 }
 
-export type { ToolMods, ToolEvent, ToolContext, ToolOption, ToolOptionPreview, ToolDef } from './core/tool-registry.ts'
+export type { ToolMods, ToolEvent, ToolSample, ToolContext, ToolOption, ToolOptionPreview, ToolDef } from './core/tool-registry.ts'
 /** What `importSvgString` remembers per imported file, to reuse its `<symbol>`. */
 export interface ImportEntry { symbol: Element, xform: string }
 
@@ -668,14 +667,16 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     // round, full opacity) so a fresh brush draws a plain uniform stroke —
     // tapering/chiseling are opt-in via the settings popover.
     allProperties.brush = {
+      ...paramsOf(DEFAULT_BRUSH),
       thickness: 6,
       angle: 45,
       roundness: 100,
       taperStart: 100,
       taperEnd: 100,
       opacity: 1,
-      smoothness: 0.3
-    }
+      smoothness: 0.3,
+      artBrush: ''
+    } as BrushParams
 
     // Session/UI state, grouped by concern rather than as flat instance
     // properties. curConfig (persisted

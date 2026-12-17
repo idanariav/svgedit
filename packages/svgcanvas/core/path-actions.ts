@@ -24,7 +24,6 @@ import { warn as logWarn } from '../common/logger.ts'
 import { deleteNodesD, averageNodesD, addAnchorPointsD } from './path-edit.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { PathElement, PathObject, PathSegItem } from './path-types.ts'
-import type { XY } from './canvas-state.ts'
 
 /** What a release handler hands back for the caller to keep or drop. */
 export interface KeepElement { keep: boolean, element?: Element | null }
@@ -71,7 +70,6 @@ export interface PathActionsApi {
   /** How many nodes of the path being edited are selected (0 outside Edit Nodes). */
   selectedNodeCount: () => number
   addAnchorPoints: () => void
-  smoothPolylineIntoPath: (element: Element) => Element
   setSegType: (type: number) => void
   moveNode: (attr: string, newValue: number) => void
   toEditMode: (element: Element) => void
@@ -336,81 +334,6 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     #snappedDuringDrag = false
     /** How far a Shift-snap has put the dragged anchor from the pointer (path units) */
     #snapOffset = { x: 0, y: 0 }
-
-    /**
-  * This function converts a polyline (created by the fh_path tool) into
-  * a path element and coverts every three line segments into a single bezier
-  * curve in an attempt to smooth out the free-hand.
-  */
-    #smoothPolylineIntoPath = (element: Element): Element => {
-      const { points } = element as SVGPolylineElement
-      const N = points.numberOfItems
-      if (N >= 4) {
-      // loop through every 3 points and convert to a cubic bezier curve segment
-      //
-      // NOTE: this is cheating, it means that every 3 points has the potential to
-      // be a corner instead of treating each point in an equal manner. In general,
-      // this technique does not look that good.
-      //
-      // I am open to better ideas!
-      //
-      // Reading:
-      // - http://www.efg2.com/Lab/Graphics/Jean-YvesQueinecBezierCurves.htm
-      // - https://www.codeproject.com/KB/graphics/BezierSpline.aspx?msg=2956963
-      // - https://www.ian-ko.com/ET_GeoWizards/UserGuide/smooth.htm
-      // - https://www.cs.mtu.edu/~shene/COURSES/cs3621/NOTES/spline/Bezier/bezier-der.html
-        let curpos = points.getItem(0)
-        let prevCtlPt = null
-        const parts: string[] = []
-        parts.push(`M${curpos.x},${curpos.y} C`)
-        let i
-        for (i = 1; i <= (N - 4); i += 3) {
-          let ct1 = points.getItem(i) as XY
-          const ct2 = points.getItem(i + 1)
-          const end = points.getItem(i + 2)
-
-          // if the previous segment had a control point, we want to smooth out
-          // the control points on both sides
-          if (prevCtlPt) {
-            const newpts = svgCanvas.smoothControlPoints(prevCtlPt, ct1, curpos)
-            if (newpts?.length === 2) {
-              const prevArr = parts[parts.length - 1].split(',')
-              prevArr[2] = String(newpts[0].x)
-              prevArr[3] = String(newpts[0].y)
-              parts[parts.length - 1] = prevArr.join(',')
-              ct1 = newpts[1]
-            }
-          }
-
-          parts.push([ct1.x, ct1.y, ct2.x, ct2.y, end.x, end.y].join(','))
-
-          curpos = end
-          prevCtlPt = ct2
-        }
-        // handle remaining line segments
-        parts.push('L')
-        while (i < N) {
-          const pt = points.getItem(i)
-          parts.push([pt.x, pt.y].join(','))
-          i++
-        }
-        const d = parts.join(' ')
-
-        element = svgCanvas.addSVGElementsFromJson({
-          element: 'path',
-          curStyles: true,
-          attr: {
-            id: svgCanvas.getId(),
-            d,
-            fill: 'none',
-            'data-freehand': '1',
-            'data-se-ephemeral': '' // taken into the drawing on release (event.ts `commitDrawn`)
-          }
-        })
-      // No need to call "changed", as this is already done under mouseUp
-      }
-      return element
-    }
 
     /**
      * The pointer moved with no button down in `fhpath` mode (`null` coordinates just hide the ring). The Pen marks its
@@ -1163,15 +1086,6 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       path.init()
       path.clearSelection()
       path.endChanges('Add anchor points')
-    }
-
-    // Can't seem to use `@borrows` here, so using `@see`
-    /**
-  * Smooth polyline into path.
-  * @see module:path~smoothPolylineIntoPath
-  */
-    smoothPolylineIntoPath (element: Element): Element {
-      return this.#smoothPolylineIntoPath(element)
     }
 
     /* eslint-enable  */

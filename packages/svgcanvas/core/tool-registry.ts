@@ -39,6 +39,8 @@
 import type SvgCanvas from '../svgcanvas.ts'
 import type { Gesture, GestureEndReason } from './gesture-session.ts'
 import { createDragIntent } from './pointer-intent.ts'
+import { createPenInput } from './pen-input.ts'
+import type { PenState } from './pen-input.ts'
 import type { DragIntent } from './pointer-intent.ts'
 import type { SVGElementJSON } from '../svgcanvas.ts'
 import { assignAttributes, cleanupElement, releasePreviewPointer } from './dom-utils.ts'
@@ -57,6 +59,22 @@ export interface ToolMods {
   meta: boolean
   /** the platform command key (Cmd on macOS, Ctrl elsewhere) */
   mod: boolean
+}
+
+/**
+ * One position of a stroke, in the same spaces as the event's `x, y` / `rawX, rawY`. A move event carries every position
+ * the browser coalesced into it (see pen-input.ts), oldest first, the last being the event's own.
+ */
+export interface ToolSample {
+  x: number
+  y: number
+  rawX: number
+  rawY: number
+  /** 0-1; only a pen reports one */
+  pressure?: number
+  /** degrees from upright; only a pen that senses tilt reports them */
+  tiltX?: number
+  tiltY?: number
 }
 
 export interface ToolEvent {
@@ -78,6 +96,13 @@ export interface ToolEvent {
   dragging: boolean
   mods: ToolMods
   button: number
+  /**
+   * The device and, for a pen, its pressure / tilt at this event (`pen.pressure` is undefined for a mouse or a finger:
+   * they report no real pressure). Undefined when no pointer event came before this one (a synthetic mouse event).
+   */
+  pen?: PenState
+  /** the positions since the previous event (never empty: at least the event's own), for a curve finer than one point per frame */
+  samples: ToolSample[]
   /** the original event, for edge cases */
   event: MouseEvent
 }
@@ -168,9 +193,11 @@ export interface ToolDef {
   /**
    * return `'cancel'` to roll the gesture back instead of committing, or
    * `{ created }` for a new element to finish (opacity, events, select it, …), or `{ create }` for one the registry makes through the
-   * model (the JSON `addSVGElementsFromJson` takes; nothing is drawn until then, so the tool's preview is an overlay)
+   * model (the JSON `addSVGElementsFromJson` takes; nothing is drawn until then, so the tool's preview is an overlay).
+   * With `created` / `create`, `select: false` leaves the new element unselected and the tool armed (a sketching tool that
+   * draws many strokes in a row), and `stayInTool` keeps the tool armed whatever the keys held at release (default: Alt does).
    */
-  pointerUp?: (ctx: ToolContext, ev: ToolEvent) => void | 'cancel' | { created?: Element, create?: SVGElementJSON }
+  pointerUp?: (ctx: ToolContext, ev: ToolEvent) => void | 'cancel' | { created?: Element, create?: SVGElementJSON, select?: boolean, stayInTool?: boolean }
   /**
    * return true when handled.
    * Escape never reaches this: the registry cancels the gesture and lets the editor leave the tool.
@@ -235,7 +262,7 @@ export interface ToolRegistryApi {
   unregisterTool(id: string): boolean
   hasTool(id: string): boolean
   /** Finish a newly created element like a drawn shape (opacity, events, select it unless locked). */
-  finishCreatedElement(el: Element, evt?: { altKey?: boolean }, opts?: { keepOpacity?: boolean }): void
+  finishCreatedElement(el: Element, evt?: { altKey?: boolean }, opts?: FinishOptions): void
   toolPointerDown(evt: MouseEvent): boolean
   toolPointerMove(evt: MouseEvent): boolean
   toolPointerUp(evt: MouseEvent): boolean
@@ -248,6 +275,16 @@ export interface ToolRegistryApi {
   toolModeChanged(prev: string, next: string): void
 }
 
+/** What `finishCreated` is told about the element a tool made. */
+export interface FinishOptions {
+  /** leave the element's own `opacity` alone */
+  keepOpacity?: boolean
+  /** `false`: do not select the element (the tool stays armed too) */
+  select?: boolean
+  /** keep the tool armed (default: only when Alt is held at release) */
+  stayInTool?: boolean
+}
+
 /** A registered tool's gesture on the session: the tool and the press that began it. */
 interface ToolGestureState { tool: ToolDef, start: ToolEvent, intent: DragIntent }
 
@@ -257,6 +294,8 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
   const svgCanvas = canvas
 
   const tools = new Map<string, ToolDef>()
+  /** Pen pressure, tilt and coalesced positions, read once per mouse event (pen-input.ts). */
+  const penInput = createPenInput(svgCanvas.svgroot, svgCanvas.destroyAbort?.signal)
 
   /** The active gesture when it is a registered tool's. */
   const current = (): Gesture<ToolGestureState> | null => {
@@ -278,18 +317,29 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
    * @param tool the tool the event is for; one with `snap` gets object snapping
    */
   const toToolEvent = (evt: MouseEvent, downClient?: { x: number, y: number }, tool?: ToolDef, intent?: DragIntent): ToolEvent => {
-    const pt = transformPoint(evt.clientX, evt.clientY, svgCanvas.requireRootSctm())
-    let { x, y } = pt
-    if (isCreateInCurrentGroup(svgCanvas)) ({ x, y } = toCurrentGroupLocalPoint(svgCanvas, x, y))
-    const raw = { x, y }
-    if (svgCanvas.getCurConfig().gridSnapping) ({ x, y } = svgCanvas.snapPointToGrid(x, y))
-    else if (tool?.snap) ({ x, y } = svgCanvas.drawSnap.snapDrawPoint(x, y, { tool: true, from: tool.snapFrom?.() }))
+    const rootSctm = svgCanvas.requireRootSctm()
+    /** a client position in the tool's spaces; only the event's own is object-snapped */
+    const map = (clientX: number, clientY: number, snapObjects: boolean) => {
+      let { x, y } = transformPoint(clientX, clientY, rootSctm)
+      if (isCreateInCurrentGroup(svgCanvas)) ({ x, y } = toCurrentGroupLocalPoint(svgCanvas, x, y))
+      const raw = { x, y }
+      if (svgCanvas.getCurConfig().gridSnapping) ({ x, y } = svgCanvas.snapPointToGrid(x, y))
+      else if (snapObjects && tool?.snap) ({ x, y } = svgCanvas.drawSnap.snapDrawPoint(x, y, { tool: true, from: tool.snapFrom?.() }))
+      return { x, y, rawX: raw.x, rawY: raw.y }
+    }
+    const here = map(evt.clientX, evt.clientY, true)
+    const { samples: raw, pen } = penInput.take()
+    // the mouse event's own position is the newest sample; a pointer sample with the same position carries the pen data
+    const samples: ToolSample[] = raw.map((s) => ({ ...map(s.clientX, s.clientY, false), pressure: s.pressure, tiltX: s.tiltX, tiltY: s.tiltY }))
+    const newest = raw[raw.length - 1]
+    if (!newest || newest.clientX !== evt.clientX || newest.clientY !== evt.clientY) {
+      samples.push({ ...here, pressure: pen?.pressure, tiltX: pen?.tiltX, tiltY: pen?.tiltY })
+    } else {
+      Object.assign(samples[samples.length - 1], { x: here.x, y: here.y })
+    }
     const mac = isMac()
     return {
-      x,
-      y,
-      rawX: raw.x,
-      rawY: raw.y,
+      ...here,
       screenX: evt.clientX,
       screenY: evt.clientY,
       dragDistance: downClient ? Math.hypot(evt.clientX - downClient.x, evt.clientY - downClient.y) : 0,
@@ -302,6 +352,8 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
         mod: Boolean(mac ? evt.metaKey : evt.ctrlKey)
       },
       button: evt.button ?? 0,
+      pen: pen ?? undefined,
+      samples,
       event: evt
     }
   }
@@ -338,9 +390,9 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
   /**
    * Finish a newly created element the way the legacy mouse-up does, minus the
    * history entry (the gesture's transaction already records the insertion).
-   * @param opts `keepOpacity`: leave the element's own `opacity` alone
+   * @param opts see {@link FinishOptions}
    */
-  const finishCreated = (el: Element, evt?: { altKey?: boolean }, opts?: { keepOpacity?: boolean }): void => {
+  const finishCreated = (el: Element, evt?: { altKey?: boolean }, opts?: FinishOptions): void => {
     const style = svgCanvas.getStyle()
     svgCanvas.gesture.addedNew = true
     svgCanvas.gesture.pendingNewElement = el
@@ -348,10 +400,11 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     releasePreviewPointer(el)
     cleanupElement(el)
     if (svgCanvas.getCurConfig().selectNew) {
+      const stay = opts?.stayInTool ?? Boolean(evt?.altKey)
       // A tool that creates an element hands control back to Select, like every drawing tool.
-      if (!evt?.altKey && !svgCanvas.getToolLocked()) svgCanvas.setMode('select')
+      if (!stay && opts?.select !== false && !svgCanvas.getToolLocked()) svgCanvas.setMode('select')
       // Lock mode: leave the new shape unselected so its box/grips don't cover where the next one goes.
-      if (!svgCanvas.getToolLocked()) svgCanvas.selectOnly([el], true)
+      if (opts?.select !== false && !svgCanvas.getToolLocked()) svgCanvas.selectOnly([el], true)
     }
     svgCanvas.call('elementInserted', [el])
     svgCanvas.call('changed', [el])
@@ -473,16 +526,17 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
       return true
     }
     if (!tool.keepOverlays) clearOverlays()
-    let created = result && typeof result === 'object' ? result.created : undefined
-    if (result && typeof result === 'object' && result.create) {
-      created = svgCanvas.insertElementFromJson(result.create) ?? undefined
+    const finish = result && typeof result === 'object' ? result : {}
+    let created = finish.created
+    if (finish.create) {
+      created = svgCanvas.insertElementFromJson(finish.create) ?? undefined
       if (!created) {
         gesture.cancel('the element could not be created')
         return true
       }
     }
     gesture.commit({ created: created?.id })
-    if (created) finishCreated(created, evt, { keepOpacity: tool.keepOpacity })
+    if (created) finishCreated(created, evt, { keepOpacity: tool.keepOpacity, select: finish.select, stayInTool: finish.stayInTool })
     return true
   }
 

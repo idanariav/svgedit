@@ -476,6 +476,7 @@ interface ElementIdMap {
   tool_add_subpath: HTMLElementTagNameMap['se-button']
   tool_align_relative: HTMLElementTagNameMap['se-list']
   tool_blend: HTMLElementTagNameMap['se-button']
+  tool_blobbrush: HTMLElementTagNameMap['se-button']
   tool_bold: HTMLElementTagNameMap['se-button']
   tool_bool_crop: HTMLElementTagNameMap['se-list-item']
   tool_bool_divide: HTMLElementTagNameMap['se-list-item']

@@ -3,9 +3,6 @@
  * `path-fit.js` (sharp turns stay corners; tolerances are distances in user
  * units).
  *
- *  - `simplifyFreehand(element, fidelity)` — replaces the freehand pencil
- *    polyline with a fitted-cubic `<path>` (used by the fhpath commit in
- *    event.js instead of the legacy every-3-points smoothing).
  *  - `previewSmoothPath(strength)` / `commitSmoothPath()` / `cancelSmoothPath()`
  *    — non-destructive smoothing of the selected paths for the
  *    `se-smooth-path-settings` popover: refits each run of a path between
@@ -26,13 +23,10 @@ import { warn } from '../common/logger.ts'
 import { parseAnchors, anchorsToD } from './anchor-path.ts'
 import { activeStages, planStack } from './live-stack.ts'
 import { isExpandableGroup, isPanelObject, hasLockMark, isObjectHidden } from './object-state.ts'
-import { simplifyWith, fitFreehand } from './path-fit.ts'
-import { findPenEnd, extendWith, endDirection, localD } from './pen-continue.ts'
+import { simplifyWith } from './path-fit.ts'
+import { findPenEnd } from './pen-continue.ts'
 import type { PenEnd } from './pen-continue.ts'
 
-// The pencil's default fidelity: the most the committed curve may stray from
-// the drawn stroke, in user units (about 2 px at 100% zoom).
-const DEFAULT_FIDELITY = 2
 // Strength (0-1, from the "Smooth Path" popover) maps linearly onto this
 // tolerance range, in user units.
 const MIN_TOLERANCE = 0.5
@@ -89,8 +83,6 @@ export const strengthToTolerance = (strength: number): number =>
 /** The members `path-simplify.ts` gives its canvas. */
 export interface PathSimplifyApi {
   pencilEnd(x: number, y: number): PenEnd | null
-  continueFreehand(polyline: Element, end: PenEnd, fidelity?: number): Element
-  simplifyFreehand(element: Element, fidelity?: number): Element
   // Path tools
   /** Whether Smooth Path has anything to work on in these elements (`smoothTargets`). */
   canSmoothPaths(elems: Array<Element | null | undefined>): boolean
@@ -102,46 +94,6 @@ export interface PathSimplifyApi {
 
 export const createPathSimplify = (canvas: SvgCanvas): PathSimplifyApi => {
   const svgCanvas = canvas
-
-  /**
-   * Fit smooth cubic curves through a freehand polyline's points (sharp turns
-   * of the pen stay corners) and swap it for a `<path>`. Mirrors the contract
-   * of pathActions.smoothPolylineIntoPath: reuses the polyline's id so
-   * addSVGElementsFromJson replaces it in place.
-   * @param element - The `<polyline>` created by the fhpath tool.
-   * @param fidelity - Largest distance, in user units, the curve may stray from the stroke.
-   * @returns The new `<path>` (or the original element on failure).
-   */
-  const simplifyFreehand = (element: Element, fidelity = DEFAULT_FIDELITY): Element => {
-    try {
-      const { points } = element as SVGPolylineElement
-      const n = points.numberOfItems
-      if (n < 2) return element
-
-      const stroke: Array<{ x: number, y: number }> = []
-      for (let i = 0; i < n; i++) {
-        const pt = points.getItem(i)
-        stroke.push({ x: pt.x, y: pt.y })
-      }
-      const fitted = fitFreehand(stroke, Number.isFinite(fidelity) && fidelity > 0 ? fidelity : DEFAULT_FIDELITY, { closeLoops: true })
-      if (fitted.anchors.length < 2) return element
-
-      return svgCanvas.addSVGElementsFromJson({
-        element: 'path',
-        curStyles: true,
-        attr: {
-          id: svgCanvas.getId(),
-          d: anchorsToD([fitted]),
-          fill: 'none',
-          'data-freehand': '1',
-          'data-se-ephemeral': '' // taken into the drawing on release (event.ts `commitDrawn`)
-        }
-      })
-    } catch (err) {
-      warn('Pencil simplify failed; keeping legacy smoothing', err, 'path-simplify')
-      return svgCanvas.pathActions.smoothPolylineIntoPath(element)
-    }
-  }
 
   /**
    * Smooth one path's `d` (local space; transforms untouched): refit each run
@@ -275,43 +227,13 @@ export const createPathSimplify = (canvas: SvgCanvas): PathSimplifyApi => {
   }
 
   /**
-   * The end of the selected open path a pencil press at (x, y) would carry on, if any: exactly one plain,
-   * untransformed, single-subpath open path selected in the current layer, pressed within `CONTINUE_REACH`.
+   * The end of a selected open path a pencil press at (x, y) would carry on, if any: a plain, single-subpath open
+   * path selected in the current layer or entered group, pressed within `CONTINUE_REACH`.
    */
   const pencilEnd = (x: number, y: number): PenEnd | null => {
-    const selected = svgCanvas.getSelectedElements().filter(Boolean)
-    if (selected.length !== 1) return null
-    if (selected[0].parentNode !== (svgCanvas.getCurrentGroup() || svgCanvas.getCurrentDrawing().getCurrentLayer())) return null
-    return findPenEnd({ children: [selected[0]] }, x, y, CONTINUE_REACH / (svgCanvas.getZoom() || 1))
-  }
-
-  /**
-   * Finish a pencil stroke that started on `end` by adding it to that path (one undo step) instead of
-   * creating a new element. The stroke's `<polyline>` is thrown away; a stroke that ends near the path's
-   * other end closes the path.
-   * @param polyline - The `<polyline>` created by the fhpath tool; its first point is `end.point`.
-   * @param fidelity - As for `simplifyFreehand`.
-   * @returns The continued path.
-   */
-  const continueFreehand = (polyline: Element, end: PenEnd, fidelity = DEFAULT_FIDELITY): Element => {
-    const { points } = polyline as SVGPolylineElement
-    const stroke: Array<{ x: number, y: number }> = []
-    for (let i = 0; i < points.numberOfItems; i++) stroke.push({ x: points.getItem(i).x, y: points.getItem(i).y })
-    svgCanvas.getCurrentDrawing().releaseId(svgCanvas.getId())
-    polyline.remove()
-    const tolerance = Number.isFinite(fidelity) && fidelity > 0 ? fidelity : DEFAULT_FIDELITY
-    const fitted = fitFreehand(stroke, tolerance, { startDirection: endDirection(end) })
-    if (fitted.anchors.length >= 2) {
-      const closeTol = Math.max(4 * tolerance, CONTINUE_REACH / (svgCanvas.getZoom() || 1))
-      const d = localD(end.elem, extendWith(end, fitted, closeTol))
-      if (d !== null) svgCanvas.transact('Continue path', () => end.elem.setAttribute('d', d))
-    }
-    if (!svgCanvas.getToolLocked()) {
-      svgCanvas.setMode('select')
-      svgCanvas.selectOnly([end.elem], true)
-    }
-    svgCanvas.call('changed', [end.elem])
-    return end.elem
+    const here = svgCanvas.getCurrentGroup() || svgCanvas.getCurrentDrawing().getCurrentLayer()
+    const selected = svgCanvas.getSelectedElements().filter((el): el is Element => Boolean(el) && el.parentNode === here)
+    return findPenEnd({ children: selected }, x, y, CONTINUE_REACH / (svgCanvas.getZoom() || 1))
   }
 
   // Reusable one-shot refit for any tool holding a raw `d` (e.g. puppet-warp's
@@ -320,8 +242,6 @@ export const createPathSimplify = (canvas: SvgCanvas): PathSimplifyApi => {
 
   return {
     pencilEnd,
-    continueFreehand,
-    simplifyFreehand,
     canSmoothPaths: (elems) => smoothTargets(elems).length > 0,
     previewSmoothPath,
     commitSmoothPath,

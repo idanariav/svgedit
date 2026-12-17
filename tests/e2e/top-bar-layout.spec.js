@@ -176,7 +176,7 @@ test.describe('Left toolbar', () => {
       }
     })
     const i = (id) => order.indexOf(id)
-    expect(order.slice(i('slot-tool_fhpath'), i('slot-tool_fhpath') + 4)).toEqual(['slot-tool_fhpath', 'tool_brush', 'slot-tool_path', 'slot-tool_cutter'])
+    expect(order.slice(i('slot-tool_fhpath'), i('slot-tool_fhpath') + 4)).toEqual(['slot-tool_fhpath', 'slot-tool_brush', 'slot-tool_path', 'slot-tool_cutter'])
     expect(pen).toEqual(['tool_path', 'tool_curvature'])
     expect(starts).toEqual(['slot-tool_fhpath', 'tools_shapes', 'slot-tool_width', 'tool_text', 'slot-tool_gradient', 'slot-ext-panning'])
   })

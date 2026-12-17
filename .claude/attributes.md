@@ -381,3 +381,8 @@ A path with an art or pattern brush (`core/art-brush-canvas.js`) is a `<g>` (it 
 
 A blend (`core/blend-canvas.js`) is a `<g se:blend="blend(mode=steps,steps=5,distance=20)">` (`mode` is `steps`, `distance` or `smooth`; options are validated and clamped on read) whose children alternate key, steps, key, … , key (at least two keys): the keys are the original shapes (`se:blend-key="1"`, they keep their ids and transforms), each steps group is `<g se:blend-steps="1">` of generated `<path>`s (absolute `M/C/Z` data in the group's coordinates, plus the interpolated presentation attributes: fill, stroke, opacities, stroke width, miter limit, dashes, caps, joins, fill rule). The markers carry `1` because the saver drops empty attributes. `checkDrawing` validates `se:blend` (`se-attr-parse`); a group whose parts no longer alternate is just a group.
 
+
+
+## Brush stroke (`se:nib`, `se:nib-c`)
+
+On a width-stage path (with `se:taper-d` centerline and `se:taper-style` `size|paint`): `se:nib="kind=calligraphic|scatter|bristle;size;angle;roundness;taperStart;taperEnd;spacing;scatter;density;length;seed;sizeVar=mode:amount;angleVar=…;roundVar=…"` (modes fixed, pressure, tilt, bearing, random) and `se:nib-c="t:pressure:tilt:bearing;…"` (t = fraction of the length, `-` = missing). Validated by `checkDrawing` (`registerAttrValidator`) and by the width stage's current-outline check. (`se:brush` is the art-brush library attribute.)

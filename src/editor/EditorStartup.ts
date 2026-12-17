@@ -8,6 +8,7 @@ import { initActionBar, type ActionBar } from './actionBar.ts'
 import { initToolHints, type ToolHints } from './toolHints.ts'
 import { initSelectTool } from './selectTool.ts'
 import { initLassoTool } from './lassoTool.ts'
+import { initPencilTool } from './pencilTool.ts'
 import { initContextBreadcrumb, type ContextBreadcrumb } from './contextBreadcrumb.ts'
 import { initTooltips } from './tooltips.ts'
 import { setUserDataAdapter } from './userDataAdapter.ts'
@@ -354,6 +355,7 @@ class EditorStartup {
     initPanel('selectTool', () => initSelectTool(this as unknown as EditorInstance))
     initPanel('leftPanel', () => this.leftPanel.init())
     initPanel('lassoTool', () => initLassoTool(this as unknown as EditorInstance))
+    initPanel('pencilTool', () => initPencilTool(this as unknown as EditorInstance))
     initPanel('bottomPanel', () => this.bottomPanel.init())
     initPanel('rightPanel', () => this.rightPanel.init())
     initPanel('topPanel', () => this.topPanel.init())

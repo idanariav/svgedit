@@ -13,7 +13,10 @@ const setup = (live = {}) => {
     saveSlot: (i, p) => { state.slots[i] = { ...p } },
     deleteSlot: (i) => { delete state.slots[i] },
     renameSlot: (i, name) => { state.slots[i] = { ...state.slots[i], name } },
-    askName: async (i, current) => { state.asked.push([i, current]); return '  Ink  ' }
+    askName: async (i, current) => { state.asked.push([i, current]); return '  Ink  ' },
+    artChoices: () => [],
+    canApply: () => false,
+    apply: () => { state.applied = (state.applied ?? 0) + 1 }
   }
   const bar = createBrushOptions(deps)
   const opt = (id) => bar.options().find((o) => o.id === id)
@@ -31,7 +34,7 @@ describe('brush options bar', () => {
     const advanced = ['smoothness', 'angle', 'roundness', 'taperStart', 'taperEnd']
     expect(['thickness', 'opacity'].map((id) => opt(id).detail)).toEqual([undefined, undefined])
     expect(advanced.map((id) => opt(id).detail)).toEqual([true, true, true, true, true])
-    expect(advanced.map((id) => opt(id).hidden)).toEqual([undefined, undefined, undefined, undefined, undefined])
+    expect(advanced.map((id) => opt(id).hidden)).toEqual([false, false, false, false, false])
     // Size stays on a narrow bar the longest, then the saved brushes
     expect(opt('thickness').rank).toBeGreaterThan(opt('slot').rank)
     expect(opt('slot').rank).toBeGreaterThan(opt('opacity').rank)

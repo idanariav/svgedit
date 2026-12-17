@@ -176,3 +176,13 @@ Done: one planar-map kernel behind both tools, n-shape operations with per-resul
 - **The map is rebuilt after every gesture** (the shapes changed). Only an unchanged selection and options reuse it (`signature` in `shape-builder.ts`), so Done and enter again is free, a drag-merge is not. VectorCraft keeps the map and re-keys it when only view settings changed; an incremental update (merge the picked faces' vertices, re-source the rest) would remove the rebuild.
 - **Gap detection** scans every edge for each dangling end (`closeGaps`), quadratic in the worst case; fine at the budget (`MAX_PIECES`), a spatial index would fix it. Gaps up to 72 units only (VectorCraft's cap).
 - **A tangent or exactly-coincident curve pair that paper.js cannot intersect** (it reports nothing, or a touch at the wrong time) makes a face with a sliver edge, or fails the Euler check (`degenerate`). The random-shape test (`planar-map.test.js`) passes 400 seeds; add a seed's shapes to it when a drawing breaks.
+
+
+## Pencil and Brush parity with VectorCraft (2026-12): follow-ups
+
+Done: Pencil and Brush are registered tools; live fit preview, options bar, Shift/Alt modifiers, redraw and connect, pen input (`ev.samples`, `ev.pen`), live brush strokes with variation modes, scatter / bristle / art kinds, Blob Brush. Remaining:
+- **Alt at release now closes the stroke** (it used to keep the tool armed): tool lock (double-click) is the way to stay armed; **Alt at press** smooths selected paths instead of starting a new path (option *Alt→Smooth*).
+- **Redraw / connect** work on the selected paths of the current layer only (same limits as the Pen's continue).
+- **Brush strokes under node editing**: editing a stroke's nodes edits the outline, not the centerline; use `brush_stroke_release` first or re-draw. A node-edit of the centerline (`se:taper-d`) is not offered.
+- **Blob Brush** merges only plain filled paths with the same fill / opacity and no transform; it has no eraser counterpart.
+- **Pen pressure velocity simulation** for mouse input is not provided (a mouse draws at full width).

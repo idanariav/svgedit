@@ -35,6 +35,7 @@ test.describe('Pencil fidelity follows the zoom', () => {
     await draw(stroke(100))
     await page.evaluate(() => { window.svgEditor.commands.run('zoom_in'); window.svgEditor.commands.run('zoom_in') })
     expect(await page.evaluate(() => window.svgEditor.svgCanvas.getZoom())).toBe(4)
+    await page.evaluate(() => window.svgEditor.commands.run('tool_fhpath')) // the first stroke returned to Select
     await draw(stroke(200))
     await expect(page.locator('#svgcontent g.layer > path')).toHaveCount(2)
     const atOne = await anchors(0)

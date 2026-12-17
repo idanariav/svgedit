@@ -6,7 +6,7 @@ import extBrush from '../../src/editor/extensions/ext-brush/ext-brush.ts'
 // parsing them back into points is just splitting on whitespace — same
 // helper as brush-stroke.test.js.
 const parsePoints = (d) => {
-  const tokens = d.split(/\s+/).filter((t) => t !== 'M' && t !== 'L' && t !== 'Z')
+  const tokens = (d.match(/-?\d*\.?\d+(?:e-?\d+)?/g) ?? [])
   const pts = []
   for (let i = 0; i < tokens.length; i += 2) {
     pts.push({ x: parseFloat(tokens[i]), y: parseFloat(tokens[i + 1]) })
@@ -24,7 +24,7 @@ describe('ext-brush', () => {
 
     svgCanvas = {
       $id: vi.fn(),
-      registerTool: vi.fn((def) => { tool = def }),
+      registerTool: vi.fn((def) => { if (def.id === 'brush') tool = def }),
       getMode: () => 'brush',
       getBrushParams: () => brushParams,
       getColor: () => '#000000',
@@ -49,11 +49,11 @@ describe('ext-brush', () => {
 
   // The registry hands tools document-space events (unzoomed), so the brush no
   // longer divides by zoom itself: the first point is the (snapped) press, the rest are raw.
-  const ev = (x, y) => ({ x, y, rawX: x, rawY: y })
+  const ev = (x, y) => ({ x, y, rawX: x, rawY: y, samples: [{ x, y, rawX: x, rawY: y }] })
   const ctx = { addOverlay: vi.fn() }
 
   it('registers itself as the brush tool, keeping its own opacity', () => {
-    expect(svgCanvas.registerTool).toHaveBeenCalledTimes(1)
+    expect(svgCanvas.registerTool).toHaveBeenCalledTimes(2) // the brush and the blob brush
     expect(tool.id).toBe('brush')
     expect(tool.keepOpacity).toBe(true)
   })
@@ -67,12 +67,12 @@ describe('ext-brush', () => {
     const pts = parsePoints(create.attr.d)
     expect(Math.max(...pts.map((p) => p.x))).toBeCloseTo(40, 1)
     expect(Math.max(...pts.map((p) => p.y))).toBeCloseTo(80, 1)
-    expect(create.attr.opacity).toBe('1') // the brush's own opacity param
+    expect(Number(create.attr.opacity)).toBe(1) // the brush's own opacity param
   })
 
   it('uses the raw pointer position (not the grid-snapped one) after the press', () => {
-    tool.pointerDown(ctx, { x: 10, y: 20, rawX: 11, rawY: 21 })
-    tool.pointerMove(ctx, { x: 40, y: 80, rawX: 43, rawY: 83 })
+    tool.pointerDown(ctx, { x: 10, y: 20, rawX: 11, rawY: 21, samples: [{ x: 10, y: 20, rawX: 11, rawY: 21 }] })
+    tool.pointerMove(ctx, { x: 40, y: 80, rawX: 43, rawY: 83, samples: [{ x: 40, y: 80, rawX: 43, rawY: 83 }] })
     const { create } = tool.pointerUp(ctx, ev(0, 0))
     expect(Math.max(...parsePoints(create.attr.d).map((p) => p.x))).toBeCloseTo(43, 1)
   })

@@ -47,6 +47,23 @@ export interface BrushParams {
   taperEnd: number
   opacity: number
   smoothness: number
+  /** 'calligraphic' | 'scatter' | 'bristle' | 'art' (the art brush picked in `artBrush`); core/brush-model.ts */
+  kind?: string
+  /** what the size / angle / roundness follow: 'fixed' | 'pressure' | 'tilt' | 'bearing' | 'random', and how far (core/brush-model.ts `Variation`) */
+  sizeMode?: string
+  sizeAmount?: number
+  angleMode?: string
+  angleAmount?: number
+  roundMode?: string
+  roundAmount?: number
+  /** scatter: the gap between dots and how far they stray sideways, percent of the size */
+  spacing?: number
+  scatter?: number
+  /** bristle: how many strands (percent) and how long they are (percent) */
+  density?: number
+  length?: number
+  /** the library art brush the 'art' kind draws with */
+  artBrush?: string
 }
 
 export interface CanvasState {

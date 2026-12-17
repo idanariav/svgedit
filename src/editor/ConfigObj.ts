@@ -315,10 +315,8 @@ export default class ConfigObj {
       // EMA low-pass factor applied to raw pointer coords while drawing with
       // the freehand pencil (0 = off/raw input, closer to 1 = more lag/smoothing).
       pencilStabilization: 0.3,
-      // How far (user units, about px at 100% zoom) the committed pencil curve may stray from the
-      // drawn stroke; sharp turns of the pen stay corners. Replaces `pencilSimplifyTolerance`
-      // (paper.js units), which is no longer read. `pencilSimplify: false` keeps the legacy
-      // every-3-points smoothing.
+      // How far (screen px) the committed pencil curve may stray from the drawn stroke; sharp turns of
+      // the pen stay corners. The rest of the pencil's settings are preferences (`pencilTool.ts`).
       pencilFidelity: 2,
       // UNDO HISTORY (prefs `history_steps`, `history_memory_mb`; core/history-entry.ts)
       historySteps: 500,

@@ -232,6 +232,7 @@
   "src/editor/pasteClipboardText.ts",
   "src/editor/pasteFallbackArmer.ts",
   "src/editor/pathfinderOps.ts",
+  "src/editor/pencilTool.ts",
   "src/editor/runSteps.ts",
   "src/editor/selectTool.ts",
   "src/editor/styleCopy.ts",

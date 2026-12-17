@@ -23,7 +23,7 @@ export interface ToolCategory {
 
 export const TOOL_CATEGORIES: ToolCategory[] = [
   { key: 'select', slots: [['tool_select'], ['tool_wand', 'tool_lasso']] },
-  { key: 'draw', slots: [['tool_fhpath', 'tool_smooth'], ['tool_brush'], ['tool_path', 'tool_curvature'], ['tool_cutter', 'tool_scissors']] },
+  { key: 'draw', slots: [['tool_fhpath', 'tool_smooth'], ['tool_brush', 'tool_blobbrush'], ['tool_path', 'tool_curvature'], ['tool_cutter', 'tool_scissors']] },
   { key: 'shapes', slots: [['tools_shapes'], ['tool_line'], ['tool_shaper'], ['tool_shapelib']] },
   { key: 'modify', slots: [['tool_width', 'tool_distort', 'tool_puppet_warp', 'tool_rotate3d'], ['tool_blend'], ['tool_corners']] },
   { key: 'insert', slots: [['tool_text'], ['tool_image']] },

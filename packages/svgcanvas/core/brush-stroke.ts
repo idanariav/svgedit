@@ -22,7 +22,8 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { profile as taperProfile } from './taper-stroke.ts'
+import { taperProfile, sizeFactor, angleAt, roundnessAt, toSpec } from './brush-model.ts'
+import type { BrushPoint, BrushSpec } from './brush-model.ts'
 import { getPaperScope, toAbsolutePathData } from './paper-utils.ts'
 
 // Half-width never drops fully to zero on a fully chiseled (roundness=0) nib
@@ -32,15 +33,10 @@ const MIN_NIB = 0.08
 // Below this roundness (0-100 scale, matching the UI field), stroke ends are
 // closed with a straight (butt) join instead of a round arc fan.
 const ROUND_CAP_THRESHOLD = 50
-// Real pen pressure (0-1) is mapped onto this range rather than 0-1 directly,
-// so a light touch still leaves a visible mark instead of thinning to nothing.
-const PRESSURE_MIN_FACTOR = 0.35
-
 const CAP_ANGLES = [30, 60, 90, 120, 150]
 
 interface Vec { x: number, y: number }
-/** A centerline sample, with the pen pressure (0-1) when the device reports one. */
-export interface BrushPoint extends Vec { pressure?: number }
+export type { BrushPoint }
 const sub = (a: Vec, b: Vec): Vec => ({ x: a.x - b.x, y: a.y - b.y })
 const add = (a: Vec, b: Vec): Vec => ({ x: a.x + b.x, y: a.y + b.y })
 const scale = (a: Vec, k: number): Vec => ({ x: a.x * k, y: a.y * k })
@@ -80,9 +76,6 @@ const nibFactor = (travelRad: number, angleRad: number, roundness01: number): nu
   return chisel + (1 - chisel) * roundness01
 }
 
-const pressureFactor = (pressure = 1): number =>
-  PRESSURE_MIN_FACTOR + (1 - PRESSURE_MIN_FACTOR) * Math.max(0, Math.min(1, pressure))
-
 const pathFromLoop = (points: Vec[]): string => {
   if (!points.length) return ''
   const d: Array<string | number> = ['M', points[0].x, points[0].y]
@@ -96,10 +89,10 @@ const pathFromLoop = (points: Vec[]): string => {
  * footprint as a small ellipse — a thin dash along the nib angle for a
  * chiseled brush, a circle for a round one.
  */
-const buildDab = (center: Vec, { thickness, angle, roundness, pressure }: { thickness: number, angle: number, roundness: number, pressure?: number }): string => {
-  const roundness01 = Math.max(0, Math.min(100, roundness)) / 100
-  const hw = (thickness / 2) * pressureFactor(pressure)
-  const along = rotate({ x: 1, y: 0 }, angle) // nib-length direction
+const buildDab = (center: BrushPoint, spec: BrushSpec): string => {
+  const roundness01 = Math.max(0, Math.min(100, roundnessAt(spec, center, 0))) / 100
+  const hw = (spec.size / 2) * sizeFactor(spec, center, 0)
+  const along = rotate({ x: 1, y: 0 }, angleAt(spec, center, 0)) // nib-length direction
   const across = rotate(along, 90)
   const steps = 16
   const pts: Vec[] = []
@@ -116,23 +109,19 @@ const buildDab = (center: Vec, { thickness, angle, roundness, pressure }: { thic
  * Build a filled outline `d` string for a brush stroke.
  * @param points - Centerline samples (already smoothed), each with optional real pen pressure (0-1,
  *  defaults to 1 — full width — for mouse/touch input).
- * @param params `angle` in degrees; `roundness`/`taperStart`/`taperEnd` are 0-100.
+ * @param params the brush: a `BrushSpec`, or the tool's flat settings (`thickness`, `angle`, `roundness`, `taperStart`,
+ *  `taperEnd`, and the variation fields; see `toSpec`). `angle` is in degrees; `roundness` / tapers are 0-100.
  * @returns SVG path `d`, or `''` for fewer than 1 point.
  */
-export const buildBrushOutline = (
-  points: BrushPoint[],
-  params: { thickness: number, angle: number, roundness: number, taperStart: number, taperEnd: number }
-): string => {
+export const buildBrushOutline = (points: BrushPoint[], params: BrushSpec | Record<string, unknown>): string => {
   if (!points.length) return ''
-  const { thickness, angle, roundness, taperStart, taperEnd } = params
+  const spec = 'size' in params ? params as BrushSpec : toSpec(params)
   if (points.length < 2 || len(sub(points[points.length - 1], points[0])) < 1e-3) {
-    return buildDab(points[points.length - 1], { thickness, angle, roundness, pressure: points[points.length - 1].pressure })
+    return buildDab(points[points.length - 1], spec)
   }
 
-  const angleRad = (angle * Math.PI) / 180
-  const roundness01 = Math.max(0, Math.min(100, roundness)) / 100
-  const sFrac = Math.max(0, Math.min(100, taperStart)) / 100
-  const eFrac = Math.max(0, Math.min(100, taperEnd)) / 100
+  const sFrac = Math.max(0, Math.min(100, spec.taperStart)) / 100
+  const eFrac = Math.max(0, Math.min(100, spec.taperEnd)) / 100
 
   const n = points.length
   const dist: number[] = new Array(n).fill(0)
@@ -151,17 +140,20 @@ export const buildBrushOutline = (
   const halfWidths: number[] = new Array(n)
   for (let i = 0; i < n; i++) {
     const t = dist[i] / total
+    const along = dist[i] / (spec.size * 2) // the random variation's noise runs along the stroke
     const travelRad = Math.atan2(tangents[i].y, tangents[i].x)
+    const angleRad = (angleAt(spec, points[i], along) * Math.PI) / 180
+    const roundness01 = Math.max(0, Math.min(100, roundnessAt(spec, points[i], along))) / 100
     const factor = nibFactor(travelRad, angleRad, roundness01)
     const hw = Math.max(0.01,
-      (thickness / 2) * factor * taperProfile(t, sFrac, eFrac) * pressureFactor(points[i].pressure))
+      (spec.size / 2) * factor * taperProfile(t, sFrac, eFrac) * sizeFactor(spec, points[i], along))
     halfWidths[i] = hw
     const normal = rotate(tangents[i], 90)
     left[i] = add(points[i], scale(normal, hw))
     right[i] = add(points[i], scale(normal, -hw))
   }
 
-  const useRoundCap = roundness >= ROUND_CAP_THRESHOLD
+  const useRoundCap = spec.roundness >= ROUND_CAP_THRESHOLD
   const endNormal = rotate(tangents[n - 1], 90)
   const startNormal = rotate(tangents[0], 90)
   const endCap = useRoundCap ? capFan(points[n - 1], endNormal, halfWidths[n - 1]) : []
@@ -207,10 +199,11 @@ export const createSmoother = (smoothness: number): { push: (raw: BrushPoint) =>
         prev = { ...raw }
         return prev
       }
+      // position is smoothed; what the pen did there (pressure, tilt, bearing) is as it was
       prev = {
+        ...raw,
         x: prev.x * k + raw.x * (1 - k),
-        y: prev.y * k + raw.y * (1 - k),
-        pressure: raw.pressure
+        y: prev.y * k + raw.y * (1 - k)
       }
       return prev
     }
