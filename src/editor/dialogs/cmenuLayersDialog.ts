@@ -55,6 +55,13 @@ export class SeCMenuLayerDialog extends HTMLElement {
     this.setAttribute('layers-del', i18next.t('layers.del'))
     this.setAttribute('layers-merge_down', i18next.t('layers.merge_down'))
     this.setAttribute('layers-merge_all', i18next.t('layers.merge_all'))
+    // Command items and colour swatches carry their locale key in the markup
+    this._shadowRoot.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
+      el.textContent = i18next.t(el.dataset.i18n as string)
+    })
+    this._shadowRoot.querySelectorAll<HTMLElement>('[data-i18n-title]').forEach((el) => {
+      el.title = i18next.t(el.dataset.i18nTitle as string)
+    })
   }
 
   /**
