@@ -53,6 +53,7 @@ test.describe('a turn stays the readable rotate()', () => {
     await visitAndApproveStorage(page)
     await page.evaluate((svg) => {
       window.svgEditor.setConfig({ gridSnapping: false })
+      window.svgEditor.svgCanvas.getCurConfig().smartSnapping = false
       window.svgEditor.svgCanvas.setSvgString(svg)
       window.svgEditor.svgCanvas.clearSelection()
     }, SVG)

@@ -9,6 +9,7 @@ import { visitAndApproveStorage } from './helpers.js'
 const setup = () => {
   const c = window.svgEditor.svgCanvas
   c.getCurConfig().gridSnapping = false
+  c.getCurConfig().smartSnapping = false
   const a = c.addSVGElementsFromJson({ element: 'rect', attr: { x: 150, y: 150, width: 100, height: 80, id: c.getNextId(), fill: '#fff' } })
   const t = c.addSVGElementsFromJson({ element: 'rect', attr: { x: 100, y: 120, width: 200, height: 160, id: c.getNextId(), fill: '#e33', transform: 'translate(150 20) rotate(20 200 200)' } })
   c.selectOnly([a, t])
