@@ -136,7 +136,7 @@ export const CSS = `
   position: fixed; z-index: 9999;
   left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: 880px; max-width: calc(100vw - 48px);
-  height: 600px; max-height: calc(100vh - 48px);
+  height: 600px; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px);
   background: var(--sl-modal-bg, #FFF);
   border: 1px solid var(--chrome-border, #E6E8EC);
   border-radius: 16px; overflow: hidden;

@@ -77,6 +77,7 @@ export const css = /* css */`
     width: 880px;
     max-width: calc(100vw - 48px);
     max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
     overflow-y: auto;
     background: var(--cp-modal-bg);
     border: 1px solid var(--chrome-border);
@@ -808,6 +809,7 @@ export const css = /* css */`
     width: 360px;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
     border-radius: 14px;
   }
   :host(.popover) .cp-head { height: 40px; flex-basis: 40px; padding: 0 8px 0 14px; border-radius: 14px 14px 0 0; }

@@ -116,4 +116,10 @@ describe('se-color-dialog as a popover', () => {
     outside()
     expect(events).toEqual([])
   })
+
+  it('caps the frame to the visible viewport (dvh) so the footer is not cut off on short screens', async () => {
+    const { css } = await import('../../../src/editor/components/colorPicker/ColorDialog.css.js')
+    expect(css).toMatch(/max-height:\s*calc\(100dvh - 48px\)/)
+    expect(css).toMatch(/max-height:\s*calc\(100dvh - 16px\)/)
+  })
 })

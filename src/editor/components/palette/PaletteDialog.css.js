@@ -43,6 +43,7 @@ export const css = /* css */`
     width: 720px;
     max-width: calc(100vw - 48px);
     max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
     overflow-y: auto;
     background: var(--pd-modal-bg);
     border: 1px solid var(--chrome-border);
