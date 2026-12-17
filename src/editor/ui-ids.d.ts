@@ -239,8 +239,6 @@ interface ElementIdMap {
   'js-se-doc': HTMLDivElement
   'js-se-palette': HTMLDivElement
   'js-se-recent': HTMLDivElement
-  'js-se-swatch-list': HTMLDivElement
-  'js-se-swatches': HTMLDivElement
   label: HTMLLabelElement
   layer_delete: HTMLElementTagNameMap['se-button']
   layer_down: HTMLElementTagNameMap['se-button']

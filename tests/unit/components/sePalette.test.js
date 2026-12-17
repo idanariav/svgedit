@@ -54,7 +54,7 @@ describe('se-palette', () => {
     const entries = el.entries()
     expect(entries.length).toBe(41)
     expect(entries[0]).toEqual({ color: 'none', css: 'none' })
-    expect(entries[1]).toEqual({ color: '#abcdef', css: '#abcdef' })
+    expect(entries[1]).toEqual({ color: '#abcdef', css: '#abcdef', slot: 'p1' })
     expect(entries[2].color).toBe('#9ca3af') // index 2 was removed
   })
 
@@ -88,7 +88,7 @@ describe('se-palette', () => {
     swatch.dispatchEvent(new MouseEvent('click'))
 
     expect(handler).toHaveBeenCalledTimes(1)
-    expect(handler.mock.calls[0][0].detail).toEqual({ picker: 'fill', color: '#111827' })
+    expect(handler.mock.calls[0][0].detail).toEqual({ picker: 'fill', color: '#111827', slot: 'p1' })
   })
 
   it('clicking the "none" swatch dispatches color "none"', () => {
@@ -292,6 +292,40 @@ describe('se-palette', () => {
       el._resetAll()
       expect(live(el)).toBe(42)
       expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    })
+  })
+
+  describe('palette links', () => {
+    it('the "none" swatch carries no slot; entries() names the solid slots', () => {
+      const el = mountElement('se-palette')
+      const handler = vi.fn()
+      el.addEventListener('change', handler)
+      el.shadowRoot.querySelector('.palette_item[data-index="0"]').dispatchEvent(new MouseEvent('click'))
+      expect(handler.mock.calls[0][0].detail.slot).toBeUndefined()
+      const entries = el.entries()
+      expect(entries[0].slot).toBeUndefined()
+      expect(entries[1].slot).toBe('p1')
+    })
+
+    it('reverting a customised colour reports the change; a gradient or unchanged slot reports nothing', () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ 1: '#abcdef' }))
+      const el = mountElement('se-palette')
+      const handler = vi.fn()
+      el.addEventListener('slots-change', handler)
+      el._revert(1)
+      expect(handler).toHaveBeenCalledTimes(1)
+      expect(handler.mock.calls[0][0].detail.changes).toEqual([{ id: 'p1', from: '#abcdef', to: '#111827' }])
+      el._revert(1)
+      expect(handler).toHaveBeenCalledTimes(1)
+    })
+
+    it('reset reports every solid slot that changes colour', () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ 1: '#abcdef', 2: { type: 'linearGradient', xml: '<linearGradient/>' } }))
+      const el = mountElement('se-palette')
+      const handler = vi.fn()
+      el.addEventListener('slots-change', handler)
+      el._resetAll()
+      expect(handler.mock.calls[0][0].detail.changes).toEqual([{ id: 'p1', from: '#abcdef', to: '#111827' }])
     })
   })
 })

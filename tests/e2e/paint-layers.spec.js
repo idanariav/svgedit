@@ -233,16 +233,15 @@ test.describe('Paint layers', () => {
     expect(out.wrappedAfterUndo).toBe(false)
   })
 
-  test('a drawing with layers, a pattern and a swatch survives save and load', async ({ page }) => {
+  test('a drawing with layers, a pattern and a palette link survives save and load', async ({ page }) => {
     await page.evaluate(() => {
       const ed = window.svgEditor
       const c = ed.svgCanvas
       ed.commands.run('appearance_add_stroke', { paint: '#ffffff', width: 24 })
       ed.commands.run('appearance_stroke_align', { align: 'inside' })
       const second = c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'second', x: 400, y: 100, width: 80, height: 80, fill: '#00ff00', stroke: '#000000', 'stroke-width': 4 } })
-      ed.commands.run('swatch_add', { color: '#2962ff', name: 'Brand' })
       c.selectOnly([second], true)
-      ed.commands.run('swatch_apply', { name: 'Brand', prop: 'fill', tint: 60 })
+      ed.commands.run('swatch_apply', { slot: 'p14', prop: 'fill' })
       const pat = document.createElementNS('http://www.w3.org/2000/svg', 'pattern')
       pat.setAttribute('se:pattern-params', JSON.stringify({ kind: 'dots', fg: '#ff0000', bg: '#ffffff', size: 10, thickness: 4, angle: 0 }))
       c.setPaint('stroke', { type: 'pattern', pattern: pat })
@@ -253,7 +252,6 @@ test.describe('Paint layers', () => {
     const out = await page.evaluate(() => ({
       wrappers: window.WITH('se:layers').length,
       layers: window.WITH('se:layer').length,
-      swatches: window.svgEditor.svgCanvas.swatches.list(),
       link: document.getElementById('second').getAttribute('se:fill-swatch'),
       baseStroke: document.getElementById('base').getAttribute('stroke'),
       drawn: window.WITH('se:layer', 'base-stroke').length,
@@ -263,8 +261,7 @@ test.describe('Paint layers', () => {
     }))
     expect(out.wrappers).toBe(1)
     expect(out.layers).toBeGreaterThan(0)
-    expect(out.swatches).toEqual([{ name: 'Brand', color: '#2962ff' }])
-    expect(out.link).toBe('Brand')
+    expect(out.link).toBe('p14')
     // the aligned stroke keeps its colour and the layer that draws it comes back
     expect(out.baseStroke).toBe('#000000')
     expect(out.drawn).toBe(1)

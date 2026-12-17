@@ -297,7 +297,7 @@ class TabletShell {
 
   /** Apply a swatch the way the bottom palette does (it also keeps the hidden Fill / Stroke pickers in step). */
   pick (type: 'fill' | 'stroke', entry: PaletteEntry) {
-    this.editor.bottomPanel.applyPalettePick(type, entry.color, entry.paint)
+    this.editor.bottomPanel.applyPalettePick(type, entry.color, entry.paint, entry.slot)
   }
 
   /**

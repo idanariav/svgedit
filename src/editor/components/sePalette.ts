@@ -26,6 +26,9 @@ const DEFAULT_PALETTE = [
   '#99f6e4', '#a5f3fc', '#bfdbfe', '#c7d2fe', '#e9d5ff', '#fbcfe8'
 ]
 
+/** The id a palette slot goes by in a drawing's links (`se:fill-swatch="p6"`). Slots are index-stable, see DEFAULT_PALETTE. */
+const slotId = (i: number): string => `p${i}`
+
 const STORAGE_KEY = 'svg-edit-custom-palette'
 
 // Indices of default swatches the user took out of the palette. Kept inside the same
@@ -40,7 +43,8 @@ const RECENT_LIMIT = 5
 export type GradientOverride = { xml: string, type?: string, alpha?: number }
 export type Overrides = Record<string, unknown>
 /** A visible swatch: `color` is `#rrggbb`, `'none'` or `'gradient'` (then `paint` holds it); `css` previews it. */
-export type PaletteEntry = { color: string, css: string, paint?: Paint }
+/** `slot` names a solid colour's place in the palette (`p6`): what an object painted from it links to (`core/swatches.ts`). */
+export type PaletteEntry = { color: string, css: string, paint?: Paint, slot?: string }
 
 const loadOverrides = (): Overrides => {
   const adapter = getUserDataAdapter()
@@ -201,23 +205,6 @@ template.innerHTML = `
   }
   /* Same swatch size as the palette at full width, so the two groups line up. */
   #js-se-recent div.palette_item { flex: 0 0 22px; min-width: 22px; max-width: 22px; }
-  #js-se-swatches {
-    display: none;
-    align-items: center;
-    gap: 6px;
-    flex: 0 0 auto;
-    padding-right: 6px;
-    margin-right: 2px;
-    border-right: 1px solid var(--group-border, #E6E8EC);
-  }
-  #js-se-swatches.has-swatches { display: flex; }
-  #js-se-swatch-list { display: flex; align-items: center; gap: 2px; }
-  #js-se-swatch-list div.palette_item { flex: 0 0 22px; min-width: 22px; max-width: 22px; }
-  .swatch_add {
-    font: inherit; font-size: 13px; line-height: 1; width: 20px; height: 20px; padding: 0; cursor: pointer;
-    color: var(--muted); background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 4px;
-  }
-  .swatch_add:hover { color: var(--accent); border-color: var(--accent-border); }
   .group_label {
     font-size: 10px;
     font-weight: 600;
@@ -397,11 +384,6 @@ template.innerHTML = `
       <span class="group_label">Recent</span>
       <div id="js-se-recent"></div>
     </div>
-    <div id="js-se-swatches" title="Swatches in this drawing: click to paint the fill, Alt/Shift-click for the stroke. Objects stay linked to them.">
-      <span class="group_label">Swatches</span>
-      <div id="js-se-swatch-list"></div>
-      <button type="button" class="swatch_add" title="Add the current fill as a swatch" aria-label="Add swatch">+</button>
-    </div>
     <div id="js-se-palette"></div>
   </div>
   <button class="palette_edit_btn" title="Edit palette colors" aria-pressed="false">${PENCIL_SVG}</button>
@@ -417,9 +399,6 @@ export class SEPalette extends HTMLElement {
   $strip: HTMLDivElement
   $doc: HTMLDivElement
   $recent: HTMLDivElement
-  $swatches: HTMLDivElement
-  $swatchList: HTMLDivElement
-  _swatchKey: string | undefined
   $editBtn: HTMLButtonElement
   $resetBtn: HTMLButtonElement
   _docKey: string | undefined
@@ -437,14 +416,6 @@ export class SEPalette extends HTMLElement {
     this.$strip = (this._shadowRoot.getElementById('js-se-palette') as HTMLDivElement)
     this.$doc = (this._shadowRoot.getElementById('js-se-doc') as HTMLDivElement)
     this.$recent = (this._shadowRoot.getElementById('js-se-recent') as HTMLDivElement)
-    this.$swatches = (this._shadowRoot.getElementById('js-se-swatches') as HTMLDivElement)
-    this.$swatchList = (this._shadowRoot.getElementById('js-se-swatch-list') as HTMLDivElement)
-    this._swatchKey = undefined
-    const addBtn = this._shadowRoot.querySelector('.swatch_add') as HTMLButtonElement
-    $click(addBtn, (e) => {
-      e.stopPropagation()
-      this.dispatchEvent(new CustomEvent('swatch-add', { bubbles: false }))
-    })
     // Narrow panes: the strip scrolls; let the plain mouse wheel do it.
     this.$strip.addEventListener('wheel', (e) => {
       if (this.$strip.scrollWidth <= this.$strip.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
@@ -508,14 +479,14 @@ export class SEPalette extends HTMLElement {
    * of the same palette (the tablet shell's colour popover).
    */
   entries (): PaletteEntry[] {
-    return DEFAULT_PALETTE.flatMap((_, i) => {
+    return DEFAULT_PALETTE.flatMap((_, i): PaletteEntry[] => {
       if (this.isRemoved(i)) return []
       const val = this.getColor(i)
       if (isGradientOverride(val)) {
         const css = gradientToCss(gradientElFromXml(val.xml))
         return css ? [{ color: 'gradient', css, paint: paintFromOverride(val) }] : []
       }
-      return [{ color: val, css: val }]
+      return [{ color: val, css: val, ...(val === 'none' ? {} : { slot: slotId(i) }) }]
     })
   }
 
@@ -578,36 +549,6 @@ export class SEPalette extends HTMLElement {
     this.$doc.classList.toggle('has-colors', list.length > 0)
   }
 
-  /**
-   * Show the drawing's global swatches (named colours objects can link to). The strip hides while there are none and
-   * the "+" is how the first one is made, so it stays visible: the row is shown when `canAdd` or when there are swatches.
-   * @param swatches name and `#rrggbb` of each
-   */
-  setSwatches (swatches: { name: string, color: string }[]): void {
-    const key = JSON.stringify(swatches)
-    if (key === this._swatchKey) return
-    this._swatchKey = key
-    this.$swatchList.replaceChildren(...swatches.map(({ name, color }) => {
-      const swatch = document.createElement('div')
-      swatch.classList.add('palette_item', 'global_item')
-      swatch.style.backgroundColor = color
-      swatch.dataset.rgb = color
-      swatch.dataset.swatch = name
-      swatch.title = `${name} ${color}`
-      $click(swatch, (evt) => {
-        evt.preventDefault()
-        if (this._editMode) return
-        this.dispatchEvent(new CustomEvent('swatch', { detail: { picker: targetOf(evt), name }, bubbles: false }))
-      })
-      swatch.addEventListener('dblclick', (evt) => {
-        evt.preventDefault()
-        this.dispatchEvent(new CustomEvent('swatch-edit', { detail: { name, color }, bubbles: false }))
-      })
-      return swatch
-    }))
-    this.$swatches.classList.add('has-swatches')
-  }
-
   _buildSwatch (i: number) {
     const color = this.getColor(i)
     const swatch = document.createElement('div')
@@ -665,9 +606,29 @@ export class SEPalette extends HTMLElement {
 
   _revert (i: number) {
     if (!this.isCustomised(i)) return
-    delete this._overrides[i]
+    this._changeColors(() => { delete this._overrides[i] })
+  }
+
+  /** The solid colour of each slot (null for "none" and gradients). */
+  _solids (): (string | null)[] {
+    return DEFAULT_PALETTE.map((_, i) => {
+      const c = this.getColor(i)
+      return typeof c === 'string' && c.startsWith('#') ? c.toLowerCase() : null
+    })
+  }
+
+  /**
+   * Change the colours with `mutate`, save and redraw, then tell the editor which solid slots changed colour
+   * (`slots-change`), so the objects of the open drawing linked to them follow.
+   */
+  _changeColors (mutate: () => void) {
+    const before = this._solids()
+    mutate()
     saveOverrides(this._overrides)
     this.renderSwatches()
+    const after = this._solids()
+    const changes = before.flatMap((from, i) => (from && after[i] && from !== after[i] ? [{ id: slotId(i), from, to: after[i] }] : []))
+    if (changes.length) this.dispatchEvent(new CustomEvent('slots-change', { detail: { changes }, bubbles: false }))
   }
 
   // ── Edit mode ────────────────────────────────────────────────────────────
@@ -702,7 +663,7 @@ export class SEPalette extends HTMLElement {
       color = 'none'
     }
     this.dispatchEvent(new CustomEvent('change', {
-      detail: { picker: targetOf(evt), color },
+      detail: { picker: targetOf(evt), color, ...(color === 'none' ? {} : { slot: slotId(i) }) },
       bubbles: false
     }))
   }
@@ -725,24 +686,22 @@ export class SEPalette extends HTMLElement {
     ;((root as Document).body ?? root).appendChild(dialog)
     dialog.addEventListener('change', ((((evt: CustomEvent) => {
       const paint = evt.detail.paint
+      let next: string | GradientOverride
       if (paint?.type === 'solidColor' && paint.solidColor) {
-        this._overrides[i] = '#' + paint.solidColor
+        next = '#' + paint.solidColor
       } else if (paint?.type === 'linearGradient' || paint?.type === 'radialGradient') {
         const el = paint[paint.type]
         if (!el) return
-        this._overrides[i] = { type: paint.type, xml: el.outerHTML, alpha: paint.alpha ?? 100 }
+        next = { type: paint.type, xml: el.outerHTML, alpha: paint.alpha ?? 100 }
       } else {
         return
       }
-      saveOverrides(this._overrides)
-      this.renderSwatches()
+      this._changeColors(() => { this._overrides[i] = next })
     }) as unknown) as EventListener), { once: true })
   }
 
   _resetAll () {
-    this._overrides = {}
-    saveOverrides(this._overrides)
-    this.renderSwatches()
+    this._changeColors(() => { this._overrides = {} })
   }
 }
 

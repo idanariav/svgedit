@@ -131,43 +131,18 @@ export const registerAppearanceCommands = (commands: CommandRegistry): void => {
     run: (editor: EditorInstance) => editor.svgCanvas.paintLayers.release()
   })
 
-  // Global swatches (core/swatches.ts): named colours in the drawing that objects link to.
-  const swatchName = { name: { type: 'string' as const, required: true as const } }
-  const canApplySwatch: Gate = (editor) => editor.svgCanvas.getSelectedElements().some(Boolean) ? true : 'Select something to paint'
-  commands.register({
-    id: 'swatch_add',
-    label: 'appearance.swatch_add',
-    group,
-    params: { color: { type: 'string', required: true }, name: { type: 'string' } },
-    run: (editor: EditorInstance, { color, name }: { color: string, name?: string }) => editor.svgCanvas.swatches.add(color, name) !== null
-  })
-  commands.register({
-    id: 'swatch_update',
-    label: 'appearance.swatch_update',
-    group,
-    params: { ...swatchName, color: { type: 'string', required: true } },
-    run: (editor: EditorInstance, { name, color }: { name: string, color: string }) => editor.svgCanvas.swatches.update(name, color)
-  })
-  commands.register({
-    id: 'swatch_rename',
-    label: 'appearance.swatch_rename',
-    group,
-    params: { ...swatchName, to: { type: 'string', required: true } },
-    run: (editor: EditorInstance, { name, to }: { name: string, to: string }) => editor.svgCanvas.swatches.rename(name, to)
-  })
-  commands.register({
-    id: 'swatch_delete',
-    label: 'appearance.swatch_delete',
-    group,
-    params: swatchName,
-    run: (editor: EditorInstance, { name }: { name: string }) => editor.svgCanvas.swatches.remove(name)
-  })
+  // Palette links (core/swatches.ts): an object painted from a palette colour follows the colour when it is edited.
   commands.register({
     id: 'swatch_apply',
     label: 'appearance.swatch_apply',
     group,
-    params: { ...swatchName, prop: { type: 'enum', values: ['fill', 'stroke'], default: 'fill' }, tint: { type: 'number', min: 0, max: 100, default: 100 } },
-    enabled: canApplySwatch,
-    run: (editor: EditorInstance, { name, prop, tint }: { name: string, prop: 'fill' | 'stroke', tint?: number }) => editor.svgCanvas.swatches.apply(name, prop, tint)
+    params: { slot: { type: 'string', required: true }, prop: { type: 'enum', values: ['fill', 'stroke'], default: 'fill' } },
+    enabled: (editor) => editor.svgCanvas.getSelectedElements().some(Boolean) ? true : 'Select something to paint',
+    run: (editor: EditorInstance, { slot, prop }: { slot: string, prop: 'fill' | 'stroke' }) => {
+      const entry = editor.$req('palette').entries().find((e) => e.slot === slot)
+      if (!entry) return false
+      editor.bottomPanel.applyPalettePick(prop, entry.color, undefined, slot)
+      return true
+    }
   })
 }

@@ -148,9 +148,9 @@ The same `--group-bg` tray as `se-select`, but the control is a custom `.trigger
 ### `se-list` ([seList.ts](../src/editor/components/seList.ts))
 A 28 px icon trigger (`.select-container`, transparent, hover → `--icon-hover-bg`) and a `position: fixed` dropdown (`.options-container`: `--chrome-bg` card with `--chrome-border`, 10 px radius, `z-index: 100`, a flex column).
 
-### Appearance section and swatch strip
+### Appearance section
 
-`.appearance_*` rules in `svgedit.css` (rows, buttons, eye) and the `#js-se-swatches` / `.swatch_add` rules inside `sePalette.ts`'s shadow template, the Pattern tab's `.cp-pattern-*` rules in `ColorDialog.css.js`: all use the design tokens (`--fg`, `--muted`, `--field-*`, `--accent*`, `--group-border`); no hardcoded colours.
+`.appearance_*` rules in `svgedit.css` (rows, buttons, eye) and the Pattern tab's `.cp-pattern-*` rules in `ColorDialog.css.js`: all use the design tokens (`--fg`, `--muted`, `--field-*`, `--accent*`, `--group-border`); no hardcoded colours.
 
 ---
 

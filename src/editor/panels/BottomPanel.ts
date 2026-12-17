@@ -160,37 +160,19 @@ class BottomPanel {
     this.editor.svgCanvas.setOpacity(val / 100)
   }
 
-  /** The drawing's global swatches: the palette shows them, a click paints the selection with a link (`svgCanvas.swatches`). */
+  /** An edit of a palette colour reaches the open drawing: the objects linked to that slot follow (`svgCanvas.swatches`). */
   initSwatches () {
-    const { $req, svgCanvas, commands } = this.editor
-    const palette = $req('palette')
-    const show = () => palette.setSwatches?.(svgCanvas.swatches.list())
-    ;['changed', 'elementInserted', 'updateCanvas', 'documentChanged'].forEach((ev) => svgCanvas.bind(ev, show))
-    show()
-    palette.addEventListener('swatch', (e: Event) => {
-      const { picker, name } = (e as CustomEvent).detail
-      commands.tryRun('swatch_apply', { name, prop: picker === 'stroke' ? 'stroke' : 'fill' }, 'palette')
-    })
-    palette.addEventListener('swatch-add', () => {
-      const paint = $req('fill_color').paintBox?.paint
-      const color = paint?.solidColor ? '#' + paint.solidColor : '#2962ff'
-      commands.tryRun('swatch_add', { color }, 'palette')
-    })
-    palette.addEventListener('swatch-edit', (e: Event) => {
-      const { name, color } = (e as CustomEvent).detail
-      const input = document.createElement('input')
-      input.type = 'color'
-      input.value = color
-      input.addEventListener('change', () => commands.tryRun('swatch_update', { name, color: input.value }, 'palette'))
-      input.click()
+    const { $req, svgCanvas } = this.editor
+    $req('palette').addEventListener('slots-change', (e: Event) => {
+      svgCanvas.swatches.recolor((e as CustomEvent).detail.changes)
     })
   }
 
   handlePalette (e: Event) {
     e.preventDefault()
     // `picker` is the destination chosen by the palette (Alt/Shift-click = stroke).
-    const { picker, color, paint } = (e as CustomEvent).detail
-    this.applyPalettePick(picker, color, paint)
+    const { picker, color, paint, slot } = (e as CustomEvent).detail
+    this.applyPalettePick(picker, color, paint, slot)
   }
 
   /**
@@ -198,8 +180,9 @@ class BottomPanel {
    * @param picker `'fill'`, `'stroke'` or `'background'`
    * @param color `#rrggbb` or `'none'`
    * @param incomingPaint a gradient swatch's ready-made Paint, in place of `color`
+   * @param slot the palette slot a solid colour came from (`p6`): the selection is linked to it, in the same undo step
    */
-  applyPalettePick (picker: string, color: string, incomingPaint?: Paint) {
+  applyPalettePick (picker: string, color: string, incomingPaint?: Paint, slot?: string) {
     const { $req } = this.editor // container-scoped lookups (see EditorStartup constructor)
     // Gradient swatches dispatch a ready-made Paint instead of a color string.
     if (incomingPaint) {
@@ -230,7 +213,15 @@ class BottomPanel {
     } else {
       $req('stroke_color').setPaint(paint)
     }
-    this.editor.svgCanvas.setColor(picker, color)
+    const { svgCanvas } = this.editor
+    if (slot) {
+      svgCanvas.transact('Palette color', () => {
+        svgCanvas.setColor(picker, color)
+        svgCanvas.swatches.link(slot, picker as 'fill' | 'stroke')
+      })
+    } else {
+      svgCanvas.setColor(picker, color)
+    }
     this.updateToolButtonState()
   }
 

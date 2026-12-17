@@ -1,96 +1,61 @@
 import { element, getAttr } from '../../packages/svgcanvas/core/model/node.ts'
 import { findById } from '../../packages/svgcanvas/core/model/edit.ts'
-import {
-  normalizeHex, tinted, listSwatches, addSwatch, setSwatchColor, removeSwatch, renameSwatch, applySwatch, dropDanglingLinks
-} from '../../packages/svgcanvas/core/swatches.ts'
+import { normalizeHex, linkSwatch, recolorSwatch } from '../../packages/svgcanvas/core/swatches.ts'
 
 const a = (o) => Object.entries(o).map(([name, value]) => ({ name, value }))
 const shape = (id, o = {}) => element('rect', a({ id, x: '0', y: '0', width: '10', height: '10', fill: '#ff0000', ...o }))
 const drawing = () => element('svg', a({ id: 'svgcontent' }), [element('g', a({ id: 'layer' }), [shape('r1'), shape('r2')])])
 
-// core/swatches.ts: named colours in <defs> that objects link to. The canvas service is covered in tests/e2e/swatches.spec.js.
-describe('swatches: colours', () => {
+// core/swatches.ts: an object keeps a link to the palette slot it was painted from. The canvas service is covered in tests/e2e/swatches.spec.js.
+describe('palette links: colours', () => {
   it('normalises hex', () => {
     expect(normalizeHex('#F0A')).toBe('#ff00aa')
     expect(normalizeHex('#ABCDEF')).toBe('#abcdef')
     expect(normalizeHex('red')).toBeNull()
     expect(normalizeHex(null)).toBeNull()
   })
-
-  it('tints toward white', () => {
-    expect(tinted('#000000', 100)).toBe('#000000')
-    expect(tinted('#000000', 0)).toBe('#ffffff')
-    expect(tinted('#ff0000', 50)).toBe('#ff8080')
-    expect(tinted('url(#x)', 50)).toBe('url(#x)')
-  })
 })
 
-describe('swatches: the list', () => {
-  it('adds swatches to one group in defs, refusing a taken name or a bad colour', () => {
-    let r = addSwatch(drawing(), 'Brand', '#2962ff')
-    r = addSwatch(r, 'Accent', '#f00')
-    expect(listSwatches(r)).toEqual([{ name: 'Brand', color: '#2962ff' }, { name: 'Accent', color: '#ff0000' }])
-    expect(addSwatch(r, 'Brand', '#000000')).toBe(r)
-    expect(addSwatch(r, 'X', 'nope')).toBe(r)
-    expect(addSwatch(r, '  ', '#000000')).toBe(r)
-    expect(findById(r, 'se-swatches')).toBeTruthy()
-  })
-})
+describe('palette links', () => {
+  const linked = () => linkSwatch(drawing(), ['r1', 'r2', 'ghost'], 'fill', 'p6')
 
-describe('swatches: links', () => {
-  const linked = () => {
-    let r = addSwatch(drawing(), 'Brand', '#ff0000')
-    r = applySwatch(r, ['r1'], 'fill', 'Brand')
-    r = applySwatch(r, ['r2'], 'fill', 'Brand', 50)
-    return r
-  }
-
-  it('applying paints the colour and records the link and tint', () => {
+  it('linking records the slot and leaves the paint alone', () => {
     const r = linked()
-    expect(getAttr(findById(r, 'r1'), 'se:fill-swatch')).toBe('Brand')
-    expect(getAttr(findById(r, 'r1'), 'se:fill-tint')).toBeUndefined()
-    expect(getAttr(findById(r, 'r2'), 'fill')).toBe('#ff8080')
-    expect(getAttr(findById(r, 'r2'), 'se:fill-tint')).toBe('50')
-    expect(applySwatch(r, ['r1'], 'fill', 'Nope')).toBe(r)
+    expect(getAttr(findById(r, 'r1'), 'se:fill-swatch')).toBe('p6')
+    expect(getAttr(findById(r, 'r1'), 'fill')).toBe('#ff0000')
   })
 
-  it('editing the swatch recolours the linked objects, tints included', () => {
-    const r = setSwatchColor(linked(), 'Brand', '#0000ff')
+  it('editing the slot recolours the linked objects', () => {
+    const r = recolorSwatch(linked(), 'p6', '#ff0000', '#0000ff')
     expect(getAttr(findById(r, 'r1'), 'fill')).toBe('#0000ff')
-    expect(getAttr(findById(r, 'r2'), 'fill')).toBe('#8080ff')
-    expect(listSwatches(r)[0].color).toBe('#0000ff')
+    expect(getAttr(findById(r, 'r2'), 'fill')).toBe('#0000ff')
+    expect(getAttr(findById(r, 'r1'), 'se:fill-swatch')).toBe('p6')
   })
 
   it('an object painted another colour since is let go, not dragged along', () => {
+    const r = linkSwatch(drawing(), ['r1'], 'fill', 'p6')
+    const darker = linkSwatch(r, ['r2'], 'fill', 'p6')
+    const edited = { ...darker, children: darker.children.map((g) => ({ ...g, children: g.children.map((k) => (getAttr(k, 'id') === 'r2' ? { ...k, attrs: k.attrs.map((x) => (x.name === 'fill' ? { ...x, value: '#b91c1c' } : x)) } : k)) })) }
+    const out = recolorSwatch(edited, 'p6', '#ff0000', '#0000ff')
+    expect(getAttr(findById(out, 'r1'), 'fill')).toBe('#0000ff')
+    expect(getAttr(findById(out, 'r2'), 'fill')).toBe('#b91c1c')
+    expect(getAttr(findById(out, 'r2'), 'se:fill-swatch')).toBeUndefined()
+  })
+
+  it('only the slot that changed is touched, and the stroke follows its own link', () => {
+    let r = linkSwatch(drawing(), ['r1'], 'fill', 'p6')
+    r = linkSwatch(r, ['r2'], 'fill', 'p7')
+    r = linkSwatch(r, ['r1'], 'stroke', 'p6')
+    const out = recolorSwatch(r, 'p6', '#ff0000', '#0000ff')
+    expect(getAttr(findById(out, 'r2'), 'fill')).toBe('#ff0000')
+    expect(getAttr(findById(out, 'r1'), 'fill')).toBe('#0000ff')
+    // the stroke was never painted the slot's colour: it lets go
+    expect(getAttr(findById(out, 'r1'), 'se:stroke-swatch')).toBeUndefined()
+  })
+
+  it('a no-op change returns the same drawing', () => {
     const r = linked()
-    const edited = findById(r, 'r1')
-    const moved = { ...edited, attrs: edited.attrs.map((x) => (x.name === 'fill' ? { ...x, value: '#00ff00' } : x)) }
-    const swapped = { ...r, children: r.children.map((c) => (c.kind === 'element' && c.name === 'g' && getAttr(c, 'id') === 'layer' ? { ...c, children: c.children.map((k) => (getAttr(k, 'id') === 'r1' ? moved : k)) } : c)) }
-    const out = setSwatchColor(swapped, 'Brand', '#0000ff')
-    expect(getAttr(findById(out, 'r1'), 'fill')).toBe('#00ff00')
-    expect(getAttr(findById(out, 'r1'), 'se:fill-swatch')).toBeUndefined()
-  })
-
-  it('removing a swatch keeps the colours and drops the links', () => {
-    const r = removeSwatch(linked(), 'Brand')
-    expect(listSwatches(r)).toEqual([])
-    expect(getAttr(findById(r, 'r1'), 'fill')).toBe('#ff0000')
-    expect(getAttr(findById(r, 'r1'), 'se:fill-swatch')).toBeUndefined()
-    expect(getAttr(findById(r, 'r2'), 'se:fill-tint')).toBeUndefined()
-  })
-
-  it('renaming moves the links; a taken name is refused', () => {
-    let r = addSwatch(linked(), 'Other', '#000000')
-    expect(renameSwatch(r, 'Brand', 'Other')).toBe(r)
-    r = renameSwatch(r, 'Brand', 'Primary')
-    expect(getAttr(findById(r, 'r1'), 'se:fill-swatch')).toBe('Primary')
-    expect(listSwatches(r).map((s) => s.name)).toEqual(['Primary', 'Other'])
-  })
-
-  it('a link to a swatch the drawing lacks is dropped', () => {
-    const r = element('svg', a({ id: 'svgcontent' }), [shape('p', { 'se:stroke-swatch': 'Ghost', stroke: '#111111' })])
-    const out = dropDanglingLinks(r)
-    expect(getAttr(findById(out, 'p'), 'se:stroke-swatch')).toBeUndefined()
-    expect(getAttr(findById(out, 'p'), 'stroke')).toBe('#111111')
+    expect(recolorSwatch(r, 'p6', '#ff0000', '#ff0000')).toBe(r)
+    expect(recolorSwatch(r, 'p6', 'red', '#00f')).toBe(r)
   })
 })

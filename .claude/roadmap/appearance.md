@@ -19,7 +19,7 @@ OK, clone-on-write for gradients and filters something unselected also uses.
   (SVG's implicit black) is not counted, so "recolor black" misses it.
 - **Not reached:** `<use>` / symbol content, patterns, markers, masks and clip paths, art / pattern brush tiles, and the
   `se:` live-effect parameters that hold colours (the shadow / outline / glow filters are covered through their flood colours).
-- **Nothing selected recolors the whole drawing** (every layer, `defs` excluded: a gradient or filter is reached through the shapes that use it; swatch definitions in `defs` are not recolored, so objects linked to a swatch lose the link at the next swatch edit).
+- **Nothing selected recolors the whole drawing** (every layer, `defs` excluded: a gradient or filter is reached through the shapes that use it; a linked object keeps its link only while its colour still matches its palette colour).
 - **The preview costs a snapshot per edit** (`beginTransaction` diffs O(elements)); fine to a few thousand elements, a very
   large selection will lag on the hue slider (debounce it if it shows).
 - **Overlap with Color Shift** (relative H/S/L/T deltas per element) is left as is: Color Shift is a live slider on the
@@ -29,16 +29,16 @@ OK, clone-on-write for gradients and filters something unselected also uses.
 
 ## Paint layers, pattern paint, swatches, graphic styles (`core/paint-layers.ts`, `pattern-paint.ts`, `swatches.ts`): follow-ups
 
-Done: stroke alignment (inside / outside), extra fills / strokes with opacity, blend and visibility, a stroke's own blend mode, live Outline Stroke, the Appearance section, pattern paint (Pattern tab of the colour dialog), global swatches with tints (a Swatches strip beside the palette) and graphic styles (a class preset keeps the paint stack). Gradient spread and stop opacity already existed.
+Done: stroke alignment (inside / outside), extra fills / strokes with opacity, blend and visibility, a stroke's own blend mode, live Outline Stroke, the Appearance section, pattern paint (Pattern tab of the colour dialog), palette links (a palette colour painted on an object stays linked; editing the colour recolours the open drawing's objects; this replaced the per-drawing global swatches and their strip) and graphic styles (a class preset keeps the paint stack). Gradient spread and stop opacity already existed.
 
 - **Gradient midpoints** are not a control: an extra stop gives the same curve in SVG.
 - **Stroke gradient along / across a path** (VectorCraft's sliced stroke) is not done: an SVG gradient is in the shape's box. A real along-path gradient needs the stroke outlined and cut into slices.
 - **Knockout groups** (a group whose members do not show through each other) are deferred: they need a mask or filter per group; blend modes cover the common case.
 - **Layers on open paths** cannot be aligned inside / outside (no inside); the extra layers themselves work. Text, images, groups and `<use>` take no layers.
-- **A graphic style stamps its paint stack on one object at a time** (several selected: the plain attributes still apply). It is a stamp, not a live link: editing the style later does not update the objects (swatches are the linked kind).
-- **Swatches are solid colours**: no gradient or pattern swatches, no swatch groups, no import / export of a swatch library; the palette's per-colour overrides are a separate, host-wide store.
+- **A graphic style stamps its paint stack on one object at a time** (several selected: the plain attributes still apply). It is a stamp, not a live link: editing the style later does not update the objects (palette links are the linked kind).
+- **Palette links are solid colours and follow in the open drawing only**: a gradient slot cannot be linked; a drawing opened after the palette changed keeps the colours it was saved with (its links no longer match, nothing is rewritten on open), and there are no tints, names, groups or library import / export. Undo of an edit reverts the drawing, not the palette.
 - **Pattern paint**: four motifs (stripes, dots, grid, checker) in two colours; an imported pattern of another program is kept and painted but opens on the default settings (no editing of arbitrary tiles). No pattern brush link (art brushes have their own tiles).
-- **Tablet shell**: the Appearance section and the swatch strip are desktop only.
+- **Tablet shell**: the Appearance section is desktop only (its palette popover does link).
 
 ## Live effects (`se:fx`): follow-ups from T1.0 / T1.1
 

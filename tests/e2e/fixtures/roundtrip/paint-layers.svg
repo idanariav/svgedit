@@ -4,9 +4,6 @@
   <clipPath clipPathUnits="userSpaceOnUse" id="lc-svg_4" se:clip-for="svg_4">
    <path clip-rule="nonzero" d="m100,100l200,0l0,100l-200,0z"/>
   </clipPath>
-  <g id="se-swatches" se:swatches="1">
-   <rect fill="#2962ff" height="1" se:swatch="Brand" width="1"/>
-  </g>
   <pattern id="svg_5" se:pattern-params="{&quot;kind&quot;:&quot;dots&quot;,&quot;fg&quot;:&quot;#ff0000&quot;,&quot;bg&quot;:&quot;#ffffff&quot;,&quot;size&quot;:10,&quot;thickness&quot;:4,&quot;angle&quot;:0}"/>
  </defs>
  <g class="layer" id="layer_1">
@@ -16,6 +13,6 @@
    <rect fill="#ff0000" height="100" id="base" se:stroke-align="inside" stroke="#000000" stroke-width="12" style="stroke: none" width="200" x="100" y="100"/>
    <rect clip-path="url(#lc-svg_4)" fill="none" height="100" id="svg_4" se:layer="base-stroke" stroke="#000000" stroke-width="24" width="200" x="100" y="100"/>
   </g>
-  <rect fill="#7fa1ff" height="80" id="second" se:fill-swatch="Brand" se:fill-tint="60" stroke="url(#svg_5)" stroke-width="4" width="80" x="400" y="100"/>
+  <rect fill="#3b82f6" height="80" id="second" se:fill-swatch="p14" stroke="url(#svg_5)" stroke-width="4" width="80" x="400" y="100"/>
  </g>
 </svg>

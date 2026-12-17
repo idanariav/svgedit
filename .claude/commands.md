@@ -41,11 +41,7 @@
 | `appearance_release` | Release paint layers |  |  |  |
 | `appearance_stroke_align` | Align stroke |  | `align: "center" \| "inside" \| "outside" = "inside"` |  |
 | `appearance_stroke_blend` | Stroke blend mode |  | `mode: "normal" \| "darken" \| "multiply" \| "color-burn" \| "lighten" \| "screen" \| "color-dodge" \| "overlay" \| "soft-light" \| "hard-light" \| "difference" \| "exclusion" \| "hue" \| "saturation" \| "color" \| "luminosity" = "multiply"` |  |
-| `swatch_add` | Add swatch |  | `color!: string`<br>`name: string` |  |
-| `swatch_apply` | Apply swatch |  | `name!: string`<br>`prop: "fill" \| "stroke" = "fill"`<br>`tint: number 0..100 = 100` |  |
-| `swatch_delete` | Delete swatch |  | `name!: string` |  |
-| `swatch_rename` | Rename swatch |  | `name!: string`<br>`to!: string` |  |
-| `swatch_update` | Edit swatch |  | `name!: string`<br>`color!: string` |  |
+| `swatch_apply` | Apply swatch |  | `slot!: string`<br>`prop: "fill" \| "stroke" = "fill"` |  |
 
 ## Arrange
 
