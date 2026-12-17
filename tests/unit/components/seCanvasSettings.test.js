@@ -7,7 +7,7 @@ import { setUserDataAdapter } from '../../../src/editor/userDataAdapter.ts'
 
 // The popover's Apply / layout buttons run canvas commands, so the mock editor carries a real registry.
 const install = (overrides) => {
-  const mock = installMockSvgEditor(overrides)
+  const mock = installMockSvgEditor({ configObj: { curConfig: { imgPath: 'images' }, pref: () => '#ffffff' }, ...overrides })
   mock.commands = new CommandRegistry(mock)
   registerCanvasCommands(mock.commands)
   return mock
@@ -93,6 +93,29 @@ describe('se-canvas-settings', () => {
 
       expect(el.layouts).toEqual([])
       expect(el.$layoutsList.querySelector('.layouts-empty').textContent).toBe('No saved layouts yet.')
+    })
+  })
+
+  describe('background colour', () => {
+    it('lives in the popover and shows the drawing\'s background on open', () => {
+      install({
+        configObj: { curConfig: { imgPath: 'images' }, pref: () => '#336699' },
+        svgCanvas: { getResolution: () => ({ w: 800, h: 600 }), setResolution },
+        updateCanvas
+      })
+      const el = mountElement('se-canvas-settings')
+      el.open()
+      expect(el.$bg.paintBox.paint.solidColor).toBe('336699')
+    })
+
+    it('a picked colour runs canvas_set_background; none is passed through', () => {
+      const mock = install({ svgCanvas: { getResolution: () => ({ w: 1, h: 1 }), setResolution }, updateCanvas })
+      mock.setBackground = vi.fn()
+      const el = mountElement('se-canvas-settings')
+      el.$bg.dispatchEvent(new CustomEvent('change', { detail: { paint: { type: 'solidColor', solidColor: 'ff0000' } } }))
+      expect(mock.setBackground).toHaveBeenCalledWith('#ff0000', '', undefined, true)
+      el.$bg.dispatchEvent(new CustomEvent('change', { detail: { paint: { type: 'solidColor', solidColor: 'none' } } }))
+      expect(mock.setBackground).toHaveBeenLastCalledWith('none', '', undefined, true)
     })
   })
 

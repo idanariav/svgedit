@@ -1,4 +1,4 @@
-// seCanvasSettings.ts — `<se-canvas-settings>` — Canvas-resize popover (W/H inputs + ratio/size presets + Apply/Reset)
+// seCanvasSettings.ts — `<se-canvas-settings>` — Canvas popover (W/H inputs + ratio/size presets + background colour + layouts + Apply/Reset)
 import { SeSettingsPopover } from './seSettingsPopover.ts'
 import { fetchSvgEl } from './svgIconLoader.ts'
 import { getUserDataAdapter } from '../userDataAdapter.ts'
@@ -6,7 +6,9 @@ import { loadLayouts, layoutKey } from '../canvasLayouts.ts'
 import type { CanvasLayout } from '../canvasLayouts.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { requireOwnerEditor } from '../domScope.ts'
+import Paint from '@svgedit/svgcanvas/core/paint.ts'
 import './seSpinInput.ts'
+import './seColorPicker.ts'
 import type { SESpinInput } from './seSpinInput.ts'
 
 // Built-in canvas size presets, used when the user has not curated their own
@@ -138,6 +140,14 @@ const TEMPLATE_HTML = `
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
+  }
+  .bg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--muted, #6B7280);
   }
   .presets {
     display: grid;
@@ -442,6 +452,10 @@ const TEMPLATE_HTML = `
       <se-spin-input id="canvas_w" label="W" min="1" step="1"></se-spin-input>
       <se-spin-input id="canvas_h" label="H" min="1" step="1"></se-spin-input>
     </div>
+    <div class="bg-row">
+      <span>Background</span>
+      <se-colorpicker id="bg_color" src="canvas_bg.svg" label="Background Color" type="background"></se-colorpicker>
+    </div>
     <div class="presets"></div>
     <button class="manage-toggle" type="button">✎ Manage presets</button>
     <div class="manage">
@@ -481,6 +495,7 @@ const TEMPLATE_HTML = `
 class SeCanvasSettings extends SeSettingsPopover {
   $w: SESpinInput
   $h: SESpinInput
+  $bg: HTMLElementTagNameMap['se-colorpicker']
   $presets: HTMLDivElement
   $apply: HTMLButtonElement
   $reset: HTMLButtonElement
@@ -513,6 +528,7 @@ class SeCanvasSettings extends SeSettingsPopover {
 
     this.$w = (this._shadowRoot.querySelector('#canvas_w') as HTMLElementTagNameMap['se-spin-input'])
     this.$h = (this._shadowRoot.querySelector('#canvas_h') as HTMLElementTagNameMap['se-spin-input'])
+    this.$bg = (this._shadowRoot.querySelector('#bg_color') as HTMLElementTagNameMap['se-colorpicker'])
     this.$presets = (this._shadowRoot.querySelector('.presets') as HTMLDivElement)
     this.$apply = (this._shadowRoot.querySelector('.apply') as HTMLButtonElement)
     this.$reset = (this._shadowRoot.querySelector('.reset') as HTMLButtonElement)
@@ -538,6 +554,9 @@ class SeCanvasSettings extends SeSettingsPopover {
     // Current saved-layout list; (re)loaded on open.
     this.layouts = []
 
+    this.$bg.addEventListener('change', (evt) => this.onBackgroundChange(evt))
+    // The colour dialog would open half under this popover: close it first (the hidden swatch makes the dialog a centred modal).
+    this.$bg.addEventListener('click', () => this.close(), true)
     this.$apply.addEventListener('click', () => this.apply())
     this.$reset.addEventListener('click', () => this.reset())
     this.$manageToggle.addEventListener('click', () => this.enterManageMode())
@@ -578,6 +597,7 @@ class SeCanvasSettings extends SeSettingsPopover {
     this._original = { w: Math.round(res.w), h: Math.round(res.h) }
     this.$w.value = this._original.w
     this.$h.value = this._original.h
+    this.syncBackground()
     // (Re)load presets each open so host/plugin edits are reflected.
     this.presets = loadPresets()
     this.renderPresets()
@@ -589,6 +609,31 @@ class SeCanvasSettings extends SeSettingsPopover {
     this.renderLayouts()
     this.exitManageMode()
     super.open()
+  }
+
+  /** Show the drawing's current background colour in the swatch (the pref is what the canvas was last given). */
+  syncBackground () {
+    const editor = requireOwnerEditor(this)
+    this.$bg.init(editor.i18next)
+    const color = String(editor.configObj.pref('bkgd_color') || '#ffffff')
+    // The pref may hold a 3-digit hex (`#FFF`); the paint wants the full 6 digits.
+    const hex = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(color)
+    const solid = hex ? hex.slice(1).map(c => c + c).join('') : color.replace('#', '')
+    if (color === 'none' || /^#[0-9a-f]{3,8}$/i.test(color)) {
+      this.$bg.setPaint(new Paint({ alpha: 100, solidColor: solid }))
+    }
+  }
+
+  /** The swatch's dialog committed a colour or gradient: it becomes the canvas background (one undo step). */
+  onBackgroundChange (evt: Event) {
+    const { paint } = (evt as CustomEvent).detail
+    const editor = requireOwnerEditor(this)
+    if (paint.type === 'solidColor') {
+      const color = paint.solidColor === 'none' ? 'none' : '#' + paint.solidColor
+      editor.commands.tryRun('canvas_set_background', { color }, 'bg-picker')
+    } else if (paint.type === 'linearGradient' || paint.type === 'radialGradient') {
+      editor.setBackground('gradient', '', paint[paint.type], true)
+    }
   }
 
   /**

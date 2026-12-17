@@ -138,16 +138,6 @@ class BottomPanel {
     this.updateToolButtonState()
   }
 
-  handleBgColorPicker (evt: Event) {
-    const { paint } = (evt as CustomEvent).detail
-    if (paint.type === 'solidColor') {
-      const color = paint.solidColor === 'none' ? 'none' : '#' + paint.solidColor
-      this.editor.commands.tryRun('canvas_set_background', { color }, 'bg-picker')
-    } else if (paint.type === 'linearGradient' || paint.type === 'radialGradient') {
-      this.editor.setBackground('gradient', '', paint[paint.type], true)
-    }
-  }
-
   handleStrokeAttr (type: string, evt: Event) {
     // A fitted dash takes the new pattern as the one to fit.
     const { value } = (evt as CustomEvent).detail
@@ -177,7 +167,7 @@ class BottomPanel {
 
   /**
    * Apply a palette swatch, as a click on the bottom palette does (also the tablet shell's swatches).
-   * @param picker `'fill'`, `'stroke'` or `'background'`
+   * @param picker `'fill'` or `'stroke'`
    * @param color `#rrggbb` or `'none'`
    * @param incomingPaint a gradient swatch's ready-made Paint, in place of `color`
    * @param slot the palette slot a solid colour came from (`p6`): the selection is linked to it, in the same undo step
@@ -186,13 +176,6 @@ class BottomPanel {
     const { $req } = this.editor // container-scoped lookups (see EditorStartup constructor)
     // Gradient swatches dispatch a ready-made Paint instead of a color string.
     if (incomingPaint) {
-      if (picker === 'background') {
-        $req('bg_color').setPaint(incomingPaint)
-        if (incomingPaint.type === 'linearGradient' || incomingPaint.type === 'radialGradient') {
-          this.editor.setBackground('gradient', '', incomingPaint[incomingPaint.type] ?? undefined, true)
-        }
-        return
-      }
       $req(picker === 'fill' ? 'fill_color' : 'stroke_color').setPaint(incomingPaint)
       this.editor.svgCanvas.setPaint(picker, incomingPaint)
       this.updateToolButtonState()
@@ -203,11 +186,6 @@ class BottomPanel {
       color === 'none'
         ? new Paint()
         : new Paint({ alpha: 100, solidColor: color.substr(1) })
-    if (picker === 'background') {
-      $req('bg_color').setPaint(paint)
-      this.editor.commands.tryRun('canvas_set_background', { color }, 'palette')
-      return
-    }
     if (picker === 'fill') {
       $req('fill_color').setPaint(paint)
     } else {
@@ -250,15 +228,6 @@ class BottomPanel {
     ;['changed', 'elementInserted', 'selected', 'updateCanvas'].forEach(ev =>
       this.editor.svgCanvas.bind(ev, refreshDocColors))
     this.initPaint()
-    $req('bg_color').init(i18next)
-    // Initialize background color picker from saved preference
-    const initBgColor = String(this.editor.configObj.curPrefs.bkgd_color || '#ffffff')
-    $req('bg_color').setPaint(
-      new Paint({ alpha: 100, solidColor: initBgColor.replace('#', '') })
-    )
-    $req('bg_color').addEventListener('change', (evt) => {
-      this.handleBgColorPicker(evt)
-    })
   }
 
   /** Set up the fill and stroke pickers of the paint tray. */

@@ -100,7 +100,7 @@ A column flex container (`overflow-y: scroll; scrollbar-width: none`). The drag-
 A `workarea` grid-cell sibling (like `.tool_hint`) at its bottom left: one line, ellipsised, `--muted` text with `b` in `--fg`, on `--chrome-bg` mixed with transparency, `pointer-events: none`. Hidden by `[hidden]` (the pref), while `.tool_hint.visible` exists (`.svg_editor:has(...)`), and under `.ui-tablet` / `.ui-mobile`.
 
 ### `#tools_bottom` — bottom paint bar
-`#paint_tray` (`fill_color`, `stroke_color`, `stroke_width`, `opacity`; `flex-shrink: 0`), then `bg_color` and `palette`; a single scrolling row.
+`#paint_tray` (`fill_color`, `stroke_color`, `stroke_width`, `opacity`; `flex-shrink: 0`), then `palette`; a single scrolling row (the canvas background swatch moved to the Canvas settings popover).
 
 ### `#main_button` / `#main_menu` — brand pill and menu
 The brand button's label lives inside `se-menu`'s own shadow DOM (`components/seMenu.ts`, a plain custom element using the native Popover API for its dropdown), which global CSS cannot pierce: to restyle the button, edit the `#popupToggle` style block in that file (it is deliberately `transparent` so the brand button blends into the toolbar). The `#main_icon`, `#logo` and `#main_button .dropdown` rules in `svgedit.css` are **dead** for that reason; `#main_button` (the light-DOM container) only contributes the bottom and right `--chrome-border` separators. `#main_menu` is a 230 px card (`--chrome-bg`, `--chrome-border`, `--main-menu-shadow`) with `li` rows hovering to `--icon-hover-bg`.

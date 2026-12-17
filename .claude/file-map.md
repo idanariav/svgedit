@@ -323,7 +323,7 @@
 | `PaintBox.ts` | `<se-paint-box>` — Fill/stroke paint control |
 | `popoverPlacement.ts` | Places a toolbar popover (a flyout, the Additional tools drawer, the options bar's "⋯") beside or under its button, inside the editor's own box |
 | `seButton.ts` | `<se-button>` — Icon button with pressed/disabled states |
-| `seCanvasSettings.ts` | `<se-canvas-settings>` — Canvas-resize popover (W/H inputs + ratio/size presets + Apply/Reset) |
+| `seCanvasSettings.ts` | `<se-canvas-settings>` — Canvas popover (W/H inputs + ratio/size presets + background colour + layouts + Apply/Reset) |
 | `seClassSelect.ts` | `<se-class-select>` — Class/style-preset picker for `#elem_class`: scope-filtered dropdown of saved classes + "+"/trash buttons + save/update popover (name, scope, attribute checklist, "Default for… |
 | `seColorPicker.ts` | `<se-color-picker>` — Color selection modal |
 | `seExplorerButton.ts` | `<se-explorerbutton>` — toolbar button that opens a library explorer (the shape library, through its `lib` attribute) |

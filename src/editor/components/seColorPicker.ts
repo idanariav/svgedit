@@ -348,6 +348,9 @@ export class SeColorPicker extends HTMLElement {
 
   /** @function connectedCallback */
   connectedCallback (): void {
+    // A host that moves an ancestor (the View menu re-parents the canvas popover) reconnects this element:
+    // bind once, or a click opens the dialog and the stacked second handler toggles it shut again.
+    if (this.paintBox) return
     this.paintBox = new PaintBox(this.$block, this.type as string)
     $click(this.$picker, () => {
       this.openColorDialog()

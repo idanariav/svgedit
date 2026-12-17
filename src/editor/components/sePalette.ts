@@ -147,7 +147,7 @@ const NONE_SWATCH_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-la
 const PENCIL_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l11-11-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>'
 
 // A plain click paints the fill; holding Alt/Option or Shift paints the stroke.
-// Background has its own dedicated color picker (bg_color) instead.
+// The background is set from the canvas settings popover instead.
 const targetOf = (evt: Event) => {
   const { altKey, shiftKey } = evt as MouseEvent
   return altKey || shiftKey ? 'stroke' : 'fill'

@@ -17,7 +17,6 @@ import './components/index.ts'
 import './dialogs/index.ts'
 
 import SvgCanvas from '@svgedit/svgcanvas'
-import Paint from '@svgedit/svgcanvas/core/paint.ts'
 import { Command } from '@svgedit/svgcanvas/core/history.js'
 import ConfigObj from './ConfigObj.ts'
 import DebugSnapshotLogger from './DebugSnapshotLogger.ts'
@@ -404,11 +403,10 @@ host restore) leave this false to avoid polluting history.
   }
 
   /**
-   * Apply a background state to the canvas, prefs, and bottom-panel swatch.
+   * Apply a background state to the canvas and prefs.
    * Does not touch the undo stack.
    */
   applyBackgroundState (color: string, url?: string, gradientElem?: Element): void {
-    const { $id } = this // container-scoped lookup (see EditorStartup constructor)
     // if (color == this.configObj.pref('bkgd_color') && url == this.configObj.pref('bkgd_url')) { return; }
     this.configObj.pref('bkgd_color', color)
     this.configObj.pref('bkgd_url', (url as string), true)
@@ -421,19 +419,6 @@ host restore) leave this false to avoid polluting history.
 
     // This should be done in  this.svgCanvas.js for the borderRect fill
     this.svgCanvas.setBackground(color, url, gradientElem)
-
-    // Keep the bottom-panel background swatch in sync when the background is set
-    // programmatically (e.g. a host restoring a saved per-document background).
-    // Otherwise the swatch only reflects the pref read once at BottomPanel.init,
-    // so the canvas would show the restored color while the swatch stayed white.
-    // Solid colors only; gradients/images/chessboard fall back to the swatch's
-    // own default rendering, matching the init path.
-    const bgPicker = $id('bg_color')
-    if (bgPicker && color && color !== 'gradient' && color !== 'chessboard' && !gradientElem && !url) {
-      bgPicker.setPaint(
-        new Paint({ alpha: 100, solidColor: color === 'none' ? 'none' : color.replace('#', '') })
-      )
-    }
   }
 
   /** @function module:SVGthis.updateCanvas */

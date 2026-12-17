@@ -5,6 +5,20 @@ import '../../../src/editor/components/seColorPicker.ts'
 vi.mock('../../../src/editor/locale.ts', () => ({ t: (key) => key }))
 
 describe('se-colorpicker', () => {
+  it('binds its click once when reconnected (a host moving an ancestor must not stack handlers)', () => {
+    const el = document.createElement('se-colorpicker')
+    el.setAttribute('type', 'fill')
+    const open = vi.spyOn(el, 'openColorDialog').mockImplementation(() => {})
+    const host = document.createElement('div')
+    document.body.append(host)
+    host.append(el)
+    el.remove()
+    host.append(el)
+    el.$picker.click()
+    expect(open).toHaveBeenCalledTimes(1)
+    host.remove()
+  })
+
   beforeEach(() => installMockSvgEditor())
   afterEach(() => {
     uninstallMockSvgEditor()
