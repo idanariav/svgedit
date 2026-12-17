@@ -13,7 +13,7 @@
 
 import { parseAnchors, anchorsToD, CLOSE_TOL } from './anchor-path.ts'
 import type { SubPath } from './anchor-path.ts'
-import { markAnchorsNear, smoothRegion } from './path-fit.ts'
+import { markAnchorsNear, smoothRegion, BRUSH_CORNER_ANGLE } from './path-fit.ts'
 import { LIVE_ATTRS } from './path-join.ts'
 
 /** Can the brush rewrite this element's geometry? A plain path: nothing live behind its `d`. */
@@ -43,8 +43,10 @@ export interface SmoothBrush {
 /**
  * @param radius brush radius, screen px (read at each step so an options bar can change it)
  * @param tolerance how far the smoothed part may stray, screen px
+ * @param smoothness 0 to 100: how far the part is blurred along its length before the refit (default 50); a turn sharper
+ *   than 57.5° stays a corner
  */
-export const createSmoothBrush = (radius: () => number, tolerance: () => number): SmoothBrush => {
+export const createSmoothBrush = (radius: () => number, tolerance: () => number, smoothness: () => number = () => 50): SmoothBrush => {
   let targets: Target[] = []
 
   const prepare = (el: Element): Target | null => {
@@ -67,7 +69,7 @@ export const createSmoothBrush = (radius: () => number, tolerance: () => number)
         const b = new DOMPoint(to.x, to.y).matrixTransform(t.inverse)
         if (!markAnchorsNear(t.subpaths, t.marks, a, b, radius() / t.scale)) continue
         t.touched = true
-        t.el.setAttribute('d', anchorsToD(smoothRegion(t.subpaths, t.marks, tolerance() / t.scale)))
+        t.el.setAttribute('d', anchorsToD(smoothRegion(t.subpaths, t.marks, tolerance() / t.scale, { smoothness: smoothness(), radius: radius() / t.scale, cornerAngleDeg: BRUSH_CORNER_ANGLE })))
         changed = true
       }
       return changed

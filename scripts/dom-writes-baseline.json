@@ -92,6 +92,7 @@
   "src/editor/extensions/ext-puppet-warp/ext-puppet-warp.ts": 16,
   "src/editor/extensions/ext-recolor/ext-recolor.ts": 2,
   "src/editor/extensions/ext-repeat/ext-repeat.ts": 11,
+  "src/editor/extensions/ext-curvature-comb/ext-curvature-comb.ts": 3,
   "src/editor/extensions/ext-ruler-guides/ext-ruler-guides.ts": 6,
   "src/editor/extensions/ext-shadow/ext-shadow.ts": 1,
   "src/editor/extensions/ext-shape-builder/ext-shape-builder.ts": 6,

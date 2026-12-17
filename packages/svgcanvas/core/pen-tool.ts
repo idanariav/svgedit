@@ -27,12 +27,14 @@
 
 import { NS } from './namespaces.ts'
 import { assignAttributes } from './dom-utils.ts'
-import { parseAnchors, anchorsToD, hasOut, CLOSE_TOL } from './anchor-path.ts'
+import { anchorsToD, hasOut } from './anchor-path.ts'
 import { insertAnchor, removeAnchor } from './path-edit.ts'
-import { isCuttable, nearestOnPath } from './path-cut.ts'
+import { nearestOnPath } from './path-cut.ts'
 import { measureSegment, trimNumber } from './measure.ts'
 import { removeIds } from './model/edit.ts'
-import { findPenEnd, continuationD, drawnSubpath, joinDrawn, localD, ownMatrix, inverseOf, mapPt } from './pen-continue.ts'
+import { findPenEnd, continuationD, drawnSubpath, joinDrawn, localD, mapPt } from './pen-continue.ts'
+import { selectedPathTarget, drawingContainer } from './selected-path.ts'
+import type { PathTarget } from './selected-path.ts'
 import {
   pressStart, pressPlace, pressClose, pressRetract, pickConvert, pickReshape, dragPress, releaseClick, releaseDrag,
   constrain, draftD, rubberBandD, handleLines, pulledHandle
@@ -103,8 +105,7 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
 
   const zoom = (): number => svgCanvas.getZoom()
   const reach = (): number => REACH_PX / zoom()
-  const container = (): Element | null =>
-    svgCanvas.getCurrentGroup() || (svgCanvas.getCurrentDrawing().getCurrentLayer() as Element | null)
+  const container = (): Element | null => drawingContainer(svgCanvas)
 
   const mods = (ev: ToolEvent): PenMods => ({ shift: ev.mods.shift, alt: ev.mods.alt, space })
   const near = (a: Pt, b: Pt, tol = reach()): boolean => Math.hypot(a.x - b.x, a.y - b.y) <= tol
@@ -330,20 +331,9 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
 
   // ---- auto add / delete anchors ---------------------------------------------------------------------------------------------
 
-  /** The selected path when the Pen may edit it: one plain `<path>` of the current container, its points taken into its own space. */
-  interface Target { sel: Element, subs: SubPath[], m: Mat | null, toLocal: (p: Pt) => Pt, tol: number }
-  const selectedTarget = (): Target | null => {
-    const [sel, ...rest] = svgCanvas.getSelectedElements() as Element[]
-    if (!sel || rest.length || !isCuttable(sel) || !sel.id || sel.parentNode !== container()) return null
-    const m = ownMatrix(sel)
-    const inv = m ? inverseOf(m) : null
-    if (m && !inv) return null
-    // the tolerance is in screen pixels: through the element's own transform it is that many local units, scaled
-    const scale = inv ? Math.sqrt(Math.abs(inv.a * inv.d - inv.b * inv.c)) : 1
-    return {
-      sel, m, tol: reach() * scale, subs: parseAnchors(sel.getAttribute('d') || '', CLOSE_TOL), toLocal: (p) => (inv ? mapPt(inv, p) : p)
-    }
-  }
+  /** The selected path when the Pen may edit it (`selected-path.ts`), its points taken into its own space. */
+  type Target = PathTarget
+  const selectedTarget = (): Target | null => selectedPathTarget(svgCanvas, REACH_PX)
 
   /** The click edits on the selected path can be turned off (Preferences). */
   const autoEditOn = (): boolean => svgCanvas.getCurConfig().penAutoEdit !== false

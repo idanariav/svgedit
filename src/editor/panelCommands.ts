@@ -119,6 +119,7 @@ const LABELS: Record<string, string> = {
   tool_node_clone: 'tools.node_clone',
   tool_node_delete: 'tools.node_delete',
   tool_node_link: 'tools.node_link',
+  tool_node_corner: 'tools.node_corner',
   tool_node_smooth: 'tools.node_smooth',
   tool_openclose_path: 'tools.openclose_path',
   tool_path: 'tools.mode_path',
@@ -185,6 +186,7 @@ const TOP_PANEL: Array<[string, string, string, { enabled?: (editor: EditorInsta
   ['clipmask_view', 'Mask', 'toggleMaskView', { enabled: hasMask }],
   ['clipmask_disable', 'Mask', 'toggleClipMaskDisable', { enabled: hasClipOrMask }],
   ['tool_node_smooth', 'Path', 'smoothPathNode', { enabled: inPathEdit }],
+  ['tool_node_corner', 'Path', 'cornerPathNode', { enabled: inPathEdit }],
   ['tool_node_clone', 'Path', 'clonePathNode', { enabled: inPathEdit }],
   ['tool_node_delete', 'Path', 'deletePathNode', {
     enabled: (editor: EditorInstance) => {

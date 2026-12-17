@@ -36,7 +36,8 @@ export const initPencilTool = (editor: EditorInstance): void => {
       altSmooth: flag('pencil_alt_smooth', DEFAULT_PENCIL.altSmooth),
       pressure: flag('pencil_pressure', DEFAULT_PENCIL.pressure),
       smoothRadius: num('smooth_radius', DEFAULT_PENCIL.smoothRadius, 1, 200),
-      smoothTolerance: num('smooth_tolerance', DEFAULT_PENCIL.smoothTolerance, 0.5, 20)
+      smoothTolerance: num('smooth_tolerance', DEFAULT_PENCIL.smoothTolerance, 0.5, 20),
+      smoothSmoothness: num('smooth_smoothness', DEFAULT_PENCIL.smoothSmoothness, 0, 100)
     }
   }
 
@@ -55,6 +56,7 @@ export const initPencilTool = (editor: EditorInstance): void => {
         { id: 'pressure', type: 'checkbox', label: t('pencil.pressure'), title: t('pencil.pressure_title'), value: s.pressure, detail: true },
         { id: 'closeWithin', type: 'number', label: t('pencil.close_within'), title: t('pencil.close_within_title'), value: s.closeWithin, min: 0, max: 100, step: 1, detail: true },
         { id: 'editWithin', type: 'number', label: t('pencil.edit_within'), title: t('pencil.edit_within_title'), value: s.editWithin, min: 0, max: 100, step: 1, detail: true },
+        { id: 'smoothness', type: 'number', label: t('pencil.smoothness'), title: t('pencil.smoothness_title'), value: s.smoothSmoothness, min: 0, max: 100, step: 5, detail: true },
         { id: 'altSmooth', type: 'checkbox', label: t('pencil.alt_smooth'), title: t('pencil.alt_smooth_title'), value: s.altSmooth, detail: true }
       ]
     },
@@ -81,6 +83,9 @@ export const initPencilTool = (editor: EditorInstance): void => {
         case 'fill': configObj.pref('pencil_fill', Boolean(value), true); break
         case 'keepSelected': configObj.pref('pencil_keep_selected', Boolean(value), true); break
         case 'pressure': configObj.pref('pencil_pressure', Boolean(value), true); break
+        case 'smoothness':
+          if (Number.isFinite(n)) configObj.pref('smooth_smoothness', Math.min(100, Math.max(0, n)), true)
+          break
         case 'altSmooth': configObj.pref('pencil_alt_smooth', Boolean(value), true); break
         default: break
       }

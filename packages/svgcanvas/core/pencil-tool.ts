@@ -59,6 +59,8 @@ export interface PencilSettings {
   /** the Smooth brush's radius and tolerance (shared with the Smooth tool) */
   smoothRadius: number
   smoothTolerance: number
+  /** 0 to 100: how far the brush blurs a part along its length before refitting it */
+  smoothSmoothness: number
 }
 
 export const DEFAULT_PENCIL: PencilSettings = {
@@ -72,7 +74,8 @@ export const DEFAULT_PENCIL: PencilSettings = {
   altSmooth: true,
   pressure: true,
   smoothRadius: 18,
-  smoothTolerance: 2.5
+  smoothTolerance: 2.5,
+  smoothSmoothness: 50
 }
 
 /** Screen pixels within which a press picks an end of the selected path (the Pen's reach, `pen-tool.ts`). */
@@ -119,7 +122,7 @@ const mapSub = (sp: SubPath, m: Mat): SubPath => ({
 export const createPencilTool = (canvas: SvgCanvas, settings: () => PencilSettings): ToolDef => {
   const svgCanvas = canvas
   let session: Session | null = null
-  const smoothBrush = createSmoothBrush(() => settings().smoothRadius, () => settings().smoothTolerance)
+  const smoothBrush = createSmoothBrush(() => settings().smoothRadius, () => settings().smoothTolerance, () => settings().smoothSmoothness)
 
   const zoom = (): number => svgCanvas.getZoom() || 1
   const container = (): Element | null =>

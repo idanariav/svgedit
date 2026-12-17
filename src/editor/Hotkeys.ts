@@ -229,6 +229,7 @@ const GROUP_BY_ID: Record<string, string> = {
   // Path / node editing
   tool_node_link: 'Path',
   tool_node_smooth: 'Path',
+  tool_node_corner: 'Path',
   tool_node_clone: 'Path',
   tool_node_delete: 'Path',
   tool_openclose_path: 'Path',

@@ -9,6 +9,8 @@
 import { NS } from './namespaces.ts'
 import { ChangeElementCommand } from './history.js'
 import { restoreAttr } from './dom-utils.ts'
+import { setNodeKindD } from './node-kind.ts'
+import type { NodeKind } from './node-kind.ts'
 import {
   transformPoint, getMatrix, getMatrixToContent, matrixMultiply, isIdentity
 } from './math.ts'
@@ -876,47 +878,29 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
     }
 
     /**
-   * Recompute the in/out bezier handles of each selected node so they're
-   * collinear through the node again (tangent/G1 continuity) — anchor
-   * positions are never moved. Only repositions a handle whose own segment
-   * is already a curve (type 6); a side bordering a straight (`L`) segment,
-   * or a path endpoint with no neighbor on one side, is left untouched.
+   * Make the selected nodes smooth: each node's handles go along the circle through it and its neighbours (the Curvature
+   * rule, `core/curvature-spline.ts`), an end of an open path curves into its segment. Anchors are never moved, so it keeps
+   * what the user authored; a node with no direction to curve along (its neighbours fold back on it) stays as it is.
    */
     smoothSelectedNodes (): void {
+      this.setSelectedNodeKind('smooth', 'Smooth path node(s)')
+    }
+
+    /** Make the selected nodes corners: both handles go. Anchors are never moved. */
+    cornerSelectedNodes (): void {
+      this.setSelectedNodeKind('corner', 'Corner path node(s)')
+    }
+
+    setSelectedNodeKind (kind: NodeKind, label: string): void {
       if (!this.selected_pts.length) return
+      const d = setNodeKindD(this.segs, this.selected_pts, kind)
+      if (!d) return
+      const keep = [...this.selected_pts]
       this.storeD()
-      let i = this.selected_pts.length
-      while (i--) {
-        const cur = this.segs[this.selected_pts[i]]
-        const { prev, next } = cur
-        if (!prev || !next) continue
-
-        const curPt = cur.item
-        const prevPt = prev.item
-        const nextPt = next.item
-        const dx = nextPt.x - prevPt.x
-        const dy = nextPt.y - prevPt.y
-        if (dx === 0 && dy === 0) continue
-
-        const angle = Math.atan2(dy, dx)
-        const cos = Math.cos(angle)
-        const sin = Math.sin(angle)
-
-        if (cur.type === 6) {
-          const distIn = Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) / 3
-          const targetX = curPt.x - cos * distIn
-          const targetY = curPt.y - sin * distIn
-          cur.moveCtrl(2, targetX - curPt.x2, targetY - curPt.y2)
-        }
-
-        if (next.type === 6) {
-          const distOut = Math.hypot(nextPt.x - curPt.x, nextPt.y - curPt.y) / 3
-          const targetX = curPt.x + cos * distOut
-          const targetY = curPt.y + sin * distOut
-          next.moveCtrl(1, targetX - next.item.x1, targetY - next.item.y1)
-        }
-      }
-      this.endChanges('Smooth path node(s)')
+      restoreAttr(this.elem, 'd', d)
+      this.init()
+      this.addPtsToSelection(keep)
+      this.endChanges(label)
     }
 
     selectPt (pt?: number | null, ctrlNum?: number): void {

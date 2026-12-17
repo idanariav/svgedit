@@ -67,7 +67,68 @@ const segsToSubpath = (segs: Seg[], closed: boolean): SubPath | null => {
 /** The angle (degrees) the path turns by where segment `a` meets segment `b`. */
 const turnDeg = (a: Seg, b: Seg): number => Math.acos(Math.max(-1, Math.min(1, dot(endTangent(a.c), startTangent(b.c))))) * 180 / Math.PI
 
-const simplifySubpath = (sp: SubPath, tol: number, cornerAngleDeg: number): SubPath => {
+/**
+ * Smooth a sampled run of points along its length: each point becomes the average of the stroke within about `3 sigma` of
+ * it, weighted by a Gaussian of the arc length between them. The ends stay where they are: the run is mirrored in its end
+ * points before averaging, so the average at an end is the end itself and the stroke leaves it the way it did.
+ * @param sigma the Gaussian's spread, in user units (arc length); 0 returns the points as they are
+ */
+export const gaussianSmooth = (pts: Pt[], sigma: number): Pt[] => {
+  const n = pts.length
+  if (n < 3 || !(sigma > 1e-9)) return pts
+  const s = [0]
+  for (let i = 1; i < n; i++) s.push(s[i - 1] + dist(pts[i - 1], pts[i]))
+  const total = s[n - 1]
+  if (!(total > 0)) return pts
+  const reach = 3 * sigma
+  // the run mirrored in its end points, as far as the kernel reaches (or the run goes)
+  const xs: number[] = []
+  const ps: Pt[] = []
+  const pad = (k: number, from: number, sign: 1 | -1): void => {
+    const e = pts[from]
+    const m = pts[k]
+    const t = sign === 1 ? 2 * s[n - 1] - s[k] : -s[k]
+    xs.push(t)
+    ps.push({ x: 2 * e.x - m.x, y: 2 * e.y - m.y })
+  }
+  for (let k = n - 1; k >= 1 && s[k] <= reach; k--) pad(k, 0, -1)
+  for (let k = 0; k < n; k++) {
+    xs.push(s[k])
+    ps.push(pts[k])
+  }
+  for (let k = n - 2; k >= 0 && total - s[k] <= reach; k--) pad(k, n - 1, 1)
+  const m = xs.length
+  const out: Pt[] = new Array(n)
+  // padding was pushed nearest-first on each side: order the whole thing by arc position
+  const order = xs.map((_, i) => i).sort((a, b) => xs[a] - xs[b])
+  const X = order.map((i) => xs[i])
+  const P = order.map((i) => ps[i])
+  for (let i = 0; i < n; i++) {
+    if (i === 0 || i === n - 1) {
+      out[i] = pts[i]
+      continue
+    }
+    const c = s[i]
+    let wsum = 0
+    let x = 0
+    let y = 0
+    for (let j = 0; j < m; j++) {
+      if (X[j] < c - reach) continue
+      if (X[j] > c + reach) break
+      // trapezoid weight: half the distance to each neighbour
+      const left = j > 0 ? X[j] - X[j - 1] : 0
+      const right = j + 1 < m ? X[j + 1] - X[j] : 0
+      const w = Math.exp(-((X[j] - c) ** 2) / (2 * sigma * sigma)) * (left + right) / 2
+      wsum += w
+      x += w * P[j].x
+      y += w * P[j].y
+    }
+    out[i] = wsum > 0 ? { x: x / wsum, y: y / wsum } : pts[i]
+  }
+  return out
+}
+
+const simplifySubpath = (sp: SubPath, tol: number, cornerAngleDeg: number, sigma = 0): SubPath => {
   let segs = subpathSegs(sp)
   const n = segs.length
   if (n === 0) return sp
@@ -97,7 +158,7 @@ const simplifySubpath = (sp: SubPath, tol: number, cornerAngleDeg: number): SubP
       const m = Math.min(256, Math.max(4, Math.ceil(cubicLength(s.c) / (tol * 0.5))))
       sampleCubic(s.c, m, pts, k === 0)
     })
-    for (const c of fitCubics(pts, startTangent(run[0].c), endTangent(run[run.length - 1].c), tol)) {
+    for (const c of fitCubics(gaussianSmooth(pts, sigma), startTangent(run[0].c), endTangent(run[run.length - 1].c), tol)) {
       result.push({ c, line: isStraight(c, tol * 0.02) })
     }
   }
@@ -311,8 +372,22 @@ export const fitFreehand = (pts: Pt[], tolerance: number, opts: { closeLoops?: b
   return segsToSubpath(segs, closed) ?? { closed: false, anchors: kept.map(cornerAnchor) }
 }
 
-/** Turns up to this are smoothed away by the Smooth tool: only a path that doubles back on itself keeps a corner. */
+/** Turns up to this are smoothed away by a plain refit (`smoothRegion` without options): only a path that doubles back keeps a corner. */
 const SMOOTH_CORNER_ANGLE = 179
+/** The Smooth brush keeps a corner where the path turns by more than this (VectorCraft's 57.5°). */
+export const BRUSH_CORNER_ANGLE = 57.5
+/** The Smooth brush's Smoothness at 100 spreads the Gaussian over this many brush radii (VectorCraft: sigma = radius/3 at 50). */
+const SIGMA_PER_RADIUS = 1 / 3
+
+/** How the Smooth brush smooths a region beyond the tolerance. */
+export interface SmoothOptions {
+  /** 0 to 100: how far the part is blurred along its length before it is refit (0: not at all) */
+  smoothness?: number
+  /** the brush radius in user units; the blur's spread is a share of it */
+  radius?: number
+  /** turns sharper than this stay corners (degrees; default: only a path that doubles back keeps one) */
+  cornerAngleDeg?: number
+}
 
 /** Distance from `p` to the segment `a`–`b`. */
 const distToSegment = (p: Pt, a: Pt, b: Pt): number => {
@@ -332,12 +407,28 @@ const distToSegment = (p: Pt, a: Pt, b: Pt): number => {
 export const markAnchorsNear = (subpaths: SubPath[], marks: boolean[][], from: Pt, to: Pt, radius: number): boolean => {
   let added = false
   subpaths.forEach((sp, s) => {
-    sp.anchors.forEach((a, i) => {
-      if (!marks[s][i] && distToSegment(a.p, from, to) <= radius) {
+    const n = sp.anchors.length
+    const near = sp.anchors.map((a) => distToSegment(a.p, from, to) <= radius)
+    sp.anchors.forEach((_, i) => {
+      if (!marks[s][i] && near[i]) {
         marks[s][i] = true
         added = true
       }
     })
+    // A long segment the brush crosses between its anchors: sample along it, and mark both ends when no end is in reach.
+    for (let i = 0; i < segmentCount(sp); i++) {
+      const j = (i + 1) % n
+      if (near[i] || near[j] || (marks[s][i] && marks[s][j])) continue
+      const c = segCubic(sp, i)
+      const m = Math.min(64, Math.max(4, Math.ceil(cubicLength(c) / Math.max(radius * 0.5, 1e-6))))
+      const samples: Pt[] = []
+      sampleCubic(c, m, samples, true)
+      if (samples.some((q) => distToSegment(q, from, to) <= radius)) {
+        marks[s][i] = true
+        marks[s][j] = true
+        added = true
+      }
+    }
   })
   return added
 }
@@ -349,13 +440,15 @@ export const markAnchorsNear = (subpaths: SubPath[], marks: boolean[][], from: P
  * unmarked anchor first (so it comes out starting there); when every anchor of a closed subpath is marked the
  * whole of it is refit.
  */
-const smoothSubpath = (sp: SubPath, marked: boolean[], tolerance: number): SubPath => {
+const smoothSubpath = (sp: SubPath, marked: boolean[], tolerance: number, opts: SmoothOptions): SubPath => {
+  const corner = opts.cornerAngleDeg ?? SMOOTH_CORNER_ANGLE
+  const sigma = (opts.radius ?? 0) * SIGMA_PER_RADIUS * Math.max(0, Math.min(100, opts.smoothness ?? 0)) / 50
   if (!marked.some(Boolean)) return sp
   let anchors = sp.anchors
   let flags = marked
   if (sp.closed) {
     const k = marked.indexOf(false)
-    if (k < 0) return simplifySubpath(sp, tolerance, SMOOTH_CORNER_ANGLE)
+    if (k < 0) return simplifySubpath(sp, tolerance, corner, sigma)
     // Open the loop at the unmarked anchor `k`; the path ends on a copy of it.
     anchors = [...sp.anchors.slice(k), ...sp.anchors.slice(0, k)]
     anchors.push(anchors[0])
@@ -374,7 +467,7 @@ const smoothSubpath = (sp: SubPath, marked: boolean[], tolerance: number): SubPa
     while (j < last && flags[j + 1]) j++
     const a = Math.max(i - 1, 0)
     const b = Math.min(j + 1, last)
-    const fitted = simplifySubpath({ closed: false, anchors: anchors.slice(a, b + 1) }, tolerance, SMOOTH_CORNER_ANGLE).anchors
+    const fitted = simplifySubpath({ closed: false, anchors: anchors.slice(a, b + 1) }, tolerance, corner, sigma).anchors
     // The section's end anchors keep their own outer handles; only the handles facing the run come from the fit.
     // (The anchor before the run may already be the end of the previous run's fit: keep its fitted `hIn`.)
     if (a === i) out.push({ ...anchors[a], hOut: fitted[0].hOut })
@@ -395,7 +488,7 @@ const smoothSubpath = (sp: SubPath, marked: boolean[], tolerance: number): SubPa
  * @param tolerance largest distance between the original and the smoothed part, in user units
  * @returns subpaths without a mark are returned as they are
  */
-export const smoothRegion = (subpaths: SubPath[], marks: boolean[][], tolerance: number): SubPath[] => {
+export const smoothRegion = (subpaths: SubPath[], marks: boolean[][], tolerance: number, opts: SmoothOptions = {}): SubPath[] => {
   const tol = Math.max(tolerance, 1e-6)
-  return subpaths.map((sp, s) => smoothSubpath(sp, marks[s], tol))
+  return subpaths.map((sp, s) => smoothSubpath(sp, marks[s], tol, opts))
 }

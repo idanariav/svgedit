@@ -168,11 +168,10 @@ describe('path-method Path#smoothSelectedNodes', () => {
     return svgCanvas
   }
 
-  it('recomputes both handles of a selected node so they are collinear through it, without moving the anchor or touching a non-selected neighbor', () => {
+  it('makes a selected node smooth by the Curvature rule without moving any anchor or touching a non-selected neighbour', () => {
     const svgCanvas = makePathSvgCanvas()
     const pathEl = createSvgElement('path')
-    // Nodes at (0,0) (20,0) (60,0) (90,0), all curve segments; node 2's
-    // handles are deliberately mis-aimed so smoothing has visible work to do.
+    // Nodes at (0,0) (20,0) (60,0) (90,0), all curve segments; node 2's handles are deliberately mis-aimed.
     pathEl.setAttribute('d', 'M0,0 C5,-5 10,-15 20,0 C30,20 40,-20 60,0 C70,10 80,15 90,0')
 
     const path = new svgCanvas.PathClass(pathEl)
@@ -182,40 +181,67 @@ describe('path-method Path#smoothSelectedNodes', () => {
     const node1 = path.segs[1].item // not selected -- must be untouched
     expect(node1.x1).toBeCloseTo(5)
     expect(node1.y1).toBeCloseTo(-5)
+    expect(node1.x2).toBeCloseTo(10)
+    expect(node1.y2).toBeCloseTo(-15)
 
     const node2 = path.segs[2].item
     expect(node2.x).toBeCloseTo(60) // anchor unchanged
     expect(node2.y).toBeCloseTo(0)
-    // Neighbor anchors (20,0) and (90,0) are collinear on y=0, so both
-    // recomputed handles should land on that same line.
-    expect(node2.x2).toBeCloseTo(60 - (40 / 3))
+    // Its neighbours (20,0) and (90,0) are collinear on y=0: both handles land on that line, a third of the chord out
+    expect(node2.x2).toBeCloseTo(60 - 40 / 3)
     expect(node2.y2).toBeCloseTo(0)
-
-    const node3 = path.segs[3].item
-    expect(node3.x1).toBeCloseTo(60 + (30 / 3))
-    expect(node3.y1).toBeCloseTo(0)
+    expect(path.segs[3].item.x1).toBeCloseTo(60 + 30 / 3)
+    expect(path.segs[3].item.y1).toBeCloseTo(0)
+    // the node stays selected
+    expect(path.selected_pts).toEqual([2])
   })
 
-  it('leaves a side bordering a straight segment untouched and no-ops on a path endpoint', () => {
+  it('curves a corner between straight sides, an end into its segment, and keeps every anchor in place', () => {
     const svgCanvas = makePathSvgCanvas()
     const pathEl = createSvgElement('path')
-    // Node 2 sits between a straight-in segment and a curved-out one.
-    pathEl.setAttribute('d', 'M0,0 C5,-5 10,-15 20,0 L50,0 C60,10 70,-15 90,0')
+    pathEl.setAttribute('d', 'M0,0 L50,0 L50,50 L100,50')
 
     const path = new svgCanvas.PathClass(pathEl)
-    path.selected_pts = [0, 2] // 0 is the path start -- no `prev`, must no-op
+    path.selected_pts = [1, 2]
     path.smoothSelectedNodes()
 
-    expect(path.segs[0].item.x).toBeCloseTo(0)
-    expect(path.segs[0].item.y).toBeCloseTo(0)
+    const anchors = path.segs.map((seg) => [seg.item.x, seg.item.y])
+    expect(anchors).toEqual([[0, 0], [50, 0], [50, 50], [100, 50]])
+    // both inner corners now carry handles: the sides next to them are curves
+    expect(path.segs[1].type).toBe(6)
+    expect(path.segs[2].type).toBe(6)
+    expect(path.segs[3].type).toBe(6)
+  })
 
-    expect(path.segs[2].type).toBe(4) // still a straight line, not converted
-    expect(path.segs[2].item.x).toBeCloseTo(50)
-    expect(path.segs[2].item.y).toBeCloseTo(0)
+  it('does nothing for a node with no direction to curve along, or for a path end whose neighbour is a bare corner', () => {
+    const svgCanvas = makePathSvgCanvas()
+    const pathEl = createSvgElement('path')
+    const d = 'M0,0 L50,0 L50,50'
+    pathEl.setAttribute('d', d)
 
-    const node3 = path.segs[3].item
-    expect(node3.x1).toBeCloseTo(50 + (40 / 3))
-    expect(node3.y1).toBeCloseTo(0)
+    const path = new svgCanvas.PathClass(pathEl)
+    path.selected_pts = [0]
+    path.smoothSelectedNodes()
+
+    expect(pathEl.getAttribute('d')).toBe(d)
+  })
+
+  it('makes a selected node a corner: both handles go and no anchor moves', () => {
+    const svgCanvas = makePathSvgCanvas()
+    const pathEl = createSvgElement('path')
+    pathEl.setAttribute('d', 'M0,0 C5,-5 10,-15 20,0 C30,20 40,-20 60,0 C70,10 80,15 90,0')
+
+    const path = new svgCanvas.PathClass(pathEl)
+    path.selected_pts = [1]
+    path.cornerSelectedNodes()
+
+    expect(path.segs[1].item.x).toBeCloseTo(20)
+    expect(path.segs[1].item.x2).toBeCloseTo(20) // its incoming handle is on the anchor
+    expect(path.segs[1].item.y2).toBeCloseTo(0)
+    expect(path.segs[2].item.x1).toBeCloseTo(20) // and so is the outgoing one
+    expect(path.segs[2].item.y1).toBeCloseTo(0)
+    expect(path.segs[2].item.x2).toBeCloseTo(40) // the far handle of the next segment is not touched
+    expect(path.selected_pts).toEqual([1])
   })
 
   it('does nothing when no node is selected', () => {

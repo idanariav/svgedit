@@ -55,7 +55,7 @@ describe('tool cursors (cursorForMode)', () => {
   })
 
   it('a hint swaps in the cursor of <mode>_<hint>, with the tool tip as hotspot; no hint, or an unknown one, is the mode\'s own', () => {
-    expect(hinted.sort()).toEqual(['fhpath_continue', 'gradient_add', 'path_add', 'path_close', 'path_continue', 'path_convert', 'path_delete', 'path_join', 'path_reshape', 'select_move', 'width_add'])
+    expect(hinted.sort()).toEqual(['curvature_add', 'curvature_close', 'curvature_continue', 'curvature_convert', 'fhpath_continue', 'gradient_add', 'path_add', 'path_close', 'path_continue', 'path_convert', 'path_delete', 'path_join', 'path_reshape', 'select_move', 'width_add'])
     for (const name of hinted) {
       const [mode, hint] = name.split('_')
       expect(cursorOf(mode, hint), name).not.toBe(cursorOf(mode))

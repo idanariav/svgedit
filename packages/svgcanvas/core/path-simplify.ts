@@ -1,16 +1,17 @@
 /**
  * Path simplification / smoothing, on the corner-keeping Bézier fit in
  * `path-fit.js` (sharp turns stay corners; tolerances are distances in user
- * units).
+ * units), and on the Curvature rule (`curvature-spline.ts`) for the mode that keeps every anchor.
  *
- *  - `previewSmoothPath(strength)` / `commitSmoothPath()` / `cancelSmoothPath()`
+ *  - `previewSmoothPath(strength, mode)` / `commitSmoothPath()` / `cancelSmoothPath()`
  *    — non-destructive smoothing of the selected paths for the
  *    `se-smooth-path-settings` popover: refits each run of a path between
  *    its corners with as few cubics as fit within the tolerance. The targets
  *    are every selected path and every path inside a selected plain group
  *    (`smoothTargets`); a path with live geometry (corners, effects, width) is
  *    smoothed at its root source and its stack rebuilt (`planStack`), so the
- *    live stage stays. `strength` (0-1) always re-fits from the shapes as they
+ *    live stage stays. `mode` `'refit'` (the default) drops spare anchors; `'round'` keeps every anchor in place and only
+ *    curves the path through them (`smoothThroughAnchors`; the strength is how sharp a turn still gets rounded). `strength` (0-1) always re-fits from the shapes as they
  *    were when the popover opened, not from the live (possibly already-smoothed)
  *    geometry — repeated adjustments within one session cannot compound.
  *
@@ -24,6 +25,7 @@ import { parseAnchors, anchorsToD } from './anchor-path.ts'
 import { activeStages, planStack } from './live-stack.ts'
 import { isExpandableGroup, isPanelObject, hasLockMark, isObjectHidden } from './object-state.ts'
 import { simplifyWith } from './path-fit.ts'
+import { smoothThroughAnchors } from './curvature-spline.ts'
 import { findPenEnd } from './pen-continue.ts'
 import type { PenEnd } from './pen-continue.ts'
 
@@ -36,6 +38,10 @@ const DEFAULT_STRENGTH = 0.4
 const SMOOTH_CORNER_ANGLE = 30
 // A pencil press this close (screen px) to an end of the selected open path carries that path on.
 const CONTINUE_REACH = 6
+
+// Round mode: strength (0-1) maps linearly onto the largest turn, in degrees, that still gets rounded; a sharper corner stays.
+const MIN_ROUND_TURN = 30
+const MAX_ROUND_TURN = 150
 
 // A path whose geometry another feature derives and checks, outside the live stack (arrowhead alignment): not smoothed.
 const FOREIGN_SOURCE_ATTRS = ['se:arrow-d']
@@ -69,6 +75,9 @@ export const smoothTargets = (elems: Array<Element | null | undefined>): Element
   return out
 }
 
+/** What Smooth Path does: refit with fewer anchors, or keep every anchor and curve through them. */
+export type SmoothMode = 'refit' | 'round'
+
 /** What a Smooth Path preview did: how many paths it refit and their anchors before and after. */
 export interface SmoothStats {
   paths: number
@@ -80,13 +89,16 @@ export interface SmoothStats {
 export const strengthToTolerance = (strength: number): number =>
   MIN_TOLERANCE + Math.max(0, Math.min(1, strength)) * (MAX_TOLERANCE - MIN_TOLERANCE)
 
+export const strengthToRoundTurn = (strength: number): number =>
+  MIN_ROUND_TURN + Math.max(0, Math.min(1, strength)) * (MAX_ROUND_TURN - MIN_ROUND_TURN)
+
 /** The members `path-simplify.ts` gives its canvas. */
 export interface PathSimplifyApi {
   pencilEnd(x: number, y: number): PenEnd | null
   // Path tools
   /** Whether Smooth Path has anything to work on in these elements (`smoothTargets`). */
   canSmoothPaths(elems: Array<Element | null | undefined>): boolean
-  previewSmoothPath(strength?: number): SmoothStats | null
+  previewSmoothPath(strength?: number, mode?: SmoothMode): SmoothStats | null
   commitSmoothPath(): void
   cancelSmoothPath(): void
   simplifyPathD(d: string, tolerance?: number): string | null
@@ -105,6 +117,14 @@ export const createPathSimplify = (canvas: SvgCanvas): PathSimplifyApi => {
     const subpaths = parseAnchors(d).filter((sp) => sp.anchors.length > 0)
     if (!subpaths.length) return null
     return anchorsToD(simplifyWith(subpaths, { tolerance, cornerAngleDeg: SMOOTH_CORNER_ANGLE }))
+  }
+
+  /** Round one path's `d`: every anchor stays where it is, the path curves through them (corners beyond `maxTurnDeg` stay). */
+  const roundPathD = (d: string, maxTurnDeg: number): string | null => {
+    const subpaths = parseAnchors(d).filter((sp) => sp.anchors.length > 0)
+    if (!subpaths.length) return null
+    for (const sp of subpaths) smoothThroughAnchors(sp, maxTurnDeg)
+    return anchorsToD(subpaths)
   }
 
   // Non-destructive smoothing session for the se-smooth-path-settings popover. `targets` are fixed when the
@@ -140,8 +160,8 @@ export const createPathSimplify = (canvas: SvgCanvas): PathSimplifyApi => {
   const selectionKey = (elems: Element[]): string => elems.map((el) => el.id || el.tagName).join(' ')
 
   /** The attributes smoothing `elem` at `tolerance` writes (the source, a live stack's mirrors, `d`), or null. */
-  const smoothed = (elem: Element, source: string, tolerance: number): Record<string, string | null> | null => {
-    const d = smoothPathD(source, tolerance)
+  const smoothed = (elem: Element, source: string, strength: number, mode: SmoothMode): Record<string, string | null> | null => {
+    const d = mode === 'round' ? roundPathD(source, strengthToRoundTurn(strength)) : smoothPathD(source, strengthToTolerance(strength))
     if (!d) return null
     const attr = sourceAttr(elem)
     if (attr === 'd') return { d }
@@ -153,9 +173,10 @@ export const createPathSimplify = (canvas: SvgCanvas): PathSimplifyApi => {
    * Live-preview smoothing the selected paths at the given strength, without
    * recording undo history. Safe to call on every strength-slider tick.
    * @param strength - 0 (barely-there cleanup) to 1 (aggressive).
+   * @param mode - `'refit'` (fewer anchors) or `'round'` (the same anchors, curved through).
    * @returns How many paths were refit and their anchors before and after; null when there is nothing to smooth.
    */
-  const previewSmoothPath = (strength = DEFAULT_STRENGTH): SmoothStats | null => {
+  const previewSmoothPath = (strength = DEFAULT_STRENGTH, mode: SmoothMode = 'refit'): SmoothStats | null => {
     const selected = svgCanvas.getSelectedElements().filter(Boolean)
     const key = selectionKey(selected)
     if (session && session.key !== key) {
@@ -171,13 +192,12 @@ export const createPathSimplify = (canvas: SvgCanvas): PathSimplifyApi => {
       session = { key, targets, sources: new Map(targets.map((el) => [el, el.getAttribute(sourceAttr(el)) as string])), original: new Map(), last: new Map() }
     }
     const s = session
-    const tolerance = strengthToTolerance(strength)
     const stats: SmoothStats = { paths: 0, before: 0, after: 0 }
     for (const elem of s.targets) {
       const source = s.sources.get(elem) as string
       let attrs: Record<string, string | null> | null
       try {
-        attrs = smoothed(elem, source, tolerance)
+        attrs = smoothed(elem, source, strength, mode)
       } catch (err) {
         warn('Smooth path preview failed', err, 'path-simplify')
         attrs = null

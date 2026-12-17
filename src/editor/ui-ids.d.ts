@@ -408,6 +408,8 @@ interface ElementIdMap {
   size_height: HTMLElementTagNameMap['se-spin-input']
   size_width: HTMLElementTagNameMap['se-spin-input']
   'sl-shapes-area': HTMLDivElement
+  smooth_hint: HTMLDivElement
+  smooth_mode: HTMLSelectElement
   smooth_stats: HTMLDivElement
   smooth_strength: HTMLElementTagNameMap['se-spin-input']
   snap_angles: HTMLSelectElement
@@ -543,6 +545,7 @@ interface ElementIdMap {
   tool_measure: HTMLElementTagNameMap['se-button']
   tool_mobile_mode: HTMLElementTagNameMap['se-menu-item']
   tool_node_clone: HTMLElementTagNameMap['se-button']
+  tool_node_corner: HTMLElementTagNameMap['se-button']
   tool_node_delete: HTMLElementTagNameMap['se-button']
   tool_node_link: HTMLElementTagNameMap['se-button']
   tool_node_smooth: HTMLElementTagNameMap['se-button']

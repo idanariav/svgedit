@@ -221,6 +221,7 @@
 | `path_join` | Join Paths |  |  |  |
 | `tool_add_subpath` | Add sub-path |  |  |  |
 | `tool_node_clone` | Clone Node |  |  |  |
+| `tool_node_corner` | Corner Node |  |  |  |
 | `tool_node_delete` | Delete Node |  |  |  |
 | `tool_node_link` | Link Control Points |  |  |  |
 | `tool_node_smooth` | Smooth Node |  |  |  |
@@ -418,6 +419,7 @@
 | `tool_frame` | Frame | `u` |  |  |
 | `tool_grayscale_view` | Grayscale drawing: show the whole drawing in greys, saved with it |  |  |  |
 | `tool_wireframe` | Wireframe Mode | `f` |  |  |
+| `view_curvature_comb` | Curvature comb |  |  |  |
 | `view_tool_hints` | Tool hints |  |  |  |
 | `view_tray_toggle` | Open / close the View menu |  |  |  |
 | `zoom_fit` | Fit to canvas |  |  |  |

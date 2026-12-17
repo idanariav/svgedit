@@ -32,6 +32,9 @@ export const TOLERANCE_PX = 2.5
 /** Preference keys of the options bar's two fields. */
 const RADIUS_PREF = 'smooth_radius'
 const TOLERANCE_PREF = 'smooth_tolerance'
+const SMOOTHNESS_PREF = 'smooth_smoothness'
+/** Smoothness, 0 to 100: how far the part is blurred along its length before it is refit (the default; the options bar changes it). */
+export const SMOOTHNESS = 50
 /** The brush ring's ink; the overlay is never saved. */
 const RING_STROKE = '#2b7fff'
 
@@ -51,7 +54,9 @@ export default defineFeature({
     const radius = () => numberPref(RADIUS_PREF, BRUSH_RADIUS_PX, 1)
     const tolerance = () => numberPref(TOLERANCE_PREF, TOLERANCE_PX, 0.5)
 
-    const brush = createSmoothBrush(radius, tolerance)
+    const smoothness = () => numberPref(SMOOTHNESS_PREF, SMOOTHNESS, 0)
+
+    const brush = createSmoothBrush(radius, tolerance, smoothness)
     let last: { x: number; y: number; } | null = null
     let ring: SVGCircleElement | null = null
     const space = toolSpace(svgCanvas)
@@ -132,12 +137,14 @@ export default defineFeature({
 
       options: () => [
         { id: 'radius', type: 'number', label: tr('radius'), title: tr('radiusTitle'), value: radius(), min: 1, max: 200, step: 1 },
+        { id: 'smoothness', type: 'number', label: tr('smoothness'), title: tr('smoothnessTitle'), value: smoothness(), min: 0, max: 100, step: 5 },
         { id: 'tolerance', type: 'number', label: tr('tolerance'), title: tr('toleranceTitle'), value: tolerance(), min: 0.5, max: 20, step: 0.5 }
       ],
       setOption: (id, value) => {
         const n = Number(value)
         if (!Number.isFinite(n)) return
         if (id === 'radius') svgEditor.configObj.pref(RADIUS_PREF, Math.min(200, Math.max(1, n)), true)
+        else if (id === 'smoothness') svgEditor.configObj.pref(SMOOTHNESS_PREF, Math.min(100, Math.max(0, n)), true)
         else if (id === 'tolerance') svgEditor.configObj.pref(TOLERANCE_PREF, Math.min(20, Math.max(0.5, n)), true)
       }
     })

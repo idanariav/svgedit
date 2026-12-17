@@ -457,6 +457,7 @@ export default {
     join_paths: 'Join Paths',
     node_link: 'Link Control Points',
     node_smooth: 'Smooth Node',
+    node_corner: 'Corner Node',
     add_subpath: 'Add sub-path',
     openclose_path: 'Open/close sub-path',
     source_save: 'Apply Changes',
@@ -544,6 +545,8 @@ export default {
     close_within_title: 'A stroke that ends this close (screen px) to its start closes. Alt when you let go closes it from anywhere',
     edit_within: 'Edit within',
     edit_within_title: 'Draw over part of the selected path, starting and ending within this many screen px of it, to redraw that part (0 turns it off)',
+    smoothness: 'Alt smooth strength',
+    smoothness_title: 'How strongly Alt-smoothing blurs the part under the brush before refitting it (shared with the Smooth tool)',
     alt_smooth: 'Alt smooths',
     alt_smooth_title: 'Alt held at the press smooths the selected paths under the drag instead of drawing (off: Alt draws a straight line at any angle)'
   },
@@ -575,7 +578,7 @@ export default {
     brush: '**Drag** to paint · pen pressure varies the width · the size and your saved brushes are in the top bar',
     shaper: 'Draw a rough rectangle, ellipse, triangle or line and it becomes a clean shape · scribble over shapes to delete them',
     smooth: '**Drag** over part of a path to smooth only that part',
-    curvature: '**Click** for a smooth point · **Shift+Click** for a corner · **Alt+Click** fixes the curve so far · **Drag** a point to move it · **Double-click** to finish',
+    curvature: '**Click** for a smooth point · **Alt+Click** for a corner, or to flip a point · **Drag** a point to move it · **Backspace** takes the last point back · **Double-click** or **Enter** to finish · with a path selected, its points and segments edit in place',
     scissors: '**Click** a path to cut it open there · **Alt+Click** does the other of the two choices in the top bar (cut open, or remove the segment)',
     cutter: '**Drag** across shapes to cut them · **Click** to start a cut of several points, then **Enter** or **Double-click** · cuts the selection, or every shape it crosses',
     width: '**Drag** out from a stroke to add a width point · **Drag** a diamond to slide it · **Delete** removes it',
@@ -606,6 +609,7 @@ export default {
     jump_to: 'Go back (or forward) to this step',
     // A step name is looked up by its slug (`stepSlug`, src/editor/historyLabels.ts); one that is not here is shown as written.
     steps: {
+      delete_point: 'Delete point',
       add_paint_layer: 'Add paint layer',
       change_paint_layer: 'Change paint layer',
       remove_paint_layer: 'Remove paint layer',
@@ -850,7 +854,7 @@ export default {
     scrub_fields: 'Drag labels to change numbers',
     text_enter_newline: 'Text: Enter adds a new row (Escape finishes editing)',
     select_same_tolerance: 'Select same: colour tolerance (0 = exact)',
-    pen_auto_edit: 'Pen: click a selected path to add / delete anchors',
+    pen_auto_edit: 'Pen and Curvature: click a selected path to edit its points',
     pen_readout: 'Pen: show handle length and angle while dragging',
     pencil_stabilization: 'Pencil: stabilisation (%)',
     pencil_fidelity: 'Pencil: fidelity, max distance from stroke (px)',

@@ -15,7 +15,6 @@ import {
   requireBBox
 } from './bbox-utils.ts'
 import type SvgCanvas from '../svgcanvas.ts'
-import type { XY } from './canvas-state.ts'
 import type { PathObject } from './path-types.ts'
 import { createPathMethod } from './path-method.ts'
 import { createPathActions } from './path-actions.ts'
@@ -37,7 +36,6 @@ export interface PathStateApi {
   removePath_(id: string): void
   getPath_(elem: SVGPathElement): PathObject
   setLinkControlPoints(lcp: boolean): void
-  smoothControlPoints(ct1: XY, ct2: XY, pt: XY): XY[] | undefined
   reorientGrads(elem: Element, m: DOMMatrix): void
   recalcRotatedPath(): void
   clearData(): void
@@ -71,51 +69,6 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
 
   /** The path being edited, with its bbox from before a rotation (see `recalcRotatedPath`). */
   let path: PathObject | null = null
-
-  /**
- * Takes three points and creates a smoother line based on them: returns the two "smoothed"
- * control points (`undefined` when a control point sits on the vertex).
- */
-  const smoothControlPoints = (ct1: XY, ct2: XY, pt: XY): XY[] | undefined => {
-  // each point must not be the origin
-    const x1 = ct1.x - pt.x
-    const y1 = ct1.y - pt.y
-    const x2 = ct2.x - pt.x
-    const y2 = ct2.y - pt.y
-
-    if ((x1 !== 0 || y1 !== 0) && (x2 !== 0 || y2 !== 0)) {
-      const
-        r1 = Math.sqrt(x1 * x1 + y1 * y1)
-      const r2 = Math.sqrt(x2 * x2 + y2 * y2)
-      const nct1 = svgCanvas.getSvgRoot().createSVGPoint()
-      const nct2 = svgCanvas.getSvgRoot().createSVGPoint()
-      let anglea = Math.atan2(y1, x1)
-      let angleb = Math.atan2(y2, x2)
-      if (anglea < 0) { anglea += 2 * Math.PI }
-      if (angleb < 0) { angleb += 2 * Math.PI }
-
-      const angleBetween = Math.abs(anglea - angleb)
-      const angleDiff = Math.abs(Math.PI - angleBetween) / 2
-
-      let newAnglea; let newAngleb
-      if (anglea - angleb > 0) {
-        newAnglea = angleBetween < Math.PI ? (anglea + angleDiff) : (anglea - angleDiff)
-        newAngleb = angleBetween < Math.PI ? (angleb - angleDiff) : (angleb + angleDiff)
-      } else {
-        newAnglea = angleBetween < Math.PI ? (anglea - angleDiff) : (anglea + angleDiff)
-        newAngleb = angleBetween < Math.PI ? (angleb + angleDiff) : (angleb - angleDiff)
-      }
-
-      // rotate the points
-      nct1.x = r1 * Math.cos(newAnglea) + pt.x
-      nct1.y = r1 * Math.sin(newAnglea) + pt.y
-      nct2.x = r2 * Math.cos(newAngleb) + pt.x
-      nct2.y = r2 * Math.sin(newAngleb) + pt.y
-
-      return [nct1, nct2]
-    }
-    return undefined
-  }
 
   const getPath_ = (elem: SVGPathElement) => {
     let p = pathData[elem.id]
@@ -320,7 +273,6 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
     removePath_,
     getPath_,
     setLinkControlPoints,
-    smoothControlPoints,
     reorientGrads,
     recalcRotatedPath,
     clearData,

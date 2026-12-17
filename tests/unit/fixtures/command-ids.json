@@ -155,6 +155,7 @@
   "tool_measure",
   "tool_mobile_mode",
   "tool_node_clone",
+  "tool_node_corner",
   "tool_node_delete",
   "tool_node_link",
   "tool_node_smooth",

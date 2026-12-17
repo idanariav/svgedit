@@ -78,6 +78,7 @@ export interface PathActionsApi {
   convertPath: (pth: SVGPathElement, toRel: boolean) => string
   opencloseSubPath: () => void
   smoothSelectedNodes: () => void
+  cornerSelectedNodes: () => void
   addSubPath: (on: boolean) => void
   /** The path Add Subpath is drawing a loop for (the Pen's finish appends to it), or null. */
   subpathTarget: () => Element | null
@@ -1097,11 +1098,16 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     /**
-  * Recompute the selected node(s)' bezier handles so they're smooth again,
-  * without moving any anchor. See {@link module:path.Path#smoothSelectedNodes}.
+  * Make the selected node(s) smooth (their handles along the circle through them and
+  * their neighbours), without moving any anchor. See {@link module:path.Path#smoothSelectedNodes}.
   */
     smoothSelectedNodes (): void {
       path?.smoothSelectedNodes()
+    }
+
+    /** Make the selected node(s) corners (both handles go), without moving any anchor. See {@link module:path.Path#cornerSelectedNodes}. */
+    cornerSelectedNodes (): void {
+      path?.cornerSelectedNodes()
     }
 
     moveNode (attr: string, newValue: number): void {

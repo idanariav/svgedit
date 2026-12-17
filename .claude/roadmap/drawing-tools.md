@@ -40,13 +40,17 @@ Done: `tool_gradient` (mode `gradient`): an annotator on the selected shape's li
 - **In the tablet shell's More tools flyout.**
 - A freshly double-clicked stop opens the *modal* colour dialog (Apply / Cancel); the popover mode used by the swatches needs an anchor element, which a canvas chip does not have.
 
-## Curvature tool (`ext-curvature`): checked against VectorCraft, nothing to port
+## Curvature tool: ported from VectorCraft (2026-12-17)
 
-VectorCraft replaced its Catmull-Rom Curvature spline with a circle-through-three-points rule (Oct 2026). Ours is a Spiro (G2)
-solve with Catmull-Rom only as the failure fallback, and for three points Spiro already draws that same circle, so the J / U
-overshoot that motivated the change is not ours. One real difference is left, and it is a taste call: upstream shortens the
-handles of a smooth point whose turn is tighter than 30° (`TIGHT_TURN`) so a narrow V comes to a point, where Spiro rounds it
-through the full circle. Revisit only if narrow V's look wrong in use.
+Done: the local circle rule replaced Spiro (`core/curvature-spline.ts`), the tool edits the selected plain path, Enter /
+Backspace, rubber-band pref, Make Smooth / Make Corner (`tool_node_corner`), Smooth Path's *Keep anchors* mode, the Smooth
+brush's Smoothness / 57.5° corner keep / segment sampling and its Alt switch from the Brush and Blob Brush, and the
+curvature comb (View). G2 continuity was given up on purpose. Follow-ups still open:
+
+- Tablet strip for the Curvature tool (a corner toggle and Finish, as the Pen has): without Alt or Enter a touch user can
+  place smooth points only.
+- The comb's gain and tooth cap are constants (`GAIN_PX`, `MAX_TOOTH_PX` in `ext-curvature-comb.ts`); a setting if they prove
+  wrong. It combs only plain `path` elements.
 
 ## Shaper (ext-shaper): follow-ups from T1.6
 

@@ -48,6 +48,10 @@
 | `coords.ts` | Manipulating coordinates |
 | `copy-elem.ts` | Copy handler |
 | `corner-radius.ts` | Live Corners: per-corner radius and kind (round, inverted round, chamfer) on the corners of any path — the anchors where two straight sides meet |
+| `curvature-comb.ts` | The curvature comb: teeth along a path that show how sharply it bends |
+| `curvature-draft.ts` | The Curvature tool's drawing in progress, as plain data: a list of points (each smooth or a corner), whether the loop is closed and which point was touched last |
+| `curvature-spline.ts` | The Curvature rule: how a smooth anchor curves between its two neighbours, and the edits built on it |
+| `curvature-tool.ts` | The Curvature tool (mode `curvature`), a registered tool (`tool-registry.ts`) over the pure draft in `curvature-draft.ts` and the rule in `curvature-spline.ts` |
 | `cutter.ts` | Cutter (knife) tool: splits selected shapes along a cutting line, which may be a single straight segment, an open polyline (zigzag) or an open Bézier path (vertices with handles, drawn like the pen tool) |
 | `dash-fit.ts` | Fitted dashes: stretch or squeeze a dash pattern so a whole number of periods fits the stroke's length, with a dash centred on both ends of an open path |
 | `dataStorage.ts` | A storage solution aimed at replacing jQuery's data function |
@@ -111,6 +115,7 @@
 | `model-commands.ts` | Commands that edit the drawing through the document model (R1 step c): stacking order and deletion |
 | `model-render.ts` | Document model → SVG DOM (R1 step b): the renderer that makes the DOM a view of the model |
 | `namespaces.ts` | Namespaces or tools therefor |
+| `node-kind.ts` | Make Smooth / Make Corner on the nodes the node editor has selected: the path data of the path with each selected node curved by the Curvature rule (`curvature-spline.ts`) or with its handles taken away |
 | `object-highlight.ts` | The object highlight: an outline of one object drawn above everything on the canvas, so an object can be found while it is covered (the Layers panel outlines the object of the row under the pointer) |
 | `object-state.ts` | Per-object state for the Layers panel's object rows: hidden (`display="none"`, the same mechanism as a hidden layer), locked (`se:locked="true"`, the same attribute a locked layer carries) and moving objects between… |
 | `paint-layers.ts` | Paint layers: an object with more than one fill or stroke, a stroke aligned inside or outside its shape, a stroke with a blend mode of its own, and a live Outline Stroke |
@@ -126,7 +131,7 @@
 | `path-node-guides.ts` | Path-node alignment guides — node-to-node alignment math for pathedit mode |
 | `path-offset.ts` | Path offset / inset and stroke-to-path operations |
 | `path-seg-shim.js` | Replacement for the deprecated `SVGPathSeg`/`SVGPathSegList` DOM API, removed from browsers around 2016 and previously restored here via the `pathseg` npm polyfill |
-| `path-simplify.ts` | Path simplification / smoothing, on the corner-keeping Bézier fit in `path-fit.js` (sharp turns stay corners; tolerances are distances in user units) |
+| `path-simplify.ts` | Path simplification / smoothing, on the corner-keeping Bézier fit in `path-fit.js` (sharp turns stay corners; tolerances are distances in user units), and on the Curvature rule (`curvature-spline.ts`) for the mode that… |
 | `path-types.ts` | Types of the path node editor: a path segment as `path-seg-shim.js` models it, the `Segment` and `Path` wrappers that `path-method.ts` builds over it, and the `pathSegList` API of a path element |
 | `path-utils.ts` | Path `d`-attribute construction and element-to-path conversion utilities |
 | `path.ts` | Path functionality |
@@ -154,6 +159,7 @@
 | `select-same.ts` | Select Same: extend the selection to every element that shares a property with the primary selected element |
 | `select.ts` | DOM element selection box tools |
 | `selected-elem.ts` | Tools for SVG selected element operation |
+| `selected-path.ts` | The selected path a drawing tool may edit in place: one plain `<path>` of the current container (the layer, or the group being entered), its anchors parsed and a way to take a point from the tool's space into the path's… |
 | `selection.ts` | Tools for selection |
 | `shape-builder.ts` | Shape builder — the document side of the interactive paint-to-merge tool (the mode and overlay are ext-shape-builder; this module owns the arrangement and the document changes) |
 | `shape-family.ts` | Generators for the "Line Segment family" shape tools: Spiral, Arc, Rectangular Grid and Polar Grid, plus the drag geometry (Shift = equal axes, Alt = from the centre) the tools share |
@@ -476,7 +482,13 @@
 
 | File | What it is |
 |---|---|
-| `ext-curvature.ts` | Curvature tool — click to place anchor points and draw smooth curves automatically (Spiro/clothoid curves), similar to Adobe Illustrator's Curvature Tool |
+| `ext-curvature.ts` | Curvature tool: the toolbar button, its strings and the "show the curve to the pointer" preference |
+
+### `src/editor/extensions/ext-curvature-comb/`
+
+| File | What it is |
+|---|---|
+| `ext-curvature-comb.ts` | View › Curvature comb: teeth along the selected paths that show how sharply each one bends (`core/curvature-comb.ts`), to judge a curve's fairness by eye and to see a kink the outline hides |
 
 ### `src/editor/extensions/ext-cutter/`
 

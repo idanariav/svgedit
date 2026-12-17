@@ -110,6 +110,8 @@ export interface PathObject {
   /** `newType` is an SVG path segment type number; without one the selected segments toggle between line and curve. */
   setSegType(newType?: number | null): void
   smoothSelectedNodes(): void
+  cornerSelectedNodes(): void
+  setSelectedNodeKind(kind: 'smooth' | 'corner', label: string): void
   selectPt(pt?: number | null, ctrlNum?: number): void
   update(): PathObject
   /** Records the edit as one undo step and logs it (`detail` is merged into the `path-commit` debug event). */

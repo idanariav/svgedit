@@ -153,10 +153,12 @@ export default class ConfigObj {
       history_memory_mb: 192,
       /** Which objects a rubber band takes: 'touch', 'enclose' or 'direction' (mirrors `curConfig.marqueeMode`; the Select tool's options bar sets it) */
       marquee_mode: 'touch',
-      /** The Pen adds / deletes an anchor on a click on the selected path; a stored 'false' turns it off (mirrors `curConfig.penAutoEdit`) */
+      /** The Pen and the Curvature tool edit the selected path on a click (add / delete / move a point); a stored 'false' turns it off (mirrors `curConfig.penAutoEdit`) */
       pen_auto_edit: true,
       /** The Pen shows a handle's length and angle while one is pulled; a stored 'false' turns it off (mirrors `curConfig.penReadout`) */
       pen_readout: true,
+      /** The Curvature tool shows the curve to the pointer between clicks; a stored 'false' turns it off (its options bar's Rubber band) */
+      curvature_rubber_band: true,
       // DOCUMENT PROPERTIES (DIALOG)
       img_save: 'embed',
       // ALERT NOTICES
@@ -345,6 +347,7 @@ export default class ConfigObj {
       'ext-frame-labels',
       'ext-smart-guides',
       'ext-ruler-guides',
+      'ext-curvature-comb',
       'ext-corner-radius',
       'ext-repeat',
       'ext-mirror',

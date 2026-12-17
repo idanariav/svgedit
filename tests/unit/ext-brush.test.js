@@ -38,7 +38,7 @@ describe('ext-brush', () => {
       getJsonFromSvgElements: (el) => ({ element: el.tagName, attr: Object.fromEntries([...el.attributes].map((a) => [a.name, a.value])) })
     }
 
-    svgEditor = { svgCanvas }
+    svgEditor = { svgCanvas, configObj: { pref: () => undefined } }
 
     await extBrush.init(svgEditor)
   })
@@ -47,9 +47,17 @@ describe('ext-brush', () => {
     document.body.textContent = ''
   })
 
+  it('Alt with no smoothable path selected still draws a stroke', () => {
+    svgCanvas.getSelectedElements = () => []
+    const ctx = { addOverlay: vi.fn(), zoom: 1 }
+    tool.pointerDown(ctx, { ...ev(10, 20), mods: { alt: true } })
+    tool.pointerMove(ctx, ev(40, 80))
+    expect(tool.pointerUp(ctx, ev(40, 80)).create).toBeTruthy()
+  })
+
   // The registry hands tools document-space events (unzoomed), so the brush no
   // longer divides by zoom itself: the first point is the (snapped) press, the rest are raw.
-  const ev = (x, y) => ({ x, y, rawX: x, rawY: y, samples: [{ x, y, rawX: x, rawY: y }] })
+  const ev = (x, y) => ({ x, y, rawX: x, rawY: y, mods: {}, samples: [{ x, y, rawX: x, rawY: y }] })
   const ctx = { addOverlay: vi.fn() }
 
   it('registers itself as the brush tool, keeping its own opacity', () => {
@@ -71,8 +79,8 @@ describe('ext-brush', () => {
   })
 
   it('uses the raw pointer position (not the grid-snapped one) after the press', () => {
-    tool.pointerDown(ctx, { x: 10, y: 20, rawX: 11, rawY: 21, samples: [{ x: 10, y: 20, rawX: 11, rawY: 21 }] })
-    tool.pointerMove(ctx, { x: 40, y: 80, rawX: 43, rawY: 83, samples: [{ x: 40, y: 80, rawX: 43, rawY: 83 }] })
+    tool.pointerDown(ctx, { x: 10, y: 20, rawX: 11, rawY: 21, mods: {}, samples: [{ x: 10, y: 20, rawX: 11, rawY: 21 }] })
+    tool.pointerMove(ctx, { x: 40, y: 80, rawX: 43, rawY: 83, mods: {}, samples: [{ x: 40, y: 80, rawX: 43, rawY: 83 }] })
     const { create } = tool.pointerUp(ctx, ev(0, 0))
     expect(Math.max(...parsePoints(create.attr.d).map((p) => p.x))).toBeCloseTo(43, 1)
   })

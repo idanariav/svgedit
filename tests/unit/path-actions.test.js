@@ -49,6 +49,7 @@ describe('PathActions', () => {
       clearSelection: vi.fn(),
       setSegType: vi.fn(),
       smoothSelectedNodes: vi.fn(),
+      cornerSelectedNodes: vi.fn(),
       movePts: vi.fn(),
       moveCtrl: vi.fn(),
       addSeg: vi.fn(),
@@ -137,7 +138,6 @@ describe('PathActions', () => {
       getMouseTarget: vi.fn(() => pathElement),
       getMouseTargetFromNode: vi.fn((node) => node),
       getElement: vi.fn((id) => svgRoot.querySelector(`#${id}`)),
-      smoothControlPoints: vi.fn(),
       removePath_: vi.fn(),
       recalcRotatedPath: vi.fn(),
       remapElement: vi.fn(),
@@ -999,6 +999,16 @@ describe('PathActions', () => {
       pathActionsMethod.smoothSelectedNodes()
 
       expect(mockPath.smoothSelectedNodes).toHaveBeenCalled()
+    })
+  })
+
+  describe('cornerSelectedNodes', () => {
+    it('should delegate to the path object', () => {
+      pathActionsMethod.toEditMode(pathElement)
+
+      pathActionsMethod.cornerSelectedNodes()
+
+      expect(mockPath.cornerSelectedNodes).toHaveBeenCalled()
     })
   })
 

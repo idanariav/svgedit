@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import SvgCanvas from '../../packages/svgcanvas/svgcanvas.ts'
-import { createPathSimplify as pathSimplifyInit, strengthToTolerance, smoothTargets, countAnchors } from '../../packages/svgcanvas/core/path-simplify.ts'
+import { createPathSimplify as pathSimplifyInit, strengthToTolerance, strengthToRoundTurn, smoothTargets, countAnchors } from '../../packages/svgcanvas/core/path-simplify.ts'
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
-import { parseAnchors } from '../../packages/svgcanvas/core/anchor-path.ts'
+import { parseAnchors, anchorsToD } from '../../packages/svgcanvas/core/anchor-path.ts'
 
 // The fit itself is covered in path-fit.test.js; these tests cover the strength -> tolerance
 // mapping, the Smooth Path preview / commit / cancel session and the pencil commit around it.
@@ -20,6 +20,15 @@ describe('strengthToTolerance', () => {
   it('clamps out-of-range strength', () => {
     expect(strengthToTolerance(-1)).toBe(0.5)
     expect(strengthToTolerance(2)).toBe(10)
+  })
+})
+
+describe('strengthToRoundTurn', () => {
+  it('maps 0 to a gentle limit (30°) and 1 to nearly every turn (150°)', () => {
+    expect(strengthToRoundTurn(0)).toBe(30)
+    expect(strengthToRoundTurn(1)).toBe(150)
+    expect(strengthToRoundTurn(0.5)).toBe(90)
+    expect(strengthToRoundTurn(9)).toBe(150)
   })
 })
 
@@ -70,6 +79,25 @@ describe('Smooth Path session', () => {
     expect(after.length).toBeLessThan(10)
     expect(after.some((a) => Math.hypot(a.p.x - 180, a.p.y - 90) < 3)).toBe(true) // the corner survived
     expect(canvas.call).toHaveBeenCalledWith('changed', [path])
+  })
+
+  it('Keep anchors mode curves the path through the same anchors: none added, none moved, a sharp corner kept', () => {
+    const d = 'M0,0 L100,60 L200,0 L220,200 L300,150'
+    const path = makePath(d)
+    const canvas = makeCanvas(path)
+    Object.assign(canvas, pathSimplifyInit(canvas))
+    const stats = canvas.previewSmoothPath(0.4, 'round') // turns up to 78° are rounded
+    const [sp] = parseAnchors(path.getAttribute('d'))
+    expect(sp.anchors.map((a) => a.p)).toEqual(parseAnchors(d)[0].anchors.map((a) => a.p))
+    expect(stats).toEqual({ paths: 1, before: 5, after: 5 })
+    const handled = (a) => a.hIn.x !== a.p.x || a.hIn.y !== a.p.y
+    expect(handled(sp.anchors[1])).toBe(true) // a 62° turn: rounded
+    expect(handled(sp.anchors[2])).toBe(false) // a ~100° turn: stays a corner at this strength
+    // a stronger setting rounds it too, and re-fits from the original, so the two never compound
+    canvas.previewSmoothPath(1, 'round')
+    expect(handled(parseAnchors(path.getAttribute('d'))[0].anchors[2])).toBe(true)
+    canvas.previewSmoothPath(0.4, 'round')
+    expect(path.getAttribute('d')).toBe(anchorsToD(parseAnchors(anchorsToD([sp]))))
   })
 
   it('the preview reports the anchors before and after', () => {

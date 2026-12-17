@@ -29,7 +29,7 @@ describe('se-smooth-path-settings', () => {
     installMockSvgEditor({ svgCanvas: { previewSmoothPath } })
     const el = mountElement('se-smooth-path-settings')
     el.open()
-    expect(previewSmoothPath).toHaveBeenCalledWith(0.4)
+    expect(previewSmoothPath).toHaveBeenCalledWith(0.4, 'refit')
     expect(el.isOpen).toBe(true)
   })
 
@@ -54,7 +54,22 @@ describe('se-smooth-path-settings', () => {
     const el = mountElement('se-smooth-path-settings')
     el.$strength.value = '80'
     el.$strength.dispatchEvent(new Event('change'))
-    expect(previewSmoothPath).toHaveBeenCalledWith(0.8)
+    expect(previewSmoothPath).toHaveBeenCalledWith(0.8, 'refit')
+  })
+
+  it('the mode select switches between refitting and keeping the anchors, and previews again', () => {
+    const previewSmoothPath = vi.fn()
+    installMockSvgEditor({ svgCanvas: { previewSmoothPath } })
+    const el = mountElement('se-smooth-path-settings')
+    expect(el.$mode.value).toBe('refit')
+    el.$mode.value = 'round'
+    el.$mode.dispatchEvent(new Event('change'))
+    expect(previewSmoothPath).toHaveBeenLastCalledWith(0.4, 'round')
+    expect(el.$hint.textContent).toMatch(/Keeps every anchor/)
+    el.$mode.value = 'refit'
+    el.$mode.dispatchEvent(new Event('change'))
+    expect(previewSmoothPath).toHaveBeenLastCalledWith(0.4, 'refit')
+    expect(el.$hint.textContent).toMatch(/Removes jitter/)
   })
 
   it('clamps out-of-range strength values before previewing', () => {
@@ -63,11 +78,11 @@ describe('se-smooth-path-settings', () => {
     const el = mountElement('se-smooth-path-settings')
     el.$strength.value = '150'
     el.$strength.dispatchEvent(new Event('change'))
-    expect(previewSmoothPath).toHaveBeenCalledWith(1)
+    expect(previewSmoothPath).toHaveBeenCalledWith(1, 'refit')
 
     el.$strength.value = '-20'
     el.$strength.dispatchEvent(new Event('change'))
-    expect(previewSmoothPath).toHaveBeenCalledWith(0)
+    expect(previewSmoothPath).toHaveBeenCalledWith(0, 'refit')
   })
 
   it('apply() commits the preview and closes without cancelling', () => {

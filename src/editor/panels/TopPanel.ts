@@ -702,6 +702,10 @@ class TopPanel {
     this.path.smoothSelectedNodes()
   }
 
+  cornerPathNode (): void {
+    this.path.cornerSelectedNodes()
+  }
+
   clonePathNode (): void {
     if (this.path.getNodePoint()) {
       this.path.clonePathNode()

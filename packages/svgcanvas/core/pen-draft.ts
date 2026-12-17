@@ -25,7 +25,7 @@
  * @license MIT
  */
 
-import { anchorsToD, hasIn, hasOut, isLineSegment } from './anchor-path.ts'
+import { anchorsToD, hasIn, hasOut, isLineSegment, isSmooth } from './anchor-path.ts'
 import { nearestOnPath } from './path-cut.ts'
 import { snapToAngle } from './math.ts'
 import type { Anchor, Pt, SubPath } from './anchor-path.ts'
@@ -73,17 +73,7 @@ export const draftD = (d: SubPath): string => anchorsToD([d])
 /** Whether a closed-looking draft has any curve in it at all (two anchors with none closed along themselves: A B A). */
 const straight = (d: SubPath): boolean => d.anchors.every((a) => !hasIn(a) && !hasOut(a))
 
-/** An anchor whose handles are both out and in line through it, on opposite sides: dragging one turns the other. */
-export const isSmooth = (a: Anchor): boolean => {
-  if (!hasIn(a) || !hasOut(a)) return false
-  const ix = a.hIn.x - a.p.x
-  const iy = a.hIn.y - a.p.y
-  const ox = a.hOut.x - a.p.x
-  const oy = a.hOut.y - a.p.y
-  const cross = ix * oy - iy * ox
-  const dot = ix * ox + iy * oy
-  return dot < 0 && Math.abs(cross) <= 1e-6 * Math.hypot(ix, iy) * Math.hypot(ox, oy)
-}
+export { isSmooth }
 
 // ---- presses ------------------------------------------------------------------------------------------------------
 

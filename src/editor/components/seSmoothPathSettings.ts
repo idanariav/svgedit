@@ -70,6 +70,24 @@ const TEMPLATE_HTML = `
   .stats:empty {
     display: none;
   }
+  .mode {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--fg, #0F172A);
+  }
+  .mode select {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    padding: 4px 6px;
+    color: var(--fg, #0F172A);
+    background: var(--field-bg, #FFFFFF);
+    border: 1px solid var(--field-border, #D5D9E0);
+    border-radius: 6px;
+  }
   .actions {
     display: flex;
   }
@@ -94,9 +112,15 @@ const TEMPLATE_HTML = `
     <span id="icon"></span>
   </button>
   <div id="options-container" role="dialog" aria-label="Smooth path" style="display:none">
+    <label class="mode">Mode
+      <select id="smooth_mode" aria-label="Smooth mode">
+        <option value="refit">Fewer anchors</option>
+        <option value="round">Keep anchors</option>
+      </select>
+    </label>
     <se-spin-input id="smooth_strength" label="Strength %" min="0" max="100" step="5" value="40"></se-spin-input>
     <div class="stats" id="smooth_stats"></div>
-    <div class="hint">Removes jitter and spare anchors, keeping corners. Previews live; adjust freely before applying.</div>
+    <div class="hint" id="smooth_hint"></div>
     <div class="actions">
       <button class="apply">Apply</button>
     </div>
@@ -109,13 +133,17 @@ const TEMPLATE_HTML = `
  * jitter/hand-tremor by a chosen strength. Pure UI — every strength change
  * previews live via `svgCanvas.previewSmoothPath(strength)` (no undo step),
  * re-fitting from the shape as it was when the popover opened so repeated
- * adjustments never compound. `Apply` commits one undo step
+ * adjustments never compound. The mode is *Fewer anchors* (refit: drops jitter and spare anchors, keeping corners) or
+ * *Keep anchors* (every anchor stays put; the path is curved through them, and the strength is how sharp a turn still gets
+ * rounded). `Apply` commits one undo step
  * (`svgCanvas.commitSmoothPath()`); closing without applying reverts
  * (`svgCanvas.cancelSmoothPath()`).
  */
 class SeSmoothPathSettings extends SeSettingsPopover {
   _applied: boolean
   $strength: SESpinInput
+  $mode: HTMLSelectElement
+  $hint: HTMLElement
   $apply: HTMLButtonElement
   $stats: HTMLElement
 
@@ -124,16 +152,23 @@ class SeSmoothPathSettings extends SeSettingsPopover {
     this._applied = false
 
     this.$strength = (this._shadowRoot.querySelector('#smooth_strength') as HTMLElementTagNameMap['se-spin-input'])
+    this.$mode = (this._shadowRoot.querySelector('#smooth_mode') as HTMLSelectElement)
+    this.$hint = (this._shadowRoot.querySelector('#smooth_hint') as HTMLElement)
     this.$apply = (this._shadowRoot.querySelector('.apply') as HTMLButtonElement)
     this.$stats = (this._shadowRoot.querySelector('#smooth_stats') as HTMLElement)
     this.$strength.addEventListener('change', () => this._preview())
+    this.$mode.addEventListener('change', () => this._preview())
     this.$apply.addEventListener('click', () => this.apply())
   }
 
   _preview () {
     const strength = parseFloat(this.$strength.value)
     if (!Number.isFinite(strength)) return
-    const stats = requireOwnerEditor(this).svgCanvas.previewSmoothPath?.(Math.max(0, Math.min(100, strength)) / 100)
+    const mode = this.$mode.value === 'round' ? 'round' : 'refit'
+    this.$hint.textContent = mode === 'round'
+      ? 'Keeps every anchor where it is and curves the path through them; the strength is how sharp a turn still gets rounded.'
+      : 'Removes jitter and spare anchors, keeping corners. Previews live; adjust freely before applying.'
+    const stats = requireOwnerEditor(this).svgCanvas.previewSmoothPath?.(Math.max(0, Math.min(100, strength)) / 100, mode)
     this.$stats.textContent = stats?.paths
       ? `${stats.paths > 1 ? `${stats.paths} paths · ` : ''}Anchors ${stats.before} → ${stats.after}`
       : ''

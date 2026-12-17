@@ -122,3 +122,51 @@ describe('smoothRegion', () => {
     expect(out[0].anchors.length).toBeLessThan(subs[0].anchors.length)
   })
 })
+
+describe('smoothRegion options (Smoothness, corner keep) and segment sampling', () => {
+  const noise = (n = 60) => polyline(Array.from({ length: n }, (_, i) => P(i * 5, (i % 3 === 0 ? 4 : i % 3 === 1 ? -3 : 1))), false)
+  const roughness = (sp) => sp.anchors.reduce((s, a, i) => (i ? s + Math.abs(a.p.y - sp.anchors[i - 1].p.y) : s), 0)
+
+  it('Smoothness blurs the run along its length: the result strays less from a straight line the more of it', () => {
+    const sp = noise()
+    const marks = [sp.anchors.map(() => true)]
+    const dev = (out) => Math.max(...flattenSubpaths([out])[0].pts.map((p) => Math.abs(p.y)))
+    const none = smoothRegion([sp], marks, 3, { smoothness: 0, radius: 18 })[0]
+    const lots = smoothRegion([sp], marks, 3, { smoothness: 100, radius: 18 })[0]
+    expect(dev(lots)).toBeLessThan(dev(none))
+    expect(roughness(sp)).toBeGreaterThan(0)
+  })
+
+  it('Smoothness keeps the ends of the run where they are', () => {
+    const sp = noise()
+    const [out] = smoothRegion([sp], marksFor(sp, (a) => a.p.x >= 50 && a.p.x <= 200), 3, { smoothness: 100, radius: 18 })
+    expect(out.anchors[0].p).toEqual(sp.anchors[0].p)
+    // the unmarked anchor beside the run (x = 45) is where it was
+    expect(out.anchors.some((a) => a.p.x === 45 && a.p.y === sp.anchors[9].p.y)).toBe(true)
+  })
+
+  it('a corner turning more than the corner angle survives, one below it is smoothed away', () => {
+    const v = (deg) => {
+      const r = (deg * Math.PI) / 180
+      const pts = []
+      for (let i = 0; i <= 20; i++) pts.push(P(i * 5, 0))
+      for (let i = 1; i <= 20; i++) pts.push(P(100 + Math.cos(r) * i * 5, Math.sin(r) * i * 5))
+      return polyline(pts, false)
+    }
+    const all = (sp) => [sp.anchors.map(() => true)]
+    const corners = (sp, ang) => smoothRegion([sp], all(sp), 1, { cornerAngleDeg: ang })[0].anchors.filter((a) => Math.hypot(a.p.x - 100, a.p.y) < 2).length
+    expect(corners(v(90), 57.5)).toBeGreaterThan(0) // a 90° turn is kept
+    // a 30° bend is not a corner: whatever anchor is left there has its handles in line
+    const bend = smoothRegion([v(30)], all(v(30)), 1, { cornerAngleDeg: 57.5 })[0].anchors.find((a) => Math.hypot(a.p.x - 100, a.p.y) < 2)
+    if (bend) expect(Math.abs((bend.hIn.x - bend.p.x) * (bend.hOut.y - bend.p.y) - (bend.hIn.y - bend.p.y) * (bend.hOut.x - bend.p.x))).toBeLessThan(1e-6)
+  })
+
+  it('marks both ends of a long segment the brush crosses between its anchors', () => {
+    const sp = polyline([P(0, 0), P(200, 0)], false)
+    const marks = [[false, false]]
+    expect(markAnchorsNear([sp], marks, P(100, -5), P(100, 5), 3)).toBe(true)
+    expect(marks[0]).toEqual([true, true])
+    const far = [[false, false]]
+    expect(markAnchorsNear([sp], far, P(100, 50), P(100, 60), 3)).toBe(false)
+  })
+})

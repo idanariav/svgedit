@@ -199,7 +199,7 @@ test.describe('Draw Inside', () => {
   })
 
   // The tool overlay is in document units too: a tool's preview of what it adds (star, brush) is drawn through the entered
-  // group's transform, a reading (measure) is taken in document units, the Curvature trace follows its anchors.
+  // group's transform, a reading (measure) is taken in document units, the Curvature rubber band follows its anchors.
   for (const tool of ['tool_star', 'tool_brush', 'tool_measure', 'tool_curvature']) {
     test(`${tool} inside a moved, turned base: its preview is under the pointer`, async ({ page }) => {
       const box = await page.evaluate(async (tool) => {
@@ -218,7 +218,7 @@ test.describe('Draw Inside', () => {
           for (let i = 1; i <= 5; i++) A.pointer([{ kind: 'move', x: 150 + 20 * i, y: 140 + 12 * i }])
         }
         const preview = tool === 'tool_curvature'
-          ? document.getElementById('curvature_preview')
+          ? document.getElementById('curvature_band')
           : tool === 'tool_measure' ? document.querySelector('#toolOverlay > line') : document.querySelector('#toolOverlay > g > *')
         const toDoc = document.getElementById('svgcontent').querySelector('g').getScreenCTM().inverse().multiply(preview.getScreenCTM())
         // the outline itself, sampled (a turned box's corners would overshoot it)

@@ -23,9 +23,10 @@ import type { BrushPoint } from '@svgedit/svgcanvas/core/brush-model.ts'
 import { brushStrokeAttrs } from '@svgedit/svgcanvas/core/taper-stroke.ts'
 import { mergeBlob } from '@svgedit/svgcanvas/core/blob-merge.ts'
 import { fitFreehand } from '@svgedit/svgcanvas/core/path-fit.ts'
+import { createSmoothBrush, isSmoothable } from '@svgedit/svgcanvas/core/smooth-brush.ts'
 import { anchorsToD } from '@svgedit/svgcanvas/core/anchor-path.ts'
 import { defineFeature } from '../defineFeature.ts'
-import type { ToolSample } from '@svgedit/svgcanvas'
+import type { ToolSample, ToolEvent } from '@svgedit/svgcanvas'
 
 const name = 'brush'
 
@@ -50,6 +51,49 @@ export default defineFeature({
     let smoother: ReturnType<typeof createSmoother> | null = null
     /** the noise seed of the stroke being drawn: its random variation, scatter and bristles are the same on release */
     let seed = 1
+
+    // Alt at the press turns the Brush and the Blob Brush into the Smooth brush over the selected paths (as the Pencil does;
+    // the "Alt smooths" preference and the Smooth tool's radius, tolerance and smoothness are shared).
+    const pref = (key: string): unknown => svgEditor.configObj.pref(key)
+    const prefNumber = (key: string, fallback: number, min: number, max: number): number => {
+      const v = parseFloat(String(pref(key)))
+      return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback
+    }
+    const smoothBrush = createSmoothBrush(
+      () => prefNumber('smooth_radius', 18, 1, 200),
+      () => prefNumber('smooth_tolerance', 2.5, 0.5, 20),
+      () => prefNumber('smooth_smoothness', 50, 0, 100)
+    )
+    let smoothLast: { x: number, y: number } | null = null
+    /** Start smoothing if Alt is held and the selection has paths the brush can rewrite; returns whether it did. */
+    const beginAltSmooth = (ev: ToolEvent): boolean => {
+      if (!ev.mods.alt || String(pref('pencil_alt_smooth')) === 'false') return false
+      const targets = svgCanvas.getSelectedElements().filter(isSmoothable)
+      if (!targets.length) return false
+      smoothBrush.begin(targets)
+      smoothLast = { x: ev.screenX, y: ev.screenY }
+      smoothBrush.step(smoothLast, smoothLast)
+      return true
+    }
+    const moveAltSmooth = (ev: ToolEvent): void => {
+      const here = { x: ev.screenX, y: ev.screenY }
+      if (smoothLast) smoothBrush.step(smoothLast, here)
+      smoothLast = here
+    }
+    const endAltSmooth = (ev: ToolEvent): 'cancel' | undefined => {
+      if (smoothLast) smoothBrush.step(smoothLast, { x: ev.screenX, y: ev.screenY })
+      const touched = smoothBrush.touched()
+      smoothBrush.end()
+      smoothLast = null
+      if (!touched.length) return 'cancel'
+      const selected = svgCanvas.getSelectedElements()
+      for (const el of touched) if (selected.includes(el)) svgCanvas.selectorManager.requestSelector(el).resize()
+      return undefined
+    }
+    const dropAltSmooth = (): void => {
+      smoothBrush.end()
+      smoothLast = null
+    }
 
     const params = () => svgCanvas.getBrushParams() as unknown as Record<string, unknown>
     const kind = (): string => String(params().kind ?? 'calligraphic')
@@ -103,6 +147,7 @@ export default defineFeature({
       ...brushOptions,
       keepOpacity: true, // the stroke carries the brush's own opacity, not the shape style's
       pointerDown (ctx, ev) {
+        if (beginAltSmooth(ev)) return
         smoother = createSmoother(Number(params().smoothness))
         seed = 1 + Math.floor(Math.random() * 9998)
         points = []
@@ -127,11 +172,13 @@ export default defineFeature({
         redraw()
       },
       pointerMove (_ctx, ev) {
+        if (smoothLast) return moveAltSmooth(ev)
         if (!element) return
         take(ev.samples)
         redraw()
       },
       pointerUp (_ctx, ev) {
+        if (smoothLast) return endAltSmooth(ev)
         if (!element) return 'cancel'
         take(ev.samples)
         const spec = { ...toSpec(params()), seed }
@@ -164,6 +211,7 @@ export default defineFeature({
         return { create: { element: 'path', attr: { ...attr, opacity } } }
       },
       cancel () {
+        dropAltSmooth()
         element = null
         points = []
         smoother = null
@@ -197,6 +245,7 @@ export default defineFeature({
         }
       },
       pointerDown (ctx, ev) {
+        if (beginAltSmooth(ev)) return
         blobPts = [pointOf(ev.samples[ev.samples.length - 1])]
         blobEl = svgCanvas.buildElementFromJson({
           element: 'path',
@@ -206,11 +255,13 @@ export default defineFeature({
         blobEl?.setAttribute('d', blobD())
       },
       pointerMove (_ctx, ev) {
+        if (smoothLast) return moveAltSmooth(ev)
         if (!blobEl) return
         blobPts.push(...ev.samples.map(pointOf))
         blobEl.setAttribute('d', blobD())
       },
       pointerUp (_ctx, ev) {
+        if (smoothLast) return endAltSmooth(ev)
         if (!blobEl) return 'cancel'
         blobPts.push(...ev.samples.map(pointOf))
         const d = blobD()
@@ -222,6 +273,7 @@ export default defineFeature({
         return { created: mergeBlob(svgCanvas, el, blob.onlySelected) }
       },
       cancel () {
+        dropAltSmooth()
         blobEl = null
         blobPts = []
       }

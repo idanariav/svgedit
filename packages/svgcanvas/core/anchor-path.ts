@@ -155,6 +155,21 @@ export const isLineSegment = (a: Anchor, b: Anchor): boolean => same(a.hOut, a.p
 export const hasIn = (a: Anchor): boolean => !same(a.hIn, a.p)
 export const hasOut = (a: Anchor): boolean => !same(a.hOut, a.p)
 
+/**
+ * Whether an anchor is smooth: both handles are out and in line through it, on opposite sides (dragging one turns the
+ * other). This is the one definition of "smooth" the editor has: a node's kind is not stored, it is what its handles say.
+ */
+export const isSmooth = (a: Anchor): boolean => {
+  if (!hasIn(a) || !hasOut(a)) return false
+  const ix = a.hIn.x - a.p.x
+  const iy = a.hIn.y - a.p.y
+  const ox = a.hOut.x - a.p.x
+  const oy = a.hOut.y - a.p.y
+  const cross = ix * oy - iy * ox
+  const dot = ix * ox + iy * oy
+  return dot < 0 && Math.abs(cross) <= 1e-6 * Math.hypot(ix, iy) * Math.hypot(ox, oy)
+}
+
 /** Handle-less subpath through `pts`. */
 export const polyline = (pts: Pt[], closed: boolean): SubPath => ({
   closed,
