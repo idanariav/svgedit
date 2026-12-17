@@ -25,6 +25,7 @@
 import { t } from './locale.ts'
 import { expandEditorKey } from './Hotkeys.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
+import { CommandJournal } from './commandJournal.ts'
 
 export interface ParamSpec {
   type: 'number' | 'string' | 'boolean' | 'enum'
@@ -59,6 +60,8 @@ export interface CommandSpec {
   alias?: boolean
   /** run inside `svgCanvas.transact()` so a throw rolls the drawing back and the whole command is one undo step. Only for synchronous, document-only commands. */
   atomic?: boolean
+  /** Steps this command records, taken in a row on the same selection, are one undo step (`undoMgr.coalesce`): arrow-key nudges. */
+  coalesce?: string
 }
 
 export type CommandRecord = CommandSpec & { labelKey: string, group: string, defaultKeys: string[], pd: boolean, el: (Element | null), decorative: (string | null), adapter: boolean }
@@ -153,6 +156,8 @@ export class CommandRegistry {
   runDepth: number
   /** commands executing now, the outermost being 1 (see runCommand) */
   execDepth = 0
+  /** What ran, in order (bounded; `commandJournal.ts`): a recording is made from it and a replay runs it. */
+  readonly journal = new CommandJournal()
 
   /** @param editor the owning editor instance (one registry per editor) */
   constructor (editor: EditorInstance) {
@@ -328,14 +333,14 @@ export class CommandRegistry {
  * @returns whatever the command returns
    */
   run (id: string, params: Record<string, unknown> = {}, source: string = 'api'): unknown {
-    if (!this.runListeners.size) return this.runCommand(id, params)
+    if (!this.runListeners.size) return this.runCommand(id, params, source)
     const canvas = this.editor?.svgCanvas
     const undoBefore = canvas?.undoMgr?.getUndoStackSize()
     const started = Date.now()
     const depth = this.runDepth++
     const entry: RunEntry = { id, params, source, depth, outcome: 'ran', undoBefore, undoAfter: undoBefore, ms: 0 }
     try {
-      return this.runCommand(id, params)
+      return this.runCommand(id, params, source)
     } catch (err) {
       if (err instanceof CommandError) {
         entry.outcome = err.code
@@ -352,7 +357,7 @@ export class CommandRegistry {
     }
   }
 
-  runCommand (id: string, params: Record<string, unknown>): unknown {
+  runCommand (id: string, params: Record<string, unknown>, source: string = 'api'): unknown {
     const rec = this.table.get(id)
     if (!rec) throw new CommandError('unknown', id, `Unknown command "${id}"`)
     const state = this.isEnabled(id, params)
@@ -363,7 +368,11 @@ export class CommandRegistry {
     try {
       const canvas = this.editor?.svgCanvas
       const exec = () => rec.run(this.editor, args as never)
-      return rec.atomic && canvas?.transact ? canvas.transact(this.labelFor(rec), exec) : exec()
+      const record = () => rec.atomic && canvas?.transact ? canvas.transact(this.labelFor(rec), exec) : exec()
+      const result = rec.coalesce && canvas?.undoMgr?.coalesce ? canvas.undoMgr.coalesce(rec.coalesce, record) : record()
+      // a command run by a command is part of the outer one: only what was asked for is journaled, once it has run
+      if (this.execDepth === 1) this.journal.add(id, args, source)
+      return result
     } catch (err) {
       if (err instanceof CommandError) throw err
       logError(`Command "${id}" failed`, err, 'commands')

@@ -178,7 +178,10 @@ interface ElementIdMap {
   grid_snap: HTMLInputElement
   grid_step: HTMLInputElement
   group_name_input: HTMLInputElement
+  history_memory_mb: HTMLInputElement
+  history_meta: HTMLDivElement
   history_panel: HTMLDivElement
+  history_steps: HTMLInputElement
   hk_close: HTMLButtonElement
   hk_container: HTMLDivElement
   hk_done: HTMLButtonElement
@@ -422,6 +425,8 @@ interface ElementIdMap {
   svgcanvas: HTMLDivElement
   svginfo_editor_prefs: HTMLHeadingElement
   svginfo_height: HTMLSpanElement
+  svginfo_history_memory_mb: HTMLSpanElement
+  svginfo_history_steps: HTMLSpanElement
   svginfo_pen_auto_edit: HTMLSpanElement
   svginfo_pen_readout: HTMLSpanElement
   svginfo_pencil_fidelity: HTMLSpanElement
@@ -435,6 +440,7 @@ interface ElementIdMap {
   svginfo_unit: HTMLSpanElement
   svginfo_width: HTMLSpanElement
   swatch: HTMLDivElement
+  tab_history: HTMLDivElement
   tab_layers: HTMLDivElement
   tab_properties: HTMLDivElement
   taper_end: HTMLElementTagNameMap['se-spin-input']

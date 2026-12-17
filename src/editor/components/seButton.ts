@@ -127,7 +127,7 @@ export class ToolButton extends HTMLElement {
  * @returns observed
    */
   static get observedAttributes (): string[] {
-    return ['title', 'src', 'pressed', 'locked', 'disabled', 'disabled-reason', 'size', 'style']
+    return ['title', 'tip-detail', 'src', 'pressed', 'locked', 'disabled', 'disabled-reason', 'size', 'style']
   }
 
   /**
@@ -137,6 +137,7 @@ export class ToolButton extends HTMLElement {
     if (oldValue === newValue) return
     switch (name) {
       case 'title':
+      case 'tip-detail':
       case 'disabled-reason':
         this._syncTooltip()
         break
@@ -190,7 +191,10 @@ export class ToolButton extends HTMLElement {
     if (title === null) return
     const text = boundTooltipText(t(title), this.getAttribute('shortcut'), ownerEditor(this)?.hotkeys, this.id)
     const reason = this.disabled ? this.getAttribute('disabled-reason') : null
-    this.$div.setAttribute('title', reason ? `${text}\n${reason}` : text)
+    // `tip-detail`: a second line about what the button would do now ("Next: Corner radius" under Undo)
+    const detail = this.getAttribute('tip-detail')
+    const lines = [text, ...(detail ? [detail] : []), ...(reason ? [reason] : [])]
+    this.$div.setAttribute('title', lines.join('\n'))
   }
 
   /**

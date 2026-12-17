@@ -79,7 +79,7 @@ describe('command id stability', () => {
     const reg = new CommandRegistry({})
     registerCoreCommands(reg)
     expect([...reg.table.keys()].sort()).toEqual([
-      'group_align_box', 'group_align_box_clear',
+      'group_align_box', 'group_align_box_clear', 'history_jump', 'history_show',
       'object_exit_isolation', 'object_group_columns', 'object_group_overlapping', 'object_group_rows', 'object_hide_selection',
       'object_isolate', 'object_lock_selection', 'object_send_to_current_layer', 'object_show_all', 'object_unlock_all',
       'paste', 'paste_in_back', 'paste_in_front', 'paste_in_place', 'path_edit_nodes', 'tool_clone', 'tool_delete', 'tool_group_elements',

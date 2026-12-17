@@ -358,6 +358,7 @@ export default class HotkeyManager {
         keys: keyval || undefined,
         pd,
         atomic: sc.atomic,
+        coalesce: (sc as { coalesce?: string }).coalesce,
         enabled: sc.enabled,
         run: () => sc.fn()
       }, { replace: true })

@@ -8,9 +8,9 @@ const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html')
 const props = doc.querySelector('#tab_properties')
 
 describe('right panel layout', () => {
-  it('has two tabs, Properties and Layers', () => {
-    expect([...doc.querySelectorAll('.sidepanel_tab')].map((b) => b.dataset.tab)).toEqual(['properties', 'layers'])
-    expect([...doc.querySelectorAll('.sidepanel_tabpanel')].map((p) => p.id)).toEqual(['tab_properties', 'tab_layers'])
+  it('has three tabs, Properties, Layers and History', () => {
+    expect([...doc.querySelectorAll('.sidepanel_tab')].map((b) => b.dataset.tab)).toEqual(['properties', 'layers', 'history'])
+    expect([...doc.querySelectorAll('.sidepanel_tabpanel')].map((p) => p.id)).toEqual(['tab_properties', 'tab_layers', 'tab_history'])
   })
 
   it('the Properties tab is a header, then one slot per panelSections SLOTS, in that order', () => {

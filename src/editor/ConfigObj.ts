@@ -78,6 +78,9 @@ export interface EditorConfig {
   layerView: boolean
   pencilStabilization: number
   pencilFidelity: number
+  /** How many undo steps are kept (0: all) and about how much memory they may take (MB, 0: no limit); mirrors the prefs */
+  historySteps: number
+  historyMemoryMB: number
   userDataAdapter: import('./userDataAdapter.ts').UserDataAdapter | null
   extensions?: string[]
   [key: string]: unknown
@@ -144,6 +147,10 @@ export default class ConfigObj {
       pencil_stabilization: 30,
       /** Pencil fidelity, 0.5-10 screen pixels (user units at 100% zoom): the most the committed curve may stray from the stroke (mirrors `curConfig.pencilFidelity`) */
       pencil_fidelity: 2,
+      /** Undo steps kept, 0 keeps them all (mirrors `curConfig.historySteps`); the oldest go first, the last 8 always stay */
+      history_steps: 500,
+      /** About how much memory the undo steps may take, in MB, 0 for no limit (mirrors `curConfig.historyMemoryMB`) */
+      history_memory_mb: 192,
       /** Which objects a rubber band takes: 'touch', 'enclose' or 'direction' (mirrors `curConfig.marqueeMode`; the Select tool's options bar sets it) */
       marquee_mode: 'touch',
       /** The Pen adds / deletes an anchor on a click on the selected path; a stored 'false' turns it off (mirrors `curConfig.penAutoEdit`) */
@@ -313,6 +320,9 @@ export default class ConfigObj {
       // (paper.js units), which is no longer read. `pencilSimplify: false` keeps the legacy
       // every-3-points smoothing.
       pencilFidelity: 2,
+      // UNDO HISTORY (prefs `history_steps`, `history_memory_mb`; core/history-entry.ts)
+      historySteps: 500,
+      historyMemoryMB: 192,
       // SELECT TOOL
       // Which objects a rubber band takes (pref `marquee_mode`): 'touch', 'enclose' or 'direction' (core/hit.ts).
       marqueeMode: 'touch',
@@ -533,6 +543,7 @@ have been read.
     this.seedGridConfigFromPrefs()
     this.seedSnapConfigFromPrefs()
     this.seedPencilConfigFromPrefs()
+    this.seedHistoryConfigFromPrefs()
     this.seedPenConfigFromPrefs()
     this.seedSelectConfigFromPrefs()
   }
@@ -589,6 +600,14 @@ have been read.
     if (Number.isFinite(stabilization)) this.curConfig.pencilStabilization = Math.min(95, Math.max(0, stabilization)) / 100
     const fidelity = parseFloat(this.pref('pencil_fidelity'))
     if (Number.isFinite(fidelity)) this.curConfig.pencilFidelity = Math.min(10, Math.max(0.5, fidelity))
+  }
+
+  /** Copy the stored undo limits into `curConfig`; a missing or unusable value keeps the default (0 means no limit). */
+  seedHistoryConfigFromPrefs (): void {
+    const steps = parseInt(String(this.pref('history_steps')), 10)
+    if (Number.isFinite(steps) && steps >= 0) this.curConfig.historySteps = Math.min(100000, steps)
+    const memory = parseFloat(String(this.pref('history_memory_mb')))
+    if (Number.isFinite(memory) && memory >= 0) this.curConfig.historyMemoryMB = Math.min(65536, memory)
   }
 
   /** Copy the stored rubber-band rule into `curConfig`; anything but a known mode is touching. */

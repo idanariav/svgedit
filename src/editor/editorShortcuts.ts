@@ -146,6 +146,8 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
   {
     id: 'move_up',
     atomic: true,
+    // arrow-key nudges taken in a row are one undo step
+    coalesce: 'nudge',
     group: 'Move',
     label: 'hotkeys.move_up',
     key: ['arrowup', true],
@@ -156,6 +158,8 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
   {
     id: 'move_down',
     atomic: true,
+    // arrow-key nudges taken in a row are one undo step
+    coalesce: 'nudge',
     group: 'Move',
     label: 'hotkeys.move_down',
     key: ['arrowdown', true],
@@ -166,6 +170,8 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
   {
     id: 'move_left',
     atomic: true,
+    // arrow-key nudges taken in a row are one undo step
+    coalesce: 'nudge',
     group: 'Move',
     label: 'hotkeys.move_left',
     key: ['arrowleft', true],
@@ -176,6 +182,8 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
   {
     id: 'move_right',
     atomic: true,
+    // arrow-key nudges taken in a row are one undo step
+    coalesce: 'nudge',
     group: 'Move',
     label: 'hotkeys.move_right',
     key: ['arrowright', true],
@@ -186,6 +194,8 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
   {
     id: 'move_up_big',
     atomic: true,
+    // arrow-key nudges taken in a row are one undo step
+    coalesce: 'nudge',
     group: 'Move',
     label: 'hotkeys.move_up_big',
     key: 'shift+arrowup',
@@ -196,6 +206,8 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
   {
     id: 'move_down_big',
     atomic: true,
+    // arrow-key nudges taken in a row are one undo step
+    coalesce: 'nudge',
     group: 'Move',
     label: 'hotkeys.move_down_big',
     key: 'shift+arrowdown',
@@ -206,6 +218,8 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
   {
     id: 'move_left_big',
     atomic: true,
+    // arrow-key nudges taken in a row are one undo step
+    coalesce: 'nudge',
     group: 'Move',
     label: 'hotkeys.move_left_big',
     key: 'shift+arrowleft',
@@ -216,6 +230,8 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
   {
     id: 'move_right_big',
     atomic: true,
+    // arrow-key nudges taken in a row are one undo step
+    coalesce: 'nudge',
     group: 'Move',
     label: 'hotkeys.move_right_big',
     key: 'shift+arrowright',

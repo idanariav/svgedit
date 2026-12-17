@@ -36,6 +36,28 @@ describe('ConfigObj', () => {
     expect(cfg.curConfig.pencilFidelity).toBe(0.5)
   })
 
+  it('seeds the undo limits from the stored preferences, keeping the defaults for a missing or unusable value', () => {
+    const cfg = new ConfigObj(stubEditor())
+    cfg.setupCurConfig()
+    cfg.seedHistoryConfigFromPrefs()
+    expect(cfg.curConfig.historySteps).toBe(500)
+    expect(cfg.curConfig.historyMemoryMB).toBe(192)
+    cfg.pref('history_steps', '40', true)
+    cfg.pref('history_memory_mb', '16', true)
+    cfg.seedHistoryConfigFromPrefs()
+    expect(cfg.curConfig.historySteps).toBe(40)
+    expect(cfg.curConfig.historyMemoryMB).toBe(16)
+    // 0 is "no limit", a negative or non-number keeps what was there
+    cfg.pref('history_steps', '0', true)
+    cfg.pref('history_memory_mb', 'lots', true)
+    cfg.seedHistoryConfigFromPrefs()
+    expect(cfg.curConfig.historySteps).toBe(0)
+    expect(cfg.curConfig.historyMemoryMB).toBe(16)
+    cfg.pref('history_steps', '-3', true)
+    cfg.seedHistoryConfigFromPrefs()
+    expect(cfg.curConfig.historySteps).toBe(0)
+  })
+
   it('seeds the Pen auto add / delete switch: on unless the stored pref is false', () => {
     const cfg = new ConfigObj(stubEditor())
     cfg.setupCurConfig()

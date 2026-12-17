@@ -58,7 +58,9 @@ class MainMenu {
       penreadout,
       selectsametolerance,
       pencilstabilization,
-      pencilfidelity
+      pencilfidelity,
+      historysteps,
+      historymemorymb
     } = e.detail
 
     if (scrubfields !== undefined) this.editor.configObj.pref('scrub_numeric_fields', scrubfields, true)
@@ -80,6 +82,16 @@ class MainMenu {
     if (pencilfidelity !== undefined) {
       this.editor.configObj.pref('pencil_fidelity', pencilfidelity, true)
       this.editor.configObj.curConfig.pencilFidelity = pencilfidelity
+    }
+
+    // The undo history keeps what the limits say from now on (a lower limit lets the oldest steps go at once).
+    if (historysteps !== undefined) {
+      this.editor.configObj.pref('history_steps', historysteps, true)
+      this.editor.configObj.curConfig.historySteps = historysteps
+    }
+    if (historymemorymb !== undefined) {
+      this.editor.configObj.pref('history_memory_mb', historymemorymb, true)
+      this.editor.configObj.curConfig.historyMemoryMB = historymemorymb
     }
 
     if (theme && theme !== (this.editor.configObj.pref('theme') || 'light')) {
@@ -174,6 +186,8 @@ class MainMenu {
     const { pencilStabilization, pencilFidelity } = this.editor.configObj.curConfig
     $editDialog.pencilStabilization = Math.round((pencilStabilization ?? 0.3) * 100)
     $editDialog.pencilFidelity = pencilFidelity ?? 2
+    $editDialog.historySteps = this.editor.configObj.curConfig.historySteps ?? 500
+    $editDialog.historyMemoryMB = this.editor.configObj.curConfig.historyMemoryMB ?? 192
     $editDialog.setAttribute('dialog', 'open')
   }
 

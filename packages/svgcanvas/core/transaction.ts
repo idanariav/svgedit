@@ -29,7 +29,7 @@
  * @license MIT
  */
 
-import { BatchCommand } from './history.js'
+import { StepCommand } from './history.js'
 import { debug, error, warn } from '../common/logger.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { HistoryCommand } from '../svgcanvas.ts'
@@ -41,7 +41,7 @@ const LOG = 'transaction'
 export interface Transaction {
   label: string
   /** Push the recorded changes as one undo step (null when nothing net-changed). */
-  commit: () => BatchCommand | null
+  commit: () => StepCommand | null
   /** Revert the drawing and restore the selection. */
   cancel: () => void
   /** Change the undo-menu text of the step (the outermost transaction's; a gesture learns what it is after its press). */
@@ -134,13 +134,12 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
     // The two are the same object when nothing net-changed (snapshots share what an edit did not touch)
     if (after === s.before) return null
     history().stage(after)
-    const batch = new BatchCommand(s.label)
     // the step's elements for the debug log: what differs between the two snapshots (asked for only while the log is on)
     const before = s.before
-    batch.elements = () => history().changedSince(before, after)
-    rawAddCommand(batch)
+    const step = new StepCommand(s.label, () => history().changedSince(before, after))
+    rawAddCommand(step)
     debug(`committed "${s.label}"`, undefined, LOG)
-    return batch
+    return step
   }
 
   const doCancel = () => {
@@ -225,16 +224,16 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
     rawAddCommand(cmd)
   }
 
-  for (const method of (['undo', 'redo'] as const)) {
-    const raw = undoMgr[method].bind(undoMgr)
-    undoMgr[method] = () => {
+  for (const method of (['undo', 'redo', 'jumpTo'] as const)) {
+    const raw = undoMgr[method].bind(undoMgr) as (...args: unknown[]) => unknown
+    ;(undoMgr as unknown as Record<string, (...args: unknown[]) => unknown>)[method] = (...args: unknown[]) => {
       // An open gesture is rolled back first (core/gesture-session.ts), so its own state resets and a later mouseup does
       // not "finish" a dead gesture.
       svgCanvas.cancelGesture?.('undo')
       if (session) {
         try { abort(true) } catch (err) { error('failed to cancel transaction before undo/redo', err, LOG) }
       }
-      raw()
+      return raw(...args)
     }
   }
 

@@ -133,7 +133,7 @@ export class Automation {
    * A snapshot of the editor's state, in document units.
  * @param opts unused for now; reserved for tree inspection
    */
-  inspect (opts: { depth?: number } = {}): { mode: string, zoom: number, toolLocked: boolean, selection: Array<{ id: string, tag: string, bbox: ({ x: number, y: number, width: number, height: number } | null) }>, layers: Array<{ name: string, visible: boolean, locked: boolean, current: boolean, childCount: number }>, undo: { size: number, redo: number, next: string }, canvas: { width: number, height: number }, viewport: { scrollX: number, scrollY: number }, openDialog: (string | null) } { // eslint-disable-line no-unused-vars
+  inspect (opts: { depth?: number } = {}): { mode: string, zoom: number, toolLocked: boolean, selection: Array<{ id: string, tag: string, bbox: ({ x: number, y: number, width: number, height: number } | null) }>, layers: Array<{ name: string, visible: boolean, locked: boolean, current: boolean, childCount: number }>, undo: { size: number, redo: number, next: string, nextRedo: string, revision: string, bytes: number }, journal: { length: number, firstKept: number }, canvas: { width: number, height: number }, viewport: { scrollX: number, scrollY: number }, openDialog: (string | null) } { // eslint-disable-line no-unused-vars
     const { editor } = this
     const canvas = editor.svgCanvas
     const drawing = canvas.getCurrentDrawing()
@@ -167,8 +167,15 @@ export class Automation {
       undo: {
         size: canvas.undoMgr.getUndoStackSize(),
         redo: canvas.undoMgr.getRedoStackSize(),
-        next: canvas.undoMgr.getNextUndoCommandText()
+        next: canvas.undoMgr.getNextUndoCommandText(),
+        nextRedo: canvas.undoMgr.getNextRedoCommandText(),
+        /** changes whenever the steps, or where the drawing stands in them, do (`UndoManager.revision`) */
+        revision: canvas.undoMgr.revision(),
+        /** what the steps keep in memory, estimated (bytes) */
+        bytes: canvas.undoMgr.getHistoryBytes()
       },
+      // the commands run so far (`CommandJournal`): how many, and the number of the oldest still kept
+      journal: { length: this.editor.commands.journal.length, firstKept: this.editor.commands.journal.firstKept },
       canvas: { width: w, height: h },
       viewport: { scrollX: workarea?.scrollLeft ?? 0, scrollY: workarea?.scrollTop ?? 0 },
       openDialog: dialog ? dialog.localName : null

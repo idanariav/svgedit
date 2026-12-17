@@ -370,4 +370,35 @@ describe('CommandRegistry', () => {
       }
     })
   })
+
+  describe('journal and coalescing', () => {
+    it('journals what was asked for once it has run: params as validated, the source, and not what failed or ran inside another', () => {
+      reg.register({ id: 'inner', label: 'Inner', run: () => 1 })
+      reg.register({ id: 'outer', label: 'Outer', params: { n: { type: 'number', default: 3 } }, run: (ed) => reg.run('inner') })
+      reg.register({ id: 'bad', label: 'Bad', run: () => { throw new Error('nope') } })
+      reg.register({ id: 'off', label: 'Off', enabled: () => 'no', run: () => 1 })
+      reg.run('outer', {}, 'hotkey')
+      expect(codeOf(() => reg.run('bad'))).toBe('internal')
+      expect(codeOf(() => reg.run('off'))).toBe('disabled')
+      expect(reg.journal.length).toBe(1)
+      expect(reg.journal.get(0)).toMatchObject({ id: 'outer', params: { n: 3 }, source: 'hotkey' })
+    })
+
+    it('journals with a run listener attached too (the debug log path)', () => {
+      reg.register({ id: 'a', label: 'A', run: () => 1 })
+      reg.onRun(() => {})
+      reg.run('a', {}, 'button')
+      expect(reg.journal.get(0)).toMatchObject({ id: 'a', source: 'button' })
+    })
+
+    it('runs a command that declares a coalescing key inside the history\'s coalesce, so its steps fold', () => {
+      const keys = []
+      editor.svgCanvas = { undoMgr: { coalesce: (key, fn) => { keys.push(key); return fn() } }, transact: (label, fn) => fn() }
+      reg.register({ id: 'nudge_x', label: 'Nudge', atomic: true, coalesce: 'nudge', run: () => 'moved' })
+      reg.register({ id: 'plain', label: 'Plain', atomic: true, run: () => 'ok' })
+      expect(reg.run('nudge_x')).toBe('moved')
+      expect(reg.run('plain')).toBe('ok')
+      expect(keys).toEqual(['nudge'])
+    })
+  })
 })

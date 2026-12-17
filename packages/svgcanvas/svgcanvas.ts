@@ -223,6 +223,10 @@ export interface Config extends SnapConfig {
   marqueeMode?: string
   pencilStabilization?: number
   pencilFidelity?: number
+  /** How many steps the undo history keeps; 0 keeps them all (`core/history-entry.ts`). */
+  historySteps?: number
+  /** About how much memory the undo history may take, in MB; 0 is no limit. */
+  historyMemoryMB?: number
   /** Only `false` keeps the legacy every-3-points smoothing. */
   pencilSimplify?: boolean
   canvasName?: string
@@ -287,8 +291,35 @@ export interface HistoryCommand {
   getText(): string
 }
 
+export type { HistoryEntry, HistoryLimits } from './core/history-entry.ts'
+
+export type HistoryChangeKind = 'push' | 'undo' | 'redo' | 'jump' | 'reset' | 'merge' | 'trim'
+
 export interface UndoManager {
   addCommandToHistory(cmd: HistoryCommand): void
+  /** A step landed: push it under `label` (what `transact`, `edit` and every model step do); `elements` are what it changed, for the debug log. */
+  record(label: string, elements?: () => Element[]): void
+  /** Called once a step has landed (after folding and trimming). */
+  onLanded: ((entry: import('./core/history-entry.ts').HistoryEntry) => void) | null
+  /** Called after the stack, or where the drawing stands in it, changed. */
+  onChange: ((kind: HistoryChangeKind) => void) | null
+  /** What is selected, by id, and how to select ids again (undo and redo bring the selection back). */
+  selection: { ids: () => string[], restore: (ids: string[]) => void } | null
+  limits: import('./core/history-entry.ts').HistoryLimits
+  /** Change the limits and let go of the steps that no longer fit. */
+  setLimits(limits: Partial<import('./core/history-entry.ts').HistoryLimits>): void
+  /** The steps, oldest first, and how many are applied (row 0 of a history view is the drawing before the first step). */
+  getHistory(): { steps: readonly import('./core/history-entry.ts').HistoryEntry[], pointer: number }
+  /** Changes whenever the steps or where the drawing stands in them does. */
+  revision(): string
+  /** What the steps keep in memory, estimated, in bytes. */
+  getHistoryBytes(): number
+  /** Run `fn` so the steps it records fold into the previous one with the same key and selection, within `limits.coalesceMs`. */
+  coalesce<T>(key: string, fn: () => T): T
+  /** Show the drawing as it was after `count` steps, in one patch. False when it is already there. */
+  jumpTo(count: number): boolean
+  /** Let go of the oldest steps that do not fit the limits; how many went. */
+  trim(): number
   /** Debug hook, called after every command lands on the stack. */
   onPush: ((cmd: HistoryCommand) => void) | null
   /** Called after the stack was cleared. */
@@ -748,6 +779,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     attachApi(this, 'recalculate', createRecalculate(this), initGuardRegistry)
     attachApi(this, 'select', createSelect(this), initGuardRegistry)
     attachApi(this, 'undo', createUndo(this), initGuardRegistry)
+    this.applyHistoryConfig()
     attachApi(this, 'transaction', createTransaction(this), initGuardRegistry)
     attachApi(this, 'gestureSession', createGestureSession(this), initGuardRegistry)
     attachApi(this, 'toolRegistry', createToolRegistry(this), initGuardRegistry)
@@ -1822,6 +1854,16 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
    */
   setConfig (opts: Partial<Config>): void {
     Object.assign(this.curConfig, opts)
+    this.applyHistoryConfig()
+  }
+
+  /** The undo history's limits follow the config (`historySteps`, `historyMemoryMB`); unset keeps the defaults. */
+  applyHistoryConfig (): void {
+    const { historySteps, historyMemoryMB } = this.curConfig
+    this.undoMgr?.setLimits({
+      ...(historySteps === undefined ? {} : { maxSteps: Number(historySteps) }),
+      ...(historyMemoryMB === undefined ? {} : { maxBytes: Number(historyMemoryMB) * (1 << 20) })
+    })
   }
 
   /**

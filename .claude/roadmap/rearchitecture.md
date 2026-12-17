@@ -60,7 +60,7 @@ enforce them).
 3. **(c) Port commands group by group.** The registry is the seam: a ported command's `run` becomes
    `(doc, params) → doc'`; unported ones keep running on the DOM, followed by a DOM → model re-read (slow but correct)
    until they are ported.
-4. **(d) Undo = the snapshot stack**; delete `history.js` / `transaction.js` once nothing records DOM commands.
+4. **(d) Undo = the snapshot stack**; delete `history.js` / `transaction.js` once nothing records DOM commands. (The stack is entries now, `history-entry.ts`; what is left is migrating the hand-built command sites to `undoMgr.record`, see `techdebt.md` › Undo history.)
 5. **(e) Tools:** `registerTool` gestures become Begin / Preview / Commit over the model.
 
 Size: XL (months). Step (a) is in; decide on (b)–(e) with it in hand (see "What step (a) changed about the plan").

@@ -232,6 +232,10 @@ and the e2e spec only checks the wiring. The rules a session tool follows:
 
 ## Recording undo
 
+> **Naming a step.** The label you pass to `transact` / `edit` is shown in the History tab and the Undo tooltip, translated by
+> its slug (`history.steps.<slug>` in `locale/lang.en.js`): add a literal label there (a unit test fails without it). A step that
+> should fold with the ones before it while it repeats (a slider, a nudge) runs inside `svgCanvas.undoMgr.coalesce('your-key', fn)`.
+
 Undo and redo are model snapshots (`architecture.md` › Undo): whatever is in the DOM when a step lands is what undo brings back,
 so there is no old value to record and no order to get right. New code should still prefer
 `svgCanvas.transact(label, () => { … })` over hand-built `BatchCommand`s: everything that changes in the callback becomes ONE

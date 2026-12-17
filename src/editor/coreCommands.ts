@@ -215,6 +215,32 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
     enabled: (editor) => editor.svgCanvas.undoMgr.getRedoStackSize() > 0 ? true : 'Nothing to redo',
     run: (editor) => editor.topPanel.clickRedo()
   })
+  commands.register({
+    id: 'history_jump',
+    label: 'history.jump_to',
+    group: 'Edit',
+    palette: false,
+    // `index` is the state to show: 0 is the drawing before the first step, `n` the drawing after step `n` (the History tab's rows)
+    params: { index: { type: 'number', required: true, min: 0 } },
+    enabled: (editor, params) => {
+      const { undoMgr } = editor.svgCanvas
+      if (params?.index === undefined) return undoMgr.getUndoStackSize() + undoMgr.getRedoStackSize() > 0 ? true : 'No steps yet'
+      return Number(params.index) === undoMgr.getUndoStackSize() ? 'Already showing this step' : true
+    },
+    run: (editor, params: { index: number }) => {
+      editor.svgCanvas.undoMgr.jumpTo(params.index)
+      editor.rightPanel.refreshAfterHistory()
+    }
+  })
+  commands.register({
+    id: 'history_show',
+    label: 'history.title',
+    group: 'Edit',
+    run: (editor) => {
+      editor.rightPanel.toggleSidePanel(true)
+      editor.rightPanel.activateTab('history')
+    }
+  })
   // Context-menu staples that have no toolbar button (formerly `EXTRA_TRIGGERS`
   // in favoriteActions.js).
   commands.register({

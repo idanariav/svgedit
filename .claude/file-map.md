@@ -84,6 +84,7 @@
 | `group-detach.ts` | Helpers for detaching content from group nesting so it becomes independent top-level content (used by Duplicate and Paste) while staying in the same visual position |
 | `group-ops.ts` | Grouping operations (group, ungroup, convert-to-group, push group properties down to children), split out of selected-elem.js |
 | `guides.ts` | Ruler guides: horizontal and vertical lines the user drags out of the rulers to align things by |
+| `history-entry.ts` | One undo step, and the rules that decide how many are kept |
 | `history.js` | The undo stack and the entries on it |
 | `historyrecording.js` | HistoryRecordingService component of history |
 | `hit.ts` | Geometric hit testing: what a rectangle (the marquee, a lasso's box) reaches, by the shapes themselves rather than by their boxes |
@@ -202,6 +203,7 @@
 | `node.ts` | Document model, layer 1: a persistent (immutable, structurally shared) XML tree |
 | `parse.ts` | Document model: SVG/XML text -> persistent tree (see `node.ts`) |
 | `serialize.ts` | Document model: persistent tree -> SVG/XML text (see `node.ts`, `parse.ts`) |
+| `size.ts` | How much memory a model of the drawing keeps that another one does not share with it, estimated, so the undo history can stay inside a budget (`history-entry.ts`) |
 | `style.ts` | Presentation properties on the document model: the value of a property on an element, from its `style` declarations or its attribute, and as inherited from the elements above it |
 | `summary.ts` | Document model, layer 3: a compact structural summary of a drawing, for tools that read a drawing without an editor (the headless CLI, an LLM that wants the shape of a file before it opens it) |
 | `text-metrics.ts` | Text geometry for the document model: the box a `<text>` element occupies, from a cache the renderer fills by measuring the DOM, or from an estimate when nothing was measured (R1: the model never waits for a layout… |
@@ -244,6 +246,7 @@
 | `canvasLayouts.ts` | Saved canvas "layouts" (templates) for the Canvas Settings popover (`seCanvasSettings.js`) |
 | `classLibrary.ts` | Class library — a global, browser-persisted store of named style presets ("classes") |
 | `commandGates.ts` | Shared `enabled` checks for registry commands (see commands.js) |
+| `commandJournal.ts` | The editor's journal of executed commands: what a recording of an action is made from, and what a replay runs, kept within a memory bound |
 | `commands.ts` | The editor's command registry ("everything is a command") |
 | `commandSearch.ts` | Data + activation logic for the Command Search popup |
 | `ConfigObj.ts` | `pref(key)`, `setConfig(obj)`, localStorage persistence |
@@ -263,6 +266,7 @@
 | `featureHelp.ts` | "show me where" and "read the docs" for the feature index (`features.ts`) |
 | `features.ts` | The feature index: one entry per user docs page (`docs/user-tutorials/<slug>.md`), naming where the feature lives in the editor |
 | `framedTarget.ts` | Framed effect targets: the shape or group a box-handled effect tool (Distort, 3D Rotate) edits, and how its effect entry is read and written |
+| `historyLabels.ts` | How the editor names an undo step: the canvas labels its steps in English (`transact('Corner radius', …)`), and the editor shows them in the interface language, so a label is looked up here by its slug… |
 | `hostApi.check.ts` | Compile-time conformance check: fails `npm run typecheck` if `Editor` stops satisfying the declared host API |
 | `Hotkeys.ts` | Central keyboard-shortcut registry for the editor |
 | `lassoTool.ts` | The Lasso (select by path): drag a freehand trail and every object it touches is selected, live, while the trail is drawn (Shift adds to the selection, Alt takes away, and the options bar has the same as a Click choice… |
@@ -721,6 +725,7 @@
 | `blendModeRow.ts` | The Blend mode row of the Stroke & Blending section: the blend-mode list (the 16 modes, grouped with dividers as Illustrator's Transparency panel groups them) and, for a selected group, the Isolate Blending toggle |
 | `BottomPanel.ts` | Color-picker handlers + zoom/stroke/opacity handler methods (listeners bound in TopPanel) |
 | `clipMaskRow.ts` | The mask row of the Clip & Mask panel: two thumbnails, the masked object and its mask (white = shown), with the Luminance and Invert switches; the mask thumbnail is pressed while the mask view or the switch-off is on |
+| `historyPanel.ts` | The History tab of the right panel: every state the drawing has been through, oldest first, with the one showing marked and the ones an undo took back dimmed after it |
 | `layerGestures.ts` | Gestures of the Layers panel's eye / lock columns and layer rows: - **Alt-click an eye or a padlock** acts on every *other* row (the siblings, for an object row): hide / lock them all, or, when they already are, show /… |
 | `layerKeyboard.ts` | Keyboard access to the Layers panel (the layer rows and the object tree under them, see layerTree.js) |
 | `layerTree.ts` | Object rows of the Layers panel: under each expanded layer, a row per object and group (groups expand), with an eye (hide), a lock, a thumbnail, the name (double-click renames), the selection highlight, and drag to… |

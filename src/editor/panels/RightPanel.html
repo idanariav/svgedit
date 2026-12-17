@@ -4,6 +4,7 @@
         <div id="sidepanel_tabs">
             <button type="button" class="sidepanel_tab active" data-tab="properties">Properties</button>
             <button type="button" class="sidepanel_tab" data-tab="layers">Layers</button>
+            <button type="button" class="sidepanel_tab" data-tab="history">History</button>
         </div>
 
         <!-- ───────────────── PROPERTIES TAB ─────────────────
@@ -519,6 +520,13 @@
                     <input id="group_name_input" type="text" placeholder="name…" />
                 </div>
             </div>
+        </div>
+
+        <!-- ───────────────── HISTORY TAB ─────────────────
+             Every state the drawing has been through (panels/historyPanel.ts); a click goes to it in one move. -->
+        <div id="tab_history" class="sidepanel_tabpanel">
+            <ol id="history_list" role="listbox" aria-label="History"></ol>
+            <div id="history_meta" class="sidepanel_hint"></div>
         </div>
     </div>
 </div>

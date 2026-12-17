@@ -7,6 +7,7 @@ import { fetchSvgEl } from '../components/svgIconLoader.ts'
 import { traceImageToSvg } from '../dialogs/traceImage.ts'
 import { LayerTree } from './layerTree.ts'
 import { LayerGestures } from './layerGestures.ts'
+import { HistoryPanel } from './historyPanel.ts'
 import { kindKey, wireSectionFolds, type SectionFolds } from './panelSections.ts'
 
 const { $click } = SvgCanvas
@@ -30,6 +31,7 @@ class RightPanel {
   activeTab: string
   layerTree: LayerTree
   layerGestures: LayerGestures
+  historyPanel: HistoryPanel
   /** the Properties tab's section folds (set in init) */
   sections: SectionFolds | undefined
 
@@ -48,10 +50,11 @@ class RightPanel {
     this.activeTab = 'properties'
     this.layerTree = new LayerTree(editor)
     this.layerGestures = new LayerGestures(editor)
+    this.historyPanel = new HistoryPanel(editor)
   }
 
   /**
-   * Show one of the right-panel tabs (Properties / Layers). The tabs it replaced (Design, Text, Effects) name the
+   * Show one of the right-panel tabs (Properties / Layers / History). The tabs it replaced (Design, Text, Effects) name the
    * Properties tab, for a caller that still uses them.
    */
   activateTab (name: string): void {
@@ -65,6 +68,8 @@ class RightPanel {
     })
     // The object rows are not kept current while the tab is hidden.
     if (name === 'layers') this.layerTree.refresh()
+    // ...and neither are the history rows
+    if (name === 'history') this.historyPanel.refresh(true)
   }
 
   /**
@@ -173,7 +178,8 @@ class RightPanel {
         traceDialog.showError(err instanceof Error ? err.message : String(err))
       }
     })
-    // Tab bar (Properties / Layers)
+    this.historyPanel.init()
+    // Tab bar (Properties / Layers / History)
     ;(this.editor.$qa('#sidepanel_tabs .sidepanel_tab') as HTMLElement[]).forEach((btn) => {
       $click(btn, () => this.activateTab(String(btn.dataset.tab)))
     })
@@ -409,6 +415,17 @@ class RightPanel {
     }
     this.editor.svgCanvas.renameCurrentLayer(newName)
     this.populateLayers()
+  }
+
+  /**
+   * The layer rows after an undo, redo or jump: rebuilt (they may show a visibility, lock or name the step changed), with the
+   * selection the history restored kept (`populateLayers` clears it).
+   */
+  refreshAfterHistory (): void {
+    const { selection } = this.editor.svgCanvas.undoMgr
+    const ids = selection?.ids() ?? []
+    this.populateLayers()
+    selection?.restore(ids)
   }
 
   /**

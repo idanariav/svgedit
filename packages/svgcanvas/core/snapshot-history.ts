@@ -22,6 +22,7 @@ import type { TextBounds } from './model/text-metrics.ts'
 import { measureTexts } from './text-measure.ts'
 import type { ModelElement, ModelNode, NodePath } from './model/node.ts'
 import { changedPaths, sameAttrs } from './model/diff.ts'
+import { addedBytes } from './model/size.ts'
 
 /** Content-root attributes that follow the view (scroll, zoom), not the drawing. */
 const VIEW_ATTRS = new Set(['x', 'y', 'width', 'height'])
@@ -76,7 +77,24 @@ export interface SnapshotTarget {
   before: () => void
   /** called with the elements the step changed, after the DOM shows the snapshot */
   patched: (touched: Element[]) => void
+  /** the ids of what is selected (a step remembers the selection it began with) */
+  selection?: () => string[]
 }
+
+/** What a step added to the drawing's memory and what undoing it lets go (`model/size.ts`), in bytes. */
+export interface StepCost { added: number, dropped: number }
+
+/** The ids of every element in `node`, skipping the subtrees already `seen` (snapshots share most of theirs). */
+const collectIds = (node: ModelNode, seen: Set<ModelNode>, ids: Set<string>): void => {
+  if (node.kind !== 'element' || seen.has(node)) return
+  seen.add(node)
+  const id = node.attrs.find((a) => a.name === 'id')?.value
+  if (id !== undefined) ids.add(id)
+  for (const c of node.children) collectIds(c, seen, ids)
+}
+
+/** The pool is pruned only past this size: a few kept nodes cost less than the walk that finds them. */
+const POOL_PRUNE_AT = 64
 
 export class SnapshotHistory {
   private states: ModelElement[] = []
@@ -99,6 +117,8 @@ export class SnapshotHistory {
   private previewShown: ModelElement | null = null
   /** the elements the previews of the current gesture changed: what its step touched */
   private previewTouched = new Set<Element>()
+  /** what was selected when the action now under way began (`baseline`): the selection its step is undone to */
+  private baselineSelection: string[] | null = null
 
   constructor (target: SnapshotTarget) {
     this.target = target
@@ -205,21 +225,45 @@ export class SnapshotHistory {
    */
   baseline (): void {
     if (this.target.held() || this.previewBase) return
+    this.baselineSelection = this.target.selection?.() ?? null
     this.refresh()
   }
 
+  /** The selection the action that just landed began with, once (null when no action noted one: the caller uses the current). */
+  takeBaselineSelection (): string[] | null {
+    const ids = this.baselineSelection
+    this.baselineSelection = null
+    return ids
+  }
+
   /** A command landed on the stack; `count` is how many commands are applied now. */
-  pushed (count: number): void {
+  pushed (count: number): StepCost {
     if (!this.states.length) this.reset()
     this.watch(this.target.content())
     this.states.length = count
-    this.states.push(this.staged ?? this.read(this.states[count - 1]))
+    const prev = this.states[count - 1]
+    const next = this.staged ?? this.read(prev)
+    this.states.push(next)
     this.staged = null
     this.at = count
     // what the command itself changed is not drift
     this.take()
     this.dirty = false
     this.measure()
+    // what the step adds to the memory the history keeps, and what undoing past it lets go (`model/size.ts`)
+    return prev === next ? { added: 0, dropped: 0 } : { added: addedBytes(prev, next), dropped: addedBytes(next, prev) }
+  }
+
+  /** The oldest `n` steps were let go (`UndoManager.trim`): their states go, and the removed elements only they could bring back. */
+  dropOldest (n: number): void {
+    if (n <= 0) return
+    this.states.splice(0, n)
+    this.at = Math.max(0, this.at - n)
+    if (this.pool.size <= POOL_PRUNE_AT) return
+    const seen = new Set<ModelNode>()
+    const ids = new Set<string>()
+    for (const state of this.states) collectIds(state, seen, ids)
+    for (const id of [...this.pool.keys()]) if (!ids.has(id)) this.pool.delete(id)
   }
 
   /** The last two commands became one (`UndoManager.mergeTop`): the state between them goes. */

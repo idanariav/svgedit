@@ -5,6 +5,7 @@
 import SvgCanvas from '@svgedit/svgcanvas'
 import topPanelHTML from './TopPanel.html'
 import { localizePanelFragment } from '../panelI18n.ts'
+import { stepName } from '../historyLabels.ts'
 import { initBlendModeRow } from './blendModeRow.ts'
 import { initTextStyles } from './textStyles.ts'
 import { fitToolOptions, unfoldToolOptions } from './toolOptionsBar.ts'
@@ -347,11 +348,26 @@ class TopPanel {
     if (button) button.pressed = this.editor.svgCanvas.grayscaleDrawing.active()
   }
 
+  /** The Undo and Redo tooltips say which step the button would take (a second line under the name). */
+  updateUndoTips (): void {
+    const { undoMgr } = this.editor.svgCanvas
+    const t = (key: string, options?: Record<string, unknown>) => String(this.editor.i18next.t(key, options))
+    const tip = (label: string, key: string) => label ? t(key, { step: stepName(label, t) }) : ''
+    const set = (id: string, detail: string) => {
+      const button = this.editor.$id(id)
+      if (!button) return
+      if (detail) button.setAttribute('tip-detail', detail)
+      else button.removeAttribute('tip-detail')
+    }
+    set('tool_undo', tip(undoMgr.getNextUndoCommandText(), 'history.undo_tip'))
+    set('tool_redo', tip(undoMgr.getNextRedoCommandText(), 'history.redo_tip'))
+  }
+
   clickUndo (): void {
     const { undoMgr, textActions } = this.editor.svgCanvas
     if (undoMgr.getUndoStackSize() > 0) {
       undoMgr.undo()
-      this.editor.rightPanel.populateLayers()
+      this.editor.rightPanel.refreshAfterHistory()
       if (this.editor.svgCanvas.getMode() === 'textedit') {
         textActions.clear()
       }
@@ -362,7 +378,7 @@ class TopPanel {
     const { undoMgr } = this.editor.svgCanvas
     if (undoMgr.getRedoStackSize() > 0) {
       undoMgr.redo()
-      this.editor.rightPanel.populateLayers()
+      this.editor.rightPanel.refreshAfterHistory()
     }
   }
 
@@ -952,6 +968,8 @@ class TopPanel {
     $req('tool_link_url').setAttribute('title', i18next.t('tools.set_link_url'))
     // The panel's buttons are views of registry commands (`command=` in the markup,
     // panelCommands.js); only inputs / selects are bound here.
+    // Undo and Redo name the step they would take: "Undo — Next: Corner radius"
+    this.editor.svgCanvas.bind('historyChanged', () => this.updateUndoTips())
     // tool_undo / tool_redo / tool_clone(_multi) / tool_delete(_multi) /
     // tool_group_elements / tool_ungroup are views of registry commands
     // (`command=` in TopPanel.html, see coreCommands.js) -- no direct binding.

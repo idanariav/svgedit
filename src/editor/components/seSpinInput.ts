@@ -163,8 +163,10 @@ export class SESpinInput extends HTMLElement {
   _min: number | null
   _max: number | null
   _holdTimer: ReturnType<typeof setTimeout> | null
-  /** the steps in a row being taken: the command of the last one, and when the burst ends (see `_joinBurst`) */
-  _burst: { top: unknown, timer: ReturnType<typeof setTimeout> | null } | null = null
+  /** the steps in a row being taken: when the burst ends (see `_joinBurst`) */
+  _burst: { timer: ReturnType<typeof setTimeout> | null } | null = null
+  /** which burst this field is in: the undo history folds the steps of one burst into one (`undoMgr.coalesce`) */
+  _burstSeq = 0
   /** a label drag in progress */ _scrub: { id: number, startX: number, lastX: number, acc: number, start: number, original: string, tx: { commit(): unknown, cancel(): void } | null, active: boolean } | null
 
   /**
@@ -301,9 +303,12 @@ export class SESpinInput extends HTMLElement {
    * A scale below 1 (fine stepping) keeps one more decimal than the step has.
    */
   _step (direction: number, scale: number = 1): void {
-    const before = ownerEditor(this)?.svgCanvas?.undoMgr?.topCommand?.()
-    this._stepOnce(direction, scale)
-    this._joinBurst(before)
+    const undoMgr = ownerEditor(this)?.svgCanvas?.undoMgr
+    const run = () => this._stepOnce(direction, scale)
+    // the steps of a burst land as one undo step: clicking an arrow ten times is one step, as dragging the label is
+    if (undoMgr?.coalesce) undoMgr.coalesce(`spin:${this.id || this.getAttribute('label') || ''}:${this._burstSeq}`, run)
+    else run()
+    this._joinBurst()
   }
 
   _stepOnce (direction: number, scale: number): void {
@@ -321,22 +326,16 @@ export class SESpinInput extends HTMLElement {
   }
 
   /**
-   * The step just taken joins the burst: when the one before it was this field's last step, the two commands become one
-   * (`undoMgr.mergeTop`), so clicking an arrow ten times is one undo step, as dragging the label is. Nothing is held open
-   * between steps: each lands on the stack as it is taken.
+   * The step just taken joins the burst. The steps of a burst are one undo step (`undoMgr.coalesce`, keyed by the burst);
+   * nothing is held open between them: each lands on the stack as it is taken, and the history folds it into the one before.
    */
-  _joinBurst (before: unknown): void {
-    const undoMgr = ownerEditor(this)?.svgCanvas?.undoMgr
-    if (!undoMgr?.topCommand) return
-    const recorded = undoMgr.topCommand() !== before
-    // only onto a command this burst recorded itself, still the newest (a step that changed nothing records none)
-    if (recorded && this._burst?.top != null && this._burst.top === before) undoMgr.mergeTop?.()
+  _joinBurst (): void {
     if (!this._burst) {
       window.addEventListener('pointerdown', this._onBurstInput, true)
       window.addEventListener('keydown', this._onBurstInput, true)
     }
     clearTimeout(this._burst?.timer ?? undefined)
-    this._burst = { top: recorded ? undoMgr.topCommand() : this._burst?.top ?? null, timer: setTimeout(this._endBurst, BURST_IDLE_MS) }
+    this._burst = { timer: setTimeout(this._endBurst, BURST_IDLE_MS) }
   }
 
   /** Any press or key that is not the next step of this field ends the burst: what comes after is a step of its own. */
@@ -352,6 +351,7 @@ export class SESpinInput extends HTMLElement {
     const burst = this._burst
     if (!burst) return
     this._burst = null
+    this._burstSeq++ // what comes next is a step of its own
     clearTimeout(burst.timer ?? undefined)
     window.removeEventListener('pointerdown', this._onBurstInput, true)
     window.removeEventListener('keydown', this._onBurstInput, true)

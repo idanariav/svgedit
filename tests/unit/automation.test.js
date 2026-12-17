@@ -58,7 +58,7 @@ describe('Automation', () => {
       $req: (id) => ({ svgroot: root, svgcontent: content, svgcanvas: document.getElementById('svgcanvas') })[id],
       $container: document.body,
       workarea: { scrollLeft: 0, scrollTop: 0, getBoundingClientRect: () => ({ left: 0, top: 0, right: 1000, bottom: 800 }) },
-      commands: { run: vi.fn() },
+      commands: { run: vi.fn(), journal: { length: 12, firstKept: 2 } },
       svgCanvas: {
         getZoom: () => 2,
         getMode: () => 'select',
@@ -66,7 +66,7 @@ describe('Automation', () => {
         getResolution: () => ({ w: 640, h: 480 }),
         getSelectedElements: () => [Object.assign(document.createElement('rect'), { id: 'a' }), null],
         getStrokedBBoxDefaultVisible: () => ({ x: 1, y: 2, width: 3, height: 4 }),
-        undoMgr: { getUndoStackSize: () => 3, getRedoStackSize: () => 1, getNextUndoCommandText: () => 'Draw' },
+        undoMgr: { getUndoStackSize: () => 3, getRedoStackSize: () => 1, getNextUndoCommandText: () => 'Draw', getNextRedoCommandText: () => 'Move', revision: () => '7:8:4', getHistoryBytes: () => 2048 },
         getCurrentDrawing: () => ({
           getCurrentLayerName: () => 'L2',
           getNumLayers: () => 2,
@@ -101,7 +101,8 @@ describe('Automation', () => {
       zoom: 2,
       toolLocked: false,
       selection: [{ id: 'a', tag: 'rect', bbox: { x: 1, y: 2, width: 3, height: 4 } }],
-      undo: { size: 3, redo: 1, next: 'Draw' },
+      undo: { size: 3, redo: 1, next: 'Draw', nextRedo: 'Move', revision: '7:8:4', bytes: 2048 },
+      journal: { length: 12, firstKept: 2 },
       canvas: { width: 640, height: 480 },
       viewport: { scrollX: 0, scrollY: 0 },
       openDialog: 'div'

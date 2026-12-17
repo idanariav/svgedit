@@ -86,6 +86,8 @@
 | `delete_selected` | Delete selection | `delete` `backspace` |  |  |
 | `flip_horizontal` | Flip horizontally | `shift+h` |  |  |
 | `flip_vertical` | Flip vertically | `shift+v` |  |  |
+| `history_jump` | Go back |  | `index!: number 0..` | hidden |
+| `history_show` | History |  |  |  |
 | `object_hide_selection` | Hide Selection | `meta+3` |  |  |
 | `object_lock_selection` | Lock Selection | `meta+2` |  |  |
 | `object_show_all` | Show All | `alt+meta+3` | `scope: "auto" \| "document" \| "group" = "auto"` |  |

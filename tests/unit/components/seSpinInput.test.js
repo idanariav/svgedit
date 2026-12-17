@@ -477,14 +477,15 @@ describe('se-spin-input scrubby labels and wheel stepping', () => {
 describe('se-spin-input steps in a row are one undo step', () => {
   let mock
   let stack
+  let keys
 
   beforeEach(() => {
     vi.useFakeTimers()
     stack = []
-    // each change the field reports records a command, as a canvas edit does
+    keys = []
+    // the history folds the steps run inside `coalesce` that share a key; here each step records its key
     const undoMgr = {
-      topCommand: () => stack[stack.length - 1],
-      mergeTop: vi.fn(() => { stack.splice(stack.length - 2, 1); return true })
+      coalesce: vi.fn((key, fn) => { keys.push(key); return fn() })
     }
     mock = installMockSvgEditor({
       configObj: { curConfig: { imgPath: 'images' }, pref: vi.fn(() => true) },
@@ -509,20 +510,21 @@ describe('se-spin-input steps in a row are one undo step', () => {
   }
   const arrow = (el, key) => el.$input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }))
 
-  it('clicks on the arrows and arrow keys in a row become one step; none is held open between them', () => {
-    stack.push({ value: 'before' })
+  it('clicks on the arrows and arrow keys in a row share one coalescing key; none is held open between them', () => {
     const el = field()
     click(el, el.$upBtn)
     click(el, el.$upBtn)
     arrow(el, 'ArrowUp')
     click(el, el.$downBtn)
     expect(el.value).toBe('10')
-    expect(stack).toEqual([{ value: 'before' }, { value: '10' }])
+    expect(stack.map((c) => c.value)).toEqual(['5', '10', '15', '10'])
+    expect(new Set(keys).size).toBe(1)
+    expect(keys).toHaveLength(4)
     expect(mock.svgCanvas.beginTransaction).not.toHaveBeenCalled()
-    // after a rest the next click is a step of its own
+    // after a rest the next click is a burst of its own
     vi.advanceTimersByTime(1000)
     click(el, el.$upBtn)
-    expect(stack.map((c) => c.value)).toEqual(['before', '10', '15'])
+    expect(new Set(keys).size).toBe(2)
   })
 
   it('any other press or key ends the burst', () => {
@@ -533,16 +535,21 @@ describe('se-spin-input steps in a row are one undo step', () => {
     document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
     click(el, el.$upBtn)
     expect(stack.map((c) => c.value)).toEqual(['5', '10', '15'])
-    expect(mock.svgCanvas.undoMgr.mergeTop).not.toHaveBeenCalled()
+    expect(new Set(keys).size).toBe(3)
   })
 
-  it('never merges into a command the burst did not record (a first step that changed nothing)', () => {
-    stack.push({ value: 'earlier' })
-    const el = field({ value: '100' })
-    click(el, el.$upBtn) // at max: the value stays, the field reports a change that records nothing here
-    stack.pop() // (the change handler's command: take it away to stand for "nothing recorded")
-    click(el, el.$downBtn)
-    expect(stack.map((c) => c.value)).toEqual(['earlier', '95'])
-    expect(mock.svgCanvas.undoMgr.mergeTop).not.toHaveBeenCalled()
+  it('two fields never share a key', () => {
+    const a = field({ label: 'Blur' })
+    const b = field({ label: 'Opacity' })
+    click(a, a.$upBtn)
+    click(b, b.$upBtn)
+    expect(new Set(keys).size).toBe(2)
+  })
+
+  it('still steps when the canvas has no history to coalesce into', () => {
+    mock.svgCanvas.undoMgr = {}
+    const el = field()
+    click(el, el.$upBtn)
+    expect(el.value).toBe('5')
   })
 })

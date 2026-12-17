@@ -24,6 +24,8 @@ export class SeEditPrefsDialog extends HTMLElement {
   $selectSame: HTMLInputElement
   $pencilStabilization: HTMLInputElement
   $pencilFidelity: HTMLInputElement
+  $historySteps: HTMLInputElement
+  $historyMemory: HTMLInputElement
 
   /**
     * @function constructor
@@ -46,6 +48,8 @@ export class SeEditPrefsDialog extends HTMLElement {
     this.$selectSame = (this._shadowRoot.querySelector('#select_same_tolerance') as HTMLInputElement)
     this.$pencilStabilization = (this._shadowRoot.querySelector('#pencil_stabilization') as HTMLInputElement)
     this.$pencilFidelity = (this._shadowRoot.querySelector('#pencil_fidelity') as HTMLInputElement)
+    this.$historySteps = (this._shadowRoot.querySelector('#history_steps') as HTMLInputElement)
+    this.$historyMemory = (this._shadowRoot.querySelector('#history_memory_mb') as HTMLInputElement)
   }
 
   /** @function init */
@@ -63,6 +67,8 @@ export class SeEditPrefsDialog extends HTMLElement {
     this.setAttribute('config-select_same_tolerance', i18next.t('config.select_same_tolerance'))
     this.setAttribute('config-pencil_stabilization', i18next.t('config.pencil_stabilization'))
     this.setAttribute('config-pencil_fidelity', i18next.t('config.pencil_fidelity'))
+    this.setAttribute('config-history_steps', i18next.t('config.history_steps'))
+    this.setAttribute('config-history_memory_mb', i18next.t('config.history_memory_mb'))
   }
 
   /**
@@ -71,7 +77,7 @@ export class SeEditPrefsDialog extends HTMLElement {
    */
   static get observedAttributes (): string[] {
     // eslint-disable-next-line max-len
-    return ['dialog', 'showrulers', 'baseunit', 'theme', 'common-ok', 'common-cancel', 'config-editor_prefs', 'config-theme', 'config-show_rulers', 'config-base_unit', 'config-scrub_fields', 'config-text_enter_newline', 'config-select_same_tolerance', 'config-pen_auto_edit', 'config-pen_readout', 'config-pencil_stabilization', 'config-pencil_fidelity']
+    return ['dialog', 'showrulers', 'baseunit', 'theme', 'common-ok', 'common-cancel', 'config-editor_prefs', 'config-theme', 'config-show_rulers', 'config-base_unit', 'config-scrub_fields', 'config-text_enter_newline', 'config-select_same_tolerance', 'config-pen_auto_edit', 'config-pen_readout', 'config-pencil_stabilization', 'config-pencil_fidelity', 'config-history_steps', 'config-history_memory_mb']
   }
 
   /** @function attributeChangedCallback */
@@ -142,6 +148,14 @@ export class SeEditPrefsDialog extends HTMLElement {
         break
       case 'config-pencil_fidelity':
         node = (this._shadowRoot.querySelector('#svginfo_pencil_fidelity') as HTMLSpanElement)
+        node.textContent = newValue
+        break
+      case 'config-history_steps':
+        node = (this._shadowRoot.querySelector('#svginfo_history_steps') as HTMLSpanElement)
+        node.textContent = newValue
+        break
+      case 'config-history_memory_mb':
+        node = (this._shadowRoot.querySelector('#svginfo_history_memory_mb') as HTMLSpanElement)
         node.textContent = newValue
         break
       case 'config-text_enter_newline':
@@ -256,6 +270,26 @@ export class SeEditPrefsDialog extends HTMLElement {
     return Number.isFinite(value) ? Math.min(10, Math.max(0.5, value)) : 2
   }
 
+  /** Undo steps kept, as shown in the field (0 keeps all). */
+  set historySteps (value: number) {
+    this.$historySteps.value = String(Number.isFinite(Number(value)) ? value : 500)
+  }
+
+  get historySteps () {
+    const value = parseInt(this.$historySteps.value, 10)
+    return Number.isFinite(value) ? Math.min(100000, Math.max(0, value)) : 500
+  }
+
+  /** The memory the undo steps may take, in MB (0 for no limit). */
+  set historyMemoryMB (value: number) {
+    this.$historyMemory.value = String(Number.isFinite(Number(value)) ? value : 192)
+  }
+
+  get historyMemoryMB () {
+    const value = parseFloat(this.$historyMemory.value)
+    return Number.isFinite(value) ? Math.min(65536, Math.max(0, value)) : 192
+  }
+
   /** @function connectedCallback */
   connectedCallback (): void {
     const onCancelHandler = () => {
@@ -279,7 +313,9 @@ export class SeEditPrefsDialog extends HTMLElement {
           penreadout: this.$penReadout.checked,
           selectsametolerance: this.selectSameTolerance,
           pencilstabilization: this.pencilStabilization,
-          pencilfidelity: this.pencilFidelity
+          pencilfidelity: this.pencilFidelity,
+          historysteps: this.historySteps,
+          historymemorymb: this.historyMemoryMB
         }
       })
       this.dispatchEvent(closeEvent)

@@ -235,13 +235,19 @@ const signature = (p: Pick<BrushParts, 'group' | 'spine' | 'src'>): string => `$
  * What a generated path was made from (the group's signature). Kept on the paths, not the group, so that paths an
  * undo put back still say what they belong to.
  */
-const madeFrom = new WeakMap<Element, string>()
+let madeFrom = new WeakMap<Element, string>()
 /**
  * The art a group had for the spines it had before, so that going back to one (an undo, a redo) puts the very same
  * paths back instead of rewriting them.
  */
-const earlier = new WeakMap<Element, Map<string, Element[]>>()
+let earlier = new WeakMap<Element, Map<string, Element[]>>()
 const KEEP_EARLIER = 4
+
+/** A history step patches the paths in place, so what these two maps remember about them is stale (see `madeFrom`). */
+const forgetPathMemory = (): void => {
+  madeFrom = new WeakMap()
+  earlier = new WeakMap()
+}
 
 /** The art for a group's spine. */
 const artFor = (p: Pick<BrushParts, 'group' | 'spine' | 'src'>): ArtPath[] => {
@@ -271,6 +277,7 @@ export interface ArtBrushApi {
 
 export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
   const svgCanvas = canvas
+  svgCanvas.bind('documentChanged', (_win: Window, detail: { cause?: string }) => { if (detail?.cause === 'history') forgetPathMemory() })
 
   registerAttrValidator(BRUSH_ATTR, (value) => (parseBrush(value) ? true : 'is not art(…) or pattern(…)'))
   registerAttrValidator(LIB_ATTR, (value) => (value === 'art' || value === 'pattern' ? true : 'is not art or pattern'))

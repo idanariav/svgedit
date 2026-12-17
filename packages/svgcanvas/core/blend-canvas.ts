@@ -290,13 +290,22 @@ const signature = (a: Element, b: Element, spacing: BlendSpacing, spine: string 
  * What a generated step was made from (the gap's signature). Kept on the steps, not the gap, so that steps an undo
  * put back still say what they belong to.
  */
-const madeFrom = new WeakMap<Element, string>()
+let madeFrom = new WeakMap<Element, string>()
 /**
  * The steps a gap had for the keys it had before, so that going back to them (an undo, a redo) puts the very same
  * paths back instead of rewriting them.
  */
-const earlier = new WeakMap<Element, Map<string, Element[]>>()
+let earlier = new WeakMap<Element, Map<string, Element[]>>()
 const KEEP_EARLIER = 4
+
+/**
+ * A history step patches the steps in place, so what these two maps remember about them is stale: `documentChanged` with
+ * `cause: 'history'` makes both start again (otherwise selecting a key right after a redo put the old steps back from `earlier`).
+ */
+const forgetStepMemory = (): void => {
+  madeFrom = new WeakMap()
+  earlier = new WeakMap()
+}
 
 /** The members `blend-canvas.ts` gives its canvas. */
 export interface BlendApi {
@@ -330,6 +339,12 @@ export interface BlendApi {
 
 export const createBlend = (canvas: SvgCanvas): BlendApi => {
   const svgCanvas = canvas
+  svgCanvas.bind('documentChanged', (_win: Window, detail: { cause?: string }) => {
+    if (detail?.cause !== 'history') return
+    forgetStepMemory()
+    // what a history step restored is consistent with its keys: remember it as such, so that nothing is rewritten
+    for (const g of svgCanvas.getSvgContent().querySelectorAll('g')) if (g.hasAttribute(BLEND_ATTR)) regenerate(g, true)
+  })
 
   registerAttrValidator(BLEND_ATTR, (value) => (parseBlend(value) ? true : 'is not blend(…)'))
   registerAttrValidator(SPINE_ATTR, (value) => (parseSpine(value) ? true : 'is not usable path data'))
@@ -361,8 +376,12 @@ export const createBlend = (canvas: SvgCanvas): BlendApi => {
    * @param rail the stretch of the spine between the keys
    * @returns whether the steps were rewritten
    */
-  const regenerateGap = (gap: Element, a: Element, b: Element, spacing: BlendSpacing, spine: string | null = null, rail: Rail | null = null): boolean => {
+  const regenerateGap = (gap: Element, a: Element, b: Element, spacing: BlendSpacing, spine: string | null = null, rail: Rail | null = null, adopt = false): boolean => {
     const sig = signature(a, b, spacing, spine, rail)
+    if (adopt) { // a history step put these steps here: they are what the keys give
+      ;[...gap.children].forEach((n) => madeFrom.set(n, sig))
+      return false
+    }
     const kids = [...gap.children]
     const was = kids.length ? madeFrom.get(kids[0]) : undefined
     if (was === sig) return false
@@ -436,19 +455,19 @@ export const createBlend = (canvas: SvgCanvas): BlendApi => {
    * Regenerate the steps of a blend from its keys. No history.
    * @returns whether any steps were rewritten
    */
-  const regenerate = (group: Element): boolean => {
+  const regenerate = (group: Element, adopt = false): boolean => {
     const p = blendParts(group)
     if (!p) return false
     const spacing = parseBlend(group.getAttribute(BLEND_ATTR)) as BlendSpacing
     let spine = parseSpine(group.getAttribute(SPINE_ATTR))
-    if (spine) spine = holdSpine(group, spine, p.keys) ?? spine
+    if (spine && !adopt) spine = holdSpine(group, spine, p.keys) ?? spine
     const { stops } = spine ? layoutOf(group, spine, p.keys.length) : { stops: [] as number[] }
     const align = !!spine && group.getAttribute(ALIGN_ATTR) === '1'
     const base = spine ? angleAt(spine.track, stops[0]) : 0
     let rewritten = false
     p.gaps.forEach((gap, i) => {
       const rail: Rail | null = spine ? { track: spine.track, from: stops[i], to: stops[i + 1], align, base } : null
-      if (regenerateGap(gap, p.keys[i], p.keys[i + 1], spacing, spine?.d ?? null, rail)) rewritten = true
+      if (regenerateGap(gap, p.keys[i], p.keys[i + 1], spacing, spine?.d ?? null, rail, adopt)) rewritten = true
     })
     return rewritten
   }

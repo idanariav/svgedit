@@ -16,6 +16,7 @@ import {
 import { getBBox as utilsGetBBox } from './bbox-utils.ts'
 import { SnapshotHistory } from './snapshot-history.ts'
 import { reflowAreaText, LAYOUT_ATTRS } from './text-rows.ts'
+import { isObjectLocked } from './object-state.ts'
 import {
   isGecko
 } from '../common/browser.ts'
@@ -255,15 +256,18 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
     let layersBefore = ''
     const layerSignature = (content: Element): string[] =>
       Array.from(content.children).filter((el) => el.tagName === 'g').map((el, i) => `${i}:${el.getAttribute('id') ?? ''}:${el.querySelector(':scope > title')?.textContent ?? ''}`)
+    /** The ids of what is selected: a step remembers them, and undo / redo / a jump select them again. */
+    const selectedIds = (): string[] => (svgCanvas.getSelectedElements?.() ?? []).filter((el): el is Element => Boolean(el?.id)).map((el) => el.id)
     const history = new SnapshotHistory({
       count: () => svgCanvas.undoMgr.getUndoStackSize(),
       held: () => svgCanvas.inTransaction(),
       record: (label, touched) => {
         stepTouched = touched
-        svgCanvas.addCommandToHistory(new hstry.BatchCommand(label))
+        svgCanvas.undoMgr.record(label)
       },
       signal: () => svgCanvas.destroyAbort.signal,
       content: () => svgCanvas.getSvgContent(),
+      selection: () => selectedIds(),
       before: () => {
         svgCanvas.clearSelection()
         layersBefore = layerSignature(svgCanvas.getSvgContent()).join('\n')
@@ -301,8 +305,23 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
     const prevPush = mgr.onPush
     // A change to the drawing is announced from here, once per real difference (R8: core/document-changes.ts)
     svgCanvas.documentChanges = createDocumentChanges(svgCanvas, history)
-    mgr.onPush = (cmd) => { prevPush?.(cmd); history.pushed(mgr.getUndoStackSize()); svgCanvas.documentChanges.check('step') }
+    // the snapshot of the step is taken by the stack itself (it needs its cost); the announcement follows once the step has landed
+    mgr.onPush = (cmd) => { prevPush?.(cmd) }
+    mgr.onLanded = () => { svgCanvas.documentChanges.check('step') }
     mgr.onReset = () => { history.reset(); svgCanvas.documentChanges.reset() }
+    mgr.onChange = (kind) => { svgCanvas.call('historyChanged', { kind, revision: mgr.revision(), undo: mgr.getUndoStackSize(), redo: mgr.getRedoStackSize() }) }
+    mgr.selection = {
+      ids: selectedIds,
+      restore: (ids) => {
+        const content = svgCanvas.getSvgContent()
+        const elems = ids
+          .map((id) => content.querySelector(`[id="${CSS.escape(id)}"]`))
+          .filter((el): el is Element => el !== null && el.isConnected && !el.closest('[display="none"]') && !isObjectLocked(el))
+        // what the step brought back is selected as the user had it, with grips: a selection with no way to move it is of no use
+        if (elems.length) svgCanvas.selectOnly(elems, true)
+        else svgCanvas.clearSelection()
+      }
+    }
     mgr.snapshots = history
   }
 
