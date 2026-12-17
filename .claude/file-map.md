@@ -70,6 +70,7 @@
 | `event-zoom.ts` | Zoom-mode (rubber-band marquee zoom) mouse handlers, extracted from the `zoom` case of `event.js`'s mouseDown/mouseMove/mouseUp switches |
 | `event.ts` | Pointer and wheel dispatch for the canvas: press, move, release and double-click are routed to the per-mode `event-*` handlers, with the debug log and the creation epilogue |
 | `extension-hooks.ts` | Registry of extension hook names, with the payload each one receives |
+| `font-use.ts` | Which fonts a drawing's texts ask for, and whether this machine can draw them: the list the exporter embeds from and the "font is not installed" warning reads |
 | `frames.ts` | The coordinate frames of the canvas, in one place (roadmap R12): screen (client px), document units (`#svgcontent`'s user space, where layers and the tool overlay live), the space a press draws in (the entered group's,… |
 | `fx-region.ts` | The filter region of an effect filter (outline, outer / inner glow, drop shadow: the editor's fx-filter composer), read from the filter's own primitives by their `result` names |
 | `geometry-remap-registry.ts` | Registry for attribute-driven derived-geometry remap hooks |
@@ -165,9 +166,15 @@
 | `taper-stroke.ts` | Tapered strokes — turn a stroked open path into a filled outline whose width follows a start/middle/end profile (paper.js-assisted) |
 | `text-actions.ts` | Text edit session: the caret, the selection and the hidden textarea behind them (`verticalMove` / `lineEdge` for area text) |
 | `text-attrs.ts` | Text attribute operations (bold/italic/decoration, anchor and spacing, perspective, font family/size/colour, text content), split out of elem-get-set.js |
+| `text-frame.ts` | The frame of a `<text>`: the `se:` attributes that say how its rows are spaced and boxed, and the geometry that ties an area text's box to the `x` / `y` anchor the rest of the editor moves it by |
 | `text-measure.ts` | The renderer's half of the text-metrics cache: measure the `<text>` elements of a drawing the DOM is showing and record their boxes against the model elements that describe them (`model/text-metrics.ts`) |
+| `text-path-handle.ts` | The handle on a selected text-on-path that slides where the text starts along its path: a small diamond at the first glyph, dragged along the rail |
 | `text-path.ts` | Text on path — attach a `<text>` element's content to a path so the text flows along it, and detach it back to plain text |
 | `text-rows.ts` | How a `<text>` element's rows are stored, read and laid out |
+| `text-runs.ts` | Styled runs: the text of a `<text>` as pieces that each carry the style they override, so one text can mix fonts, weights, colours and sizes (the model VectorCraft's `TextObject` has, `crates/doc/src/text/runs.rs`) |
+| `text-select.ts` | Selecting by press count while a text is edited: the word and the paragraph around a caret position, on the edit buffer's `\n`-joined string |
+| `text-shape.ts` | Text that flows inside a shape: the outline is kept on the text as a polygon (`se:wrap-poly`, points relative to the box's top-left corner so a move needs no rewrite) and each row takes the room the polygon leaves at… |
+| `text-style.ts` | Styling the text: the characters selected while a text is edited, or the whole selected text; and the spacing and box of a text (leading, paragraph spacing, indent, inset, columns, fitting the box) |
 | `text-wrap.ts` | Greedy line breaking for area text |
 | `tool-registry.ts` | Tool contract: `svgCanvas.registerTool({ id, pointerDown, pointerMove, pointerUp, … })` |
 | `touch.ts` | Http://ross.posterous.com/2008/08/19/iphone-touch-events-in-javascript/ |
@@ -479,6 +486,7 @@
 |---|---|
 | `ext-fonts.ts` | Wires the <se-font-library> Google Fonts browser into the text panel: - points it at the bundled catalog, - applies a picked font (adds it to the font-family dropdown, selects it, and sets it on the current text), -… |
 | `fontStore.ts` | Persistent custom-font cache + live registration for the ext-fonts feature |
+| `textOutlines.ts` | Text to outlines: the glyph shapes of a `<text>` as plain `<path>` data, placed where the browser drew each run |
 
 ### `src/editor/extensions/ext-frame-labels/`
 
@@ -721,6 +729,7 @@
 | `panelSections.ts` | The Properties panel's sections: where each goes and whether it is folded |
 | `RightPanel.ts` | The right panel: the Properties tab (one scroll of sections, `panelSections.ts`) and the Layers tab with its layer ops |
 | `TabletShell.ts` | Tablet mode shell: builds the touch command bar + contextual bottom sheet, binds directly to the `selected`/`changed`/`zoomed` `svgCanvas` events (`svgCanvas.bind` is backed by a native… |
+| `textStyles.ts` | Character and paragraph styles in Properties › Paragraph & Type: a picker per kind, "new from selection", "update the style from the selection" (every text using it follows, except where it was overridden) and "clear… |
 | `toolOptionsBar.ts` | The options bar of the current tool: a tray in the top panel (and, in tablet mode, a strip in the shell) drawn from the tool's `options()` descriptors (`ToolDef.options` / `setOption`, core/tool-registry.js) |
 | `TopPanel.ts` | Quick-action handlers + `updateContextPanel` (shows/hides trays & tab sections); binds relocated zoom/stroke/opacity listeners; `attrChanger()` |
 | `topPanelContext.ts` | The top panel's context-panel refresh (which tools/fields show for the current selection), split out of TopPanel.js, whose `updateContextPanel()` delegates here |

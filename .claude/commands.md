@@ -249,11 +249,25 @@
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
 | `tool_bold` | Bold Text | `b` |  |  |
+| `tool_char_style_clear` | Clear overrides |  |  |  |
+| `tool_char_style_new` | New character style from selection |  |  |  |
+| `tool_char_style_update` | Redefine the style from selection |  |  |  |
 | `tool_italic` | Italic Text | `i` |  |  |
+| `tool_para_style_clear` | Clear overrides |  |  |  |
+| `tool_para_style_new` | New paragraph style from selection |  |  |  |
+| `tool_para_style_update` | Redefine the style from selection |  |  |  |
+| `tool_text_allcaps` | All caps |  |  |  |
 | `tool_text_area` | Area text |  |  |  |
+| `tool_text_autosize` | Let the box grow with its text |  |  |  |
 | `tool_text_decoration_linethrough` | Line-Through |  |  |  |
 | `tool_text_decoration_overline` | Overline |  |  |  |
 | `tool_text_decoration_underline` | Underline |  |  |  |
+| `tool_text_fit_box` | Fit the box to its text |  |  |  |
+| `tool_text_outlines` | Create outlines |  |  |  |
+| `tool_text_smallcaps` | Small caps |  |  |  |
+| `tool_text_stroke_behind` | Stroke behind the fill |  |  |  |
+| `tool_text_subscript` | Subscript |  |  |  |
+| `tool_text_superscript` | Superscript |  |  |  |
 
 ## Tools
 
@@ -352,6 +366,7 @@
 | `tool_tablet_mode` | Tablet mode |  |  |  |
 | `tool_text` | Text Tool | `t` |  |  |
 | `tool_text_on_path` | Put text on path |  |  |  |
+| `tool_text_path_flip` | Flip text to the other side of the path |  |  |  |
 | `tool_text_path_release` | Detach text from path |  |  |  |
 | `tool_trace_image` | Convert to editable SVG |  |  | dialog |
 | `tool_wand` | Magic Wand: click a shape to select every shape that looks like it |  |  |  |

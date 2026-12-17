@@ -65,13 +65,23 @@ export const styleWithIsolation = (el: Element, on: boolean): string | null =>
 
 /**
  * The declarations of a loaded `style` that stay CSS (the sanitizer turns the rest into presentation attributes): a known
- * blend mode other than Normal on any element, `isolation: isolate` on a group. `''` when none.
+ * blend mode other than Normal on any element, `isolation: isolate` on a group, the text properties that have no attribute
+ * form (OpenType features, variable-font axes, text-transform) on a text. `''` when none.
  */
+/** Text properties with no attribute form: kept as CSS on a `<text>` and its `<tspan>`s (`text-runs.ts` writes them). */
+const TEXT_CSS = ['font-feature-settings', 'font-variation-settings', 'text-transform', 'font-variant-caps', 'font-variant-numeric', 'font-variant-ligatures']
+
 export const keptStyleDeclarations = (style: string, tag: string): string => {
   const decls = declarations(style)
   const kept: Record<string, string> = {}
   const mode = decls['mix-blend-mode']?.replace(/\s*!important$/i, '').toLowerCase()
   if (isBlendMode(mode) && mode !== 'normal') kept['mix-blend-mode'] = mode
+  if (tag === 'text' || tag === 'tspan') {
+    for (const p of TEXT_CSS) {
+      const v = decls[p]?.replace(/\s*!important$/i, '')
+      if (v) kept[p] = v
+    }
+  }
   if (ISOLATABLE.has(tag) && decls.isolation?.replace(/\s*!important$/i, '').toLowerCase() === 'isolate') kept.isolation = 'isolate'
   return serialize(kept)
 }

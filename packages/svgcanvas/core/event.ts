@@ -982,6 +982,18 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
           eventTextEdit.down(evt, { mouseTarget, zoom })
           break
         }
+        // A press on an open or unfilled path puts the text on it, starting where the press is.
+        if (!rightClick && mouseTarget.tagName === 'path' && mouseTarget.getAttribute('fill') === 'none' && !mouseTarget.closest('defs')) {
+          const ctm = (mouseTarget as SVGGraphicsElement).getScreenCTM()
+          const local = ctm && new DOMPoint(evt.clientX, evt.clientY).matrixTransform(ctm.inverse())
+          const created = local && svgCanvas.createTextOnPath(mouseTarget, local.x, local.y)
+          if (created) {
+            svgCanvas.setTextFreshCreate(true)
+            svgCanvas.selectOnly([created])
+            svgCanvas.textActions.start(created as SVGTextElement)
+            break
+          }
+        }
         eventShapeDraw.down(evt, { x, y, realX, realY, curShape })
         break
       case 'pathedit':

@@ -134,6 +134,8 @@ export default class ConfigObj {
       panel_folds: '',
       /** Drag a numeric field's label to change its value (seSpinInput.js); a stored 'false' turns it off */
       scrub_numeric_fields: true,
+      /** Enter in a text being edited adds a new row (Escape or a click outside finishes); a stored 'false' makes Enter finish it and Shift+Enter add the row */
+      text_enter_newline: false,
       /** The hint line under the canvas (toolHints.ts); a stored 'false' turns it off */
       tool_hints: true,
       /** Colour distance (OKLab, black to white = 100) within which "Select same" fill / stroke match; 0 = exact */

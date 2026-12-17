@@ -18,6 +18,7 @@ export class SeEditPrefsDialog extends HTMLElement {
   $baseUnit: HTMLSelectElement
   $theme: HTMLSelectElement
   $scrub: HTMLInputElement
+  $textEnter: HTMLInputElement
   $penAutoEdit: HTMLInputElement
   $penReadout: HTMLInputElement
   $selectSame: HTMLInputElement
@@ -39,6 +40,7 @@ export class SeEditPrefsDialog extends HTMLElement {
     this.$baseUnit = (this._shadowRoot.querySelector('#base_unit') as HTMLSelectElement)
     this.$theme = (this._shadowRoot.querySelector('#theme_select') as HTMLSelectElement)
     this.$scrub = (this._shadowRoot.querySelector('#scrub_fields') as HTMLInputElement)
+    this.$textEnter = (this._shadowRoot.querySelector('#text_enter_newline') as HTMLInputElement)
     this.$penAutoEdit = (this._shadowRoot.querySelector('#pen_auto_edit') as HTMLInputElement)
     this.$penReadout = (this._shadowRoot.querySelector('#pen_readout') as HTMLInputElement)
     this.$selectSame = (this._shadowRoot.querySelector('#select_same_tolerance') as HTMLInputElement)
@@ -55,6 +57,7 @@ export class SeEditPrefsDialog extends HTMLElement {
     this.setAttribute('config-show_rulers', i18next.t('config.show_rulers'))
     this.setAttribute('config-base_unit', i18next.t('config.base_unit'))
     this.setAttribute('config-scrub_fields', i18next.t('config.scrub_fields'))
+    this.setAttribute('config-text_enter_newline', i18next.t('config.text_enter_newline'))
     this.setAttribute('config-pen_auto_edit', i18next.t('config.pen_auto_edit'))
     this.setAttribute('config-pen_readout', i18next.t('config.pen_readout'))
     this.setAttribute('config-select_same_tolerance', i18next.t('config.select_same_tolerance'))
@@ -68,7 +71,7 @@ export class SeEditPrefsDialog extends HTMLElement {
    */
   static get observedAttributes (): string[] {
     // eslint-disable-next-line max-len
-    return ['dialog', 'showrulers', 'baseunit', 'theme', 'common-ok', 'common-cancel', 'config-editor_prefs', 'config-theme', 'config-show_rulers', 'config-base_unit', 'config-scrub_fields', 'config-select_same_tolerance', 'config-pen_auto_edit', 'config-pen_readout', 'config-pencil_stabilization', 'config-pencil_fidelity']
+    return ['dialog', 'showrulers', 'baseunit', 'theme', 'common-ok', 'common-cancel', 'config-editor_prefs', 'config-theme', 'config-show_rulers', 'config-base_unit', 'config-scrub_fields', 'config-text_enter_newline', 'config-select_same_tolerance', 'config-pen_auto_edit', 'config-pen_readout', 'config-pencil_stabilization', 'config-pencil_fidelity']
   }
 
   /** @function attributeChangedCallback */
@@ -141,6 +144,10 @@ export class SeEditPrefsDialog extends HTMLElement {
         node = (this._shadowRoot.querySelector('#svginfo_pencil_fidelity') as HTMLSpanElement)
         node.textContent = newValue
         break
+      case 'config-text_enter_newline':
+        node = (this._shadowRoot.querySelector('#svginfo_text_enter') as HTMLSpanElement)
+        node.textContent = newValue
+        break
       case 'config-scrub_fields':
         node = (this._shadowRoot.querySelector('#svginfo_scrub') as HTMLSpanElement)
         node.textContent = newValue
@@ -190,6 +197,15 @@ export class SeEditPrefsDialog extends HTMLElement {
 
   get scrubFields () {
     return this.$scrub.checked
+  }
+
+  /** Whether Enter adds a new row in a text being edited (the checkbox). */
+  set textEnterNewline (on: boolean) {
+    this.$textEnter.checked = Boolean(on)
+  }
+
+  get textEnterNewline () {
+    return this.$textEnter.checked
   }
 
   /** Whether a Pen click on the selected path adds / deletes an anchor (the checkbox). */
@@ -258,6 +274,7 @@ export class SeEditPrefsDialog extends HTMLElement {
           baseunit: this.$baseUnit.value,
           theme: this.$theme.value,
           scrubfields: this.$scrub.checked,
+          textenternewline: this.$textEnter.checked,
           penautoedit: this.$penAutoEdit.checked,
           penreadout: this.$penReadout.checked,
           selectsametolerance: this.selectSameTolerance,

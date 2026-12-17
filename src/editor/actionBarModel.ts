@@ -36,7 +36,7 @@ export const DEFAULT_ACTIONS: Record<SelectionKind, string[]> = {
   multi: ['tool_group_elements', 'bool_union', 'tool_shape_builder', 'tool_clip_set', 'tool_text_on_path'],
   group: ['tool_ungroup', 'tool_clone'],
   clipped: ['clipmask_edit', 'clipmask_release', 'tool_clone'],
-  text: ['tool_topath', 'tool_clone'],
+  text: ['tool_text_outlines', 'tool_clone'],
   image: ['tool_trace_image', 'tool_image_crop', 'tool_clone'],
   path: ['path_edit_nodes', 'draw_inside', 'tool_clone'],
   shape: ['tool_topath', 'draw_inside', 'tool_clone'],

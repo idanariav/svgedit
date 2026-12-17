@@ -10,6 +10,8 @@ import { isWebkit } from '../common/browser.ts'
 import { getRotationAngle } from './dom-utils.ts'
 import { getBBox } from './bbox-utils.ts'
 import { alignBoxChild, getAlignBox } from './align-box.ts'
+import { isAreaOverflowing } from './text-rows.ts'
+import { updateTextPathHandle } from './text-path-handle.ts'
 import { transformListToTransform, transformBox, transformPoint, matrixMultiply, getTransformList, getMatrixToContent } from './math.ts'
 import { NS } from './namespaces'
 import { warn } from '../common/logger.ts'
@@ -90,6 +92,8 @@ export const createSelect = (canvas: SvgCanvas): SelectApi => {
     selectorRect: Element
     /** the dashed box of a group's alignment box, made on first use */
     alignBoxRect?: Element
+    /** the red mark at the corner of an area text whose rows run past its box, made on first use */
+    overflowMark?: Element
     gripCoords: Record<string, number[]>
 
     /**
@@ -288,6 +292,8 @@ export const createSelect = (canvas: SvgCanvas): SelectApi => {
         selectedBox.setAttribute('d', dstr)
         this.selectorGroup.setAttribute('transform', xform)
         this.drawAlignBox(m, zoom, angle, cx, cy)
+        this.drawOverflowMark(nbax + nbaw, nbay + nbah)
+        if (selected.tagName === 'text' && svgCanvas.getSelectedElements().length === 1) updateTextPathHandle(svgCanvas, selected)
         Object.entries(this.gripCoords).forEach(([dir, coords]) => {
           selectedGrips[dir].setAttribute('cx', String(coords[0]))
           selectedGrips[dir].setAttribute('cy', String(coords[1]))
@@ -302,6 +308,30 @@ export const createSelect = (canvas: SvgCanvas): SelectApi => {
         mgr.rotateGrip.setAttribute('cx', String(nbax + (nbaw) / 2))
         mgr.rotateGrip.setAttribute('cy', String(nbay - (gripRadius * 5)))
       }
+    }
+
+    /**
+  * Mark the corner of an area text with a red square and a plus when its rows run past the bottom of its box (the text that
+  * does not fit), or hide the mark.
+  * @param right - Right edge of the selection box
+  * @param bottom - Bottom edge of the selection box
+  */
+    drawOverflowMark (right: number, bottom: number): void {
+      if (this.selectedElement.tagName !== 'text' || !isAreaOverflowing(this.selectedElement)) {
+        this.overflowMark?.setAttribute('display', 'none')
+        return
+      }
+      if (!this.overflowMark) {
+        const mark = svgCanvas.createSVGElement({ element: 'g', attr: { id: `selectedOverflow${this.id}`, style: 'pointer-events:none' } })
+        mark.append(
+          svgCanvas.createSVGElement({ element: 'rect', attr: { width: 12, height: 12, rx: 2, fill: '#d33', stroke: '#fff', 'stroke-width': 1 } }),
+          svgCanvas.createSVGElement({ element: 'path', attr: { d: 'M6,2.5 V9.5 M2.5,6 H9.5', fill: 'none', stroke: '#fff', 'stroke-width': 1.5 } })
+        )
+        this.selectorGroup.append(mark)
+        this.overflowMark = mark
+      }
+      this.overflowMark.setAttribute('transform', `translate(${right - 14},${bottom + 3})`)
+      this.overflowMark.removeAttribute('display')
     }
 
     /**

@@ -21,7 +21,7 @@ import { proportionalScale } from './placement.ts'
 import { isDrag } from './pointer-intent.ts'
 import type { Box } from './snap-targets.ts'
 import {
-  isAreaText, getAreaBox, getWrapHeight, areaAttrsForBox, writeAreaAttrs, reflowAreaText, TEXT_LINE_HEIGHT
+  isAreaText, getAreaBox, getWrapHeight, setAreaBox, TEXT_LINE_HEIGHT
 } from './text-rows.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
@@ -225,8 +225,7 @@ const resizeAreaText = (svgCanvas: SvgCanvas, state: NonNullable<ResizeState['ar
   if (mode.includes('n')) { top = Math.min(top + dy, bottom - minHeight) }
   // A box that grew with its text keeps doing so unless a top or bottom grip fixes its height.
   const height = state.fixedHeight || mode.includes('n') || mode.includes('s') ? bottom - top : 0
-  writeAreaAttrs(elem, areaAttrsForBox({ x: left, y: top, width: right - left, height }, state.anchor, size))
-  reflowAreaText(elem)
+  setAreaBox(elem, { x: left, y: top, width: right - left, height }, state.anchor, size)
   svgCanvas.selectorManager.requestSelector(elem).resize()
   svgCanvas.call('transition', [elem])
 }

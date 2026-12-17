@@ -274,3 +274,8 @@ Extensions can inject buttons or panels into:
 - **Side panel content** — add a section to the Properties panel with `placeSection($id('tab_properties'), nodes, slot, order)` (`panels/panelSections.ts`; slots `document` · `transform` · `shape` · `appearance` · `effects` · `actions` · `identity`, `order` places it among the slot's sections: built-ins use multiples of 10, see `tools.md` › Right Side Panel). It returns false when there is no panel (fall back to `#tools_top`). Never insert next to another section: the order would depend on load order. A section with an id folds under that id (the user's choice is remembered); an `.fx_section` keeps its own fold-while-unused; `data-folded` folds it by default
 
 Extension context panels for shapes (e.g. marker controls) are typically appended to `#tools_top` and shown/hidden based on element selection events.
+
+
+## ext-fonts additions
+
+`tool_text_outlines` ("Create outlines", group Text, icon `text_outlines.svg`, first action of the text action bar): replaces the selected `<text>` by paths via `outlineText` (`ext-fonts/textOutlines.ts`, pure, stub-font unit-tested); fonts come from the library's embedded copies or `queryLocalFonts`; `fontkit` is imported on first use. The missing-font note under the font picker (`#font_missing_note`) uses `core/font-use.ts`.

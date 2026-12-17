@@ -22,6 +22,9 @@
 import { NS } from './namespaces.ts'
 import { getPathDFromElement } from './path-utils.ts'
 import { getTextWithNewlines } from './text-rows.ts'
+import { EMPTY_PATH_TEXT } from './text-frame.ts'
+import { parseAnchors, anchorsToD } from './anchor-path.ts'
+import { reversedSubpath } from './path-edit.ts'
 import { warn } from '../common/logger.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BatchCommand } from './history.js'
@@ -37,6 +40,25 @@ export interface TextPathApi {
   canTextOnPath(): boolean
   /** Move the selected text-on-path start offset to `pct` percent. */
   textPathOffset(pct?: number): number | null
+  /** Make an empty text that follows `rail`, starting at the point of it nearest (`x`, `y`); returns it, or null if `rail` is not a path. */
+  createTextOnPath(rail: Element, x: number, y: number): Element | null
+  /** Put the selected text-on-path on the other side of its rail (the rail's direction is reversed). */
+  flipTextPathSide(): boolean
+}
+
+/** Percent of `rail`'s length at the point nearest (x, y) (sampled; the rail's own coordinates). */
+export const offsetNear = (rail: SVGPathElement, x: number, y: number): number => {
+  const total = rail.getTotalLength()
+  if (!(total > 0)) return 0
+  const steps = 200
+  let best = 0
+  let bestD = Infinity
+  for (let i = 0; i <= steps; i++) {
+    const p = rail.getPointAtLength((total * i) / steps)
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2
+    if (d < bestD) { bestD = d; best = i }
+  }
+  return Math.round((best / steps) * 1000) / 10
 }
 
 export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
@@ -232,7 +254,53 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     return clamped
   }
 
+  /**
+   * Run the rail the other way, so the text lies on the opposite side of the path (a glyph's up is to the left of the
+   * direction of travel). Text that shares the rail follows it too, so they flip together.
+   */
+  const flipTextPathSide = (): boolean => {
+    const tp = getTextPath()
+    const href = tp && svgCanvas.getHref(tp)
+    const rail = href?.startsWith('#') ? svgCanvas.getElement(href.slice(1)) : null
+    const d = rail?.getAttribute('d')
+    if (!tp || !rail || !d) return false
+    const reversed = anchorsToD(parseAnchors(d).map(reversedSubpath))
+    svgCanvas.transact('Flip text side', () => {
+      rail.setAttribute('d', reversed)
+      const text = tp.closest('text')
+      if (text) svgCanvas.selectorManager.requestSelector(text)?.resize()
+    })
+    svgCanvas.call('changed', [rail])
+    return true
+  }
+
+  const createTextOnPath = (rail: Element, x: number, y: number): Element | null => {
+    if (rail.tagName !== 'path' || !rail.id) return null
+    const doc = rail.ownerDocument
+    const text = doc.createElementNS(NS.SVG, 'text')
+    text.id = svgCanvas.getNextId('text')
+    text.setAttribute('font-size', String(svgCanvas.getCurText('font_size')))
+    text.setAttribute('font-family', String(svgCanvas.getCurText('font_family')))
+    text.setAttribute('fill', String(svgCanvas.getCurText('fill')))
+    text.setAttribute('xml:space', 'preserve')
+    const tp = doc.createElementNS(NS.SVG, 'textPath')
+    tp.setAttribute('href', `#${rail.id}`)
+    tp.setAttributeNS(NS.XLINK, 'xlink:href', `#${rail.id}`)
+    tp.setAttribute('startOffset', `${offsetNear(rail as SVGPathElement, x, y)}%`)
+    // A path with no content does not survive in the model, so it holds a zero-width space until the first character
+    // (`getTextWithNewlines` reads it as empty, and `setMultilineText` overwrites it).
+    tp.textContent = EMPTY_PATH_TEXT
+    text.append(tp)
+    rail.after(text)
+    const batchCmd = new svgCanvas.history.BatchCommand('Text on path')
+    batchCmd.addSubCommand(new svgCanvas.history.InsertElementCommand(text))
+    svgCanvas.addCommandToHistory(batchCmd)
+    return text
+  }
+
   return {
+    createTextOnPath,
+    flipTextPathSide,
     attachTextToPath,
     detachTextFromPath,
     releaseTextOnPath,

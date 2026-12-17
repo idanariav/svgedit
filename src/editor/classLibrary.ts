@@ -34,6 +34,8 @@ export interface ClassPreset {
   /** `'text'`, `'shape'` or `'any'` */
   scope: string
   attrs: Record<string, string>
+  /** A text style (`text-styles`: linked to the texts that use it); a preset without one is stamped once, never linked */
+  kind?: 'character' | 'paragraph'
   shadow?: { angle: number, length: number, blur: number, opacity: number, color: string }
   outline?: { width: number, color: string, opacity: number }
   glow?: { outer: { blur: number, color: string, opacity: number } | null, inner: { blur: number, color: string, opacity: number, source: string } | null, feather?: { radius: number } | null, grayscale?: { amount: number } | null }
@@ -115,6 +117,10 @@ const writeClasses = (classes: ClassPreset[]): void => {
  */
 export const getClassesForScope = (scope: 'text' | 'shape'): ClassPreset[] =>
   getClasses().filter(c => c.scope === scope || c.scope === 'any')
+
+/** The text styles of one kind (character or paragraph), in the order they were made. */
+export const getTextStyles = (kind: 'character' | 'paragraph'): ClassPreset[] =>
+  getClasses().filter(c => c.scope === 'text' && c.kind === kind)
 
 /** Look up a single preset by name. */
 export const getClass = (name: string): ClassPreset | undefined => getClasses().find(c => c.name === name)

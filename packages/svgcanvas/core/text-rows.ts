@@ -23,68 +23,26 @@
  */
 
 import { NS } from './namespaces.ts'
-import { wrapText } from './text-wrap.ts'
+import { wrapRows, rowStarts } from './text-wrap.ts'
 import type { WrappedRow } from './text-wrap.ts'
+import {
+  TEXT_LINE_HEIGHT, TEXT_ASCENT, WRAP_WIDTH_ATTR, WRAP_HEIGHT_ATTR, VALIGN_ATTR, SOFT_ATTR, LAYOUT_ATTRS,
+  getWrapWidth, isAreaText, getWrapHeight, getValign, getLeading, getParaSpace, getIndent, getInset, getColumns, getGutter,
+  anchorFactor, columnWidth, getAreaBoxFor, areaAttrsForBox, writeAreaAttrs, softCount, rowsOf, hasTextPath, EMPTY_PATH_TEXT, fontSizeOf,
+  WRAP_POLY_ATTR, getSe
+} from './text-frame.ts'
+import type { AreaBox } from './text-frame.ts'
+import {
+  readRuns, hasStyledRuns, retextRuns, isStyled, sliceRuns, appendRuns, writeRunStyle, normalizeRuns, runFontSize, readRunStyle
+} from './text-runs.ts'
+import type { Run, RunStyle } from './text-runs.ts'
+import { parsePoly, polySpan, formatPoly, scalePoly } from './text-shape.ts'
 
-/** Multiplier applied to font-size to derive the row step for multiline text. */
-export const TEXT_LINE_HEIGHT = 1.2
-
-/** Distance from a row's baseline up to its top, as a fraction of the font size (the caret uses it too). */
-export const TEXT_ASCENT = 0.8
-
-export const WRAP_WIDTH_ATTR = 'se:wrap-width'
-export const WRAP_HEIGHT_ATTR = 'se:wrap-height'
-export const VALIGN_ATTR = 'se:valign'
-export const SOFT_ATTR = 'se:soft'
-
-/** Attributes whose change means the rows of an area text must be laid out again. */
-export const LAYOUT_ATTRS = new Set([
-  'font-size', 'font-family', 'font-weight', 'font-style', 'letter-spacing', 'word-spacing',
-  'text-anchor', 'x', 'y', 'style', 'xml:space', WRAP_WIDTH_ATTR, WRAP_HEIGHT_ATTR, VALIGN_ATTR
-])
-
-const ANCHOR_FACTOR: Record<string, number> = { start: 0, middle: 0.5, end: 1 }
-
-/** @param name Local name in the `se:` namespace */
-const getSe = (elem: Element, name: string): string | null => elem.getAttributeNS(NS.SE, name) ?? elem.getAttribute(`se:${name}`)
-
-const hasTextPath = (elem: Element): boolean => elem.getElementsByTagName('textPath').length > 0
-
-/** Box width of an area text, 0 for point text. */
-export const getWrapWidth = (elem: Element): number => {
-  const w = parseFloat(getSe(elem, 'wrap-width') ?? '')
-  return w > 0 ? w : 0
+export {
+  TEXT_LINE_HEIGHT, TEXT_ASCENT, WRAP_WIDTH_ATTR, WRAP_HEIGHT_ATTR, VALIGN_ATTR, SOFT_ATTR, LAYOUT_ATTRS,
+  getWrapWidth, isAreaText, getWrapHeight, getValign, anchorFactor, areaAttrsForBox, writeAreaAttrs, softCount, rowsOf
 }
-
-/** Whether `elem` is a `<text>` that wraps to a box (text on a path never does). */
-export const isAreaText = (elem: Element | null | undefined): boolean =>
-  !!elem && elem.localName === 'text' && getWrapWidth(elem) > 0 && !hasTextPath(elem)
-
-/** @returns Box height, 0 when the box grows with its content */
-export const getWrapHeight = (elem: Element): number => {
-  const h = parseFloat(getSe(elem, 'wrap-height') ?? '')
-  return h > 0 ? h : 0
-}
-
-export const getValign = (elem: Element): 'top' | 'middle' | 'bottom' => {
-  const v = getSe(elem, 'valign')
-  return v === 'middle' || v === 'bottom' ? v : 'top'
-}
-
-const fontSizeOf = (elem: Element, fallback = 16): number => parseFloat(elem.getAttribute('font-size') ?? '') || fallback
-
-/** @returns 0 / 0.5 / 1 for start / middle / end */
-export const anchorFactor = (elem: Element): number => ANCHOR_FACTOR[elem.getAttribute('text-anchor') ?? 'start'] ?? 0
-
-export const rowsOf = (elem: Element): Element[] => Array.from(elem.children).filter((c) => c.tagName === 'tspan')
-
-/** Separator characters a soft row swallowed, or null for a row that starts a paragraph. */
-export const softCount = (tspan: Element): number | null => {
-  const raw = getSe(tspan, 'soft')
-  if (raw === null) return null
-  const n = parseInt(raw, 10)
-  return n >= 0 ? n : 0
-}
+export type { AreaBox }
 
 /**
  * Read a `<text>` element's content as a newline-joined string. Multiline text
@@ -98,7 +56,10 @@ export const softCount = (tspan: Element): number | null => {
 export const getTextWithNewlines = (elem: Element): string => {
   if (!elem) { return '' }
   const tspans = rowsOf(elem)
-  if (!tspans.length) { return elem.textContent ?? '' }
+  if (!tspans.length) {
+    const own = elem.textContent ?? ''
+    return own === EMPTY_PATH_TEXT && hasTextPath(elem) ? '' : own
+  }
   const area = isAreaText(elem)
   let out = ''
   tspans.forEach((t, i) => {
@@ -120,31 +81,41 @@ const outerSvg = (elem: Element): SVGSVGElement | null => {
 
 const PROBE_STYLES = [
   'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant', 'font-stretch',
-  'letter-spacing', 'word-spacing'
+  'letter-spacing', 'word-spacing', 'font-feature-settings', 'font-variation-settings', 'text-transform',
+  'font-variant-caps', 'font-variant-numeric', 'font-variant-ligatures'
 ]
 
+/** Measures the slice `[from, to)` of the value being laid out. */
+type SliceMeasure = (from: number, to: number) => number
+
 /**
- * Run `fn` with a function that returns a string's rendered width in `elem`'s
- * font. In a browser a hidden `<text>` probe with the element's computed font
+ * Run `fn` with a function that returns the rendered width of a slice of `value` in `elem`'s font and, where the text
+ * has styled runs, in each run's own. In a browser a hidden `<text>` probe with the element's computed font
  * is attached for the duration (so letter/word spacing and kerning count); where
  * SVG text metrics do not exist (jsdom) a character-count estimate is used.
  */
-export const withMeasure = <T>(elem: Element, fn: (measure: (s: string) => number) => T): T => {
+export const withRangeMeasure = <T>(elem: Element, value: string, runs: Run[] | null, fn: (measure: SliceMeasure) => T): T => {
   const svg = outerSvg(elem)
   const probe = svg ? document.createElementNS(NS.SVG, 'text') as SVGTextContentElement : null
+  const styled = runs && isStyled(runs) ? runs : null
   if (svg && probe && typeof probe.getComputedTextLength === 'function') {
     const computed = window.getComputedStyle(elem)
     probe.setAttribute('xml:space', 'preserve')
     probe.setAttribute('visibility', 'hidden')
     probe.setAttribute('data-se-ephemeral', 'true')
     for (const prop of PROBE_STYLES) {
-      const value = computed.getPropertyValue(prop)
-      if (value) probe.style.setProperty(prop, value)
+      const v = computed.getPropertyValue(prop)
+      if (v) probe.style.setProperty(prop, v)
     }
     svg.append(probe)
     try {
-      return fn((s) => {
-        probe.textContent = s
+      return fn((a, b) => {
+        if (styled) {
+          probe.replaceChildren()
+          appendRuns(probe, sliceRuns(styled, a, b))
+        } else {
+          probe.textContent = value.slice(a, b)
+        }
         return probe.getComputedTextLength()
       })
     } finally {
@@ -152,87 +123,240 @@ export const withMeasure = <T>(elem: Element, fn: (measure: (s: string) => numbe
     }
   }
   const size = fontSizeOf(elem)
-  return fn((s) => Array.from(s).length * size * 0.55)
+  return fn((a, b) => {
+    if (!styled) return Array.from(value.slice(a, b)).length * size * 0.55
+    return sliceRuns(styled, a, b).reduce((w, r) => w + Array.from(r.text).length * runFontSize(r.style, size) * 0.55, 0)
+  })
 }
 
-interface PlannedRow {
+export interface PlannedRow {
   text: string
   soft: number | null
+  /** Where the row starts in the content (the offset a caret or a style range uses). */
+  start: number
   x: number
   y: number
+  /** The font size the row is set in: the largest of its runs. */
+  size: number
 }
 
-/** The rows an area text should show for `value`: wrapped to the box, each with its position. */
-const planArea = (elem: Element, value: string, fontSizeFallback: number): PlannedRow[] => {
-  if (value === '') { return [] }
-  const width = getWrapWidth(elem)
-  const rows: WrappedRow[] = withMeasure(elem, (measure) => wrapText(value, width, measure))
-  const x = parseFloat(elem.getAttribute('x') ?? '') || 0
-  const baseY = parseFloat(elem.getAttribute('y') ?? '') || 0
-  const lineHeight = fontSizeOf(elem, fontSizeFallback) * TEXT_LINE_HEIGHT
-  const free = Math.max(0, getWrapHeight(elem) - rows.length * lineHeight)
-  const valign = getValign(elem)
-  const offset = valign === 'middle' ? free / 2 : valign === 'bottom' ? free : 0
-  return rows.map((row, i) => ({ text: row.text, soft: row.soft, x, y: baseY + offset + i * lineHeight }))
+export interface TextPlan {
+  rows: PlannedRow[]
+  /** From the top of the first row to the bottom of the last (of the tallest column). */
+  contentHeight: number
+  /** Whether rows run past the bottom of a fixed-height box. */
+  overflow: boolean
+}
+
+/** The largest font size over `[a, b)` (the text's own for the characters with no override). */
+const sizeOver = (runs: Run[] | null, a: number, b: number, base: number): number => {
+  if (!runs) return base
+  const part = sliceRuns(runs, a, b)
+  if (!part.length) return base
+  return Math.max(...part.map((r) => runFontSize(r.style, base)))
 }
 
 /**
- * Write a `\n`-separated string onto an area text: wrap it to the box, then one
- * tspan per row. Rows are reused in order, so their ids survive a re-wrap.
+ * Where every row of `value` goes: the content wrapped to the box (an area text) or split at its hard newlines, each row
+ * with its position. This is the one place a row's `x` and `y` are decided (leading, paragraph spacing, indent, inset,
+ * columns, vertical alignment, the shape the text flows in); the caret, the box and the undo settling read the result.
  */
-const layoutArea = (elem: Element, value: string, fontSizeFallback: number): void => {
-  const plan = planArea(elem, value, fontSizeFallback)
-  if (!plan.length) {
+export const planText = (elem: Element, value: string, runs: Run[] | null, fontSizeFallback = 16): TextPlan => {
+  const area = isAreaText(elem)
+  const base = fontSizeOf(elem, fontSizeFallback)
+  const leading = getLeading(elem)
+  const paraSpace = getParaSpace(elem) * base
+  const indent = getIndent(elem) * base
+  const f = anchorFactor(elem)
+  const x0 = parseFloat(elem.getAttribute('x') ?? '') || 0
+  const y0 = parseFloat(elem.getAttribute('y') ?? '') || 0
+  const inset = area ? getInset(elem) : 0
+  const cols = area ? getColumns(elem) : 1
+  const cw = area ? columnWidth(elem) : 0
+  const gutter = area ? getGutter(elem) : 0
+  const height = area ? getWrapHeight(elem) : 0
+  const top = y0 - TEXT_ASCENT * base // the box's top edge plus its inset
+  const bottomLimit = height > 0 ? top + height - 2 * inset : Infinity
+  const poly = area ? parsePoly(getSe(elem, 'wrap-poly')) : []
+  const box = poly.length ? getAreaBoxFor(elem, 0) : null
+
+  // A shape: each row takes the room its band leaves, so its position is decided while wrapping (the width of a row
+  // depends on how far down it is). `placed[i]` is the left edge, the width and the baseline row `i` ended up with.
+  const placed: Array<{ left: number, width: number, baseline: number }> = []
+  const firstOf: boolean[] = []
+  let polyOverflow = false
+  const placePoly = (row: number, first: boolean): { left: number, width: number, baseline: number } => {
+    firstOf[row] = first
+    if (placed[row]) return placed[row]
+    const prev = placed[row - 1]
+    let baseline = row === 0 ? y0 : prev.baseline + leading * base + (first ? paraSpace : 0)
+    for (let guard = 0; guard < 400; guard++) {
+      const bandTop = baseline - TEXT_ASCENT * base - (box as AreaBox).y
+      const span = polySpan(poly, bandTop, bandTop + leading * base)
+      if (span) {
+        const shift = first ? indent : 0
+        const left = (box as AreaBox).x + span.left
+        const width = Math.max(1, span.right - span.left - shift)
+        placed[row] = { left: left + shift, width, baseline }
+        return placed[row]
+      }
+      baseline += leading * base
+      if (bandTop > (box as AreaBox).height) break
+    }
+    polyOverflow = true
+    placed[row] = { left: (box as AreaBox).x, width: 1, baseline }
+    return placed[row]
+  }
+
+  let wrapped: WrappedRow[]
+  if (!area) {
+    wrapped = value.split('\n').map((text) => ({ text, soft: null }))
+  } else {
+    wrapped = withRangeMeasure(elem, value, runs, (measure) => wrapRows(value, {
+      wrap: true,
+      rowWidth: (row, first) => poly.length ? placePoly(row, first).width : Math.max(1, cw - (first ? indent : 0)),
+      measure
+    }))
+  }
+  const starts = rowStarts(wrapped)
+  const sizes = wrapped.map((r, i) => sizeOver(runs, starts[i], starts[i] + r.text.length, base))
+
+  const rows: PlannedRow[] = []
+  let col = 0
+  let overflow = polyOverflow
+  let prevBaseline = 0
+  const colBottoms = [top]
+  wrapped.forEach((r, i) => {
+    const first = r.soft === null
+    const size = sizes[i]
+    let baseline: number
+    let x: number
+    if (poly.length) {
+      const p = placePoly(i, first)
+      baseline = p.baseline
+      x = p.left + f * p.width
+    } else {
+      baseline = i === 0 ? y0 + (area ? TEXT_ASCENT * (size - base) : 0) : prevBaseline + leading * size + (first ? paraSpace : 0)
+      const bottom = baseline - TEXT_ASCENT * size + leading * size
+      if (area && i > 0 && bottom > bottomLimit + 1e-6) {
+        if (col < cols - 1) {
+          col++
+          baseline = y0 + TEXT_ASCENT * (size - base)
+          colBottoms[col] = top
+        } else {
+          overflow = true
+        }
+      }
+      // The anchor of the first column is `x`; a first line's indent moves the anchor by the share of it the anchor sits at.
+      x = x0 + col * (cw + gutter) + (first ? indent * (1 - f) : 0)
+    }
+    prevBaseline = baseline
+    colBottoms[col] = baseline - TEXT_ASCENT * size + leading * size
+    rows.push({ text: r.text, soft: r.soft, start: starts[i], x, y: baseline, size })
+  })
+
+  let contentHeight = rows.length ? Math.max(...colBottoms) - top : leading * base
+  if (area && !poly.length && cols === 1 && height > 0 && rows.length) {
+    const free = Math.max(0, height - 2 * inset - contentHeight)
+    const valign = getValign(elem)
+    const offset = valign === 'middle' ? free / 2 : valign === 'bottom' ? free : 0
+    if (offset) rows.forEach((row) => { row.y += offset })
+  }
+  if (!rows.length) contentHeight = leading * base
+  return { rows, contentHeight, overflow }
+}
+
+/** The runs a layout of `elem` reads its content from: the styled runs it has, or `null` for a text that is one style. */
+const currentRuns = (elem: Element): Run[] | null =>
+  hasStyledRuns(elem) ? readRuns(elem, isAreaText(elem) ? softCount : () => null) : null
+
+/** Write a plan onto `elem`: one `<tspan>` per row, reused in order so the ids survive a re-layout. */
+const writePlan = (elem: Element, plan: TextPlan, runs: Run[] | null): void => {
+  if (!plan.rows.length) {
     elem.textContent = ''
     return
   }
   const existing = rowsOf(elem)
   Array.from(elem.childNodes).filter((n) => !existing.includes(n as Element)).forEach((n) => n.remove())
-  plan.forEach((row, i) => {
+  plan.rows.forEach((row, i) => {
     const tspan = existing[i] ?? document.createElementNS(NS.SVG, 'tspan')
     tspan.setAttribute('x', String(row.x))
     tspan.setAttribute('y', String(row.y))
+    writeRunStyle(tspan, {}) // a row's own style was folded into its runs when they were read
     writeAreaAttrs(tspan, { [SOFT_ATTR]: row.soft })
-    tspan.textContent = row.text
+    tspan.replaceChildren()
+    appendRuns(tspan, runs ? sliceRuns(runs, row.start, row.start + row.text.length) : [{ text: row.text, style: {} }])
     if (!tspan.parentNode) elem.append(tspan)
   })
-  existing.slice(plan.length).forEach((t) => t.remove())
+  existing.slice(plan.rows.length).forEach((t) => t.remove())
 }
 
 /**
  * Render a `\n`-separated string onto a `<text>` element. A single line is set
  * as plain `textContent` (no tspans); multiple lines become one absolutely
  * positioned `<tspan>` per row sharing the text's `x` (so `text-anchor` aligns
- * them) and stepping `y` by the line height. Absolute `y` per row (rather than
+ * them) and stepping `y` by the leading. Absolute `y` per row (rather than
  * `dy` accumulation) is robust to blank rows and is what `recalculate` bakes.
  * An area text is wrapped to its box first (and always gets tspans).
+ *
+ * A text with styled runs keeps them: the edit from the text it has to `value` is found by comparing, and the runs follow
+ * it (the new characters take the style before them, or `typing` over it).
  * @param elem - The `<text>` element
  * @param value - The new content, rows separated by `\n`
  * @param fontSizeFallback - Used when the element has no font-size
+ * @param typing - What the characters this edit adds override (the style set at a caret with no selection)
  */
-export const setMultilineText = (elem: Element, value: string | null | undefined, fontSizeFallback = 16): void => {
+export const setMultilineText = (elem: Element, value: string | null | undefined, fontSizeFallback = 16, typing?: RunStyle | null): void => {
   const val = value === null || value === undefined ? '' : String(value)
-  if (isAreaText(elem)) {
-    layoutArea(elem, val, fontSizeFallback)
+  const textPath = elem.querySelector('textPath')
+  if (textPath) {
+    textPath.textContent = val.replace(/\n/g, ' ')
     return
   }
-  const lines = val.split('\n')
-  if (lines.length <= 1) {
+  const area = isAreaText(elem)
+  const prior = currentRuns(elem)
+  let runs: Run[] | null = null
+  if (prior) {
+    runs = retextRuns(prior, val, typing ?? undefined)
+  } else if (typing && Object.keys(typing).length && getTextWithNewlines(elem) !== val) {
+    runs = retextRuns(normalizeRuns([{ text: getTextWithNewlines(elem), style: {} }]), val, typing)
+  }
+  if (runs && !isStyled(runs)) runs = null
+  const plain = !area && !val.includes('\n') && !runs && getIndent(elem) === 0
+  if (plain) {
     // Single row — plain text node (also clears any existing tspans)
     elem.textContent = val
     return
   }
-  const x = parseFloat(elem.getAttribute('x') ?? '') || 0
-  const baseY = parseFloat(elem.getAttribute('y') ?? '') || 0
-  const lineHeight = fontSizeOf(elem, fontSizeFallback) * TEXT_LINE_HEIGHT
-  elem.textContent = '' // remove all existing children
-  lines.forEach((line, i) => {
-    const tspan = document.createElementNS(NS.SVG, 'tspan')
-    tspan.setAttribute('x', String(x))
-    tspan.setAttribute('y', String(baseY + i * lineHeight))
-    tspan.textContent = line
-    elem.append(tspan)
-  })
+  if (area && val === '') {
+    elem.textContent = ''
+    return
+  }
+  writePlan(elem, planText(elem, val, runs, fontSizeFallback), runs)
+}
+
+/** The runs of a text: its styled runs, or one run holding the content when it is one style. */
+export const getTextRuns = (elem: Element): Run[] =>
+  currentRuns(elem) ?? normalizeRuns([{ text: getTextWithNewlines(elem), style: {} }])
+
+/** Lay a text out with these runs (the content is theirs; a list that overrides nothing leaves a plain text). */
+export const setTextRuns = (elem: Element, runs: Run[], fontSizeFallback = 16): void => {
+  const styled = isStyled(runs)
+  const value = runs.map((r) => r.text).join('')
+  if (!styled && !isAreaText(elem) && !value.includes('\n') && getIndent(elem) === 0) {
+    elem.textContent = value
+    return
+  }
+  if (isAreaText(elem) && value === '') {
+    elem.textContent = ''
+    return
+  }
+  writePlan(elem, planText(elem, value, styled ? runs : null, fontSizeFallback), styled ? runs : null)
+}
+
+/** Lay a text's rows out again from its current attributes (box, font, anchor, position, spacing), keeping its content. */
+export const relayoutText = (elem: Element): void => {
+  setMultilineText(elem, getTextWithNewlines(elem))
 }
 
 /**
@@ -242,7 +366,7 @@ export const setMultilineText = (elem: Element, value: string | null | undefined
  */
 export const reflowAreaText = (elem: Element): boolean => {
   if (!isAreaText(elem)) { return false }
-  setMultilineText(elem, getTextWithNewlines(elem))
+  relayoutText(elem)
   return true
 }
 
@@ -254,43 +378,78 @@ export const reflowAreaText = (elem: Element): boolean => {
  */
 export const settleAreaText = (elem: Element): boolean => {
   if (!isAreaText(elem)) { return false }
-  const plan = planArea(elem, getTextWithNewlines(elem), 16)
+  const plan = planText(elem, getTextWithNewlines(elem), currentRuns(elem), 16)
   const current = rowsOf(elem)
-  const same = plan.length === current.length && plan.every((row, i) => {
+  const same = plan.rows.length === current.length && plan.rows.every((row, i) => {
     const t = current[i]
     return t.textContent === row.text && softCount(t) === row.soft &&
       Math.abs(Number(t.getAttribute('x')) - row.x) < 1e-6 && Math.abs(Number(t.getAttribute('y')) - row.y) < 1e-6
   })
   if (same) { return false }
-  setMultilineText(elem, getTextWithNewlines(elem))
+  relayoutText(elem)
   return true
 }
 
-export interface AreaBox {
-  /** Left edge */
-  x: number
-  /** Top edge */
-  y: number
-  width: number
-  height: number
+/** The font size a row is drawn in: the largest of its runs (the text's own for characters with no override). */
+export const rowSizeOf = (row: Element, base: number): number => {
+  let size = 0
+  for (const node of Array.from(row.childNodes)) {
+    if (node.nodeType === 3) { if (node.textContent) size = Math.max(size, base) } else if (node.nodeType === 1) {
+      size = Math.max(size, runFontSize(readRunStyle(node as Element), base))
+    }
+  }
+  return size || base
+}
+
+/** Height of an area text's rows, from the top of the first to the bottom of the last (read from the drawn rows). */
+export const contentHeightOf = (elem: Element): number => {
+  const base = fontSizeOf(elem)
+  const leading = getLeading(elem)
+  const rows = rowsOf(elem)
+  if (!rows.length) return leading * base
+  const top = (parseFloat(elem.getAttribute('y') ?? '') || 0) - TEXT_ASCENT * base
+  let bottom = top
+  for (const row of rows) {
+    const y = parseFloat(row.getAttribute('y') ?? '')
+    const size = rowSizeOf(row, base)
+    if (Number.isFinite(y)) bottom = Math.max(bottom, y - TEXT_ASCENT * size + leading * size)
+  }
+  return bottom - top
 }
 
 /**
  * The box of an area text in its own coordinates. Without `se:wrap-height` the
- * height is the content's (its rows × the line height).
+ * height is the content's (its rows, their leading and paragraph spacing).
  */
-export const getAreaBox = (elem: Element): AreaBox => {
-  const width = getWrapWidth(elem)
-  const size = fontSizeOf(elem)
-  const x = parseFloat(elem.getAttribute('x') ?? '') || 0
-  const y = parseFloat(elem.getAttribute('y') ?? '') || 0
-  const rowCount = Math.max(1, rowsOf(elem).length)
-  return {
-    x: x - anchorFactor(elem) * width,
-    y: y - TEXT_ASCENT * size,
-    width,
-    height: getWrapHeight(elem) || rowCount * size * TEXT_LINE_HEIGHT
+export const getAreaBox = (elem: Element): AreaBox => getAreaBoxFor(elem, contentHeightOf(elem))
+
+/**
+ * Put an area text's box at `box` (its anchor `x` / `y` follow) and lay it out again. The shape a text flows in is scaled
+ * with the box, so a resize stretches the shape and the text re-wraps inside it.
+ */
+export const setAreaBox = (elem: Element, box: AreaBox, anchor: string, fontSize: number): void => {
+  const before = getAreaBox(elem)
+  const poly = parsePoly(getSe(elem, 'wrap-poly'))
+  writeAreaAttrs(elem, areaAttrsForBox(box, anchor, fontSize, elem))
+  if (poly.length && before.width > 0 && before.height > 0) {
+    writeAreaAttrs(elem, { [WRAP_POLY_ATTR]: formatPoly(scalePoly(poly, box.width / before.width, (box.height || before.height) / before.height)) })
   }
+  reflowAreaText(elem)
+}
+
+/** Whether the rows of a fixed-height area text run past the bottom of its box (what the overflow marker shows). */
+export const isAreaOverflowing = (elem: Element): boolean => {
+  if (!isAreaText(elem) || !getWrapHeight(elem)) return false
+  const box = getAreaBox(elem)
+  const inset = getInset(elem)
+  const base = fontSizeOf(elem)
+  const leading = getLeading(elem)
+  const limit = box.y + box.height - inset
+  return rowsOf(elem).some((row) => {
+    const y = parseFloat(row.getAttribute('y') ?? '')
+    const size = rowSizeOf(row, base)
+    return Number.isFinite(y) && y - TEXT_ASCENT * size + leading * size > limit + 1e-6
+  })
 }
 
 /**
@@ -310,39 +469,6 @@ export const areaTextAtPoint = (root: ParentNode, clientX: number, clientY: numb
     if (local.x >= box.x && local.x <= box.x + box.width && local.y >= box.y && local.y <= box.y + box.height) return text
   }
   return null
-}
-
-/**
- * The attributes that put an area text's box at `box` for the given anchor and
- * font size (`x` / `y` stay the anchor and the first baseline). Pass `height: 0`
- * for a box that grows with its content.
- * @param anchor `start` | `middle` | `end`
- */
-export const areaAttrsForBox = (box: AreaBox, anchor: string, fontSize: number): Record<string, number | null> => ({
-  x: box.x + (ANCHOR_FACTOR[anchor] ?? 0) * box.width,
-  y: box.y + TEXT_ASCENT * fontSize,
-  [WRAP_WIDTH_ATTR]: box.width,
-  [WRAP_HEIGHT_ATTR]: box.height > 0 ? box.height : null
-})
-
-/**
- * Write attributes from {@link areaAttrsForBox} (a `null` value removes it).
- * `se:` attributes are namespaced so a saved drawing declares the prefix.
- */
-export const writeAreaAttrs = (elem: Element, attrs: Record<string, number | string | null>): void => {
-  for (const [name, value] of Object.entries(attrs)) {
-    if (name.startsWith('se:')) {
-      const local = name.slice(3)
-      // A plain `setAttribute('se:…')` (undo does that) leaves a namespace-less twin: drop it first.
-      if (elem.hasAttribute(name) && !elem.hasAttributeNS(NS.SE, local)) elem.removeAttribute(name)
-      if (value === null) elem.removeAttributeNS(NS.SE, local)
-      else elem.setAttributeNS(NS.SE, name, String(value))
-    } else if (value === null) {
-      elem.removeAttribute(name)
-    } else {
-      elem.setAttribute(name, String(value))
-    }
-  }
 }
 
 /**
@@ -368,8 +494,38 @@ export const makeAreaText = (elem: Element, contentWidth: number): boolean => {
  */
 export const makePointText = (elem: Element): boolean => {
   if (!isAreaText(elem)) { return false }
+  const runs = currentRuns(elem)
   const rows = rowsOf(elem).map((t) => t.textContent).join('\n')
-  writeAreaAttrs(elem, { [WRAP_WIDTH_ATTR]: null, [WRAP_HEIGHT_ATTR]: null, [VALIGN_ATTR]: null })
-  setMultilineText(elem, rows)
+  const plainRows = runs ? rowsToHardRuns(elem, runs) : null
+  writeAreaAttrs(elem, {
+    [WRAP_WIDTH_ATTR]: null,
+    [WRAP_HEIGHT_ATTR]: null,
+    [VALIGN_ATTR]: null,
+    'se:inset': null,
+    'se:columns': null,
+    'se:gutter': null,
+    [WRAP_POLY_ATTR]: null
+  })
+  if (plainRows) writePlan(elem, planText(elem, plainRows.text, plainRows.runs, 16), plainRows.runs)
+  else setMultilineText(elem, rows)
   return true
+}
+
+/** The runs of an area text with each soft break turned into a hard one (the swallowed spaces dropped, a newline in their place). */
+const rowsToHardRuns = (elem: Element, runs: Run[]): { text: string, runs: Run[] } => {
+  const rows = rowsOf(elem)
+  const out: Run[] = []
+  let pos = 0
+  rows.forEach((row, i) => {
+    if (i > 0) {
+      const soft = softCount(row)
+      pos += soft ?? 1
+      out.push({ text: '\n', style: {} })
+    }
+    const len = (row.textContent ?? '').length
+    out.push(...sliceRuns(runs, pos, pos + len))
+    pos += len
+  })
+  const merged = normalizeRuns(out)
+  return { text: merged.map((r) => r.text).join(''), runs: merged }
 }

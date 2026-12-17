@@ -53,6 +53,7 @@ class MainMenu {
       baseunit,
       theme,
       scrubfields,
+      textenternewline,
       penautoedit,
       penreadout,
       selectsametolerance,
@@ -61,6 +62,7 @@ class MainMenu {
     } = e.detail
 
     if (scrubfields !== undefined) this.editor.configObj.pref('scrub_numeric_fields', scrubfields, true)
+    if (textenternewline !== undefined) this.editor.configObj.pref('text_enter_newline', textenternewline, true)
     if (penautoedit !== undefined) {
       this.editor.configObj.pref('pen_auto_edit', penautoedit, true)
       this.editor.configObj.curConfig.penAutoEdit = Boolean(penautoedit)
@@ -165,6 +167,7 @@ class MainMenu {
     $req('se-edit-prefs').setAttribute('theme', this.editor.configObj.pref('theme') || 'light')
     const $editDialog = ($req('se-edit-prefs') as unknown) as PrefsDialog
     $editDialog.scrubFields = String(this.editor.configObj.pref('scrub_numeric_fields')) !== 'false'
+    $editDialog.textEnterNewline = String(this.editor.configObj.pref('text_enter_newline')) === 'true'
     $editDialog.penAutoEdit = this.editor.configObj.curConfig.penAutoEdit !== false
     $editDialog.penReadout = this.editor.configObj.curConfig.penReadout !== false
     $editDialog.selectSameTolerance = parseFloat(this.editor.configObj.pref('select_same_tolerance')) || 0

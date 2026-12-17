@@ -144,6 +144,7 @@
                         values="Serif::Sans-serif::Cursive::Fantasy::Monospace::Courier::Helvetica::Times"></se-font-select>
                     <se-font-library id="tool_font_library" title="Browse & embed custom fonts"></se-font-library>
                 </div>
+                <div id="font_missing_note" class="font_missing_note" role="status" style="display:none"></div>
                 <div class="sidepanel_section_grid sidepanel_subsection">
                     <se-spin-input size="2" id="font_size" min=1 max=1000 step=1 label="Size"
                         title="properties.font_size" src="fontsize.svg"></se-spin-input>
@@ -198,6 +199,69 @@
                         title="properties.text_perspective_x" src="perspective_x.svg"></se-spin-input>
                     <se-spin-input size="3" id="tool_perspective_y" min=-80 max=80 step=1 label="Skew Y"
                         title="properties.text_perspective_y" src="perspective_y.svg"></se-spin-input>
+                </div>
+            </div>
+            <div data-order="55" id="sidepanel_typography" class="sidepanel_section" data-fold="text_type" data-folded style="display:none">
+                <div class="sidepanel_section_label">Paragraph &amp; Type</div>
+                <div class="sidepanel_subsection">
+                    <div class="sub_label">Character style</div>
+                    <div class="sidepanel_btn_row">
+                        <se-select id="tool_char_style" label="" title="Character style" options="None" values=""></se-select>
+                        <se-button id="tool_char_style_new" command="tool_char_style_new" size="small" title="New character style from selection" src="text_style_new.svg"></se-button>
+                        <se-button id="tool_char_style_update" command="tool_char_style_update" size="small" title="Redefine the style from selection" src="text_style_update.svg"></se-button>
+                        <se-button id="tool_char_style_clear" command="tool_char_style_clear" size="small" title="Clear overrides" src="text_style_clear.svg"></se-button>
+                    </div>
+                    <div class="sub_label">Paragraph style</div>
+                    <div class="sidepanel_btn_row">
+                        <se-select id="tool_para_style" label="" title="Paragraph style" options="None" values=""></se-select>
+                        <se-button id="tool_para_style_new" command="tool_para_style_new" size="small" title="New paragraph style from selection" src="text_style_new.svg"></se-button>
+                        <se-button id="tool_para_style_update" command="tool_para_style_update" size="small" title="Redefine the style from selection" src="text_style_update.svg"></se-button>
+                        <se-button id="tool_para_style_clear" command="tool_para_style_clear" size="small" title="Clear overrides" src="text_style_clear.svg"></se-button>
+                    </div>
+                </div>
+                <div class="sidepanel_subsection">
+                    <div class="sub_label">Weight</div>
+                    <se-select id="tool_font_weight" label="" title="properties.font_weight"
+                        options="Thin 100,Extra Light 200,Light 300,Regular 400,Medium 500,Semi Bold 600,Bold 700,Extra Bold 800,Black 900"
+                        values="100::200::300::400::500::600::700::800::900"></se-select>
+                </div>
+                <div class="sidepanel_subsection">
+                    <div class="sub_label">Case &amp; position</div>
+                    <div class="sidepanel_btn_row">
+                        <se-button id="tool_text_allcaps" command="tool_text_allcaps" size="small" title="properties.text_allcaps" src="text_allcaps.svg"></se-button>
+                        <se-button id="tool_text_smallcaps" command="tool_text_smallcaps" size="small" title="properties.text_smallcaps" src="text_smallcaps.svg"></se-button>
+                        <se-button id="tool_text_superscript" command="tool_text_superscript" size="small" title="properties.text_superscript" src="text_superscript.svg"></se-button>
+                        <se-button id="tool_text_subscript" command="tool_text_subscript" size="small" title="properties.text_subscript" src="text_subscript.svg"></se-button>
+                        <se-button id="tool_text_stroke_behind" command="tool_text_stroke_behind" size="small" title="properties.text_stroke_behind" src="text_stroke_behind.svg"></se-button>
+                    </div>
+                </div>
+                <div class="sidepanel_section_grid sidepanel_subsection">
+                    <se-spin-input size="2" id="tool_text_leading" min=0.5 max=5 step=0.1 label="Leading"
+                        title="properties.text_leading"></se-spin-input>
+                    <se-spin-input size="2" id="tool_text_para_space" min=0 max=10 step=0.1 label="Para space"
+                        title="properties.text_para_space"></se-spin-input>
+                    <se-spin-input size="2" id="tool_text_indent" min=0 max=20 step=0.1 label="Indent"
+                        title="properties.text_indent"></se-spin-input>
+                </div>
+                <div class="sidepanel_subsection">
+                    <div class="sub_label">OpenType features</div>
+                    <se-input id="tool_font_features" size="14" label="" title="properties.font_features"></se-input>
+                    <div class="sub_label">Variable axes</div>
+                    <se-input id="tool_font_variations" size="14" label="" title="properties.font_variations"></se-input>
+                </div>
+                <div id="text_box_section" style="display:none">
+                    <div class="sidepanel_section_grid sidepanel_subsection">
+                        <se-spin-input size="2" id="tool_text_inset" min=0 max=500 step=1 label="Inset"
+                            title="properties.text_inset"></se-spin-input>
+                        <se-spin-input size="2" id="tool_text_columns" min=1 max=12 step=1 label="Columns"
+                            title="properties.text_columns"></se-spin-input>
+                        <se-spin-input size="2" id="tool_text_gutter" min=0 max=500 step=1 label="Gutter"
+                            title="properties.text_gutter"></se-spin-input>
+                    </div>
+                    <div class="sidepanel_btn_row">
+                        <se-button id="tool_text_autosize" command="tool_text_autosize" size="small" title="properties.text_autosize" src="text_autosize.svg"></se-button>
+                        <se-button id="tool_text_fit_box" command="tool_text_fit_box" size="small" title="properties.text_fit_box" src="text_fit_box.svg"></se-button>
+                    </div>
                 </div>
             </div>
             </div>

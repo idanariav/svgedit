@@ -13,6 +13,8 @@ import {
   getTextWithNewlines,
   TEXT_LINE_HEIGHT
 } from './dom-utils.ts'
+import { TEXT_ASCENT, rowSizeOf } from './text-rows.ts'
+import { wordRangeAt, paragraphRangeAt } from './text-select.ts'
 import { getBBox as utilsGetBBox } from './bbox-utils.ts'
 import { supportsGoodTextCharPos } from '../common/browser.ts'
 import { isAreaText, rowsOf, softCount } from './text-rows.ts'
@@ -33,6 +35,8 @@ export interface TextActionsApi {
   verticalMove(dir: -1 | 1, extend?: boolean): boolean
   lineEdge(edge: 'start' | 'end', extend?: boolean): boolean
   setCursor(index?: number): void
+  /** The characters selected in the edit buffer (a collapsed caret has `start === end`), or null outside text editing. */
+  getSelectionRange(): { elem: SVGTextElement, start: number, end: number } | null
   toEditMode(x?: number, y?: number): void
   toSelectMode(selectElem?: boolean | Element): void
   setInputElem(elem: HTMLTextAreaElement): void
@@ -60,7 +64,9 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
     #matrix: SVGMatrix | null = null
     #lastX: number | null = null
     #lastY: number | null = null
-    #allowDbl = false
+    #clicks = 0 // presses in a row on the text (a double press selects a word, a triple one the paragraph)
+    #lastDownAt = 0
+    #dragLocked = false // a multi-press chose the selection: the drag and release that follow must not undo it
 
     constructor () {
       // The text being edited shows a text cursor: a mark on the interaction sheet (roadmap R11), never an inline style on
@@ -291,11 +297,13 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       return out
     }
 
-    #selectAll = (): void => {
-      if (!this.#allowDbl || !this.#curtext || !this.#textinput) {
-        return
-      }
-      this.#setSelection(0, this.#textinput.value.length)
+    /** Select by the press count: a word, then the paragraph, then everything. */
+    #selectByClicks = (index: number, count: number): void => {
+      const input = this.#textinput
+      if (!input) return
+      const value = input.value
+      const [a, b] = count === 2 ? wordRangeAt(value, index) : count === 3 ? paragraphRangeAt(value, index) : [0, value.length]
+      this.#setSelection(a, b)
     }
 
     select (target: SVGTextElement, x: number, y: number): void {
@@ -313,6 +321,12 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
 
       this.#textinput?.focus()
       this.#setCursorFromPoint(pt.x, pt.y)
+      const now = Date.now()
+      const near = this.#lastX !== null && Math.abs(startX - this.#lastX) < 5 && Math.abs(startY - (this.#lastY ?? 0)) < 5
+      this.#clicks = now - this.#lastDownAt < 400 && near ? Math.min(this.#clicks + 1, 4) : 1
+      this.#lastDownAt = now
+      this.#dragLocked = this.#clicks >= 2
+      if (this.#dragLocked) this.#selectByClicks(this.#getIndexFromPoint(pt.x, pt.y), this.#clicks)
       this.#lastX = startX
       this.#lastY = startY
 
@@ -320,11 +334,16 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
     }
 
     mouseMove (mouseX: number, mouseY: number): void {
+      if (this.#dragLocked) return
       const pt = this.#screenToPt(mouseX, mouseY)
       this.#setEndSelectionFromPoint(pt.x, pt.y)
     }
 
     mouseUp (evt: MouseEvent, mouseX: number, mouseY: number): void {
+      if (this.#dragLocked) {
+        this.#dragLocked = false
+        return
+      }
       const pt = this.#screenToPt(mouseX, mouseY)
 
       this.#setEndSelectionFromPoint(pt.x, pt.y, true)
@@ -335,8 +354,10 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       //   svgCanvas.textActions.toSelectMode(true);
       // }
 
+      // A release on one of the text's own rows (a multi-line text is hit on a <tspan>) is a click on the text, not off it.
+      const onText = evt.target === this.#curtext || (evt.target instanceof Node && Boolean(this.#curtext?.contains(evt.target)))
       if (
-        evt.target !== this.#curtext &&
+        !onText &&
       mouseX < (this.#lastX ?? 0) + 2 &&
       mouseX > (this.#lastX ?? 0) - 2 &&
       mouseY < (this.#lastY ?? 0) + 2 &&
@@ -417,8 +438,18 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       this.#setCursor(index)
     }
 
+    getSelectionRange (): { elem: SVGTextElement, start: number, end: number } | null {
+      const elem = this.#curtext
+      const input = this.#textinput
+      if (!elem || !input) return null
+      return { elem, start: input.selectionStart, end: input.selectionEnd }
+    }
+
     toEditMode (x?: number, y?: number): void {
-      this.#allowDbl = false
+      this.#clicks = 1 // the press that entered editing counts: a quick second press selects a word
+      this.#lastDownAt = Date.now()
+      this.#lastX = x ?? null
+      this.#lastY = y ?? null
       svgCanvas.setCurrentMode('textedit')
       svgCanvas.selectorManager.requestSelector(this.#curtext).showGrips(false)
       // Make selector group accept clicks
@@ -440,10 +471,6 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
         const pt = this.#screenToPt(x as number, y as number)
         this.#setCursorFromPoint(pt.x, pt.y)
       }
-
-      setTimeout(() => {
-        this.#allowDbl = true
-      }, 300)
     }
 
     /**
@@ -544,9 +571,6 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
 
       input.focus()
 
-      text.removeEventListener('dblclick', this.#selectAll)
-      text.addEventListener('dblclick', this.#selectAll)
-
       // Row geometry. tspans are positioned at absolute `y = textY + row*lineH`
       // (see utilities.setMultilineText) so per-row baselines are exactly
       // computable — no need to read each rendered glyph's y.
@@ -588,18 +612,20 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
         glyph[s] = { x0, x1 }
       }
 
-      if (isAreaText(text)) {
-        // Wrapped rows: each row is a tspan with its own baseline; a soft break stands for the spaces it swallowed.
+      const rows = rowsOf(text)
+      if (rows.length) {
+        // Rows: each is a tspan with its own baseline and size; a soft break stands for the spaces it swallowed, a hard one
+        // for the newline.
         const chardata: CharBox[] = new Array(len + 1)
-        const rows = rowsOf(text)
         let k = 0
         let s = 0
         let lastX = anchorX
         rows.forEach((tspan, r) => {
           const text = tspan.textContent ?? ''
-          const top = (parseFloat(tspan.getAttribute('y') ?? '') || row0Baseline) - ascent
+          const rowSize = rowSizeOf(tspan, fontSize)
+          const top = (parseFloat(tspan.getAttribute('y') ?? '') || row0Baseline) - TEXT_ASCENT * rowSize
           const rowX = parseFloat(tspan.getAttribute('x') ?? '')
-          const box = (x: number): CharBox => ({ x, y: top, height: cursorHeight })
+          const box = (x: number): CharBox => ({ x, y: top, height: rowSize })
           for (let j = 0; j < text.length; j++) {
             lastX = glyph[s + j] ? glyph[s + j].x0 : lastX
             chardata[k + j] = box(lastX)

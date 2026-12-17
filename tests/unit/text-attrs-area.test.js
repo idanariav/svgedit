@@ -40,6 +40,10 @@ describe('area text attributes', () => {
       getCurText: () => 20,
       setCurText: () => {},
       call: () => {},
+      // no characters selected in an edit buffer: the setters style the whole text
+      setTextRangeStyle: () => false,
+      getTextRangeValue: () => undefined,
+      setTextDecorationRange: () => false,
       textActions: { setCursor: () => {} },
       selectorManager: { requestSelector: () => ({ resize: () => {} }) },
       // The real ones record undo; here the attribute is just written

@@ -8,7 +8,46 @@ import { runSteps } from '../runSteps.ts'
 import { refreshToolOptions } from './toolOptionsBar.ts'
 import { updateClipMaskRow } from './clipMaskRow.ts'
 import { updateBlendModeRow } from './blendModeRow.ts'
+import { missingFontsOf, stacksOf } from '@svgedit/svgcanvas/core/font-use.ts'
+import { refreshTextStyles } from './textStyles.ts'
 import { smoothTargets } from '@svgedit/svgcanvas/core/path-simplify.ts'
+
+/** Say so under the font picker when the selected text (or one of its runs) names a font this machine cannot draw. */
+const showFontNote = (topPanel: import('./TopPanel.ts').default, elem: Element): void => {
+  const note = topPanel.editor.$id('font_missing_note')
+  if (!note) return
+  const [family] = missingFontsOf(stacksOf([elem, ...elem.querySelectorAll('tspan')]))
+  note.style.display = family ? '' : 'none'
+  note.textContent = family ? topPanel.editor.i18next.t('properties.font_missing', { family }) : ''
+}
+
+/** The "Paragraph & Type" section: shown for a text (or several), with the values of the characters selected or the whole text. */
+const showTypography = (topPanel: import('./TopPanel.ts').default, areaTexts: Element[]): void => {
+  const { $req } = topPanel.editor
+  const { svgCanvas: canvas } = topPanel.editor
+  topPanel.setSidepanelVisible('sidepanel_typography', true)
+  refreshTextStyles(topPanel.editor)
+  const weight = canvas.getTextStyle('font-weight') ?? ''
+  $req('tool_font_weight').value = /^[1-9]00$/.test(weight) ? weight : weight === 'bold' ? '700' : '400'
+  const pressedWhen = (prop: string, value: string): boolean => canvas.getTextStyle(prop) === value
+  $req('tool_text_allcaps').pressed = pressedWhen('text-transform', 'uppercase')
+  $req('tool_text_smallcaps').pressed = pressedWhen('font-variant-caps', 'small-caps')
+  $req('tool_text_superscript').pressed = pressedWhen('baseline-shift', 'super')
+  $req('tool_text_subscript').pressed = pressedWhen('baseline-shift', 'sub')
+  $req('tool_text_stroke_behind').pressed = pressedWhen('paint-order', 'stroke')
+  $req('tool_font_features').value = canvas.getTextStyle('font-feature-settings') ?? ''
+  $req('tool_font_variations').value = canvas.getTextStyle('font-variation-settings') ?? ''
+  $req('tool_text_leading').value = Number(canvas.getTextSpacing('leading').toFixed(2))
+  $req('tool_text_para_space').value = Number(canvas.getTextSpacing('para-space').toFixed(2))
+  $req('tool_text_indent').value = Number(canvas.getTextSpacing('indent').toFixed(2))
+  $req('text_box_section').style.display = areaTexts.length ? '' : 'none'
+  if (areaTexts.length) {
+    $req('tool_text_inset').value = Math.round(canvas.getTextSpacing('inset'))
+    $req('tool_text_columns').value = canvas.getTextSpacing('columns')
+    $req('tool_text_gutter').value = Math.round(canvas.getTextSpacing('gutter'))
+    $req('tool_text_autosize').pressed = canvas.isTextAutoSize()
+  }
+}
 
 // Position/dimension fields read straight off drag math (move/resize) can
 // carry long floating-point tails (e.g. 200.00000596046448) — round for
@@ -98,6 +137,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
       topPanel.setSidepanelVisible('sidepanel_document', false)
       topPanel.setSidepanelVisible('sidepanel_arrange', false)
       topPanel.setSidepanelVisible('sidepanel_text', false)
+      topPanel.setSidepanelVisible('sidepanel_typography', false)
       topPanel.setSidepanelVisible('clipmask_panel', false)
     }],
     ['selectionPanels', () => {
@@ -293,8 +333,10 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
             const areaTexts = topPanel.editor.svgCanvas.getSelectedElements().filter((el: Element) => el?.tagName === 'text' && topPanel.editor.svgCanvas.isAreaText(el))
             $req('tool_text_area').pressed = areaTexts.length > 0
             $req('tool_text_valign').style.display = areaTexts.length ? '' : 'none'
+            showTypography(topPanel, areaTexts)
             if (areaTexts.length) $req('tool_text_valign').value = topPanel.editor.svgCanvas.getTextValign(areaTexts[0])
             $req('tool_font_family').value = elem.getAttribute('font-family') ?? ''
+            showFontNote(topPanel, elem)
             $req('tool_text_anchor').setAttribute(
               'value',
               elem.getAttribute('text-anchor') ?? ''
@@ -389,6 +431,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
         if (selElems.every(/** @type {{ tagName: string; }} */ (elem: { tagName: string; }) => elem.tagName === 'text')) {
           topPanel.displayTool('text_panel')
           topPanel.setSidepanelVisible('sidepanel_text', true)
+          showTypography(topPanel, selElems.filter((el: Element) => topPanel.editor.svgCanvas.isAreaText(el)))
         }
 
         topPanel.displayTool('multiselected_panel')

@@ -132,12 +132,31 @@ Plus [common attributes](#common-attributes-all-shapes). **No x/y panel** (no po
 | `tool_text_decoration_underline` | button (toggle) | `text-decoration: underline` | |
 | `tool_text_decoration_linethrough` | button (toggle) | `text-decoration: line-through` | |
 | `tool_text_decoration_overline` | button (toggle) | `text-decoration: overline` | |
-| `tool_font_family` | select | `font-family` | Serif, Sans-serif, Cursive, Fantasy, Monospace, Courier, Helvetica, Times |
+| `tool_font_family` | select | `font-family` (a text naming a font this machine cannot draw shows `#font_missing_note` under it) | Serif, Sans-serif, Cursive, Fantasy, Monospace, Courier, Helvetica, Times |
 | `font_size` | spin | `font-size` | 1–1000, step 1 |
 | `tool_text_anchor` | list | `text-anchor` | start / middle / end — **labelled left/center/right** (row alignment); aligns multiline rows since each row `<tspan>` shares the text's `x` |
 | `tool_letter_spacing` | spin | `letter-spacing` | 0–100, step 1 |
 | `tool_word_spacing` | spin | `word-spacing` | 0–1000, step 1 |
 | `tool_text_length` | spin | `textLength` | 0–1000 |
+
+**Paragraph & Type** (`#sidepanel_typography`, shown with a text; the box rows only for an area text). With characters selected in the edit buffer a control styles *those characters* (a run: an inner `<tspan>` with presentation attributes, `core/text-runs.ts`); otherwise the whole text, and the run overrides of that property are cleared.
+
+| Control ID | SVG Attribute / Property | Notes |
+|------------|--------------------------|-------|
+| `tool_font_weight` | `font-weight` | 100–900 |
+| `tool_text_allcaps` / `tool_text_smallcaps` | `text-transform: uppercase` / `font-variant-caps: small-caps` (in `style`) | toggles |
+| `tool_text_superscript` / `tool_text_subscript` | `baseline-shift` (+ `font-size` 70% on a range) | toggles |
+| `tool_text_stroke_behind` | `paint-order: stroke` | stroke is drawn under the fill |
+| `tool_font_features` / `tool_font_variations` | `font-feature-settings` / `font-variation-settings` (in `style`) | free text, e.g. `"smcp" 1` |
+| `tool_text_leading` | `se:leading` | × font size, default 1.2 |
+| `tool_text_para_space` / `tool_text_indent` | `se:para-space` / `se:indent` | em; before each paragraph / first row |
+| `tool_text_inset` / `tool_text_columns` / `tool_text_gutter` | `se:inset` / `se:columns` / `se:gutter` | area text; user units |
+| `tool_text_fit_box` / `tool_text_autosize` | `se:wrap-height` | Fit sets it to the content, Auto-size removes it (the box grows) |
+| (none) | `se:wrap-poly` | polygon relative to the box's top-left: rows take the width the shape leaves at their band |
+
+| `tool_char_style` / `tool_para_style` | `data-text-style` (on a run) / `data-para-style` (on the text) | pickers over the class library's text presets (`kind`); the style's values are written onto the object, the link says where they came from. `_new` / `_update` / `_clear` commands per kind (new from selection, redefine and move the texts that still equal the old definition, drop overrides) |
+
+An area text whose rows run past its box shows a red plus at the selection's corner. Text on a path: `tool_text_path_flip` reverses the rail's direction; the Text tool pressed on an unfilled path makes a text on it (`startOffset` at the press; an empty one holds `EMPTY_PATH_TEXT`, a zero-width space, until the first character).
 | `tool_length_adjust` | select | `lengthAdjust` | `spacing` / `spacingAndGlyphs` |
 | `tool_perspective_x` | spin | custom transform | −80 to 80, step 1 |
 | `tool_perspective_y` | spin | custom transform | −80 to 80, step 1 |

@@ -476,10 +476,16 @@ class EditorStartup {
       this.svgCanvas.setTextContent((evt.currentTarget as HTMLTextAreaElement).value)
     })
 
-    // Shift+Enter inserts a new row (default textarea behavior); plain Enter
-    // commits the text and exits edit mode (no newline inserted).
+    // By default Shift+Enter inserts a new row (the textarea's own behaviour) and plain Enter commits the text and
+    // exits edit mode (no newline inserted). With the preference `text_enter_newline` it is the other way round: Enter
+    // inserts the row and Shift+Enter commits. Escape finishes editing either way.
     $req('text').addEventListener('keydown', (evt) => {
-      if (evt.key === 'Enter' && !evt.shiftKey) {
+      const enterAddsRow = String(this.configObj.pref('text_enter_newline')) === 'true'
+      if (evt.key === 'Escape') {
+        evt.preventDefault()
+        evt.stopPropagation()
+        this.svgCanvas.textActions.toSelectMode(true)
+      } else if (evt.key === 'Enter' && evt.shiftKey === enterAddsRow && !evt.isComposing) {
         evt.preventDefault()
         this.svgCanvas.textActions.toSelectMode(true)
       } else if ((evt.key === 'ArrowUp' || evt.key === 'ArrowDown') && !evt.altKey && !evt.metaKey && !evt.ctrlKey) {

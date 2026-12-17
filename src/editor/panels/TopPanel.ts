@@ -6,6 +6,7 @@ import SvgCanvas from '@svgedit/svgcanvas'
 import topPanelHTML from './TopPanel.html'
 import { localizePanelFragment } from '../panelI18n.ts'
 import { initBlendModeRow } from './blendModeRow.ts'
+import { initTextStyles } from './textStyles.ts'
 import { fitToolOptions, unfoldToolOptions } from './toolOptionsBar.ts'
 import { initViewMenu, type ViewMenu } from './viewMenu.ts'
 import { runSteps } from '../runSteps.ts'
@@ -782,6 +783,26 @@ class TopPanel {
     return false
   }
 
+  changeFontWeight (e: Event): void {
+    this.editor.svgCanvas.setTextStyle({ 'font-weight': String(detailValue(e)) }, 'Font weight')
+    this.updateContextPanel()
+  }
+
+  /** Type features typed as CSS (`"liga" 0, "smcp"`); an empty field clears them. */
+  changeFontFeatures (e: Event): void {
+    this.editor.svgCanvas.setTextStyle({ 'font-feature-settings': targetValue(e).trim() || null }, 'Font features')
+  }
+
+  changeFontVariations (e: Event): void {
+    this.editor.svgCanvas.setTextStyle({ 'font-variation-settings': targetValue(e).trim() || null }, 'Font axes')
+  }
+
+  /** Leading, paragraph spacing, indent, inset, columns and gutter of the selected texts. */
+  changeTextSpacing (name: 'leading' | 'para-space' | 'indent' | 'inset' | 'columns' | 'gutter', e: Event): void {
+    this.editor.svgCanvas.setTextSpacing(name, Number(targetValue(e)))
+    this.updateContextPanel()
+  }
+
   changeLetterSpacing (e: Event): void {
     this.editor.svgCanvas.setLetterSpacing(targetValue(e))
   }
@@ -966,6 +987,14 @@ class TopPanel {
     $req('tool_text_valign').addEventListener('change', evt =>
       this.changeTextValign(evt)
     )
+    initTextStyles(this.editor)
+    $req('tool_font_weight').addEventListener('change', (evt) => this.changeFontWeight(evt))
+    $req('tool_font_features').addEventListener('change', (evt) => this.changeFontFeatures(evt))
+    $req('tool_font_variations').addEventListener('change', (evt) => this.changeFontVariations(evt))
+    ;([
+      ['tool_text_leading', 'leading'], ['tool_text_para_space', 'para-space'], ['tool_text_indent', 'indent'],
+      ['tool_text_inset', 'inset'], ['tool_text_columns', 'columns'], ['tool_text_gutter', 'gutter']
+    ] as const).forEach(([id, name]) => $req(id).addEventListener('change', (evt) => this.changeTextSpacing(name, evt)))
     $req('tool_letter_spacing').addEventListener(
       'change',
       this.changeLetterSpacing.bind(this)

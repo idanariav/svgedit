@@ -7,6 +7,8 @@
  */
 
 import { getTextWithNewlines, setMultilineText } from './dom-utils.ts'
+import { isBoldWeight } from './text-style.ts'
+import { NS } from './namespaces.ts'
 import { registerGeometryRemap } from './geometry-remap-registry.ts'
 import { registerAttrValidator, registerElementCheck } from './drawing-invariants.ts'
 import { getBBox } from './bbox-utils.ts'
@@ -14,6 +16,10 @@ import {
   WRAP_WIDTH_ATTR, WRAP_HEIGHT_ATTR, VALIGN_ATTR, TEXT_ASCENT, getWrapWidth, getWrapHeight, writeAreaAttrs,
   reflowAreaText, settleAreaText, isAreaText, getAreaBox, makeAreaText, makePointText, rowsOf, softCount, SOFT_ATTR, getValign
 } from './text-rows.ts'
+import {
+  columnWidth, LEADING_ATTR, PARA_SPACE_ATTR, INDENT_ATTR, INSET_ATTR, COLUMNS_ATTR, GUTTER_ATTR, WRAP_POLY_ATTR, getInset, getGutter
+} from './text-frame.ts'
+import { parsePoly, formatPoly } from './text-shape.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
 /** The members `text-attrs.ts` gives its canvas. */
@@ -76,6 +82,14 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
   registerAttrValidator(WRAP_WIDTH_ATTR, positive)
   registerAttrValidator(WRAP_HEIGHT_ATTR, positive)
   registerAttrValidator(VALIGN_ATTR, (value) => (['top', 'middle', 'bottom'].includes(value) ? true : 'is not top, middle or bottom'))
+  const notNegative = (value: string): true | string => (parseFloat(value) >= 0 ? true : 'is not a non-negative number')
+  registerAttrValidator(LEADING_ATTR, positive)
+  registerAttrValidator(PARA_SPACE_ATTR, notNegative)
+  registerAttrValidator(INDENT_ATTR, notNegative)
+  registerAttrValidator(INSET_ATTR, notNegative)
+  registerAttrValidator(GUTTER_ATTR, notNegative)
+  registerAttrValidator(COLUMNS_ATTR, (value) => (/^\d+$/.test(value) && parseInt(value, 10) >= 1 ? true : 'is not a column count'))
+  registerAttrValidator(WRAP_POLY_ATTR, (value) => (parsePoly(value).length ? true : 'is not a polygon of at least three x,y points'))
   registerAttrValidator(SOFT_ATTR, (value) => (/^\d+$/.test(value) ? true : 'is not a count of spaces'))
   // Soft rows only make sense inside a box, and never start a text. (The checks run on elements that carry
   // `se:` state: a soft row is the tspan, the box is the text.)
@@ -90,6 +104,17 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
       problems.push('is area text on a path')
     }
     return problems
+  })
+  registerGeometryRemap(INSET_ATTR, (elem, _remap, scalew) => {
+    writeAreaAttrs(elem, { [INSET_ATTR]: Math.abs(scalew(getInset(elem))) })
+  })
+  registerGeometryRemap(GUTTER_ATTR, (elem, _remap, scalew) => {
+    writeAreaAttrs(elem, { [GUTTER_ATTR]: Math.abs(scalew(getGutter(elem))) })
+  })
+  // The shape a text flows in is relative to the box's corner, so a scale stretches it with the box.
+  registerGeometryRemap(WRAP_POLY_ATTR, (elem, _remap, scalew, scaleh) => {
+    const pts = parsePoly(elem.getAttributeNS(NS.SE, 'wrap-poly') ?? elem.getAttribute(WRAP_POLY_ATTR))
+    if (pts.length) writeAreaAttrs(elem, { [WRAP_POLY_ATTR]: formatPoly(pts.map((p) => ({ x: p.x * Math.abs(scalew(1)), y: p.y * Math.abs(scaleh(1)) }))) })
   })
   registerGeometryRemap(WRAP_WIDTH_ATTR, (elem, _remap, scalew) => {
     writeAreaAttrs(elem, { [WRAP_WIDTH_ATTR]: Math.abs(scalew(getWrapWidth(elem))) })
@@ -119,8 +144,10 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
  * @returns {boolean} `true` if all selected elements are bold, `false` otherwise.
  */
   const getBoldMethod = (): boolean => {
+    const ranged = svgCanvas.getTextRangeValue('font-weight')
+    if (ranged !== undefined) return isBoldWeight(ranged ?? (getSelectedTextElements()[0]?.getAttribute('font-weight') ?? ''))
     const textElements = getSelectedTextElements()
-    return textElements.every(el => el.getAttribute('font-weight') === 'bold')
+    return textElements.every(el => isBoldWeight(el.getAttribute('font-weight')))
   }
 
   /**
@@ -128,6 +155,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
  * @param b - Indicates bold (`true`) or normal (`false`)
  */
   const setBoldMethod = (b: boolean): void => {
+    if (svgCanvas.setTextRangeStyle({ 'font-weight': b ? 'bold' : 'normal' }, 'Bold')) return
     const textElements = getSelectedTextElements()
     const value = b ? 'bold' : 'normal'
     const changedTextElements = getChangedTextElements(textElements, 'font-weight', value)
@@ -145,6 +173,8 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
  * @returns Indicates whether or not elements have the text decoration value
  */
   const hasTextDecorationMethod = (value: string): boolean => {
+    const ranged = svgCanvas.getTextRangeValue('text-decoration')
+    if (ranged !== undefined) return (ranged ?? '').includes(value)
     const textElements = getSelectedTextElements()
     return textElements.every(el => (el.getAttribute('text-decoration') || '').includes(value))
   }
@@ -154,6 +184,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
  * @param value The text decoration value
  */
   const addTextDecorationMethod = (value: string): void => {
+    if (svgCanvas.setTextDecorationRange(value, true)) return
     const textElements = getSelectedTextElements()
 
     // One transaction instead of a hand-built batch: the old code built each
@@ -179,6 +210,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
  * @param value The text decoration value
  */
   const removeTextDecorationMethod = (value: string): void => {
+    if (svgCanvas.setTextDecorationRange(value, false)) return
     const textElements = getSelectedTextElements()
 
     svgCanvas.transact('Remove text decoration', () => {
@@ -198,6 +230,8 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
  * @returns {boolean} `true` if all selected elements are in italics, `false` otherwise.
  */
   const getItalicMethod = (): boolean => {
+    const ranged = svgCanvas.getTextRangeValue('font-style')
+    if (ranged !== undefined) return (ranged ?? getSelectedTextElements()[0]?.getAttribute('font-style')) === 'italic'
     const textElements = getSelectedTextElements()
     return textElements.every(el => el.getAttribute('font-style') === 'italic')
   }
@@ -207,6 +241,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
  * @param i - Indicates italic (`true`) or normal (`false`)
  */
   const setItalicMethod = (i: boolean): void => {
+    if (svgCanvas.setTextRangeStyle({ 'font-style': i ? 'italic' : 'normal' }, 'Italic')) return
     const textElements = getSelectedTextElements()
     const value = i ? 'italic' : 'normal'
     const changedTextElements = getChangedTextElements(textElements, 'font-style', value)
@@ -233,7 +268,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
         const factor = ({ start: 0, middle: 0.5, end: 1 } as Record<string, number>)[value] ?? 0
         svgCanvas.transact('Text alignment', () => {
           areas.forEach((el, i) => {
-            svgCanvas.changeSelectedAttributeNoUndo('x', lefts[i] + factor * getWrapWidth(el), [el])
+            svgCanvas.changeSelectedAttributeNoUndo('x', lefts[i] + getInset(el) + factor * columnWidth(el), [el])
           })
           svgCanvas.changeSelectedAttribute('text-anchor', value, changedTextElements)
         })
@@ -253,6 +288,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
  * @param value - The letter spacing value
  */
   const setLetterSpacingMethod = (value: string): void => {
+    if (svgCanvas.setTextRangeStyle({ 'letter-spacing': String(value) }, 'Letter spacing')) return
     const textElements = getSelectedTextElements()
     const changedTextElements = getChangedTextElements(textElements, 'letter-spacing', value)
     if (changedTextElements.length > 0) {
@@ -268,6 +304,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
  * @param value - The word spacing value
  */
   const setWordSpacingMethod = (value: string): void => {
+    if (svgCanvas.setTextRangeStyle({ 'word-spacing': String(value) }, 'Word spacing')) return
     const textElements = getSelectedTextElements()
     const changedTextElements = getChangedTextElements(textElements, 'word-spacing', value)
     if (changedTextElements.length > 0) {
@@ -441,6 +478,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
     const textElements = getSelectedTextElements()
     const changedTextElements = getChangedTextElements(textElements, 'font-family', val)
     svgCanvas.setCurText('font_family', val)
+    if (svgCanvas.setTextRangeStyle({ 'font-family': val }, 'Font')) return
     if (changedTextElements.length > 0) {
       svgCanvas.changeSelectedAttribute('font-family', val, changedTextElements)
     }
@@ -458,6 +496,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
     const textElements = getSelectedTextElements()
     const changedTextElements = getChangedTextElements(textElements, 'fill', val)
     svgCanvas.setCurText('fill', val)
+    if (svgCanvas.setTextRangeStyle({ fill: val }, 'Text colour')) return
     if (changedTextElements.length > 0) {
       svgCanvas.changeSelectedAttribute('fill', val, changedTextElements)
     }
@@ -472,6 +511,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
     const textElements = getSelectedTextElements()
     const changedTextElements = getChangedTextElements(textElements, 'font-size', val)
     svgCanvas.setCurText('font_size', val)
+    if (svgCanvas.setTextRangeStyle({ 'font-size': String(val) }, 'Font size')) return
     if (changedTextElements.length > 0) {
       const areas = changedTextElements.filter(isAreaText)
       if (areas.length) {
@@ -479,7 +519,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
         const tops = areas.map((el) => getAreaBox(el).y)
         svgCanvas.transact('Font size', () => {
           areas.forEach((el, i) => {
-            svgCanvas.changeSelectedAttributeNoUndo('y', tops[i] + TEXT_ASCENT * parseFloat(String(val)), [el])
+            svgCanvas.changeSelectedAttributeNoUndo('y', tops[i] + getInset(areas[i]) + TEXT_ASCENT * parseFloat(String(val)), [el])
           })
           svgCanvas.changeSelectedAttribute('font-size', val, changedTextElements)
         })

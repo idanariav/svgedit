@@ -86,12 +86,21 @@ export default defineFeature({
             <div class="sidepanel_section_label">${t('panel')}</div>
             <div class="sidepanel_btn_row">
               <se-spin-input id="textpath_offset" label="${t('offset')}" min="0" max="100" step="1" value="0"></se-spin-input>
+              <se-button id="tool_text_path_flip" command="tool_text_path_flip" size="small" title="${t('flip')}" src="flip_horizontal.svg"></se-button>
               <se-button id="tool_text_path_release" command="tool_text_path_release" size="small" title="${t('release')}" src="text_on_path_release.svg"></se-button>
             </div>
           `
           placeSection(tab, section, 'shape', 60)
           $req('textpath_offset').addEventListener('change', (e) => {
             svgCanvas.textPathOffset(parseFloat((e.target as HTMLInputElement).value) || 0)
+          })
+          svgEditor.commands.register({
+            id: 'tool_text_path_flip',
+            label: t('flip'),
+            group: 'Tools',
+            pd: true,
+            enabled: () => svgCanvas.getSelectedElements().some((el) => el?.querySelector?.('textPath')) ? true : 'Select text that follows a path',
+            run: () => svgCanvas.flipTextPathSide()
           })
           svgEditor.commands.register({
             id: 'tool_text_path_release',

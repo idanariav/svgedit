@@ -18,6 +18,7 @@ import { getUnits } from './units.ts'
 import { usesBlendModes } from './transparency.ts'
 import { isGrayscaleRoot, GRAYSCALE_FILTER, GRAYSCALE_STYLE } from './grayscale-drawing.ts'
 import { isGecko } from '../common/browser.ts'
+import { usedFontFamilies } from './font-use.ts'
 import { NS } from './namespaces.ts'
 import * as draw from './draw.ts'
 import { getParents, getClosest } from '../common/util.ts'
@@ -150,12 +151,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     const fonts = svgCanvas.getEncodableFonts()
     if (!fonts || !Object.keys(fonts).length) return null
 
-    // Collect the set of font-family values referenced by text/tspan elements
-    const used = new Set<string>()
-    svgContent.querySelectorAll('text, tspan').forEach(el => {
-      const fam = el.getAttribute('font-family') || (el as SVGElement).style.fontFamily
-      if (fam) used.add(fam.replace(/^['"]|['"]$/g, ''))
-    })
+    // Every family a text or run names, a stack's later entries too (`"Lobster", cursive` embeds Lobster)
+    const used = new Set(usedFontFamilies(svgContent))
 
     const faces: string[] = []
     used.forEach(family => {

@@ -161,6 +161,7 @@ interface ElementIdMap {
   favorites_dialog: HTMLDialogElement
   fill_color: HTMLElementTagNameMap['se-colorpicker']
   fitToContent: HTMLOptionElement
+  font_missing_note: HTMLDivElement
   font_size: HTMLElementTagNameMap['se-spin-input']
   frame_name: HTMLElementTagNameMap['se-input']
   g_title: HTMLElementTagNameMap['se-input']
@@ -390,6 +391,7 @@ interface ElementIdMap {
   sidepanel_tabs: HTMLDivElement
   sidepanel_text: HTMLDivElement
   sidepanel_transform: HTMLDivElement
+  sidepanel_typography: HTMLDivElement
   sidepanels: HTMLDivElement
   size_height: HTMLElementTagNameMap['se-spin-input']
   size_width: HTMLElementTagNameMap['se-spin-input']
@@ -427,6 +429,7 @@ interface ElementIdMap {
   svginfo_rulers_onoff: HTMLSpanElement
   svginfo_scrub: HTMLSpanElement
   svginfo_select_same: HTMLSpanElement
+  svginfo_text_enter: HTMLSpanElement
   svginfo_theme: HTMLSpanElement
   svginfo_title: HTMLSpanElement
   svginfo_unit: HTMLSpanElement
@@ -438,6 +441,8 @@ interface ElementIdMap {
   taper_preset: HTMLElementTagNameMap['se-select']
   taper_start: HTMLElementTagNameMap['se-spin-input']
   text: HTMLTextAreaElement
+  text_box_section: HTMLDivElement
+  text_enter_newline: HTMLInputElement
   text_prompt_body: HTMLDivElement
   text_prompt_box: HTMLDialogElement
   text_prompt_cancel: HTMLButtonElement
@@ -469,6 +474,10 @@ interface ElementIdMap {
   tool_bool_union: HTMLElementTagNameMap['se-list-item']
   tool_brush: HTMLElementTagNameMap['se-button']
   tool_canvas_settings: HTMLElementTagNameMap['se-canvas-settings']
+  tool_char_style: HTMLElementTagNameMap['se-select']
+  tool_char_style_clear: HTMLElementTagNameMap['se-button']
+  tool_char_style_new: HTMLElementTagNameMap['se-button']
+  tool_char_style_update: HTMLElementTagNameMap['se-button']
   tool_clear: HTMLElementTagNameMap['se-menu-item']
   tool_clip_set: HTMLElementTagNameMap['se-button']
   tool_command_search: HTMLElementTagNameMap['se-menu-item']
@@ -490,7 +499,10 @@ interface ElementIdMap {
   tool_flip_h: HTMLElementTagNameMap['se-button']
   tool_flip_v: HTMLElementTagNameMap['se-button']
   tool_font_family: HTMLElementTagNameMap['se-font-select']
+  tool_font_features: HTMLElementTagNameMap['se-input']
   tool_font_library: HTMLElementTagNameMap['se-font-library']
+  tool_font_variations: HTMLElementTagNameMap['se-input']
+  tool_font_weight: HTMLElementTagNameMap['se-select']
   tool_frame: HTMLElementTagNameMap['se-button']
   tool_gradient: HTMLElementTagNameMap['se-button']
   tool_grayscale_view: HTMLElementTagNameMap['se-button']
@@ -521,6 +533,10 @@ interface ElementIdMap {
   tool_open: HTMLElementTagNameMap['se-menu-item']
   tool_openclose_path: HTMLElementTagNameMap['se-button']
   tool_options_panel: HTMLDivElement
+  tool_para_style: HTMLElementTagNameMap['se-select']
+  tool_para_style_clear: HTMLElementTagNameMap['se-button']
+  tool_para_style_new: HTMLElementTagNameMap['se-button']
+  tool_para_style_update: HTMLElementTagNameMap['se-button']
   tool_path: HTMLElementTagNameMap['se-button']
   tool_path_offset: HTMLElementTagNameMap['se-offset-settings']
   tool_perspective_x: HTMLElementTagNameMap['se-spin-input']
@@ -563,16 +579,30 @@ interface ElementIdMap {
   tool_stroke_to_path: HTMLElementTagNameMap['se-button']
   tool_tablet_mode: HTMLElementTagNameMap['se-menu-item']
   tool_text: HTMLElementTagNameMap['se-button']
+  tool_text_allcaps: HTMLElementTagNameMap['se-button']
   tool_text_anchor: HTMLElementTagNameMap['se-list']
   tool_text_anchor_end: HTMLElementTagNameMap['se-list-item']
   tool_text_anchor_middle: HTMLElementTagNameMap['se-list-item']
   tool_text_anchor_start: HTMLElementTagNameMap['se-list-item']
   tool_text_area: HTMLElementTagNameMap['se-button']
+  tool_text_autosize: HTMLElementTagNameMap['se-button']
+  tool_text_columns: HTMLElementTagNameMap['se-spin-input']
   tool_text_decoration_linethrough: HTMLElementTagNameMap['se-button']
   tool_text_decoration_overline: HTMLElementTagNameMap['se-button']
   tool_text_decoration_underline: HTMLElementTagNameMap['se-button']
+  tool_text_fit_box: HTMLElementTagNameMap['se-button']
+  tool_text_gutter: HTMLElementTagNameMap['se-spin-input']
+  tool_text_indent: HTMLElementTagNameMap['se-spin-input']
+  tool_text_inset: HTMLElementTagNameMap['se-spin-input']
+  tool_text_leading: HTMLElementTagNameMap['se-spin-input']
   tool_text_length: HTMLElementTagNameMap['se-spin-input']
+  tool_text_para_space: HTMLElementTagNameMap['se-spin-input']
+  tool_text_path_flip: HTMLElementTagNameMap['se-button']
   tool_text_path_release: HTMLElementTagNameMap['se-button']
+  tool_text_smallcaps: HTMLElementTagNameMap['se-button']
+  tool_text_stroke_behind: HTMLElementTagNameMap['se-button']
+  tool_text_subscript: HTMLElementTagNameMap['se-button']
+  tool_text_superscript: HTMLElementTagNameMap['se-button']
   tool_text_valign: HTMLElementTagNameMap['se-select']
   tool_theme_toggle: HTMLElementTagNameMap['se-button']
   tool_topath: HTMLElementTagNameMap['se-button']

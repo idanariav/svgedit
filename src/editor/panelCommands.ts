@@ -127,6 +127,13 @@ const LABELS: Record<string, string> = {
   tool_stroke_to_path: 'tools.stroke_to_path',
   tool_text: 'tools.mode_text',
   tool_text_area: 'properties.text_area',
+  tool_text_allcaps: 'properties.text_allcaps',
+  tool_text_smallcaps: 'properties.text_smallcaps',
+  tool_text_superscript: 'properties.text_superscript',
+  tool_text_subscript: 'properties.text_subscript',
+  tool_text_stroke_behind: 'properties.text_stroke_behind',
+  tool_text_autosize: 'properties.text_autosize',
+  tool_text_fit_box: 'properties.text_fit_box',
   tool_text_decoration_linethrough: 'properties.text_decoration_linethrough',
   tool_text_decoration_overline: 'properties.text_decoration_overline',
   tool_text_decoration_underline: 'properties.text_decoration_underline',
@@ -195,6 +202,18 @@ const TOP_PANEL: Array<[string, string, string, { enabled?: (editor: EditorInsta
   ['tool_image_crop', 'Tools', 'clickImageCrop', { interactive: true, enabled: croppable }],
   ['tool_image_crop_apply', 'Tools', 'applyImageCrop', { enabled: cropping }]
 ]
+
+/** Character toggles on the selected characters (or the whole text): [id, property, value when on]. */
+const TEXT_TOGGLES: Array<[string, string, string]> = [
+  ['tool_text_allcaps', 'text-transform', 'uppercase'],
+  ['tool_text_smallcaps', 'font-variant-caps', 'small-caps'],
+  ['tool_text_superscript', 'baseline-shift', 'super'],
+  ['tool_text_subscript', 'baseline-shift', 'sub'],
+  ['tool_text_stroke_behind', 'paint-order', 'stroke']
+]
+
+const areaTextSelected = (editor: EditorInstance): true | string =>
+  editor.svgCanvas.getSelectedElements().some((el: Element) => el?.tagName === 'text' && editor.svgCanvas.isAreaText(el)) ? true : 'Select an area text'
 
 /** Text-decoration toggles: [id, CSS value]. */
 const TEXT_DECORATIONS = [
@@ -296,6 +315,44 @@ export const registerPanelCommands = (commands: CommandRegistry): void => {
     pd: true,
     enabled: cropping,
     run: (editor) => editor.svgCanvas.imageCrop.cancel()
+  })
+  for (const [id, prop, value] of TEXT_TOGGLES) {
+    commands.register({
+      id,
+      label: LABELS[id] ?? id,
+      group: 'Text',
+      pd: true,
+      enabled: textSelected,
+      run: (editor) => {
+        const { svgCanvas } = editor
+        const active = svgCanvas.getTextStyle(prop) === value
+        if (prop === 'baseline-shift') svgCanvas.setTextScript(active ? null : value as 'super' | 'sub')
+        else svgCanvas.setTextStyle({ [prop]: active ? null : value }, LABELS[id])
+        editor.topPanel.updateContextPanel()
+      }
+    })
+  }
+  commands.register({
+    id: 'tool_text_autosize',
+    label: LABELS.tool_text_autosize,
+    group: 'Text',
+    pd: true,
+    enabled: areaTextSelected,
+    run: (editor) => {
+      editor.svgCanvas.setTextAutoSize(!editor.svgCanvas.isTextAutoSize())
+      editor.topPanel.updateContextPanel()
+    }
+  })
+  commands.register({
+    id: 'tool_text_fit_box',
+    label: LABELS.tool_text_fit_box,
+    group: 'Text',
+    pd: true,
+    enabled: areaTextSelected,
+    run: (editor) => {
+      editor.svgCanvas.fitTextBox()
+      editor.topPanel.updateContextPanel()
+    }
   })
   for (const [id, value] of TEXT_DECORATIONS) {
     commands.register({

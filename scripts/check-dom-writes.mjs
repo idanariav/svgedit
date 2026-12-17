@@ -17,10 +17,10 @@ const ROOTS = [join(rootDir, 'packages', 'svgcanvas', 'core'), join(rootDir, 'sr
 // ephemeral group that is never part of the drawing
 // and the interaction sheet, which writes only its own <style> and the svg root's scope attribute, never the drawing (R11),
 // and the object highlight, the mask view and the mask edit's hit proxies, which write only their own overlay <svg> beside
-// the drawing and detached copies
+// the drawing and detached copies, and the text-on-path start handle (an overlay in the selection layer)
 const EXEMPT = new Set(['packages/svgcanvas/core/model-render.ts', 'packages/svgcanvas/core/snapshot-history.ts', 'packages/svgcanvas/core/scratch-bake.ts',
   'packages/svgcanvas/core/interaction-style.ts', 'packages/svgcanvas/core/object-highlight.ts', 'packages/svgcanvas/core/mask-view.ts',
-  'packages/svgcanvas/core/mask-edit.ts'])
+  'packages/svgcanvas/core/mask-edit.ts', 'packages/svgcanvas/core/text-path-handle.ts'])
 const WRITE = /\.(?:setAttribute|setAttributeNS|removeAttribute|removeAttributeNS|append|appendChild|prepend|insertBefore|insertAdjacentElement|removeChild|replaceChild|replaceWith|replaceChildren|before|after)\s*\(|\.remove\s*\(\s*\)/g
 
 /** Count the DOM-writing calls in a source text, comments excluded. */
