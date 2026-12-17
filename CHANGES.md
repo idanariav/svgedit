@@ -1,5 +1,12 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.43
+- UI: the canvas background colour moved from the bottom bar to **View ▾ → Canvas settings**, which frees room in the bottom bar. Its colour dialog opens as a centred modal.
+- Feature: palette colours link objects like swatches (recolouring a palette slot recolours the linked objects); the per-drawing swatches are gone.
+- Fix: the layer context menu shows translated labels instead of raw `#{...}` placeholders.
+- Fix: the colour, palette and shape dialogs are capped to the visible viewport.
+- Fix: a colour swatch moved by its host (e.g. into a reparented popover) no longer closes its own dialog the moment it opens.
+
 ## 7.4.1-fork.41
 - Fix: undoing the creation of a shape takes it away whole. A path drawn with the Pen could stay behind at half opacity, with the fade-in animation saved inside it, and a press while a path was being drawn could fold the half-drawn path into the step before it.
 - Fix: the double-click that finishes a Pen path on a shape inside a group no longer enters that group.
