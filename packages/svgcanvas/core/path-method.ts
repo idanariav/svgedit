@@ -765,6 +765,9 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         seg.showCtrlPt('c2', true)
         seg.next?.showCtrlPt('c1', true)
       })
+      if (this.dragctrl) {
+        this.segs[this.selected_pts[0]]?.showCtrlPt(this.dragctrl === 1 ? 'c1' : 'c2', true)
+      }
     }
 
     storeD (): void {
@@ -915,10 +918,11 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
           }
         })
       }
+      // Set before the selection refreshes the handles: the pressed handle may belong to the previous node
+      // (an outgoing `c1`), and must stay drawn while it is dragged.
+      if (ctrlNum) { this.dragctrl = ctrlNum }
       this.addPtsToSelection(pt as number)
       if (ctrlNum) {
-        this.dragctrl = ctrlNum
-
         if (svgCanvas.getLinkControlPts()) {
           this.segs[pt as number].setLinked(ctrlNum)
         }
