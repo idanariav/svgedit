@@ -200,6 +200,8 @@ the idea, adapted to this codebase. Much of the infrastructure already came that
 **command sweep** (`crates/engine/tests/command_sweep.rs`), the automation API and the layering guard; so did the
 geometry behind live effects, corners, simplify, smooth, dash fit and arrowheads. Its tests are a source of cases.
 
+- For a structured side-by-side of one component and a checklist of improvements, use the `comparing-to-vectorcraft`
+  skill (`.claude/skills/comparing-to-vectorcraft/`); its reports live in `.claude/plans/vectorcraft-compare/`.
 - Start with its `CLAUDE.md` / `AGENTS.md` / `docs/` and the crate that owns the area (`crates/engine`, `crates/effects`,
   `crates/tools`, …); `ROADMAP.md` shows what it plans next.
 - Port the *idea* (structure, invariants, edge cases, test cases), not the Rust: svgedit is DOM and attribute driven,

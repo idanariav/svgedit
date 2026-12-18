@@ -1,6 +1,8 @@
-# Appearance port (outline / colour / transparency): checklist
+# Appearance (outline / colour / transparency): svgedit vs VectorCraft
 
 From the svgedit vs VectorCraft comparison (2026-12-17). Tick an item only when code, unit tests and docs are in.
+
+(Migrated from `plans/appearance-port.md`, 2026-12-18.)
 
 Design: a layered object is `<g se:layers="<json>">` holding the base element (editable, its own fill and stroke) plus
 generated sibling layers (under / over), regenerated from the base by `snapshotHistory.derive` (the Draw Inside pattern).

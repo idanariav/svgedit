@@ -1,5 +1,8 @@
-# Pencil & Brush parity with VectorCraft — checklist
+# Pencil & Brush: svgedit vs VectorCraft
 
+Migrated from `plans/pencil-brush-parity.md` (2026-12-18); comparison done 2026-12-17.
+
+## Checklist
 - [x] 1  Pencil is a registered tool (core/pencil-tool.ts), `fhpath` legacy code removed
 - [x] 2  Live fitted-path preview (Live fit option; off = raw polyline)
 - [x] 3  Pencil options bar (Fidelity, Stabilise, Fill, Keep selected, Close within, Edit within, Live fit, Alt→Smooth)

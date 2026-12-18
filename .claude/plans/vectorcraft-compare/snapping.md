@@ -1,4 +1,4 @@
-# Snapping & alignment: one engine
+# Snapping & alignment: svgedit vs VectorCraft
 
 Plan and checklist for the snapping rework (compared against VectorCraft's `crates/tools/src/guides/` on 2026-12-16).
 Tick an item only when its code, its test and its doc line are done.
@@ -22,6 +22,8 @@ After, in `packages/svgcanvas/core/`:
 | `align.ts` | Pure align / distribute planner (edges, centres, gaps, fixed spacing, key object, page) |
 
 ## Checklist (the ten recommendations)
+
+(Migrated from `plans/snapping/README.md`, 2026-12-18.)
 
 - [x] 1. **One target module** (typed kinds, purpose-free collection, revision cache, topmost-first budget, sorted index)
 - [x] 2a. **Snap during resize** (single, multi, proportional corner slides, side handles snap the moved edge)

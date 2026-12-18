@@ -1,4 +1,6 @@
-# Text parity with VectorCraft: checklist
+# Text: svgedit vs VectorCraft
+
+(Migrated from `plans/text-parity/CHECKLIST.md`, 2026-12-18.)
 
 Source: comparison of svgedit text vs VectorCraft (2026-12-16). Tick an item only when code, unit test and docs are done.
 

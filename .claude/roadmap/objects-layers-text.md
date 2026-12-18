@@ -119,7 +119,7 @@ Done: a group takes its front-most member's place (`wrapIds`), Ungroup takes eve
 
 After a group rotation the selection box is the axis-aligned union again (it is oriented only during the live turn, `showGroupSelector(angle)`). VectorCraft keeps the rotation: the box and grips stay turned, and a resize scales along the turned axes. It needs a persisted group angle (on the selection, dropped when the selection changes), `showGroupSelector` drawing from it, and `resizeGroup` (`core/event-resize.ts`) scaling in the turned frame (`T·R·S·R⁻¹·T⁻¹`). Risky: it touches every group-resize path and the undo of both. Medium.
 
-## Text parity with VectorCraft (2026-12, `.claude/plans/text-parity/CHECKLIST.md`)
+## Text parity with VectorCraft (2026-12, `.claude/plans/vectorcraft-compare/text.md`)
 
 Done: leading / paragraph space / indent, weight 100–900, features and variations, caps, super/subscript, stroke-behind, runs (mixed styles by range), word / paragraph selection by press count, Enter preference, area text overflow mark / fit / auto-size / inset / columns, polygon flow in `planText` (`se:wrap-poly`), missing-font note, text on path (flip, Text-tool press on a path, start-offset handle), Create outlines (fontkit), character and paragraph styles.
 Left: UI to make text *in* a shape (the layout takes `se:wrap-poly` already); a `placement.ts` entry for text (R12, needs child edits); wrap-around offsets on closed paths; typing style at a collapsed caret; right-to-left text in outlines; embedding style definitions in the drawing. Details in `techdebt.md` › "Text parity: what is left".

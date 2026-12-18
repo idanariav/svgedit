@@ -190,7 +190,7 @@ overlay in `ext-smart-guides`) raised their files' entries when the select work 
 
 ## Text parity: what is left (2026-12-16)
 
-`.claude/plans/text-parity/CHECKLIST.md` is the status board. Compromises of the first pass:
+`.claude/plans/vectorcraft-compare/text.md` is the status board. Compromises of the first pass:
 
 - **`text-frame.ts`, `text-runs.ts` write the DOM directly** (baseline entries 5 and 6 in `dom-writes-baseline.json`), like `text-rows.ts`: a text's rows and runs are rebuilt as a unit, not edited as model nodes. Move them onto the model with the rest of the text pipeline (R1).
 - **Whole-text removal of an underline cannot be undone per range**: CSS decorations propagate to descendants, so a run cannot cancel one.
