@@ -240,6 +240,7 @@
 | `check-editor-strict.mjs` | Fails when a file on the editor's strict list (`src/editor/strict-files.json`) has a type error under `strict` |
 | `check-layers.mjs` | Keeps the canvas engine (packages/svgcanvas) independent of the editor UI (src/editor), the way VectorCraft's `cargo xtask layers` enforces its crate layering |
 | `check-model-roundtrip.mjs` | Oracle for the document model (R1): parse every saved drawing into the model and serialize it back |
+| `check-reparenting.mjs` | A model edit that reparents objects (`appendIdsTo`, `mergeInto`, `wrapIds`) is a pure tree rewrite: it knows nothing of the transforms above the old and new parent, so a writer that calls it bare displaces its objects |
 | `check-ts-imports.mjs` | Fails when an import names a `.js` file that exists only as `.ts` |
 | `commands-doc.mjs` | Renders `.claude/commands.md` (every command id, label, default keys and params) from `editor.commands.list({ includeHidden: true })` |
 | `copy-static.mjs` | Postbuild: copies HTML entries + Playwright test harness to `dist/editor/` (CSS/images/extensions are now inlined into `Editor.js`, so they are not copied) |

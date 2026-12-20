@@ -14,7 +14,7 @@ import { removeIds, withChildren, moveNextTo, moveToEnd, setAttrsById, appendIds
 import { text } from './model/node.ts'
 import Layer from './layer.ts'
 import type { LayerRef } from './layer.ts'
-import { isLockedWithin, keepingPlace } from './object-state.ts'
+import { isLockedWithin, reparentEdit } from './object-state.ts'
 import { warn } from '../common/logger.ts'
 
 type HrService = InstanceType<typeof HistoryRecordingService>
@@ -389,7 +389,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     }
     // the layer (or the group the element left) may have a transform the other does not: the element stays where it is drawn
     svgCanvas.transact('Move Elements to Layer', () => {
-      keepingPlace(moved, () => svgCanvas.snapshotHistory.edit('Move Elements to Layer', (root) => appendIdsTo(root, layer.id, ids)))
+      reparentEdit(svgCanvas, 'Move Elements to Layer', moved, (root) => appendIdsTo(root, layer.id, ids))
     })
     return true
   }
@@ -405,7 +405,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     for (const g of [cur, prev]) if (!g.id) g.id = svgCanvas.getNextId('layer') // the model addresses elements by id
     const objects = Array.from(cur.children).filter((c) => c.localName !== 'title').map((el) => ({ el, to: prev }))
     svgCanvas.transact('Merge Layer', () => {
-      keepingPlace(objects, () => svgCanvas.snapshotHistory.edit('Merge Layer', (root) => mergeInto(root, cur.id, prev.id)))
+      reparentEdit(svgCanvas, 'Merge Layer', objects, (root) => mergeInto(root, cur.id, prev.id))
     })
     drawing.identifyLayers()
     drawing.setCurrentLayer(prevName)

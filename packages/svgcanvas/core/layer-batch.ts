@@ -13,7 +13,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import Layer, { layerColorLabel, layerColorValue } from './layer.ts'
 import type { LayerRef } from './layer.ts'
 import { appendIdsTo, mergeInto, removeIds, reverseIds, setAttrsById } from './model/edit.ts'
-import { carryFrame, isPanelObject, keepingPlace } from './object-state.ts'
+import { carryCopiesFrame, isPanelObject, reparentEdit } from './object-state.ts'
 import { NS } from './namespaces.ts'
 import { toXml } from './encoding-utils.ts'
 import { getMatrixToContent } from './math.ts'
@@ -122,13 +122,13 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
     const kept = stack.filter((g) => others.includes(g) && !(drop && g.getAttribute('display') === 'none'))
       .flatMap((g) => Array.from(g.children).filter((c) => c.localName !== 'title').map((el) => ({ el, to: target })))
     svgCanvas.transact(label, () => {
-      keepingPlace(kept, () => svgCanvas.snapshotHistory.edit(label, (root) => {
+      reparentEdit(svgCanvas, label, kept, (root) => {
         let out = root
         for (const { id, hidden, below } of [...todo.filter((t) => t.below).reverse(), ...todo.filter((t) => !t.below)]) {
           out = hidden ? removeIds(out, [id]) : mergeInto(out, id, into, below ? 'start' : 'end')
         }
         return out
-      }))
+      })
     })
     settle(target)
   }
@@ -183,19 +183,14 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
       const moves = made.map((g, i) => ({ into: g.id, id: objects[i].id }))
       for (const o of objects) withId(o)
       const carried = build ? [] : objects.map((el, i) => ({ el, to: made[i] }))
-      keepingPlace(carried, () => svgCanvas.snapshotHistory.edit('Release to Layers', (root) => {
+      reparentEdit(svgCanvas, 'Release to Layers', carried, (root) => {
         const out = build ? root : moves.reduce((r, m) => appendIdsTo(r, m.into, [m.id]), root)
         // the layer goes, unless it holds something that is no object (and so did not move)
         return Array.from(src.children).some((c) => c.localName !== 'title' && !isPanelObject(c)) ? out : removeIds(out, [gone])
-      }))
+      })
       // a build layer's copies were serialized without the source layer's frame: restate each so it is drawn where its original is
       // (after the edit, which rebuilds the live elements from the model; `fromM` was read before the layer could go)
-      if (build) {
-        for (const g of made) {
-          const layer = svgCanvas.getElement(g.id)
-          if (layer) for (const c of Array.from(layer.children)) if (c.localName !== 'title') carryFrame(c, fromM, getMatrixToContent(layer))
-        }
-      }
+      if (build) carryCopiesFrame(made.map((g) => svgCanvas.getElement(g.id)), fromM)
     })
     settle(svgCanvas.getElement(made[made.length - 1].id) as SVGGElement | null)
     return true
