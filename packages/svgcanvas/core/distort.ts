@@ -27,6 +27,8 @@ import type { Pt, SubPath } from './anchor-path.ts'
 import { registerLiveEffect } from './live-effects.ts'
 import { applyMatrix, invert } from './gradient-edit.ts'
 import type { Matrix } from './gradient-edit.ts'
+import { frameFromParams, FRAME_KEYS, NO_FRAME } from './fx-frame.ts'
+import type { Frame } from './fx-frame.ts'
 
 type Box = { x: number, y: number, width: number, height: number }
 type UnitMap = (u: number, v: number) => Pt
@@ -42,30 +44,8 @@ export const IDENTITY_CORNERS = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 },
 
 export const DISTORT_EFFECTS = ['freeDistort', 'perspective']
 
-/**
- * The shared frame's params: `frameA`…`frameF` the affine map from the element's coordinates to the box's (`0,0` its top
- * left), `frameW` / `frameH` the box's size. All zero (the default) means no shared frame.
- */
-export const FRAME_KEYS = ['frameA', 'frameB', 'frameC', 'frameD', 'frameE', 'frameF', 'frameW', 'frameH']
-
-/** A box the effect is computed in: `m` takes the element's coordinates to the box's, which run from `0,0` to `w,h`. */
-export interface Frame { m: Matrix, w: number, h: number }
-
-/** The shared frame in `params`, or null when there is none (or it is degenerate). */
-export const frameFromParams = (params: Record<string, unknown>): Frame | null => {
-  const [a, b, c, d, e, f, w, h] = FRAME_KEYS.map((k) => Number(params[k] ?? 0))
-  if (![a, b, c, d, e, f, w, h].every(Number.isFinite) || !(w > 1e-9) || !(h > 1e-9)) return null
-  const m = { a, b, c, d, e, f }
-  return invert(m) ? { m, w, h } : null
-}
-
-export const paramsFromFrame = (frame: Frame | null): Record<string, number> => {
-  const { m, w, h } = frame ?? { m: { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0 }, w: 0, h: 0 }
-  return { frameA: m.a, frameB: m.b, frameC: m.c, frameD: m.d, frameE: m.e, frameF: m.f, frameW: w, frameH: h }
-}
-
-/** The no-frame defaults (every frame param zero). */
-export const NO_FRAME = paramsFromFrame(null)
+export { FRAME_KEYS, frameFromParams, paramsFromFrame, NO_FRAME } from './fx-frame.ts'
+export type { Frame } from './fx-frame.ts'
 
 /** The frame the effect is computed in: the shared one in `params`, else the source box (`distortFrame`). */
 export const effectFrame = (bbox: Box, params: Record<string, unknown>): Frame => {

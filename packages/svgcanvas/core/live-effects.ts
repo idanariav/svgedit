@@ -46,6 +46,7 @@ import { registerAttrValidator, registerElementCheck, pathDataValidator } from '
 import { warn } from '../common/logger.ts'
 import { getPathDFromElement } from './path-utils.ts'
 import { registerGeometryRemap } from './geometry-remap-registry.ts'
+import { remapFrameParams } from './fx-frame.ts'
 import { parseAnchors, anchorsToD, anchorBBox, sameAnchorGeometry, CLOSE_TOL } from './anchor-path.ts'
 import type { SubPath } from './anchor-path.ts'
 import {
@@ -284,7 +285,7 @@ export const fxRoundingDrift = (src: string, fx: string, d: string): string | nu
 /**
  * Called from `remapElement` (coords.js) when a transform is baked into an
  * effect path: apply the affine map to the stored source and regenerate `d`.
- * Params are not rescaled (see module header).
+ * Params are not rescaled (see module header), except a shared frame's, which follows the remap.
  * @param remap - `(x, y) → {x, y}` from remapElement.
  */
 export const remapFxSource = (elem: Element, remap: (x: number, y: number) => { x: number, y: number }): void => {
@@ -297,7 +298,20 @@ export const remapFxSource = (elem: Element, remap: (x: number, y: number) => { 
   const newSrc = anchorsToD(subpaths)
   if (!newSrc) return
   elem.setAttribute(FX_SOURCE_ATTR, newSrc)
-  const d = computeFxD(newSrc, parseFxStack(elem.getAttribute(FX_ATTR)))
+  // an effect that spans a group (a shared frame) keeps this member's place in the group's box: the frame follows the remap
+  const raw = parseFxRaw(elem.getAttribute(FX_ATTR))
+  let stack = raw.stack
+  if (!raw.unknown) {
+    let reframed = false
+    stack = stack.map((entry) => {
+      const frame = remapFrameParams(entry.params, remap)
+      if (!frame) return entry
+      reframed = true
+      return { ...entry, params: { ...entry.params, ...frame } }
+    })
+    if (reframed) elem.setAttribute(FX_ATTR, serializeFxStack(stack))
+  }
+  const d = computeFxD(newSrc, stack)
   if (d) elem.setAttribute('d', d)
 }
 

@@ -80,6 +80,7 @@
 | `font-use.ts` | Which fonts a drawing's texts ask for, and whether this machine can draw them: the list the exporter embeds from and the "font is not installed" warning reads |
 | `frames.ts` | The coordinate frames of the canvas, in one place (roadmap R12): screen (client px), document units (`#svgcontent`'s user space, where layers and the tool overlay live), the space a press draws in (the entered group's,… |
 | `freehand-stroke.ts` | Freehand stroke helpers, DOM-free: what the Pencil, the Brush and the Blob Brush share between the pointer and the path |
+| `fx-frame.ts` | The shared frame of a live effect that spans a group (Free / Perspective Distort, 3D Rotate): eight hidden params on each member's entry (`FRAME_KEYS`) giving the affine map from the member's own coordinates to the… |
 | `fx-region.ts` | The filter region of an effect filter (outline, outer / inner glow, drop shadow: the editor's fx-filter composer), read from the filter's own primitives by their `result` names |
 | `geometry-remap-registry.ts` | Registry for attribute-driven derived-geometry remap hooks |
 | `gesture-session.ts` | The lifecycle every pointer gesture on the canvas shares: a press begins one (and opens its undo transaction), the release commits it, and every other way out rolls it back (roadmap R9,… |

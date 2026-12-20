@@ -131,15 +131,6 @@ fields `cur_pt` and `dragctrl`, which only exist once a node is pressed. The sam
 `path` is node edit's mode session and should be set on entering `pathedit` and dropped on leaving it
 (`.claude/plans/r9-gesture-lifecycle.md`, step 6).
 
-## A group distortion's shared frame is not remapped when a member's geometry is baked (2026-11-18)
-
-Each member of a distorted / turned group carries its map into the group's box in the `frame*` params of its entry
-(`core/distort.ts`, `framedTarget.ts`). Moving or resizing one member on its own bakes the transform into `se:fx-d`
-(`remapFxSource`) but leaves those params as they were, so the member is then warped where it now sits in the group's
-field rather than moving rigidly as drawn; the next drag of the group recomputes every member's frame from where it is.
-Moving the whole group is unaffected (its own transform). The proper fix is a geometry-remap hook that composes the
-frame with the remap's inverse when the remap is affine (`registerGeometryRemap`).
-
 ## Editor state still on the drawing after R11 (2026-11-25)
 
 Roadmap R11 moved the layers' pointer events, the in-group dimming and Layer mode's fade onto the canvas's interaction sheet

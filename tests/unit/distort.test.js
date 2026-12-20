@@ -4,7 +4,7 @@ import {
   bilinearMap, homographyMap, distortMap, distortSubpaths, registerDistortEffects,
   FRAME_KEYS, NO_FRAME, frameFromParams, paramsFromFrame, effectFrame
 } from '../../packages/svgcanvas/core/distort.ts'
-import { computeFxD, parseFxStack, serializeFxStack, getLiveEffectDef } from '../../packages/svgcanvas/core/live-effects.ts'
+import { computeFxD, parseFxStack, serializeFxStack, getLiveEffectDef, remapFxSource, FX_ATTR, FX_SOURCE_ATTR } from '../../packages/svgcanvas/core/live-effects.ts'
 import { parseAnchors, anchorBBox } from '../../packages/svgcanvas/core/anchor-path.ts'
 
 registerDistortEffects()
@@ -62,6 +62,60 @@ describe('distort', function () {
         const p = { x: q.x * 100, y: q.y * 50 }
         assert.ok(back.some((b) => Math.hypot(b.x - p.x, b.y - p.y) < 1e-6), `${u},${v}`)
       }
+    })
+
+    describe('a member baked on its own keeps its place in the group box', function () {
+      const SRC = 'M0,0 L50,0 L50,-50 L0,-50 Z'
+      const toGroup = { a: 0, b: 1, c: -1, d: 0, e: 50, f: 0 }
+      const member = () => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        const stack = [{ name: 'perspective', params: { ...paramsFromCorners(QUAD), ...paramsFromFrame({ m: toGroup, w: 100, h: 50 }) } }]
+        el.setAttribute(FX_SOURCE_ATTR, SRC)
+        el.setAttribute(FX_ATTR, serializeFxStack(stack))
+        el.setAttribute('d', computeFxD(SRC, stack))
+        return el
+      }
+      const points = (el) => parseAnchors(el.getAttribute('d')).flatMap((sp) => sp.anchors.map((a) => a.p))
+
+      it('a move carries the distorted shape rigidly', function () {
+        const el = member()
+        const before = points(el)
+        remapFxSource(el, (x, y) => ({ x: x + 30, y: y - 12 }))
+        const after = points(el)
+        assert.equal(after.length, before.length)
+        before.forEach((p, i) => closePt({ x: p.x + 30, y: p.y - 12 }, after[i], 1e-6))
+      })
+
+      it('a resize (scale about a point) carries it too, and the frame still inverts', function () {
+        const el = member()
+        // the curve fit places its anchors by the box's size, so compare the extent of the result, not each anchor
+        const box = (el) => anchorBBox(parseAnchors(el.getAttribute('d')))
+        const before = box(el)
+        remapFxSource(el, (x, y) => ({ x: 2 * x + 5, y: 0.5 * y + 1 }))
+        const after = box(el)
+        const tol = 0.01 * Math.max(after.width, after.height)
+        close(after.x, 2 * before.x + 5, tol)
+        close(after.y, 0.5 * before.y + 1, tol)
+        close(after.width, 2 * before.width, tol)
+        close(after.height, 0.5 * before.height, tol)
+        assert.ok(frameFromParams(parseFxStack(el.getAttribute(FX_ATTR))[0].params))
+      })
+
+      it('a remap that is not affine leaves the frame as it was', function () {
+        const el = member()
+        remapFxSource(el, (x, y) => ({ x: x + Math.sin(y), y }))
+        const frame = frameFromParams(parseFxStack(el.getAttribute(FX_ATTR))[0].params)
+        assert.deepEqual(frame, { m: toGroup, w: 100, h: 50 })
+      })
+
+      it('an effect with no frame is untouched by the remap', function () {
+        const el = document.createElement('path')
+        el.setAttribute(FX_SOURCE_ATTR, 'M0,0 L10,0 L10,10 Z')
+        el.setAttribute(FX_ATTR, serializeFxStack([{ name: 'perspective', params: paramsFromCorners(QUAD) }]))
+        const attr = el.getAttribute(FX_ATTR)
+        remapFxSource(el, (x, y) => ({ x: x + 5, y }))
+        assert.equal(el.getAttribute(FX_ATTR), attr)
+      })
     })
 
     it('corners <-> params round-trip', function () {
