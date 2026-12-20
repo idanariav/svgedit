@@ -100,7 +100,7 @@ export const canHoldObjects = (parent: Element | null): boolean => !!parent && (
  * the matrices of the parent it left and the one it entered (to the content root). The turn stays a leading `rotate()` (the
  * editor's reading of an object's rotation, see `rotation-first.ts`); a matrix is written only for what is left.
  */
-const carryFrame = (el: Element, fromM: SVGMatrix, toM: SVGMatrix): void => {
+export const carryFrame = (el: Element, fromM: SVGMatrix, toM: SVGMatrix): void => {
   if (isIdentity(fromM) && isIdentity(toM)) return
   const own = transformListToTransform(getTransformList(el)).matrix
   const m = matrixMultiply(toM.inverse(), fromM, own)

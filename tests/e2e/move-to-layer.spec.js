@@ -82,6 +82,22 @@ test.describe('Move to layer keeps the place', () => {
     expect(await page.evaluate(() => document.querySelector('#svgcontent #plain').hasAttribute('transform'))).toBe(false)
   })
 
+  test('grouping objects that come from different parents keeps each where it was drawn', async ({ page }) => {
+    await load(page, TURNED_GROUP)
+    const before = { plain: await rect(page, 'plain'), a: await rect(page, 'a'), turned: await rect(page, 'turned') }
+    const made = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const els = ['plain', 'a', 'turned'].map((id) => document.querySelector(`#svgcontent #${id}`))
+      c.selectOnly(els, true)
+      c.groupSelectedElements()
+      return c.getSelectedElements()[0]?.tagName
+    })
+    expect(made).toBe('g')
+    for (const id of ['plain', 'a', 'turned']) near(await rect(page, id), before[id])
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    for (const id of ['plain', 'a', 'turned']) near(await rect(page, id), before[id])
+  })
+
   test('a layer that carries a transform: the object does not jump going in', async ({ page }) => {
     await load(page, LAYER_WITH_TRANSFORM)
     const before = await rect(page, 'a')

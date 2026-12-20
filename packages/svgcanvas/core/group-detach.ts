@@ -10,11 +10,9 @@ import Layer from './layer.ts'
 import {
   getTransformList,
   matrixMultiply,
-  transformListToTransform,
-  isIdentity
+  transformListToTransform
 } from './math.ts'
-import { getRotationAngle } from './dom-utils.ts'
-import { rotationFirst } from './rotation-first.ts'
+import { carryFrame } from './object-state.ts'
 
 /**
  * Walks up from `parent` through any nested `<g>`/`<a>` group ancestors,
@@ -43,19 +41,6 @@ export const getGroupDetachTarget = (parent: Element): { targetParent: Element, 
  * @param el - Element whose transform is updated in place
  */
 export const applyGroupDetachTransform = (el: Element, groupMatrix: SVGMatrix): void => {
-  const ownMatrix = transformListToTransform(getTransformList(el)).matrix
-  const combined = matrixMultiply(groupMatrix, ownMatrix)
-  // written rotation-first (core/rotation-first.ts): a turn folded into a bare matrix() would no longer be the element's
-  // readable rotation, and the selection box and the next turn would read it as unturned
-  const box = (el as SVGGraphicsElement).getBBox?.()
-  const value = isIdentity(combined)
-    ? ''
-    : box
-      ? rotationFirst(combined, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, getRotationAngle(el))
-      : `matrix(${combined.a} ${combined.b} ${combined.c} ${combined.d} ${combined.e} ${combined.f})`
-  if (!value) {
-    el.removeAttribute('transform')
-  } else {
-    el.setAttribute('transform', value)
-  }
+  // the one place that restates a transform for a new frame (rotation-first), shared with every reparenting write
+  carryFrame(el, groupMatrix, matrixMultiply())
 }

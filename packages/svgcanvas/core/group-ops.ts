@@ -8,6 +8,7 @@
 
 import { NS } from './namespaces.ts'
 import { clearAlignBoxMarks } from './align-box.ts'
+import { keepingPlace } from './object-state.ts'
 import { hoistResources } from './hoist-resources.ts'
 import { nestingIssue } from './group-depth.ts'
 import { element } from './model/node.ts'
@@ -91,7 +92,11 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     if (type === 'a') attrs.push({ name: 'href', value: options.url ?? '' })
     const model = element(type, attrs, [])
     const label = options.label ?? (type === 'a' ? 'Make hyperlink' : 'Group Elements')
-    svgCanvas.snapshotHistory.edit(label, (root) => wrapIds(root, container?.id ?? '', model, members.map((m) => m.id)))
+    // members from different parents (a layer and a transformed group) keep where they are drawn inside the new group
+    const crossing = container ? members.filter((m) => m.parentNode !== container).map((el) => ({ el, to: container })) : []
+    svgCanvas.transact(label, () => {
+      keepingPlace(crossing, () => svgCanvas.snapshotHistory.edit(label, (root) => wrapIds(root, container?.id ?? '', model, members.map((m) => m.id))))
+    })
     return svgCanvas.getElement(groupId) ?? null
   }
 

@@ -1,10 +1,11 @@
 ---
 name: airtight
 metadata:
-  last-updated: 2026-12-04
+  last-updated: 2026-12-20
 description: >
   Bug-solving discipline for the svgedit fork: rebuild the bug from first principles before
-  touching code, reproduce it in a test that fails first, fix it where the bad state is born,
+  touching code, see how VectorCraft prevents the same bug and adopt that structure, reproduce it in a
+  test that fails first, fix it where the bad state is born,
   then try to break the fix from every angle (shapes, transforms, gestures, saved drawings, the
   Obsidian host) and finish with an Airtight report.
 
@@ -94,13 +95,28 @@ checking whether it works instead of whether it is the right fix.
   - `svgCanvas.frames` (coordinates);
   - the command registry.
 
-  See `.claude/roadmap.md` › Standing guidelines. When the area has an equivalent in VectorCraft, see how it does it.
+  See `.claude/roadmap.md` › Standing guidelines.
+- **How VectorCraft prevents it** (`/Users/idanariav/GitProjects/vectorcraft`): never skip this, and do it before the
+  fix is designed, not after. VectorCraft is a mature editor whose architecture often makes this class of bug impossible,
+  not just fixed. Ask of its equivalent area (`CLAUDE.md` / `AGENTS.md` / `docs/` first, then the owning crate under
+  `crates/`, `ROADMAP.md`, and its tests):
+  - **Which structure removes the bug?** A single source of truth, a type that cannot hold the bad state, one writer every
+    path goes through, an invariant it checks, a coordinate space it keeps everything in. (Example: its groups carry no
+    matrix, so Pathfinder never meets two frames, and a reparent cannot displace an object.)
+  - **What does it do at the seam where svgedit broke?** The edge cases and failure handling, and which of its tests cover
+    them (a source of cases for ours).
+  - **Is that structure available here?** svgedit is DOM and attribute driven, so port the *idea*, not the Rust: if the
+    structure cannot exist (a group's `transform` attribute is part of the SVG), find the closest equivalent (one
+    helper every writer ends with, a `checkDrawing` rule, a model-side op) and say why the original does not apply.
+  - **Write the answer down** in two lines: what VectorCraft does, and what svgedit takes from it (or why nothing).
+  For a whole component, use the `comparing-to-vectorcraft` skill instead of a quick look. Take no code or assets
+  verbatim: a module that ports its logic carries the attribution header (`.claude/plans/vectorcraft-port/README.md`).
 - **Compare** with the diff, once there is one. A fix downstream of where you expected is probably a symptom patch. Move
   it, or write down why downstream is right; for example, imported SVGs can hold any transform, so a reader must also
   defend itself.
 
-**Gate**: the invariant and the cause, one sentence each, and the fix restores the invariant rather
-than hiding its effect.
+**Gate**: the invariant and the cause, one sentence each, what VectorCraft does about it (or why it has no equivalent),
+and the fix restores the invariant rather than hiding its effect.
 
 ## Pass 2: Reproduce (analytical)
 
@@ -192,6 +208,11 @@ The person is drawing in Obsidian. Read `.claude/principles.md`: **drawing safet
 - Is the fix keyed to one tag, one angle or one fixture? Fix the class, or write why this case is unique.
 - If Pass 3 keeps finding new shapes, the fix is at the wrong layer. Move it to the writer, or to a single helper every
   writer ends with.
+- **Adopt the structure, not only the patch.** If Pass 1 found that VectorCraft prevents the bug by design, implement that
+  design here as far as svgedit allows: the one helper, the contract, the invariant or the gate (`checkDrawing` rule,
+  layering or ratchet script) that makes the bug impossible or loud, and route the other writers through it. A patch at
+  the reported call site alone is not done. If the structure is too large for this session, put the proper adoption in
+  `techdebt.md` or the matching `roadmap/` area file, name it under **Open**, and ask before widening scope.
 - `git diff` holds only the fix, its tests and docs. Remove the following:
   - debug prints;
   - commented-out code;
@@ -207,7 +228,8 @@ The person is drawing in Obsidian. Read `.claude/principles.md`: **drawing safet
   in `techdebt.md`, or in the plugin repo's if it is plugin-specific, and a follow-up in its `roadmap/` area file.
 - Don't commit unless the user asks.
 
-**Gate**: the fix is generic, or there is a written reason it isn't; the gates are green; the diff is clean.
+**Gate**: the fix is generic, or there is a written reason it isn't; VectorCraft's structure is adopted or its deferral is
+written down; the gates are green; the diff is clean.
 
 ## The Airtight report
 
@@ -227,11 +249,13 @@ longer detail goes in a list under the table.
 | Pass | Result | Evidence |
 |------|--------|----------|
 | Ground truth | <fix at the writer / moved from X to Y / downstream on purpose because …> | |
+| VectorCraft | <what it does and where (`file`); what svgedit took from it, or why nothing> | |
 | Break it | <N shapes, all handled; fuzz runs; pre-mortem closed> | |
 | Lamppost | <what each relevant row turned up> | |
 | User | before: … / after: … | |
 | Clean | <gates green; diff = fix + tests + docs> | |
 
+**Adopted from VectorCraft**: <the structure now in svgedit and the writers routed through it / deferred to `<doc>` because … / no equivalent, because …>
 **Leaks found and fixed**: <list, or none>
 **Saved drawings**: <repair entry + how to run it / none affected / not corruption, because …>
 **Open**: <a leak left for the user, a redesign to decide, something unchecked; or none>
@@ -258,11 +282,13 @@ the user's call, not a review detail.
 | Pass | Result | Evidence |
 |------|--------|----------|
 | Ground truth | Fixed at the writers (resize begin and release end in `normalTransform`), plus `setRotationAngle` reading a drifted rotate() for old drawings | dom-utils.ts, selection.ts |
+| VectorCraft | Its placement is one function of the model (`crates/…`), so a drag cannot write what it did not preview; svgedit's `planPlacement` is that contract, and the DOM fallback writers now end in it | placement.ts |
 | Break it | Fuzz over 10 placement kinds × rotate/resize/move/flip/press; 25 runs each green | gesture-fuzz.spec.js |
 | Lamppost | Same family in 7 other writers (text mirror on move, clip shear, anchor under mirror, …): fixed. Drift is legitimate in imported SVGs, so it is a post-condition, not a checkDrawing rule | |
 | User | before: the flute jumps and over-turns / after: it turns in place by the drag | |
 | Clean | pretest, unit and full e2e green | command output |
 
+**Adopted from VectorCraft**: every writer of a rotate() now ends in `normalTransform` (one helper), as VectorCraft has one transform writer
 **Saved drawings**: not corruption; the rotate press restates a drifted rotate() inside its own step
 **Open**: a scale entry in the placement policy for text, `<use>` and clipped shapes (roadmap R12 follow-up)
 ```

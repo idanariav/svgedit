@@ -200,6 +200,7 @@ the idea, adapted to this codebase. Much of the infrastructure already came that
 **command sweep** (`crates/engine/tests/command_sweep.rs`), the automation API and the layering guard; so did the
 geometry behind live effects, corners, simplify, smooth, dash fit and arrowheads. Its tests are a source of cases.
 
+- `/airtight` always asks how VectorCraft prevents the bug by design (Pass 1) and adopts that structure here (Pass 6), not just the patch.
 - For a structured side-by-side of one component and a checklist of improvements, use the `comparing-to-vectorcraft`
   skill (`.claude/skills/comparing-to-vectorcraft/`); its reports live in `.claude/plans/vectorcraft-compare/`.
 - Start with its `CLAUDE.md` / `AGENTS.md` / `docs/` and the crate that owns the area (`crates/engine`, `crates/effects`,
