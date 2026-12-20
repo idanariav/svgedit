@@ -32,7 +32,6 @@ import type SvgCanvas from '../svgcanvas.ts'
 
 const {
   Command,
-  MoveElementCommand,
   BatchCommand,
   InsertElementCommand,
   RemoveElementCommand,
@@ -604,56 +603,14 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
    */
   const releaseGroup = (group: Element): Element[] => {
     const kids = Array.from(group.children).filter((c) => c.tagName !== 'title')
-    if (group.id && kids.every((c) => c.id)) {
-      // The properties go down to the children (measuring, still DOM work), then the model drops the group: one step
-      let children: Element[] = []
-      svgCanvas.transact('Ungroup Elements', () => {
-        pushGroupProperty(group as SVGGElement, true)
-        // the children leave the group: an alignment box mark would mean nothing (or the wrong thing in a later group)
-        svgCanvas.snapshotHistory.edit('Ungroup Elements', (root) => unwrapId(clearAlignBoxMarks(group)(root), group.id))
-        children = kids.map((c) => svgCanvas.getElement(c.id)).filter((c): c is Element => Boolean(c))
-      })
-      return children
-    }
-    const batchCmd = new BatchCommand('Ungroup Elements')
-    const cmd = pushGroupProperty(group as SVGGElement, true)
-    if (cmd) {
-      batchCmd.addSubCommand(cmd)
-    }
-
-    const parent = group.parentNode as Element
-    const anchor = group.nextSibling
-    const children: Element[] = []
-
-    while (group.firstChild) {
-      const elem = group.firstChild as Element
-      const oldNextSibling = elem.nextSibling as Element | null
-      const oldParent = elem.parentNode as Element
-
-      // Remove child title elements
-      if (elem.tagName === 'title') {
-        const { nextSibling } = elem
-        batchCmd.addSubCommand(
-          new RemoveElementCommand(elem, nextSibling, oldParent)
-        )
-        elem.remove()
-        continue
-      }
-
-      children.push(parent.insertBefore(elem, anchor) as Element)
-      batchCmd.addSubCommand(
-        new MoveElementCommand(elem, oldNextSibling, oldParent)
-      )
-    }
-
-    // delete the group element (but make undo-able)
-    const gNextSibling = group.nextSibling
-    group.remove()
-    batchCmd.addSubCommand(new RemoveElementCommand(group, gNextSibling, parent))
-
-    if (!batchCmd.isEmpty()) {
-      svgCanvas.addCommandToHistory(batchCmd)
-    }
+    // The properties go down to the children (measuring, still DOM work), then the model drops the group: one step
+    let children: Element[] = []
+    svgCanvas.transact('Ungroup Elements', () => {
+      pushGroupProperty(group as SVGGElement, true)
+      // the children leave the group: an alignment box mark would mean nothing (or the wrong thing in a later group)
+      svgCanvas.snapshotHistory.edit('Ungroup Elements', (root) => unwrapId(clearAlignBoxMarks(group)(root), group.id))
+      children = kids.map((c) => svgCanvas.getElement(c.id)).filter((c): c is Element => Boolean(c))
+    })
     return children
   }
 
@@ -712,6 +669,12 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     const children: Element[] = []
     // the groups leave the selection before they leave the drawing
     svgCanvas.clearSelection()
+    // the model addresses elements by id: an imported group or child may have none
+    for (const group of outermost) {
+      for (const el of [group, ...Array.from(group.children).filter((c) => c.tagName !== 'title')]) {
+        if (!el.id) el.id = svgCanvas.getNextId()
+      }
+    }
     svgCanvas.transact('Ungroup Elements', () => {
       for (const group of outermost) children.push(...releaseGroup(group))
     })

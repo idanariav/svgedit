@@ -295,6 +295,22 @@ describe('model-first commands', () => {
       expect(top()).toEqual([g1.id, g2.id, 'lone'])
     })
 
+    it('ungroups an imported group whose group and children have no ids, in one undoable step', () => {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+      for (let i = 0; i < 2; i++) g.append(document.createElementNS('http://www.w3.org/2000/svg', 'rect'))
+      layer.append(g)
+      canvas.selectOnly([g])
+      canvas.undoMgr.resetUndoStack()
+      canvas.ungroupSelectedElement()
+      expect(g.isConnected).toBe(false)
+      expect(layer.querySelectorAll('g').length).toBe(0)
+      expect(layer.querySelectorAll('rect').length).toBe(6)
+      expect(canvas.undoMgr.getUndoStackSize()).toBe(1)
+      canvas.undoMgr.undo()
+      expect(layer.querySelectorAll('g').length).toBe(1)
+      expect(layer.querySelector('g').children.length).toBe(2)
+    })
+
     it('refuses to group past the nesting limit and says why; a smaller nest groups fine', () => {
       let inner = els[0]
       for (let i = 0; i < 31; i++) {
