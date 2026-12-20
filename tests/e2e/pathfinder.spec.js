@@ -148,6 +148,48 @@ test.describe('Pathfinder operations', () => {
   })
 })
 
+const FRAMED = `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+  <g class="layer"><title>Layer 1</title>
+    <rect id="a" x="0" y="0" width="100" height="100" fill="#ff0000" />
+    <g id="moved" transform="translate(50 50)">
+      <rect id="b" x="0" y="0" width="100" height="100" fill="#00ff00" stroke="#000000" stroke-width="4" />
+    </g>
+  </g>
+</svg>`
+
+/** the bounding box, in content units, of the path with this id */
+const docBox = (page, id) => page.evaluate((id) => {
+  const c = window.svgEditor.svgCanvas
+  const el = document.querySelector(`#svgcontent #${id}`)
+  const m = c.frames.localToDoc(el)
+  const b = el.getBBox()
+  const pts = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m))
+  return { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) }
+}, id)
+
+test.describe('Pathfinder across frames', () => {
+  test('a shape inside a translated group meets its sibling where it is drawn, not where its own numbers say', async ({ page }) => {
+    await load(page, FRAMED)
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_subtract')
+    // a (0..100) minus b as drawn (50..150): the notch is at 75,75, not at the corner of a
+    expect(await fillsAt(page, 10, 10)).toEqual(['#ff0000'])
+    expect(await fillsAt(page, 75, 75)).toEqual([])
+    expect(await fillsAt(page, 90, 10)).toEqual(['#ff0000'])
+  })
+
+  test('a result put inside a transformed group is drawn where the operation computed it, with the stroke unchanged', async ({ page }) => {
+    await load(page, FRAMED)
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_union')
+    const result = await page.evaluate(() => [...document.querySelectorAll('#svgcontent path')].map((p) => ({ id: p.id, parent: p.parentElement.id, sw: p.getAttribute('stroke-width') })))
+    expect(result).toHaveLength(1)
+    const box = await docBox(page, result[0].id)
+    expect(box).toMatchObject({ x0: 0, y0: 0, x1: 150, y1: 150 })
+    expect(result[0].sw).toBe('4')
+  })
+})
+
 test.describe('Shape builder session', () => {
   test('merging picked regions replaces the sources with the carved shapes and the merged one', async ({ page }) => {
     await load(page)

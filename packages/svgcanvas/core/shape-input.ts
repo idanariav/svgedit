@@ -11,6 +11,7 @@
 
 import { getMatrixScale, getOwnTransformScale, svgToPaper } from './paper-utils.ts'
 import { getTransformList, transformListToTransform, matrixMultiply, isIdentity } from './math.ts'
+import SvgPath from 'svgpath'
 import { warn } from '../common/logger.ts'
 import type { FillRule, MapShape } from './planar-map.ts'
 
@@ -47,7 +48,7 @@ export const collectLeaves = (elem: Element): Element[] => {
  * `getMatrixToContent` in math.js, but stops at a node reference rather than an id — the group being merged here
  * (`stopElem`) isn't necessarily the content root.
  */
-export const getAncestorMatrix = (elem: Element, stopElem: Element): SVGMatrix => {
+export const getAncestorMatrix = (elem: Element | null, stopElem: Element | null): SVGMatrix => {
   let m = matrixMultiply()
   let el: Element | null = elem
   while (el && el !== stopElem && el.tagName !== 'svg') {
@@ -57,6 +58,38 @@ export const getAncestorMatrix = (elem: Element, stopElem: Element): SVGMatrix =
     el = el.parentNode as Element | null
   }
   return m
+}
+
+/** The frame `elem` sits in: the matrix from its parent's space to the content root's (identity when every group above it is plain). */
+export const parentFrameOf = (elem: Element): SVGMatrix => getAncestorMatrix(elem.parentNode as Element | null, null)
+
+/**
+ * Put a shape (made by `elementToShape`, in the frame of `elem`'s parent) into the content root's frame, so shapes whose
+ * parents differ (two layers, a layer and a transformed group) meet in one space. A no-op when the parents are plain.
+ */
+export const intoContentFrame = (shape: MapShape, elem: Element, scope: paper.PaperScope): void => {
+  const m = parentFrameOf(elem)
+  if (isIdentity(m)) return
+  for (const { item } of shape.parts) item.transform(new scope.Matrix(m.a, m.b, m.c, m.d, m.e, m.f))
+}
+
+/**
+ * Path data in the content root's frame, as it is written into `elem`'s parent: through the inverse of that parent's frame.
+ * Unchanged when the frame is plain (or cannot be inverted, a parent scaled to nothing).
+ */
+export const intoParentFrame = (d: string, elem: Element): string => {
+  const m = parentFrameOf(elem)
+  if (isIdentity(m)) return d
+  const det = m.a * m.d - m.b * m.c
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return d
+  const inv = [m.d / det, -m.b / det, -m.c / det, m.a / det, (m.c * m.f - m.d * m.e) / det, (m.b * m.e - m.a * m.f) / det]
+  return new SvgPath(d).matrix(inv).toString()
+}
+
+/** How much a stroke of `elem`'s parent's frame grows in the content root's frame: `elem`'s parent's frame scale. */
+export const parentFrameScale = (elem: Element): number => {
+  const scale = getMatrixScale(parentFrameOf(elem))
+  return Number.isFinite(scale) && scale > 0 ? scale : 1
 }
 
 /** The element whose style a result takes: for a group, its bottom-most (first) leaf shape — what's visually underneath. */

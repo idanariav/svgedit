@@ -23,7 +23,7 @@ import { getPaperScope, getStyleAttrs as getBaseStyleAttrs, scaleStrokeWidth, to
 import { buildPlanarMap } from './planar-map.ts'
 import type { PlanarMap } from './planar-map.ts'
 import { MIN_PIECE_AREA } from './pathfinder.ts'
-import { elementToShape, getBakedStyleScale, getStyleSourceElem } from './shape-input.ts'
+import { elementToShape, getBakedStyleScale, getStyleSourceElem, intoContentFrame, intoParentFrame, parentFrameOf, parentFrameScale } from './shape-input.ts'
 import type { MapShape } from './planar-map.ts'
 import type { PathfinderFailure } from './boolean-ops.ts'
 
@@ -59,7 +59,7 @@ interface Session { entries: Entry[], map: PlanarMap }
 /** What the map was built from: the shapes' markup and the options. */
 const signature = (elems: Element[], options: BuilderOptions): string => {
   const ser = new XMLSerializer()
-  return JSON.stringify([options, elems.map((el) => ser.serializeToString(el))])
+  return JSON.stringify([options, elems.map((el) => [ser.serializeToString(el), parentFrameOf(el).toString()])])
 }
 
 /** Samples along a hit-test line: one per unit, so no region wider than that slips between two. */
@@ -74,7 +74,7 @@ export const createShapeBuilder = (canvas: SvgCanvas): ShapeBuilder => {
     const source = getStyleSourceElem(elem)
     const attrs = getBaseStyleAttrs(source, ['stroke-linejoin', 'stroke-linecap'])
     // the transforms baked into the geometry carry over to stroke-width (see getMatrixScale in paper-utils)
-    scaleStrokeWidth(attrs, getBakedStyleScale(source, elem), source)
+    scaleStrokeWidth(attrs, getBakedStyleScale(source, elem) * parentFrameScale(elem), source)
     return attrs
   }
 
@@ -95,6 +95,7 @@ export const createShapeBuilder = (canvas: SvgCanvas): ShapeBuilder => {
       for (const elem of source) {
         const shape = elementToShape(elem, scope, options.openFilledAsClosed ? 'filled' : 'none')
         if (!shape) continue
+        intoContentFrame(shape, elem, scope)
         shapes.push(shape)
         entries.push({ elem })
       }
@@ -135,9 +136,15 @@ export const createShapeBuilder = (canvas: SvgCanvas): ShapeBuilder => {
     if (!picked.size) return null
     const pickedFaces = [...picked].map((i) => map.faces[i])
 
-    const makePath = (d: string, attrs: Record<string, string> | null): Element => canvas.addSVGElementsFromJson(attrs
-      ? { element: 'path', attr: { id: canvas.getNextId(), d: toAbsolutePathData(d, canvas), ...attrs } }
-      : { element: 'path', curStyles: true, attr: { id: canvas.getNextId(), d: toAbsolutePathData(d, canvas) } })
+    // `dest` is the element the path will sit beside: the geometry (in the content root's frame) and stroke go into its parent's
+    const makePath = (d: string, attrs: Record<string, string> | null, dest: Element): Element => {
+      const own = attrs ? { ...attrs } : null
+      if (own) scaleStrokeWidth(own, 1 / parentFrameScale(dest))
+      const abs = toAbsolutePathData(intoParentFrame(d, dest), canvas)
+      return canvas.addSVGElementsFromJson(own
+        ? { element: 'path', attr: { id: canvas.getNextId(), d: abs, ...own } }
+        : { element: 'path', curStyles: true, attr: { id: canvas.getNextId(), d: abs } })
+    }
 
     let result: Element[] = []
     canvas.transact(mode === 'merge' ? 'Merge regions' : 'Delete regions', () => {
@@ -154,7 +161,7 @@ export const createShapeBuilder = (canvas: SvgCanvas): ShapeBuilder => {
         for (const group of map.components([...picked])) {
           const faces = group.map((id) => map.faces[id])
           const top = Math.max(-1, ...faces.map((f) => f.sources[f.sources.length - 1] ?? -1))
-          const path = makePath(map.outline(group), top >= 0 ? getStyleAttrs(entries[top].elem) : null)
+          const path = makePath(map.outline(group), top >= 0 ? getStyleAttrs(entries[top].elem) : null, cursor!)
           cursor!.after(path)
           cursor = path
           merged.push(path)
@@ -167,7 +174,7 @@ export const createShapeBuilder = (canvas: SvgCanvas): ShapeBuilder => {
         const rest = map.faces.filter((f) => f.sources.includes(s) && !picked.has(f.id)).map((f) => f.id)
         const d = rest.length ? map.outline(rest) : ''
         if (d) {
-          const replacement = makePath(d, getStyleAttrs(e.elem))
+          const replacement = makePath(d, getStyleAttrs(e.elem), e.elem)
           e.elem.before(replacement)
           kept.push(replacement)
         }

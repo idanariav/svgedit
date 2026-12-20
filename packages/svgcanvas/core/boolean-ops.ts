@@ -15,7 +15,7 @@ import { getPaperScope, getStyleAttrs, scaleStrokeWidth, toAbsolutePathData } fr
 import { buildPlanarMap } from './planar-map.ts'
 import { pathfinderPieces, MIN_SHAPES } from './pathfinder.ts'
 import type { PathfinderOp } from './pathfinder.ts'
-import { elementToShape, getBakedStyleScale, getStyleSourceElem } from './shape-input.ts'
+import { elementToShape, getBakedStyleScale, getStyleSourceElem, intoContentFrame, intoParentFrame, parentFrameScale } from './shape-input.ts'
 import type { MapShape } from './planar-map.ts'
 
 export { collectLeaves, getAncestorMatrix, getStyleSourceElem, getBakedStyleScale } from './shape-input.ts'
@@ -50,16 +50,18 @@ const performPathfinder = (op: PathfinderOp, canvas: SvgCanvas): PathfinderOutco
   for (const elem of elems) {
     const shape = elementToShape(elem, scope, 'all')
     if (!shape) return fail('unsupported')
+    intoContentFrame(shape, elem, scope)
     shapes.push(shape)
   }
   const built = buildPlanarMap(shapes, scope)
   if ('error' in built) return fail(built.error)
 
   // the look of each shape: its style source's attributes, stroke-width corrected for the transforms baked into the geometry
+  // (its own, and its parents', which put the geometry into the content root's frame)
   const styleElems = elems.map(getStyleSourceElem)
   const styles = styleElems.map((styleElem, i) => {
     const attrs = getStyleAttrs(styleElem)
-    scaleStrokeWidth(attrs, getBakedStyleScale(styleElem, elems[i]), styleElem)
+    scaleStrokeWidth(attrs, getBakedStyleScale(styleElem, elems[i]) * parentFrameScale(elems[i]), styleElem)
     return attrs
   })
   const pieces = pathfinderPieces(op, built.map, elems.length, (i) => JSON.stringify(styles[i]))
@@ -68,11 +70,15 @@ const performPathfinder = (op: PathfinderOp, canvas: SvgCanvas): PathfinderOutco
   canvas.transact(LABELS[op], () => {
     const created: Element[] = []
     for (const piece of pieces) {
+      // the piece goes where `elems[piece.at]` is: its geometry and stroke are put into that parent's frame
+      const dest = elems[piece.at]
+      const attrs = { ...styles[piece.style] }
+      scaleStrokeWidth(attrs, 1 / parentFrameScale(dest))
       const path = canvas.addSVGElementsFromJson({
         element: 'path',
-        attr: { id: canvas.getNextId(), d: toAbsolutePathData(piece.d, canvas), ...styles[piece.style] }
+        attr: { id: canvas.getNextId(), d: toAbsolutePathData(intoParentFrame(piece.d, dest), canvas), ...attrs }
       })
-      elems[piece.at].before(path)
+      dest.before(path)
       created.push(path)
     }
     for (const elem of elems) elem.remove()

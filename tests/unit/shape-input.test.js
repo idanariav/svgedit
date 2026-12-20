@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
-import { fillRuleOf, paintsArea } from '../../packages/svgcanvas/core/shape-input.ts'
+import { fillRuleOf, paintsArea, parentFrameOf, parentFrameScale, intoParentFrame } from '../../packages/svgcanvas/core/shape-input.ts'
 
 const el = (tag, attrs = {}, parent = null) => {
   const e = document.createElementNS(NS.SVG, tag)
@@ -10,6 +10,29 @@ const el = (tag, attrs = {}, parent = null) => {
 }
 
 describe('shape-input', () => {
+  describe('the frame a shape sits in', () => {
+    const tree = () => {
+      const svg = el('svg')
+      const layer = el('g', {}, svg)
+      const moved = el('g', { transform: 'translate(50 20) scale(2)' }, layer)
+      return { layer, moved, inside: el('rect', {}, moved), outside: el('rect', {}, layer) }
+    }
+
+    it('is the product of the groups above the element, and plain for a plain parent', () => {
+      const { inside, outside } = tree()
+      expect(parentFrameOf(outside).e).toBe(0)
+      expect(parentFrameScale(outside)).toBe(1)
+      expect(parentFrameOf(inside)).toMatchObject({ a: 2, d: 2, e: 50, f: 20 })
+      expect(parentFrameScale(inside)).toBe(2)
+    })
+
+    it('writes content-frame path data into the parent frame through the inverse, and leaves a plain parent alone', () => {
+      const { inside, outside } = tree()
+      expect(intoParentFrame('M 50 20 L 70 40', outside)).toBe('M 50 20 L 70 40')
+      expect(intoParentFrame('M 50 20 L 70 40', inside).replace(/\s+/g, ' ')).toBe('M0 0L10 10')
+    })
+  })
+
   describe('fillRuleOf()', () => {
     it('is nonzero unless the element says evenodd', () => {
       expect(fillRuleOf(el('path'))).toBe('nonzero')
