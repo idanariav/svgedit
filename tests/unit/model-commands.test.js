@@ -245,6 +245,42 @@ describe('model-first commands', () => {
     })
   })
 
+  describe('moving to another layer keeps the place on the page', () => {
+    const SVG = 'http://www.w3.org/2000/svg'
+    const place = (el) => {
+      const m = /matrix\(([^)]*)\)/.exec(el.getAttribute('transform') ?? '')?.[1].trim().split(/[\s,]+/).map(Number)
+      return { x: Number(el.getAttribute('x')) + (m?.[4] ?? 0), y: Number(el.getAttribute('y')) + (m?.[5] ?? 0) }
+    }
+
+    it('an object taken out of a transformed group lands where it was drawn, and undo puts it back', () => {
+      const g = document.createElementNS(SVG, 'g')
+      g.setAttribute('transform', 'translate(0 100)')
+      layer.append(g)
+      const inner = make('inner')
+      g.append(inner)
+      canvas.createLayer('Other')
+      const other = canvas.getCurrentDrawing().getLayerByName('Other')
+      canvas.selectOnly([inner])
+      canvas.undoMgr.resetUndoStack()
+      expect(canvas.moveSelectedToLayer('Other')).toBe(true)
+      expect(inner.parentNode).toBe(other)
+      expect(place(inner)).toEqual({ x: 0, y: 100 })
+      expect(canvas.undoMgr.getUndoStackSize()).toBe(1)
+      canvas.undoMgr.undo()
+      expect(inner.parentNode).toBe(g)
+      expect(inner.hasAttribute('transform')).toBe(false)
+    })
+
+    it('a plain move between plain layers writes no transform', () => {
+      canvas.createLayer('Other')
+      const other = canvas.getCurrentDrawing().getLayerByName('Other')
+      canvas.selectOnly([els[0]])
+      canvas.moveSelectedToLayer('Other')
+      expect(els[0].hasAttribute('transform')).toBe(false)
+      expect(els[0].parentNode).toBe(other)
+    })
+  })
+
   describe('grouping and ungrouping keep the stacking', () => {
     const top = () => [...layer.children].filter((c) => c.tagName !== 'title').map((c) => c.id)
 

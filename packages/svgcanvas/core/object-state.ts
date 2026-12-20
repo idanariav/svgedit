@@ -97,7 +97,7 @@ export const canHoldObjects = (parent: Element | null): boolean => !!parent && (
  * Re-express `el`'s transform so that it stays where it is on screen after it
  * moves from `oldParent` to `newParent`: `new⁻¹ · old · own`.
  */
-const keepPosition = (el: Element, oldParent: Element, newParent: Element): void => {
+export const keepPosition = (el: Element, oldParent: Element, newParent: Element): void => {
   const oldM = getMatrixToContent(oldParent)
   const newM = getMatrixToContent(newParent)
   if (isIdentity(oldM) && isIdentity(newM)) return

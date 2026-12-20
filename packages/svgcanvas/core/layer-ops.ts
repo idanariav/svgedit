@@ -14,7 +14,7 @@ import { removeIds, withChildren, moveNextTo, moveToEnd, setAttrsById, appendIds
 import { text } from './model/node.ts'
 import Layer from './layer.ts'
 import type { LayerRef } from './layer.ts'
-import { isLockedWithin } from './object-state.ts'
+import { isLockedWithin, keepPosition } from './object-state.ts'
 import { warn } from '../common/logger.ts'
 
 type HrService = InstanceType<typeof HistoryRecordingService>
@@ -374,16 +374,24 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     }
     if (!layer.id) layer.id = svgCanvas.getNextId('layer') // the model addresses elements by id
     const ids: string[] = []
+    const moved: Array<{ elem: Element, from: Element }> = []
     const selElems = svgCanvas.getSelectedElements()
     for (let i = selElems.length - 1; i >= 0; i--) {
       const elem = selElems[i]
-      if (elem?.id && elem.parentNode && elem.parentNode !== layer) ids.push(elem.id)
+      if (elem?.id && elem.parentNode && elem.parentNode !== layer) {
+        ids.push(elem.id)
+        moved.push({ elem, from: elem.parentNode as Element })
+      }
     }
     if (!ids.length) {
       warn('moveSelectedToLayer: no elements moved', null, 'draw')
       return false
     }
-    svgCanvas.snapshotHistory.edit('Move Elements to Layer', (root) => appendIdsTo(root, layer.id, ids))
+    svgCanvas.transact('Move Elements to Layer', () => {
+      svgCanvas.snapshotHistory.edit('Move Elements to Layer', (root) => appendIdsTo(root, layer.id, ids))
+      // the layer (or the group the element left) may have a transform the other does not: the element stays where it is drawn
+      for (const { elem, from } of moved) keepPosition(elem, from, layer)
+    })
     return true
   }
 
