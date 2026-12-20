@@ -1,12 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   maxChromaAt,
   toRgbHex,
   toOklchString,
   contrastAgainst,
   oklchToCartesian,
-  oklchDistance,
-  normalizeFillToHex
+  oklchDistance
 } from '../../../src/editor/palette/oklchColor.ts'
 
 describe('maxChromaAt', () => {
@@ -64,36 +63,5 @@ describe('oklchToCartesian / oklchDistance', () => {
     expect(l).toBe(0.5)
     expect(x).toBeCloseTo(0, 5) // cos(90deg) ~ 0
     expect(y).toBeCloseTo(0.2, 5) // sin(90deg) = 1
-  })
-})
-
-describe('normalizeFillToHex', () => {
-  it('passes through a solid hex fill', () => {
-    expect(normalizeFillToHex('#336699')).toBe('#336699')
-  })
-
-  it('resolves a CSS named color to hex', () => {
-    expect(normalizeFillToHex('red')).toBe('#ff0000')
-  })
-
-  it('falls back to black for "none" without warning', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(normalizeFillToHex('none')).toBe('#000000')
-    expect(warn).not.toHaveBeenCalled()
-    warn.mockRestore()
-  })
-
-  it('falls back to black and warns for a gradient reference', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(normalizeFillToHex('url(#grad1)')).toBe('#000000')
-    expect(warn).toHaveBeenCalledTimes(1)
-    warn.mockRestore()
-  })
-
-  it('falls back to black without warning for null/missing fill', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(normalizeFillToHex(null)).toBe('#000000')
-    expect(warn).not.toHaveBeenCalled()
-    warn.mockRestore()
   })
 })

@@ -24,6 +24,7 @@
 import { NS } from './namespaces.ts'
 import { element } from './model/node.ts'
 import type { ModelElement } from './model/node.ts'
+import { parseOpaque } from './color.ts'
 
 export interface Matrix { a: number, b: number, c: number, d: number, e: number, f: number }
 export interface Point { x: number, y: number }
@@ -331,15 +332,7 @@ export const ownStops = (scope: ParentNode, grad: Element): Element[] => {
   return [...grad.querySelectorAll(':scope > stop')]
 }
 
-const parseRgb = (c: string): [number, number, number] | null => {
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim())
-  if (hex) {
-    const h = hex[1].length === 3 ? [...hex[1]].map((x) => x + x).join('') : hex[1]
-    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
-  }
-  const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(c.trim())
-  return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null
-}
+const parseRgb = (c: string): [number, number, number] | null => parseOpaque(c)
 
 /**
  * The colour a new stop at `t` starts with: the neighbours' colours mixed (nearest one's when either is not a

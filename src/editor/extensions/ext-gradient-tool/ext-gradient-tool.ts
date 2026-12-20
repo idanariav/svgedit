@@ -33,6 +33,8 @@ import { addDefinition, setPaintById } from '@svgedit/svgcanvas/core/model/edit.
 import Paint from '@svgedit/svgcanvas/core/paint.ts'
 import { closestRoot } from '../../domScope.ts'
 import { toolSpace } from '../../toolSpace.ts'
+import { editGradientStops, reverseStopNodes, distributeStopNodes } from '@svgedit/svgcanvas/core/gradient-stops.ts'
+import type { StopOp } from '@svgedit/svgcanvas/core/gradient-stops.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
 const name = 'gradient-tool'
@@ -662,6 +664,32 @@ export default defineFeature({
           6
         )
         svgEditor.leftPanel.addModeCommand('tool_gradient', 'gradient', { label: title, hint: 'hints.gradient' })
+
+        // The stops of the selected shape's gradient, as commands (the tool does not have to be active)
+        const editStops = (label: string, op: StopOp) => () => {
+          const t = selectedTarget()
+          if (!t?.el.id) return
+          svgCanvas.snapshotHistory.edit(label, (root) => editGradientStops(root, t.el.id, t.prop, op, () => svgCanvas.getNextId()))
+          selectedStop = null
+          redrawIdle()
+        }
+        const hasGradient = () => (selectedTarget() ? true : tr('selectGradient'))
+        svgEditor.commands.register({
+          id: 'gradient_reverse',
+          label: `${name}:commands.reverse`,
+          group: 'Style',
+          pd: true,
+          enabled: hasGradient,
+          run: editStops('Reverse gradient stops', reverseStopNodes)
+        })
+        svgEditor.commands.register({
+          id: 'gradient_distribute',
+          label: `${name}:commands.distribute`,
+          group: 'Style',
+          pd: true,
+          enabled: hasGradient,
+          run: editStops('Space gradient stops evenly', distributeStopNodes)
+        })
       },
     }
   }

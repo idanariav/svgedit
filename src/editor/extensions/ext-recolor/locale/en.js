@@ -17,6 +17,11 @@ export default {
     newColor: 'New colour',
     empty: 'No solid colours to recolor in the selection.',
     cancel: 'Cancel',
-    ok: 'Recolor'
+    ok: 'Recolor',
+    limit: 'Limit to palette',
+    noPalette: 'The palette has no colours',
+    pickPalette: 'Pick from the palette',
+    shuffle: 'Shuffle',
+    randomize: 'Random saturation and brightness'
   }
 }

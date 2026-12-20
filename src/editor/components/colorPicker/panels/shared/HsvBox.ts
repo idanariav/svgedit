@@ -4,6 +4,8 @@
  */
 
 import { hexToHsv, hexToRgb, rgbToHex, hsvToHex } from '../../PaintModel.ts'
+import { parseCss, toHex as toHexColor } from '@svgedit/svgcanvas/core/color.ts'
+import type { Rgba } from '@svgedit/svgcanvas/core/color.ts'
 
 // 72 presets in a 12-column grid: 5 rows of saturated colors (one column per hue,
 // one row per lightness level) + 1 row of grays from white to black.
@@ -101,7 +103,7 @@ export function createHsvBox (initialHex: string, initialAlpha: number = 100, cu
         <div class="cp-input-group" style="grid-template-columns:1fr 1fr 2fr;">
           <label class="cp-num" data-field="a"><span class="cp-num-label">A</span><input class="cp-num-value" type="number" min="0" max="100" style="all:unset;flex:1;text-align:right;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;"><span class="cp-num-unit">%</span></label>
           <div style="display:none"></div>
-          <label class="cp-num cp-hex" data-field="hex"><span class="cp-num-label">#</span><input class="cp-num-value" type="text" maxlength="6" style="all:unset;flex:1;font-size:13px;font-weight:500;font-family:ui-monospace,monospace;letter-spacing:-0.005em;"></label>
+          <label class="cp-num cp-hex" data-field="hex"><span class="cp-num-label">#</span><input class="cp-num-value" type="text" spellcheck="false" autocomplete="off" aria-label="Hex or CSS color" style="all:unset;flex:1;font-size:13px;font-weight:500;font-family:ui-monospace,monospace;letter-spacing:-0.005em;"></label>
         </div>
       </div>
       <div class="cp-preset"></div>
@@ -302,23 +304,62 @@ export function createHsvBox (initialHex: string, initialAlpha: number = 100, cu
     _syncHsvFromHex()
   })
   wireInput('a', parseFloat, (v: number) => Math.min(100, Math.max(0, Math.round(v))), (v: number) => { state.a = v })
-  wireInput('hex',
-    (s: string) => {
-      const clean = s.replace(/[^0-9a-fA-F]/g, '').slice(0, 6)
-      return clean.length === 6 ? clean : null
-    },
-    (v: string) => v, // clamp is identity; parse already validates length
-    (v: string) => { state.hex = v; _syncHsvFromHex() }
-  )
+  // The hex field takes any CSS colour: hex of 3, 4, 6 or 8 digits (with or without '#'), rgb(), hsl(), oklch(), a colour name. A
+  // value that is complete as typed (6 or 8 hex digits, a closing parenthesis) applies as the user types; one that could still grow
+  // (3 digits, a name) waits for Enter or leaving the field. An 8-digit or alpha-carrying value sets the alpha too.
   const hexInput = inputs.hex
-  hexInput?.addEventListener('paste', (e) => {
-    const text = e.clipboardData?.getData('text') ?? ''
-    const clean = text.replace(/#/g, '').slice(0, 6)
-    if (!clean) return
-    e.preventDefault()
-    hexInput.value = clean
-    hexInput.dispatchEvent(new Event('input'))
-  })
+  const hexLabel = hexInput?.closest('.cp-num') as HTMLElement | null
+
+  /** The colour a hex-field text stands for, `live` when it is already complete as typed */
+  function readColorText (text: string): { color: Rgba, live: boolean, explicitAlpha: boolean } | null {
+    const raw = text.trim()
+    if (!raw) return null
+    const digits = /^#?([0-9a-fA-F]+)$/.exec(raw)?.[1]
+    const color = parseCss(digits ? '#' + digits : raw)
+    if (!color) return null
+    const live = digits ? digits.length === 6 || digits.length === 8 : raw.endsWith(')')
+    return { color, live, explicitAlpha: (digits ? (digits.length === 4 || digits.length === 8) : /\/|a\(/.test(raw)) || color.a < 1 }
+  }
+
+  function applyColorText (text: string, commit: boolean): void {
+    const read = readColorText(text)
+    if (hexLabel) hexLabel.classList.toggle('is-invalid', commit && !!text.trim() && !read)
+    if (!read || !(read.live || commit)) return
+    const { color } = read
+    state.hex = toHexColor([color.r, color.g, color.b]).slice(1)
+    if (read.explicitAlpha) state.a = Math.round(color.a * 100)
+    _syncHsvFromHex()
+    _updateVisuals(); _emit()
+  }
+
+  if (hexInput) {
+    hexInput.addEventListener('input', () => applyColorText(hexInput.value, false))
+    hexInput.addEventListener('change', () => {
+      applyColorText(hexInput.value, true)
+      // leave the field showing the colour in canonical form
+      if (!hexLabel?.classList.contains('is-invalid')) hexInput.value = state.hex
+    })
+    hexInput.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return
+      // applied before the dialog's own Enter handler (a popover commits on Enter) sees the key
+      applyColorText(hexInput.value, true)
+      if (!hexLabel?.classList.contains('is-invalid')) hexInput.value = state.hex
+    })
+    // a pasted colour is complete by definition: it applies at once, whatever its syntax
+    hexInput.addEventListener('paste', (e) => {
+      const text = (e.clipboardData?.getData('text') ?? '').trim()
+      if (!text) return
+      e.preventDefault()
+      hexInput.value = text
+      applyColorText(text, true)
+      if (!hexLabel?.classList.contains('is-invalid')) hexInput.value = state.hex
+    })
+    hexInput.addEventListener('focus', () => {
+      container.querySelectorAll('.cp-num').forEach(n => n.classList.remove('is-active'))
+      hexLabel?.classList.add('is-active')
+    })
+    hexInput.addEventListener('blur', () => hexLabel?.classList.remove('is-active', 'is-invalid'))
+  }
 
   // ── Public API ─────────────────────────────────────────────────────────────
   Object.defineProperty(container, 'hex', {

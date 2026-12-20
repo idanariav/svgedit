@@ -1,8 +1,9 @@
 /**
  * @file ext-eyedropper.ts
  *
- * Toolbar eyedropper tool: click an element on canvas to sample its fill
- * color, then choose what to do with it from a small action menu (set as
+ * Toolbar eyedropper tool: click an element on canvas to sample the colour it
+ * shows there (its fill, else its stroke; a gradient gives the colour under the
+ * pointer), then choose what to do with it from a small action menu (set as
  * fill/outline/background, generate a matching OKLCH palette, or copy the
  * whole style to / from the selection, see styleCopy.js). This is a
  * single-shot pick-then-act flow: a click never stamps a style by itself the
@@ -18,7 +19,7 @@
 import '../../components/eyedropper/EyedropperActionMenu.ts'
 import '../../components/palette/PaletteDialog.ts'
 import { closestRoot } from '../../domScope.ts'
-import { normalizeFillToHex } from '../../palette/oklchColor.ts'
+import { sampleColor } from '@svgedit/svgcanvas/core/paint-sample.ts'
 import { copyStyle } from '../../styleCopy.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
@@ -31,9 +32,20 @@ export default defineFeature({
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
     const { $req } = svgCanvas
 
-    /** Open the action menu at the click point, sampling the target's fill. */
+    /** The click in the target's own coordinates, and its geometry box (what a gradient is laid out against). */
+    const sampleAt = (e: MouseEvent, target: Element) => {
+      const g = target as SVGGraphicsElement
+      const ctm = g.getScreenCTM?.()
+      const p = ctm ? new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse()) : null
+      let box = null
+      try { box = g.getBBox?.() ?? null } catch { /* not rendered */ }
+      return sampleColor((g.ownerSVGElement ?? target.getRootNode()) as ParentNode, target, { point: p ? { x: p.x, y: p.y } : null, box })
+    }
+
+    /** Open the action menu at the click point, sampling the colour the target shows there. */
     const openActionMenu = (e: MouseEvent, target: Element): void => {
-      const hex = normalizeFillToHex(target.getAttribute('fill'))
+      const sampled = sampleAt(e, target)
+      const hex = sampled?.hex ?? '#000000'
       const root = closestRoot(svgEditor.workarea ?? null)
       const host = (root as Document).body ?? root
 
@@ -77,7 +89,8 @@ export default defineFeature({
           copyStyle(svgEditor, others[0], [target])
         }
       }, {
-        disabled: others.length ? [] : ['styleToSelection', 'styleFromSelection']
+        // nothing to sample (no fill or stroke colour, or a pattern): the colour actions are greyed out, never applied as black
+        disabled: [...(sampled ? [] : ['fill', 'stroke', 'background', 'palette']), ...(others.length ? [] : ['styleToSelection', 'styleFromSelection'])]
       })
     }
 

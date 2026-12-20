@@ -10,10 +10,13 @@ colours (fills, strokes, `style`, gradient stops, filter flood colours), with th
 reduce to N (Lab k-means), a hue turn and keep white / black / grays; live preview in an undo transaction, one undo step on
 OK, clone-on-write for gradients and filters something unselected also uses.
 
-- **RGB only.** VectorCraft's colour models (CMYK, Gray, Lab keys), *Limit to Library* (snap to a swatch set with CIEDE2000)
-  and the randomizers (shuffle, random saturation / brightness) are not ported; Library needs a swatch store first.
-- **Per-row method and the Color Guide variation grid** (`harmony.rs` `Guide`, `variation`, `move_on_wheel`, the
-  five-colour themes) are not ported: one method for all rows, no wheel.
+- **RGB only.** CMYK, Gray and Lab as stored colour models are not wanted (standard SVG). Limit to palette, Pick from palette and the
+  randomizers are done (`recolor.ts` `snapToPalette`, `createRng`).
+- **Per-row method and the wheel** (`harmony.rs` `Guide`, `move_on_wheel`, the five-colour themes) are not ported: one method
+  for all rows, no wheel. The picker has a Color Guide strip (harmony rule or shades & tints) but no variation grid.
+- **Gradients interpolate in sRGB** (SVG's default). An OKLab "Smooth" mode (expanded stops, `se:grad-method`, a `checkDrawing` rule that
+  the stops match the expansion) was deferred from the colours comparison: it adds saved state that must stay in step with every stop edit.
+- **Eyedropper samples geometry, not pixels:** fill, stroke and gradient colour at the point; a bitmap's pixel is not read.
 - **Only plain opaque colours are collected:** `#hex`, `rgb()` and the 20 basic names. `rgba()` with alpha, `hsl()`, other
   named colours and `currentColor` are left as they are (the editor writes hex). An element with **no fill attribute**
   (SVG's implicit black) is not counted, so "recolor black" misses it.

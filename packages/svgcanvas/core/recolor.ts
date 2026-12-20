@@ -24,100 +24,19 @@
  */
 
 import { findById, ownStops, readStops, urlId } from './gradient-edit.ts'
+import { parseOpaque, normalizeOpaque, toHex, rgbToHsb, hsbToRgb, rgbToLab, nearestColor } from './color.ts'
+import type { Rgb } from './color.ts'
 
-export type Rgb = [number, number, number]
+export type { Rgb }
 export interface ColorUse { hex: string, count: number }
 /** A group of colours that share a new colour. */
 export interface Row { colors: ColorUse[], count: number }
 
-// ---- colour parsing and conversion -------------------------------------------------------------
+// ---- colour parsing and conversion (the shared module, `color.ts`) ---------------------------------
 
-const NAMED: Record<string, string> = {
-  black: '#000000',
-  white: '#ffffff',
-  red: '#ff0000',
-  lime: '#00ff00',
-  blue: '#0000ff',
-  yellow: '#ffff00',
-  cyan: '#00ffff',
-  aqua: '#00ffff',
-  magenta: '#ff00ff',
-  fuchsia: '#ff00ff',
-  gray: '#808080',
-  grey: '#808080',
-  silver: '#c0c0c0',
-  maroon: '#800000',
-  olive: '#808000',
-  green: '#008000',
-  purple: '#800080',
-  teal: '#008080',
-  navy: '#000080',
-  orange: '#ffa500'
-}
-
-/**
- * A plain opaque CSS colour as RGB, or null for anything else (none, url(), currentColor, rgba with alpha, …).
- */
-export const parseColor = (value: string | null | undefined): Rgb | null => {
-  const v = (value ?? '').trim().toLowerCase()
-  const named = NAMED[v]
-  const s = named ?? v
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(s)
-  if (hex) {
-    const h = hex[1].length === 3 ? [...hex[1]].map((x) => x + x).join('') : hex[1]
-    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
-  }
-  const m = /^rgba?\(\s*([\d.]+)(%?)[\s,]+([\d.]+)(%?)[\s,]+([\d.]+)(%?)\s*(?:[,/]\s*([\d.]+)(%?))?\s*\)$/.exec(s)
-  if (!m) return null
-  if (m[7] !== undefined && Number(m[7]) / (m[8] ? 100 : 1) < 1) return null
-  const ch = (n: string, pct: string): number => Math.round(Math.min(255, pct ? Number(n) * 255 / 100 : Number(n)))
-  return [ch(m[1], m[2]), ch(m[3], m[4]), ch(m[5], m[6])]
-}
-
-export const toHex = (c: number[]): string => '#' + c.map((x) => Math.min(255, Math.max(0, Math.round(x))).toString(16).padStart(2, '0')).join('')
-
-/** @returns `#rrggbb` */
-export const normalizeColor = (value: string | null | undefined): string | null => {
-  const c = parseColor(value)
-  return c ? toHex(c) : null
-}
-
-/** @returns hue in degrees, saturation and brightness 0..1 */
-export const rgbToHsb = ([r, g, b]: Rgb): [number, number, number] => {
-  const max = Math.max(r, g, b)
-  const min = Math.min(r, g, b)
-  const d = max - min
-  let h = 0
-  if (d > 0) {
-    if (max === r) h = ((g - b) / d + 6) % 6
-    else if (max === g) h = (b - r) / d + 2
-    else h = (r - g) / d + 4
-  }
-  return [h * 60, max === 0 ? 0 : d / max, max / 255]
-}
-
-/** @param h degrees @param s 0..1 @param v 0..1 */
-export const hsbToRgb = (h: number, s: number, v: number): Rgb => {
-  const hh = (((h % 360) + 360) % 360) / 60
-  const c = v * s
-  const x = c * (1 - Math.abs((hh % 2) - 1))
-  const [r, g, b] = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.min(5, Math.floor(hh))]
-  const m = v - c
-  return [(r + m) * 255, (g + m) * 255, (b + m) * 255]
-}
-
-/** @returns CIE L*a*b* (D65) */
-export const rgbToLab = (c: Rgb): [number, number, number] => {
-  const [r, g, b] = c.map((x) => {
-    const v = x / 255
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-  })
-  const f = (t: number): number => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116)
-  const fx = f((0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047)
-  const fy = f(0.2126729 * r + 0.7151522 * g + 0.072175 * b)
-  const fz = f((0.0193339 * r + 0.119192 * g + 0.9503041 * b) / 1.08883)
-  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)]
-}
+export { toHex, rgbToHsb, hsbToRgb, rgbToLab }
+export const parseColor = parseOpaque
+export const normalizeColor = normalizeOpaque
 
 /** `hex` with its hue turned (greys stay grey) */
 export const shiftHue = (hex: string, degrees: number): string => {
@@ -365,6 +284,60 @@ export const harmonyColors = (rule: string, base: string): string[] => {
     const b = bright === 'c' ? contrast(v) : v * bright
     return toHex(hsbToRgb(h + turn, Math.min(1, Math.max(0, s * sat)), Math.min(1, Math.max(0, b))))
   })
+}
+
+// ---- limit to the palette, and the randomizers ---------------------------------------------------
+
+/** The colour of `palette` nearest to `hex` by CIEDE2000 (what a person sees as closest); `hex` itself when the palette is empty. */
+export const snapToPalette = (hex: string, palette: readonly string[]): string => {
+  const rgb = parseColor(hex)
+  if (!rgb) return hex
+  const colors = palette.map((p) => parseColor(p)).filter((c): c is Rgb => !!c)
+  const best = nearestColor(rgb, colors)
+  return best ? toHex(best) : hex
+}
+
+/** A small deterministic random generator (mulberry32), so a shuffle can be repeated and tested. */
+export interface Rng {
+  /** uniform in [0, 1) */
+  next: () => number
+  /** uniform in [lo, hi) */
+  range: (lo: number, hi: number) => number
+  /** Fisher–Yates; returns a new array */
+  shuffle: <T>(list: readonly T[]) => T[]
+}
+
+export const createRng = (seed: number): Rng => {
+  let a = seed >>> 0
+  const next = (): number => {
+    a = (a + 0x6D2B79F5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  return {
+    next,
+    range: (lo, hi) => lo + (hi - lo) * next(),
+    shuffle: (list) => {
+      const out = [...list]
+      for (let i = out.length - 1; i > 0; i--) {
+        const j = Math.floor(next() * (i + 1))
+        ;[out[i], out[j]] = [out[j], out[i]]
+      }
+      return out
+    }
+  }
+}
+
+/** `hex` with a random saturation and brightness, its hue kept (a gray stays gray). */
+export const randomSatBright = (hex: string, rng: Rng): string => {
+  const rgb = parseColor(hex)
+  if (!rgb) return hex
+  const [h, s] = rgbToHsb(rgb)
+  const sat = rng.range(0.25, 1)
+  const val = rng.range(0.3, 1)
+  return toHex(hsbToRgb(h, s <= 0 ? 0 : sat, val))
 }
 
 // ---- reading and writing the drawing ------------------------------------------------------------

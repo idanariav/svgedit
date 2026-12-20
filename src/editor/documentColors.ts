@@ -4,27 +4,13 @@
  * @module documentColors
  */
 
-const HEX3 = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i
-const HEX6 = /^#[0-9a-f]{6}$/i
-const RGB = /^rgba?\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})/i
+import { normalizeOpaque } from '@svgedit/svgcanvas/core/color.ts'
 
 /**
  * Normalise a CSS colour to lower-case `#rrggbb`, or null for anything that is not
- * a plain solid colour (none, url(#gradient), currentColor, named colours, …).
+ * a plain solid colour (none, url(#gradient), currentColor, a colour with transparency, …).
  */
-export const normalizeColor = (value: string | null): string | null => {
-  const v = (value || '').trim()
-  let m = HEX3.exec(v)
-  if (m) return `#${m[1]}${m[1]}${m[2]}${m[2]}${m[3]}${m[3]}`.toLowerCase()
-  if (HEX6.test(v)) return v.toLowerCase()
-  m = RGB.exec(v)
-  if (m) {
-    const [r, g, b] = [m[1], m[2], m[3]].map(Number)
-    if (r > 255 || g > 255 || b > 255) return null
-    return '#' + [r, g, b].map(n => n.toString(16).padStart(2, '0')).join('')
-  }
-  return null
-}
+export const normalizeColor = (value: string | null): string | null => normalizeOpaque(value)
 
 /**
  * Distinct fill/stroke colours under `root`, most recent first. An SVG keeps no

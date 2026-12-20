@@ -392,7 +392,51 @@ export const css = /* css */`
     font-family: inherit;
   }
   .cp-num-unit { font-size: 11px; color: var(--muted); flex: 0 0 auto; }
+  .cp-num.is-invalid { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .cp-hex .cp-num-value { text-align: left; font-variant-numeric: normal; font-family: ui-monospace, monospace; }
+
+  /* ── Contrast readout ───────────────────────────────────────────────────── */
+  .cp-body-solid.has-contrast { flex-wrap: wrap; }
+  .cp-contrast {
+    flex: 1 0 100%;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+    margin-top: 12px; padding-top: 10px;
+    border-top: 1px solid var(--chrome-border);
+    font-size: 12px; color: var(--muted);
+  }
+  .cp-contrast-label { font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; font-size: 11px; }
+  .cp-contrast-ratio { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cp-contrast-level { font-variant-numeric: tabular-nums; }
+  .cp-contrast-level.is-pass { color: var(--fg); }
+  .cp-contrast-level.is-fail { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .cp-contrast-fix {
+    width: 18px; height: 18px; padding: 0; border-radius: 50%;
+    border: 2px solid var(--field-border); background: var(--cp-fix, transparent); cursor: pointer;
+  }
+  .cp-contrast-fix:hover, .cp-contrast-fix:focus-visible { border-color: var(--accent); outline: none; }
+  .cp-contrast-for {
+    margin-left: auto; height: 24px; font-size: 12px; color: var(--fg);
+    background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 6px;
+  }
+
+  /* ── Colour guide ──────────────────────────────────────────────────────── */
+  .cp-guide {
+    flex: 1 0 100%;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+    margin-top: 8px; font-size: 12px; color: var(--muted);
+  }
+  .cp-guide-label { font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; font-size: 11px; }
+  .cp-guide-rule {
+    height: 24px; font-size: 12px; color: var(--fg);
+    background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 6px;
+  }
+  .cp-guide-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+  .cp-guide-chip {
+    width: 22px; height: 22px; padding: 0; border-radius: 6px;
+    border: 1px solid var(--field-border); cursor: pointer;
+  }
+  .cp-guide-chip:hover, .cp-guide-chip:focus-visible { border-color: var(--accent); outline: none; }
+  :host(.popover) .cp-guide { display: none; }
 
   /* ── Preset palette ─────────────────────────────────────────────────────── */
   .cp-preset {
@@ -611,6 +655,13 @@ export const css = /* css */`
     transition: color 0.12s, border-color 0.12s, background 0.12s;
   }
   .cp-stopbar-add:hover { color: var(--accent); border-color: var(--accent); border-style: solid; background: var(--accent-soft); }
+
+  .cp-stop-tools { display: flex; gap: 6px; margin: 8px 0 6px; }
+  .cp-stop-tool {
+    height: 24px; padding: 0 8px; font-size: 12px; color: var(--muted);
+    background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 6px; cursor: pointer;
+  }
+  .cp-stop-tool:hover, .cp-stop-tool:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
 
   /* ── Stop detail list ───────────────────────────────────────────────────── */
   .cp-stop-list {

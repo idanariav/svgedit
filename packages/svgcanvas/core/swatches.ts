@@ -20,20 +20,15 @@ import { element, getAttr, setAttr } from './model/node.ts'
 import type { ModelElement, ModelNode } from './model/node.ts'
 import { findById, setAttrsById } from './model/edit.ts'
 import type SvgCanvas from '../svgcanvas.ts'
+import { normalizeOpaque } from './color.ts'
 
 export type PaintProp = 'fill' | 'stroke'
 const linkAttr = (prop: PaintProp): string => `se:${prop}-swatch`
 
-const HEX = /^#[0-9a-f]{6}$/i
 const isEl = (n: ModelNode): n is ModelElement => n.kind === 'element'
 
-/** `#rrggbb` from `#rgb` or `#rrggbb` (any case), else null. */
-export const normalizeHex = (v: string | null | undefined): string | null => {
-  const s = (v ?? '').trim().toLowerCase()
-  if (HEX.test(s)) return s
-  const m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(s)
-  return m ? `#${m[1]}${m[1]}${m[2]}${m[2]}${m[3]}${m[3]}` : null
-}
+/** `#rrggbb` of a plain opaque colour in any CSS syntax, else null */
+export const normalizeHex = normalizeOpaque
 
 /** Rewrite the elements of `root` with `fn`; the nodes it leaves alone are shared. */
 const mapElements = (root: ModelElement, fn: (el: ModelElement) => ModelElement): ModelElement => {

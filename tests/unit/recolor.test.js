@@ -1,6 +1,7 @@
 import {
   parseColor, toHex, normalizeColor, rgbToHsb, hsbToRgb, shiftHue, neutralOf, isPreserved, DEFAULT_PRESERVE,
-  keyColor, rowMap, cluster, buildRows, planMap, harmonyColors, HARMONIES, METHODS, collectColors, applyColors
+  keyColor, rowMap, cluster, buildRows, planMap, harmonyColors, HARMONIES, METHODS, collectColors, applyColors,
+  snapToPalette, createRng, randomSatBright
 } from '../../packages/svgcanvas/core/recolor.ts'
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -32,10 +33,11 @@ describe('recolor', function () {
     })
 
     it('leaves what it cannot write back alone', function () {
-      for (const v of ['none', 'url(#a)', 'currentColor', 'rgba(1,2,3,0.5)', '#12345', 'chartreuse', null, '']) {
+      for (const v of ['none', 'url(#a)', 'currentColor', 'rgba(1,2,3,0.5)', '#12345', 'notacolour', null, '']) {
         assert.equal(parseColor(v), null, String(v))
       }
       assert.equal(normalizeColor('RED'), '#ff0000')
+      assert.equal(normalizeColor('chartreuse'), '#7fff00', 'every CSS named colour, not a short list')
     })
 
     it('round-trips HSB', function () {
@@ -316,6 +318,58 @@ describe('recolor', function () {
       applyColors(svg, els, planMap(rows, rows.map((_, i) => tones[i % tones.length]), 'exact'), nextIdFrom())
       const fills = els.map((e) => e.getAttribute('fill'))
       assert.equal(new Set(fills).size, 2, fills.join())
+    })
+  })
+
+  describe('limit to palette and the randomizers', function () {
+    it('snaps a colour to the nearest palette colour by perceived distance', function () {
+      const palette = ['#ff0000', '#00ff00', '#0000ff', '#ffffff']
+      assert.equal(snapToPalette('#e02020', palette), '#ff0000')
+      assert.equal(snapToPalette('#10c040', palette), '#00ff00')
+      assert.equal(snapToPalette('#f4f4ff', palette), '#ffffff')
+      // a colour already in the palette stays; a name and a short hex are read
+      assert.equal(snapToPalette('#0000ff', palette), '#0000ff')
+      assert.equal(snapToPalette('red', palette), '#ff0000')
+    })
+
+    it('keeps the colour when the palette is empty or the colour is no colour', function () {
+      assert.equal(snapToPalette('#123456', []), '#123456')
+      assert.equal(snapToPalette('url(#a)', ['#ff0000']), 'url(#a)')
+      assert.equal(snapToPalette('#123456', ['none', 'url(#g)']), '#123456')
+    })
+
+    it('the generator repeats for a seed and differs between seeds', function () {
+      const a = createRng(7)
+      const b = createRng(7)
+      assert.deepEqual([a.next(), a.next(), a.next()], [b.next(), b.next(), b.next()])
+      assert.notEqual(createRng(7).next(), createRng(8).next())
+      const r = createRng(1)
+      for (let i = 0; i < 200; i++) {
+        const v = r.range(0.25, 1)
+        assert.ok(v >= 0.25 && v < 1)
+      }
+    })
+
+    it('shuffle returns a permutation and leaves its input alone', function () {
+      const list = [1, 2, 3, 4, 5, 6, 7, 8]
+      const out = createRng(3).shuffle(list)
+      assert.deepEqual(list, [1, 2, 3, 4, 5, 6, 7, 8])
+      assert.deepEqual([...out].sort(), list)
+      assert.notDeepEqual(out, list)
+    })
+
+    it('random saturation and brightness keep the hue and leave a gray gray', function () {
+      const rng = createRng(11)
+      const h0 = rgbToHsb(parseColor('#3a7bd5'))[0]
+      for (let i = 0; i < 20; i++) {
+        const out = randomSatBright('#3a7bd5', rng)
+        const [h, s, v] = rgbToHsb(parseColor(out))
+        assert.ok(Math.abs(h - h0) < 4, `${out} hue ${h}`)
+        assert.ok(s >= 0.2 && v >= 0.28, out)
+      }
+      const gray = parseColor(randomSatBright('#808080', createRng(5)))
+      assert.equal(gray[0], gray[1])
+      assert.equal(gray[1], gray[2])
     })
   })
 })

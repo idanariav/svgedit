@@ -11,7 +11,8 @@ describe('palette links: colours', () => {
   it('normalises hex', () => {
     expect(normalizeHex('#F0A')).toBe('#ff00aa')
     expect(normalizeHex('#ABCDEF')).toBe('#abcdef')
-    expect(normalizeHex('red')).toBeNull()
+    expect(normalizeHex('red')).toBe('#ff0000')
+    expect(normalizeHex('none')).toBeNull()
     expect(normalizeHex(null)).toBeNull()
   })
 })
@@ -56,6 +57,6 @@ describe('palette links', () => {
   it('a no-op change returns the same drawing', () => {
     const r = linked()
     expect(recolorSwatch(r, 'p6', '#ff0000', '#ff0000')).toBe(r)
-    expect(recolorSwatch(r, 'p6', 'red', '#00f')).toBe(r)
+    expect(recolorSwatch(r, 'p6', 'notacolour', '#00f')).toBe(r)
   })
 })

@@ -45,6 +45,7 @@
 | `canvas-state.ts` | The session/UI state of one canvas (`svgCanvas.state`), grouped by concern: zoom, selection, current styles, history scratch and the drawing gesture's working values |
 | `clear.ts` | Resets the `#svgcontent` element to a blank document |
 | `clip-mask.ts` | Clip & mask: confine the top selected object to the silhouette of the object below it, release it, feather, read a mask by brightness or coverage, invert it, and the display-only mask view and switch-off |
+| `color.ts` | Colour: the one place the editor parses a CSS colour, converts between colour spaces, measures the difference between two colours and checks contrast |
 | `coords.ts` | Manipulating coordinates |
 | `copy-elem.ts` | Copy handler |
 | `corner-radius.ts` | Live Corners: per-corner radius and kind (round, inverted round, chamfer) on the corners of any path — the anchors where two straight sides meet |
@@ -85,6 +86,7 @@
 | `gesture-state.ts` | The state the canvas keeps between mouse events that is not one gesture's (`svgCanvas.gesture`): a key being held, the panel's "keep this style" offer and the deferred selection of a just-created element |
 | `grab-snap.ts` | Grabbing a selection by a point: a drag that began on an anchor of the selected shapes, or on their centre point, snaps that point (not the box) onto other objects' anchors, box corners / midpoints / centres, box edge… |
 | `gradient-edit.ts` | Gradient editing maths and DOM helpers for the on-canvas gradient tool (`ext-gradient-tool`) |
+| `gradient-stops.ts` | Gradient stop operations on the document model: reverse the stops of a gradient, space them evenly |
 | `grayscale-drawing.ts` | Grayscale drawing: a setting of the drawing, saved in it, that shows the whole drawing in greys wherever it is seen (the canvas, an Obsidian embed, an export), for rough drafts whose feedback should be about the layout,… |
 | `group-by.ts` | Group by Row, Group by Column and Group Overlapping Objects: sort the selected objects into clusters by where they sit and make one group of each cluster of two or more, at the stacking place of its front-most member,… |
 | `group-depth.ts` | How deep groups may nest |
@@ -119,7 +121,9 @@
 | `object-highlight.ts` | The object highlight: an outline of one object drawn above everything on the canvas, so an object can be found while it is covered (the Layers panel outlines the object of the row under the pointer) |
 | `object-state.ts` | Per-object state for the Layers panel's object rows: hidden (`display="none"`, the same mechanism as a hidden layer), locked (`se:locked="true"`, the same attribute a locked layer carries) and moving objects between… |
 | `paint-layers.ts` | Paint layers: an object with more than one fill or stroke, a stroke aligned inside or outside its shape, a stroke with a blend mode of its own, and a live Outline Stroke |
+| `paint-sample.ts` | Paint sampling: the solid colour an element shows at a point, for the eyedropper |
 | `paint.ts` | Fill, stroke, color management |
+| `palette-io.ts` | Palette files: read and write a list of colours as a GIMP / Inkscape / Krita palette (`.gpl`), a plain list of hex colours (`.hex`, `.txt`: one per line, as Lospec writes them) or JSON (an array, or `{ name, colors }`),… |
 | `paper-utils.ts` | Shared paper.js helpers for the boolean/geometry tools (boolean-ops, cutter, path-offset, shape-builder, taper-stroke, path-simplify) |
 | `paste-elem.ts` | Paste handler |
 | `path-actions.ts` | Path-drawing and path-editing gestures (the Pen, the node editor's mouse handling, node delete / add / align) and the path-data converters |
@@ -261,6 +265,7 @@
 | `canvasCommands.ts` | The canvas page itself (size, background colour, saved layouts) as commands, so the Canvas Settings popover, the bottom panel's background swatch, a host and a debug log / LLM all go through one named, typed, logged… |
 | `canvasLayouts.ts` | Saved canvas "layouts" (templates) for the Canvas Settings popover (`seCanvasSettings.js`) |
 | `classLibrary.ts` | Class library — a global, browser-persisted store of named style presets ("classes") |
+| `colorVision.ts` | A view-only preview of how the drawing looks to a person with colour blindness (the command `view_color_vision`) |
 | `commandGates.ts` | Shared `enabled` checks for registry commands (see commands.js) |
 | `commandJournal.ts` | The editor's journal of executed commands: what a recording of an action is made from, and what a replay runs, kept within a memory bound |
 | `commands.ts` | The editor's command registry ("everything is a command") |
@@ -289,6 +294,7 @@
 | `layerCommands.ts` | The registry commands that act on several layers at once (merge, flatten, reverse, collect, hide / lock the others), thin wrappers over `svgCanvas` `layer-batch` |
 | `locale.ts` | Localizing script for SVG-edit UI |
 | `MainMenu.ts` | Export, Preferences, Tablet / Mobile mode toggles (`clickTabletMode`, `clickMobileMode`), Hotkey Manager launcher (`tool_hotkeys` → opens `se-hotkey-dialog`), Favorites launcher (`tool_favorites` → opens… |
+| `paletteCommands.ts` | The palette as files: export the palette strip (or every colour the drawing uses) as a GIMP palette, a hex list or JSON, and import one of those files as the palette |
 | `panelCommands.ts` | The commands behind the panel / menu buttons, as real registry commands (see commands.js, coreCommands.js) |
 | `panelI18n.ts` | Localise the literal English labels in the static panel templates (RightPanel.html / TopPanel.html) |
 | `pasteClipboardText.ts` | Shared parsing rule for pasted clipboard text |
@@ -375,7 +381,9 @@
 
 | File | What it is |
 |---|---|
+| `ContrastRow.ts` | The contrast readout of the solid colour tab: the WCAG 2 ratio of the colour being picked against the colour behind it (the canvas background), whether it passes AA and AAA for what the colour is for (normal text, large… |
 | `Dial.ts` | Direction dial for linear gradient angle |
+| `HarmonyRow.ts` | The colour guide of the solid colour tab: pick a harmony rule (complementary, triad, analogous…) and a strip of the colours that go with the colour being picked appears, or pick "Shades & tints" for the same hue from… |
 | `HsvBox.ts` | HSV color picker with hue strip, alpha strip, numeric inputs, and preset palette |
 | `Slider.ts` | Reusable horizontal slider factory (not a custom element) |
 | `StopBar.ts` | Gradient stop bar + detail list factory |
@@ -506,7 +514,7 @@
 
 | File | What it is |
 |---|---|
-| `ext-eyedropper.ts` | Toolbar eyedropper tool: click an element on canvas to sample its fill color, then choose what to do with it from a small action menu (set as fill/outline/background, generate a matching OKLCH palette, or copy the whole… |
+| `ext-eyedropper.ts` | Toolbar eyedropper tool: click an element on canvas to sample the colour it shows there (its fill, else its stroke; a gradient gives the colour under the pointer), then choose what to do with it from a small action menu… |
 
 ### `src/editor/extensions/ext-fonts/`
 

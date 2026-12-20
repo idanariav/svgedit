@@ -165,3 +165,7 @@ All toolbar SVG icons in `src/editor/images/` use `stroke="currentColor" fill="n
 Icons are injected by `src/editor/components/svgIconLoader.ts`, which normalises and caches each SVG. The source comes from the **inlined** registry `src/editor/images/iconRegistry.ts` (bundled at build time); `fetch()` is only a fallback for `data:` URIs or icons absent from the registry.
 
 > **Stylesheet loading:** `svgedit.css` (which `@import`s `tablet.css`) is **not** loaded via `<link>`. It is imported as a string (`./svgedit.css?inline`) and injected once as `<style data-svgedit-css>` by `EditorStartup.injectSvgeditStyles()`, so the editor needs no runtime CSS file.
+
+## Colour dialog additions
+
+`.cp-contrast*` (contrast row), `.cp-guide*` (harmony / shades strip, hidden in the popover) and `.cp-stop-tools` / `.cp-stop-tool` (reverse / distribute under the stop bar) in `ColorDialog.css.js` use only the standard tokens (`--fg`, `--muted`, `--field-*`, `--accent`).

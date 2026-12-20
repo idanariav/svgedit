@@ -326,13 +326,18 @@ interface ElementIdMap {
   rc_hue_in: HTMLInputElement
   rc_hue_label: HTMLSpanElement
   rc_keep: HTMLDivElement
+  rc_limit: HTMLInputElement
+  rc_limit_label: HTMLSpanElement
+  rc_limit_row: HTMLDivElement
   rc_method: HTMLSelectElement
   rc_method_label: HTMLSpanElement
   rc_ok: HTMLButtonElement
   rc_options: HTMLDivElement
+  rc_random: HTMLButtonElement
   rc_reduce: HTMLInputElement
   rc_reduce_label: HTMLSpanElement
   rc_rows: HTMLDivElement
+  rc_shuffle: HTMLButtonElement
   rc_title: HTMLHeadingElement
   rc_white: HTMLInputElement
   rc_white_label: HTMLSpanElement

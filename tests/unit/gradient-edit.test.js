@@ -178,14 +178,19 @@ describe('gradient-edit', function () {
 
     it('colorAt uses the nearest stop outside the range or for colours it cannot mix', function () {
       const stops = [
-        { offset: 0.2, color: 'red', opacity: 1 },
+        { offset: 0.2, color: 'currentColor', opacity: 1 },
         { offset: 0.8, color: '#00f', opacity: 0 }
       ]
-      assert.deepEqual(colorAt(stops, 0.1), { color: 'red', opacity: 1 })
+      assert.deepEqual(colorAt(stops, 0.1), { color: 'currentColor', opacity: 1 })
       assert.deepEqual(colorAt(stops, 0.9), { color: '#00f', opacity: 0 })
-      assert.equal(colorAt(stops, 0.3).color, 'red')
+      assert.equal(colorAt(stops, 0.3).color, 'currentColor')
       assert.equal(colorAt(stops, 0.7).color, '#00f')
       close(colorAt(stops, 0.5).opacity, 0.5)
+    })
+
+    it('colorAt mixes named colours too', function () {
+      const stops = [{ offset: 0, color: 'red', opacity: 1 }, { offset: 1, color: 'blue', opacity: 1 }]
+      assert.equal(colorAt(stops, 0.5).color, '#800080')
     })
 
     it('placeStop keeps the stops sorted when one is dragged past another', function () {

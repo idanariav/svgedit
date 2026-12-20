@@ -6,7 +6,10 @@ describe('documentColors', () => {
     expect(normalizeColor('#ABC')).toBe('#aabbcc')
     expect(normalizeColor('#FF0000')).toBe('#ff0000')
     expect(normalizeColor('rgb(255, 0, 16)')).toBe('#ff0010')
-    for (const bad of ['none', 'url(#g)', 'currentColor', 'red', '', null, 'rgb(300,0,0)']) {
+    expect(normalizeColor('red')).toBe('#ff0000')
+    expect(normalizeColor('hsl(120 100% 25%)')).toBe('#008000')
+    expect(normalizeColor('rgb(300,0,0)')).toBe('#ff0000')
+    for (const bad of ['none', 'url(#g)', 'currentColor', '', null, 'rgba(0,0,0,0.5)']) {
       expect(normalizeColor(bad)).toBeNull()
     }
   })

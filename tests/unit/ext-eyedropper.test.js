@@ -112,6 +112,38 @@ describe('ext-eyedropper', () => {
     expect(svgCanvas.setColor).not.toHaveBeenCalledWith('stroke', '#ff0000')
   })
 
+  const clickAction = (action) => document.querySelector('se-eyedropper-menu').shadowRoot
+    .querySelector(`a[data-action="${action}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+
+  it('samples the stroke when the fill is none', () => {
+    mouseDownOn(makeRect({ fill: 'none', stroke: '#ff0000' }))
+    clickAction('fill')
+    expect(svgCanvas.setColor).toHaveBeenCalledWith('fill', '#ff0000')
+  })
+
+  it('reads any CSS colour syntax, not just hex', () => {
+    mouseDownOn(makeRect({ fill: 'rebeccapurple' }))
+    clickAction('fill')
+    expect(svgCanvas.setColor).toHaveBeenCalledWith('fill', '#663399')
+  })
+
+  it('samples a gradient fill instead of defaulting to black', () => {
+    const svg = document.createElementNS(NS.SVG, 'svg')
+    svg.innerHTML = '<defs><linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#ff0000"/></linearGradient></defs><rect id="r" fill="url(#g)"/>'
+    document.body.append(svg)
+    mouseDownOn(svg.querySelector('#r'))
+    clickAction('fill')
+    expect(svgCanvas.setColor).toHaveBeenCalledWith('fill', '#ff0000')
+  })
+
+  it('greys out the colour actions when there is no colour to sample, instead of applying black', () => {
+    mouseDownOn(makeRect({ fill: 'none' }))
+    const item = (a) => document.querySelector('se-eyedropper-menu').shadowRoot.querySelector(`a[data-action="${a}"]`)
+    expect(item('fill').parentElement.classList.contains('disabled') || item('fill').classList.contains('disabled')).toBe(true)
+    clickAction('fill')
+    expect(svgCanvas.setColor).not.toHaveBeenCalled()
+  })
+
   it('replaces any existing menu rather than stacking multiple', () => {
     mouseDownOn(makeRect({ fill: '#111111' }))
     mouseDownOn(makeRect({ fill: '#222222' }))

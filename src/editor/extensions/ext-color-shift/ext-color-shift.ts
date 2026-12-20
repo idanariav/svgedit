@@ -30,6 +30,7 @@
 
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { placeSection } from '../../panels/panelSections.ts'
+import { parseCss, toHex as toHexColor, rgbToHsl as rgbToHslUnit, hslToRgb as hslUnitToRgb } from '@svgedit/svgcanvas/core/color.ts'
 
 const name = 'color-shift'
 
@@ -42,101 +43,25 @@ export type Delta = { h: number, s: number, l: number, t: number }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
-let _namedColorCtx: CanvasRenderingContext2D | null
-const parseNamedColor = (str: string): Rgb | null => {
-  const ctx = _namedColorCtx ??= document.createElement('canvas').getContext('2d')
-  if (!ctx) return null
-  ctx.fillStyle = '#000'
-  try { ctx.fillStyle = str } catch { return null }
-  const c = String(ctx.fillStyle)
-  if (c[0] === '#') return parseColor(c)
-  const m = c.match(/^rgba?\(([^)]+)\)$/)
-  if (m) {
-    const p = m[1].split(/[,\s/]+/).filter(Boolean)
-    return { r: +p[0], g: +p[1], b: +p[2], a: p[3] != null ? +p[3] : 1 }
-  }
-  return null
-}
-
+/** a paint's colour (any CSS syntax, alpha kept), or null for none / transparent / a gradient or pattern */
 const parseColor = (str: string | CanvasGradient | CanvasPattern): Rgb | null => {
-  if (!str) return null
-  const s = String(str).trim().toLowerCase()
-  if (s === 'none' || s === 'transparent') return null
-  if (s[0] === '#') {
-    let h = s.slice(1)
-    if (h.length === 3) h = h.split('').map(c => c + c).join('')
-    if (h.length === 4) h = h.split('').map(c => c + c).join('')
-    if (h.length === 6) {
-      return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 }
-    }
-    if (h.length === 8) {
-      return {
-        r: parseInt(h.slice(0, 2), 16),
-        g: parseInt(h.slice(2, 4), 16),
-        b: parseInt(h.slice(4, 6), 16),
-        a: parseInt(h.slice(6, 8), 16) / 255
-      }
-    }
-    return null
-  }
-  let m = s.match(/^rgba?\(([^)]+)\)$/)
-  if (m) {
-    const p = m[1].split(/[,\s/]+/).filter(Boolean)
-    return { r: +p[0], g: +p[1], b: +p[2], a: p[3] != null ? +p[3] : 1 }
-  }
-  m = s.match(/^hsla?\(([^)]+)\)$/)
-  if (m) {
-    const p = m[1].split(/[,\s/]+/).filter(Boolean)
-    const rgb: Rgb = hslToRgb({ h: +p[0], s: +String(p[1]).replace('%', ''), l: +String(p[2]).replace('%', '') })
-    rgb.a = p[3] != null ? +p[3] : 1
-    return rgb
-  }
-  return parseNamedColor(s)
+  if (!str || typeof str !== 'string') return null
+  const c = parseCss(str)
+  return c && c.a > 0 ? c : null
 }
 
+/** h in degrees, s and l in percent */
 const rgbToHsl = ({ r, g, b }: Rgb) => {
-  r /= 255; g /= 255; b /= 255
-  const max = Math.max(r, g, b)
-  const min = Math.min(r, g, b)
-  const l = (max + min) / 2
-  if (max === min) return { h: 0, s: 0, l: l * 100 }
-  const d = max - min
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
-  let h
-  if (max === r) h = (g - b) / d + (g < b ? 6 : 0)
-  else if (max === g) h = (b - r) / d + 2
-  else h = (r - g) / d + 4
-  return { h: h * 60, s: s * 100, l: l * 100 }
-}
-
-const hue2rgb = (p: number, q: number, t: number) => {
-  if (t < 0) t += 1
-  if (t > 1) t -= 1
-  if (t < 1 / 6) return p + (q - p) * 6 * t
-  if (t < 1 / 2) return q
-  if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6
-  return p
+  const [h, s, l] = rgbToHslUnit([r, g, b])
+  return { h, s: s * 100, l: l * 100 }
 }
 
 const hslToRgb = ({ h, s, l }: { h: number, s: number, l: number }) => {
-  const hh = ((h % 360) + 360) % 360 / 360
-  const ss = clamp(s, 0, 100) / 100
-  const ll = clamp(l, 0, 100) / 100
-  if (ss === 0) {
-    const v = Math.round(ll * 255)
-    return { r: v, g: v, b: v }
-  }
-  const q = ll < 0.5 ? ll * (1 + ss) : ll + ss - ll * ss
-  const p = 2 * ll - q
-  return {
-    r: Math.round(hue2rgb(p, q, hh + 1 / 3) * 255),
-    g: Math.round(hue2rgb(p, q, hh) * 255),
-    b: Math.round(hue2rgb(p, q, hh - 1 / 3) * 255)
-  }
+  const [r, g, b] = hslUnitToRgb(h, clamp(s, 0, 100) / 100, clamp(l, 0, 100) / 100)
+  return { r: Math.round(r), g: Math.round(g), b: Math.round(b) }
 }
 
-const toHex = ({ r, g, b }: Rgb) => '#' +
-  [r, g, b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('')
+const toHex = ({ r, g, b }: Rgb) => toHexColor([r, g, b])
 
 // ── Extension ─────────────────────────────────────────────────────────────
 

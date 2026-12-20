@@ -3,7 +3,8 @@
  *
  * Recolor Artwork: a "Recolor" button in Properties › Effects (command `tool_recolor`) opens `se-recolor-dialog`, which
  * lists the distinct colours of the selection (fills, strokes, gradient stops, filter flood colours) as rows
- * "current → new". The dialog is only a view; this extension runs the colour maths from
+ * "current → new"; the rows can be limited to the palette (each colour snaps to its nearest, by CIEDE2000), picked from it, shuffled
+ * or given random saturation and brightness. The dialog is only a view; this extension runs the colour maths from
  * `packages/svgcanvas/core/recolor.js`.
  *
  * Every edit in the dialog previews the result on the canvas: the previous preview is rolled back and the new
@@ -18,7 +19,7 @@ import { placeSection } from '../../panels/panelSections.ts'
 const name = 'recolor'
 const DIALOG_LABELS = [
   'title', 'method', 'harmony', 'harmonyNone', 'reduce', 'hue', 'keepWhite', 'keepBlack', 'keepGrays', 'newColor',
-  'empty', 'cancel', 'ok'
+  'empty', 'cancel', 'ok', 'limit', 'noPalette', 'pickPalette', 'shuffle', 'randomize'
 ]
 
 export default defineFeature({
@@ -58,9 +59,11 @@ export default defineFeature({
         tx = null
       }
       const labels = Object.fromEntries(DIALOG_LABELS.map((key) => [key, tr(`dialog.${key}`)]))
+      const strip = svgEditor.$container?.querySelector('se-palette') as (HTMLElement & { exportColors?: () => string[] }) | null | undefined
       dialogElement().open({
         uses,
         labels,
+        palette: strip?.exportColors?.() ?? [],
         onChange (plan: Map<string, string>) {
           rollBack()
           if (!plan.size) return

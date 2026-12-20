@@ -23,14 +23,45 @@ describe('createHsvBox — hex field paste', () => {
     expect(hexInput.value).toBe('ff00aa')
   })
 
-  it('strips "#" characters wherever they appear, then truncates to 6 chars', () => {
+  it('takes a pasted CSS colour in any syntax', () => {
     const box = createHsvBox('000000', 100)
     document.body.appendChild(box)
     const hexInput = box.querySelector('[data-field="hex"] input')
 
-    paste(hexInput, '#112233445#')
+    paste(hexInput, 'rgb(17, 34, 51)')
+    expect(box.hex).toBe('112233')
+    paste(hexInput, 'hsl(120 100% 25%)')
+    expect(box.hex).toBe('008000')
+    paste(hexInput, 'rebeccapurple')
+    expect(box.hex).toBe('663399')
+    paste(hexInput, 'oklch(0.7 0.1 250)')
+    expect(box.hex).toMatch(/^[0-9a-f]{6}$/)
+    expect(Number.parseInt(box.hex.slice(4), 16)).toBeGreaterThan(Number.parseInt(box.hex.slice(0, 2), 16))
+  })
 
-    expect(box.hex.toLowerCase()).toBe('112233')
+  it('sets the alpha from an 8-digit hex or a colour with alpha', () => {
+    const box = createHsvBox('000000', 100)
+    document.body.appendChild(box)
+    const hexInput = box.querySelector('[data-field="hex"] input')
+
+    paste(hexInput, '#ff00aa80')
+    expect(box.hex).toBe('ff00aa')
+    expect(box.alpha).toBe(50)
+    paste(hexInput, 'rgb(0 0 255 / 25%)')
+    expect(box.hex).toBe('0000ff')
+    expect(box.alpha).toBe(25)
+  })
+
+  it('leaves the colour alone and flags the field when the text is no colour', () => {
+    const box = createHsvBox('2962ff', 100)
+    document.body.appendChild(box)
+    const hexInput = box.querySelector('[data-field="hex"] input')
+
+    paste(hexInput, 'not a colour')
+    expect(box.hex).toBe('2962ff')
+    expect(hexInput.closest('.cp-num').classList.contains('is-invalid')).toBe(true)
+    hexInput.dispatchEvent(new Event('blur'))
+    expect(hexInput.closest('.cp-num').classList.contains('is-invalid')).toBe(false)
   })
 
   it('ignores an empty paste (e.g. clipboard containing only "#")', () => {
@@ -108,5 +139,56 @@ describe('createHsvBox — click without a drag', () => {
     box.addEventListener('color-change', (e) => emitted.push(e.detail))
     el.dispatchEvent(new MouseEvent('pointerdown', { clientX: 20, clientY: 30, bubbles: true }))
     expect(emitted).toHaveLength(1)
+  })
+})
+
+describe('createHsvBox — typing in the hex field', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+
+  const type = (input, text, event = 'input') => { input.value = text; input.dispatchEvent(new Event(event)) }
+
+  it('applies a complete 6-digit value as it is typed, but waits on a 3-digit one that could still grow', () => {
+    const box = createHsvBox('000000', 100)
+    document.body.appendChild(box)
+    const hexInput = box.querySelector('[data-field="hex"] input')
+
+    type(hexInput, 'f80')
+    expect(box.hex).toBe('000000')
+    type(hexInput, 'f80', 'change')
+    expect(box.hex).toBe('ff8800')
+    expect(hexInput.value).toBe('ff8800')
+  })
+
+  it('takes 3-digit, 4-digit and #-prefixed values on commit', () => {
+    const box = createHsvBox('000000', 100)
+    document.body.appendChild(box)
+    const hexInput = box.querySelector('[data-field="hex"] input')
+
+    type(hexInput, '#0f0', 'change')
+    expect(box.hex).toBe('00ff00')
+    type(hexInput, 'f008', 'change')
+    expect(box.hex).toBe('ff0000')
+    expect(box.alpha).toBe(53)
+  })
+
+  it('applies a colour function once it is closed', () => {
+    const box = createHsvBox('000000', 100)
+    document.body.appendChild(box)
+    const hexInput = box.querySelector('[data-field="hex"] input')
+
+    type(hexInput, 'rgb(255, 0')
+    expect(box.hex).toBe('000000')
+    type(hexInput, 'rgb(255, 0, 0)')
+    expect(box.hex).toBe('ff0000')
+  })
+
+  it('brings an out-of-gamut oklch() colour into sRGB by chroma, keeping its hue', () => {
+    const box = createHsvBox('000000', 100)
+    document.body.appendChild(box)
+    const hexInput = box.querySelector('[data-field="hex"] input')
+
+    type(hexInput, 'oklch(0.9 0.4 150)')
+    expect(box.hex).toMatch(/^[0-9a-f]{6}$/)
+    expect(Number.parseInt(box.hex.slice(2, 4), 16)).toBeGreaterThan(Number.parseInt(box.hex.slice(0, 2), 16))
   })
 })

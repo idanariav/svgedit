@@ -631,6 +631,36 @@ export class SEPalette extends HTMLElement {
     if (changes.length) this.dispatchEvent(new CustomEvent('slots-change', { detail: { changes }, bubbles: false }))
   }
 
+  /** The solid colours the strip shows, in order (`#rrggbb`; not "none", a gradient or a removed swatch). */
+  exportColors (): string[] {
+    const out: string[] = []
+    DEFAULT_PALETTE.forEach((_, i) => {
+      const c = this.getColor(i)
+      if (!this.isRemoved(i) && typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) out.push(c.toLowerCase())
+    })
+    return out
+  }
+
+  /**
+   * Make `hexes` the palette: they take the strip's slots in order (after "none") and the slots left over are taken out, as an editor
+   * does with the remove button. Drawing objects linked to a slot follow its new colour (`slots-change`), as for an edit of one swatch.
+   * @param hexes `#rrggbb`
+   * @returns how many fit (the strip has a fixed number of slots)
+   */
+  replaceColors (hexes: string[]): number {
+    const used = hexes.slice(0, DEFAULT_PALETTE.length - 1)
+    if (!used.length) return 0
+    this._changeColors(() => {
+      const next: Overrides = {}
+      used.forEach((hex, k) => { next[k + 1] = hex })
+      const removed: number[] = []
+      for (let i = used.length + 1; i < DEFAULT_PALETTE.length; i++) removed.push(i)
+      if (removed.length) next[REMOVED_KEY] = removed
+      this._overrides = next
+    })
+    return used.length
+  }
+
   // ── Edit mode ────────────────────────────────────────────────────────────
   _toggleEditMode () {
     this._editMode = !this._editMode

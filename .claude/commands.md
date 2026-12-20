@@ -263,6 +263,16 @@
 | `escape` | Cancel / deselect | `escape` |  |  |
 | `select_all` | Select all | `meta+a` |  |  |
 
+## Style
+
+| Id | Label | Keys | Params | |
+|---|---|---|---|---|
+| `gradient_distribute` | Space gradient stops evenly |  |  |  |
+| `gradient_reverse` | Reverse gradient stops |  |  |  |
+| `palette_export` | Export palette |  | `format: "gpl" \| "hex" \| "json" = "gpl"`<br>`source: "palette" \| "drawing" = "palette"` | dialog |
+| `palette_import` | Import palette |  |  | dialog |
+| `palette_import_text` | Set palette from text |  | `text!: string`<br>`name: string` | hidden |
+
 ## Text
 
 | Id | Label | Keys | Params | |
@@ -424,6 +434,7 @@
 | `tool_frame` | Frame | `u` |  |  |
 | `tool_grayscale_view` | Grayscale drawing: show the whole drawing in greys, saved with it |  |  |  |
 | `tool_wireframe` | Wireframe Mode | `f` |  |  |
+| `view_color_vision` | Colour vision preview |  | `mode: "off" \| "protanopia" \| "deuteranopia" \| "tritanopia" \| "achromatopsia"` |  |
 | `view_curvature_comb` | Curvature comb |  |  |  |
 | `view_tool_hints` | Tool hints |  |  |  |
 | `view_tray_toggle` | Open / close the View menu |  |  |  |

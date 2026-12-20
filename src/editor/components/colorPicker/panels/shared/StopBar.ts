@@ -3,7 +3,7 @@
  * Not a custom element — returns a container div with API methods.
  */
 
-import { interpolateStopColor, alphaToHex } from '../../PaintModel.ts'
+import { interpolateStopColor, alphaToHex, reverseStops, distributeStops } from '../../PaintModel.ts'
 
 const TRASH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
   <path d="M4 7h16"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/>
@@ -29,6 +29,10 @@ export function createStopBar (initialStops: import('../../PaintModel.ts').Gradi
         <div class="cp-stopbar-track-fill" style="position:absolute;inset:0;"></div>
       </div>
       <button type="button" class="cp-stopbar-add" aria-label="Add stop" title="Add stop">${PLUS_SVG}</button>
+    </div>
+    <div class="cp-stop-tools">
+      <button type="button" class="cp-stop-tool" data-act="reverse" title="Reverse the stops" aria-label="Reverse the stops">⇄ Reverse</button>
+      <button type="button" class="cp-stop-tool" data-act="distribute" title="Space the stops evenly" aria-label="Space the stops evenly">↔ Distribute</button>
     </div>
     <div class="cp-stop-list"></div>
   `
@@ -159,6 +163,22 @@ export function createStopBar (initialStops: import('../../PaintModel.ts').Gradi
       stopList.appendChild(row)
     })
   }
+
+  // Reverse / distribute: the same stops, moved; the selected stop stays selected
+  container.querySelectorAll('.cp-stop-tool').forEach((btn) => btn.addEventListener('click', () => {
+    if (stops.length < 2) return
+    const selected = stops[selectedIndex]
+    const moved = (btn as HTMLElement).dataset.act === 'reverse' ? reverseStops(stops) : distributeStops(stops)
+    // the stops come back as copies in position order: find the selected one by its colour and place
+    const next = moved.map((s) => ({ ...s }))
+    const was = [...stops].sort((a, b) => a.position - b.position)
+    const sortedIdx = was.indexOf(selected)
+    stops = next
+    selectedIndex = (btn as HTMLElement).dataset.act === 'reverse' ? stops.length - 1 - sortedIdx : sortedIdx
+    _render()
+    _emitChange()
+    _emitSelect(selectedIndex)
+  }))
 
   // Add stop handler
   addBtn.addEventListener('click', () => {

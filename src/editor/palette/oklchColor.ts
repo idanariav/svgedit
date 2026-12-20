@@ -7,13 +7,10 @@
  * generator: hue is never rotated to escape the gamut, only chroma is traded.
  */
 
-import { converter, formatHex, wcagContrast, clampChroma } from 'culori'
-import { warn as logWarn } from '@svgedit/svgcanvas/common/logger.ts'
+import { formatHex, wcagContrast, clampChroma } from 'culori'
 
 /** A culori oklch color. */
 export interface Oklch { l: number, c: number, h?: number }
-
-const toRgb = converter('rgb')
 
 /**
  * @param l - OKLCH lightness, 0..1
@@ -65,27 +62,4 @@ export function oklchDistance (a: Oklch, b: Oklch): number {
   const [al, aa, ab] = oklchToCartesian(a)
   const [bl, ba, bb] = oklchToCartesian(b)
   return Math.sqrt((al - bl) ** 2 + (aa - ba) ** 2 + (ab - bb) ** 2)
-}
-
-/**
- * Normalize an SVG `fill` attribute value to a plain hex string.
- * `none`, gradient refs (`url(#...)`), and unparseable values fall back to
- * black with a console warning — the palette feature only deals in solid
- * colors.
- * @param fillAttr - raw `fill` attribute value
- * @returns '#rrggbb'
- */
-export function normalizeFillToHex (fillAttr: string | null): string {
-  if (!fillAttr || fillAttr === 'none' || fillAttr.startsWith('url(')) {
-    if (fillAttr && fillAttr !== 'none') {
-      logWarn(`[eyedropper] Cannot sample a solid color from fill="${fillAttr}", defaulting to black`, undefined, 'oklchColor')
-    }
-    return '#000000'
-  }
-  const rgb = toRgb(fillAttr)
-  if (!rgb) {
-    logWarn(`[eyedropper] Unrecognized fill value "${fillAttr}", defaulting to black`, undefined, 'oklchColor')
-    return '#000000'
-  }
-  return formatHex(rgb)
 }

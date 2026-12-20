@@ -13,5 +13,10 @@ export default {
   paint: 'Paint',
   paintTitle: 'Which paint of the selected shape the handles edit',
   fill: 'Fill',
-  stroke: 'Stroke'
+  stroke: 'Stroke',
+  selectGradient: 'Select one shape with a gradient',
+  commands: {
+    reverse: 'Reverse gradient stops',
+    distribute: 'Space gradient stops evenly'
+  }
 }

@@ -31,6 +31,8 @@
   "src/editor/components/colorPicker/panels/RadialPanel.ts",
   "src/editor/components/colorPicker/panels/SolidPanel.ts",
   "src/editor/components/colorPicker/panels/shared/Dial.ts",
+  "src/editor/components/colorPicker/panels/shared/ContrastRow.ts",
+  "src/editor/components/colorPicker/panels/shared/HarmonyRow.ts",
   "src/editor/components/colorPicker/panels/shared/HsvBox.ts",
   "src/editor/components/colorPicker/panels/shared/Slider.ts",
   "src/editor/components/colorPicker/panels/shared/StopBar.ts",

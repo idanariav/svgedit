@@ -4,6 +4,7 @@
  */
 
 import Paint from '@svgedit/svgcanvas/core/paint.ts'
+import { hsbToRgb, rgbToHsb } from '@svgedit/svgcanvas/core/color.ts'
 import { readPattern, buildPattern, clampPattern, DEFAULT_PATTERN, type PatternParams } from '@svgedit/svgcanvas/core/pattern-paint.ts'
 
 /** `color` is hex without `#`, `position` and `alpha` 0-100 */
@@ -59,18 +60,8 @@ export type StopBarElement = HTMLDivElement & { getStops(): GradientStop[], setS
  * @param v 0-100
  */
 export function hsvToRgb (h: number, s: number, v: number) {
-  const s1 = s / 100
-  const v1 = v / 100
-  const c = v1 * s1
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
-  const m = v1 - c
-  let r = 0; let g = 0; let b = 0
-  if (h < 60) { r = c; g = x } else if (h < 120) { r = x; g = c } else if (h < 180) { g = c; b = x } else if (h < 240) { g = x; b = c } else if (h < 300) { r = x; b = c } else { r = c; b = x }
-  return {
-    r: Math.round((r + m) * 255),
-    g: Math.round((g + m) * 255),
-    b: Math.round((b + m) * 255)
-  }
+  const [r, g, b] = hsbToRgb(h, s / 100, v / 100)
+  return { r: Math.round(r), g: Math.round(g), b: Math.round(b) }
 }
 
 /**
@@ -79,22 +70,8 @@ export function hsvToRgb (h: number, s: number, v: number) {
  * @param b 0-255
  */
 export function rgbToHsv (r: number, g: number, b: number) {
-  const r1 = r / 255; const g1 = g / 255; const b1 = b / 255
-  const max = Math.max(r1, g1, b1)
-  const min = Math.min(r1, g1, b1)
-  const delta = max - min
-  let h = 0
-  if (delta !== 0) {
-    if (max === r1) h = 60 * (((g1 - b1) / delta) % 6)
-    else if (max === g1) h = 60 * ((b1 - r1) / delta + 2)
-    else h = 60 * ((r1 - g1) / delta + 4)
-  }
-  if (h < 0) h += 360
-  return {
-    h: Math.round(h),
-    s: max === 0 ? 0 : Math.round((delta / max) * 100),
-    v: Math.round(max * 100)
-  }
+  const [h, s, v] = rgbToHsb([r, g, b])
+  return { h: Math.round(h), s: Math.round(s * 100), v: Math.round(v * 100) }
 }
 
 /** Hex string (without #) → { r, g, b } */
@@ -121,6 +98,22 @@ export function rgbToHex (r: number, g: number, b: number) {
 export function hsvToHex (h: number, s: number, v: number) {
   const { r, g, b } = hsvToRgb(h, s, v)
   return [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * The stops mirrored about the middle of the bar (position → 100 − position), colours kept with their stop, in position order.
+ * Stops that sit at the same position keep their visual order, so a hard edge stays a hard edge.
+ */
+export function reverseStops (stops: GradientStop[]): GradientStop[] {
+  const sorted = [...stops].sort((a, b) => a.position - b.position)
+  return sorted.reverse().map((s) => ({ ...s, position: 100 - s.position }))
+}
+
+/** The stops spaced evenly from 0 to 100, in their order along the bar (one stop sits at 0). */
+export function distributeStops (stops: GradientStop[]): GradientStop[] {
+  const sorted = [...stops].sort((a, b) => a.position - b.position)
+  const last = sorted.length - 1
+  return sorted.map((s, i) => ({ ...s, position: last > 0 ? Math.round(i * 1000 / last) / 10 : 0 }))
 }
 
 /** alpha 0-100 → 2-char hex (e.g. 100→'ff', 50→'80', 0→'00') */

@@ -2,7 +2,8 @@
 import { dialogSkin } from './dialogSkin.css.js'
 import { syncDialogTheme } from '../themeUtil.ts'
 import {
-  buildRows, planMap, harmonyColors, shiftHue, keyColor, HARMONIES, METHODS, DEFAULT_PRESERVE
+  buildRows, planMap, harmonyColors, shiftHue, keyColor, HARMONIES, METHODS, DEFAULT_PRESERVE,
+  snapToPalette, createRng, randomSatBright
 } from '@svgedit/svgcanvas/core/recolor.ts'
 import { onNativeClose } from './nativeClose.ts'
 
@@ -22,7 +23,7 @@ template.innerHTML = `
     #rc_hue output { width: 3.2em; text-align: right; color: var(--fg, #1B1F24); }
     #rc_rows { max-height: 260px; overflow: auto; border: 1px solid var(--chrome-border, #E6E8EC); border-radius: 10px;
       background: var(--group-bg, transparent); }
-    .rc_row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; }
+    .rc_row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 7px 10px; }
     .rc_row + .rc_row { border-top: 1px solid var(--chrome-border, #E6E8EC); }
     .rc_from { flex: 1; display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; align-items: center; }
     .rc_swatch { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--field-border, #DDE1E7); }
@@ -31,6 +32,15 @@ template.innerHTML = `
     .rc_to { width: 36px; height: 26px; padding: 0; border: 1px solid var(--field-border, #DDE1E7); border-radius: 6px;
       background: transparent; cursor: pointer; }
     .rc_hex { width: 5.2em; font: 12px ui-monospace, monospace; color: var(--muted, #6B7280); }
+    #rc_limit_row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+    #rc_limit_row label { flex-direction: row; align-items: center; gap: 6px; color: var(--fg, #1B1F24); }
+    #rc_limit_row button { margin-left: auto; }
+    #rc_limit_row button + button { margin-left: 0; }
+    .rc_pick { width: 26px; height: 26px; padding: 0; border: 1px solid var(--field-border, #DDE1E7); border-radius: 6px;
+      background: transparent; color: var(--muted, #6B7280); cursor: pointer; }
+    .rc_pal { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 3px; }
+    .rc_pal[hidden] { display: none; }
+    .rc_pal button { width: 18px; height: 18px; padding: 0; border-radius: 4px; border: 1px solid var(--field-border, #DDE1E7); cursor: pointer; }
     #rc_empty { padding: 18px 12px; text-align: center; color: var(--muted, #6B7280); }
     #rc_buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   </style>
@@ -44,6 +54,11 @@ template.innerHTML = `
         <label><span id="rc_hue_label"></span>
           <span id="rc_hue"><input id="rc_hue_in" type="range" min="-180" max="180" step="1" value="0"><output id="rc_hue_out">0°</output></span>
         </label>
+        <div id="rc_limit_row">
+          <label><input id="rc_limit" type="checkbox"><span id="rc_limit_label"></span></label>
+          <button id="rc_shuffle" type="button"></button>
+          <button id="rc_random" type="button"></button>
+        </div>
         <div id="rc_keep">
           <label><input id="rc_white" type="checkbox"><span id="rc_white_label"></span></label>
           <label><input id="rc_black" type="checkbox"><span id="rc_black_label"></span></label>
@@ -64,6 +79,8 @@ export interface RecolorOptions {
   uses: { hex: string, count: number }[]
   /** the dialog's strings */
   labels: Record<string, string>
+  /** the palette's colours (`#rrggbb`), for Limit to palette and Pick from palette; empty or absent: neither is offered */
+  palette?: string[]
   /** called on open and on every edit with the old → new map */
   onChange: (plan: Map<string, string>) => void
   /** the user confirmed */
@@ -90,6 +107,9 @@ export class SeRecolorDialog extends HTMLElement {
   $white: HTMLInputElement
   $black: HTMLInputElement
   $grays: HTMLInputElement
+  $limit: HTMLInputElement
+  $shuffle: HTMLButtonElement
+  $random: HTMLButtonElement
   $rows: HTMLElement
   $cancel: HTMLButtonElement
   $ok: HTMLButtonElement
@@ -114,6 +134,9 @@ export class SeRecolorDialog extends HTMLElement {
     this.$white = ($('rc_white') as HTMLInputElement)
     this.$black = ($('rc_black') as HTMLInputElement)
     this.$grays = ($('rc_grays') as HTMLInputElement)
+    this.$limit = ($('rc_limit') as HTMLInputElement)
+    this.$shuffle = ($('rc_shuffle') as HTMLButtonElement)
+    this.$random = ($('rc_random') as HTMLButtonElement)
     this.$rows = $('rc_rows')
     this.$cancel = ($('rc_cancel') as HTMLButtonElement)
     this.$ok = ($('rc_ok') as HTMLButtonElement)
@@ -128,6 +151,17 @@ export class SeRecolorDialog extends HTMLElement {
     for (const el of [this.$method, this.$harmony, this.$reduce, this.$white, this.$black, this.$grays]) {
       el.addEventListener('change', () => this._optionsChanged())
     }
+    // the colours stay as they are; only what they snap to changes
+    this.$limit.addEventListener('change', () => this._emit())
+    this.$shuffle.addEventListener('click', () => {
+      this._base = createRng(this._seed()).shuffle(this._base)
+      this._emit()
+    })
+    this.$random.addEventListener('click', () => {
+      const rng = createRng(this._seed())
+      this._base = this._base.map((c) => randomSatBright(c, rng))
+      this._emit()
+    })
     this.$reduce.addEventListener('input', () => this._optionsChanged())
     this.$hue_in.addEventListener('input', () => {
       this.$hue_out.textContent = `${this.$hue_in.value}°`
@@ -159,6 +193,13 @@ export class SeRecolorDialog extends HTMLElement {
     this.$('rc_white_label').textContent = labels.keepWhite
     this.$('rc_black_label').textContent = labels.keepBlack
     this.$('rc_grays_label').textContent = labels.keepGrays
+    this.$('rc_limit_label').textContent = labels.limit
+    this.$shuffle.textContent = labels.shuffle
+    this.$random.textContent = labels.randomize
+    const hasPalette = !!opts.palette?.length
+    this.$limit.checked = false
+    this.$limit.disabled = !hasPalette
+    this.$limit.closest('label')!.title = hasPalette ? '' : labels.noPalette
     this.$cancel.textContent = labels.cancel
     this.$ok.textContent = labels.ok
     this.$method.replaceChildren(...METHODS.map((m) => new Option(m.label, m.id)))
@@ -206,13 +247,20 @@ export class SeRecolorDialog extends HTMLElement {
     this._emit()
   }
 
+  /** A fresh seed for a randomizer (tests replace it to repeat a result) */
+  _seed (): number {
+    return Math.floor(Math.random() * 2 ** 31)
+  }
+
   _hue (): number {
     return Number(this.$hue_in.value) || 0
   }
 
   /** @returns what each row's new colour is, hue turn included */
   _targets (): string[] {
-    return this._base.map((c) => shiftHue(c, this._hue()))
+    const turned = this._base.map((c) => shiftHue(c, this._hue()))
+    const palette = this._opts?.palette
+    return this.$limit.checked && palette?.length ? turned.map((c) => snapToPalette(c, palette)) : turned
   }
 
   _plan (): Map<string, string> {
@@ -262,6 +310,32 @@ export class SeRecolorDialog extends HTMLElement {
       const hex = document.createElement('code')
       hex.className = 'rc_hex'
       el.append(from, arrow, to, hex)
+      const palette = this._opts?.palette
+      if (!palette?.length) return el
+      // Pick from palette: a grid of the palette's colours under the row
+      const pick = document.createElement('button')
+      pick.type = 'button'
+      pick.className = 'rc_pick'
+      pick.textContent = '▾'
+      pick.title = labels.pickPalette
+      pick.setAttribute('aria-label', labels.pickPalette)
+      const grid = document.createElement('div')
+      grid.className = 'rc_pal'
+      grid.hidden = true
+      for (const color of palette) {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.style.background = color
+        b.title = color
+        b.addEventListener('click', () => {
+          this._base[i] = shiftHue(color, -this._hue())
+          grid.hidden = true
+          this._emit()
+        })
+        grid.append(b)
+      }
+      pick.addEventListener('click', () => { grid.hidden = !grid.hidden })
+      el.append(pick, grid)
       return el
     }))
   }
