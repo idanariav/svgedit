@@ -14,7 +14,7 @@ import { removeIds, withChildren, moveNextTo, moveToEnd, setAttrsById, appendIds
 import { text } from './model/node.ts'
 import Layer from './layer.ts'
 import type { LayerRef } from './layer.ts'
-import { isLockedWithin, keepPosition } from './object-state.ts'
+import { isLockedWithin, keepingPlace } from './object-state.ts'
 import { warn } from '../common/logger.ts'
 
 type HrService = InstanceType<typeof HistoryRecordingService>
@@ -374,23 +374,22 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     }
     if (!layer.id) layer.id = svgCanvas.getNextId('layer') // the model addresses elements by id
     const ids: string[] = []
-    const moved: Array<{ elem: Element, from: Element }> = []
+    const moved: Array<{ el: Element, to: Element }> = []
     const selElems = svgCanvas.getSelectedElements()
     for (let i = selElems.length - 1; i >= 0; i--) {
       const elem = selElems[i]
       if (elem?.id && elem.parentNode && elem.parentNode !== layer) {
         ids.push(elem.id)
-        moved.push({ elem, from: elem.parentNode as Element })
+        moved.push({ el: elem, to: layer })
       }
     }
     if (!ids.length) {
       warn('moveSelectedToLayer: no elements moved', null, 'draw')
       return false
     }
+    // the layer (or the group the element left) may have a transform the other does not: the element stays where it is drawn
     svgCanvas.transact('Move Elements to Layer', () => {
-      svgCanvas.snapshotHistory.edit('Move Elements to Layer', (root) => appendIdsTo(root, layer.id, ids))
-      // the layer (or the group the element left) may have a transform the other does not: the element stays where it is drawn
-      for (const { elem, from } of moved) keepPosition(elem, from, layer)
+      keepingPlace(moved, () => svgCanvas.snapshotHistory.edit('Move Elements to Layer', (root) => appendIdsTo(root, layer.id, ids)))
     })
     return true
   }
@@ -404,7 +403,10 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     if (!cur || !prev || index < 1) return
     const prevName = drawing.getLayerName(index - 1)
     for (const g of [cur, prev]) if (!g.id) g.id = svgCanvas.getNextId('layer') // the model addresses elements by id
-    svgCanvas.snapshotHistory.edit('Merge Layer', (root) => mergeInto(root, cur.id, prev.id))
+    const objects = Array.from(cur.children).filter((c) => c.localName !== 'title').map((el) => ({ el, to: prev }))
+    svgCanvas.transact('Merge Layer', () => {
+      keepingPlace(objects, () => svgCanvas.snapshotHistory.edit('Merge Layer', (root) => mergeInto(root, cur.id, prev.id)))
+    })
     drawing.identifyLayers()
     drawing.setCurrentLayer(prevName)
   }

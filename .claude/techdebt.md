@@ -143,12 +143,12 @@ outside `#svgcontent` needs their coordinates mapped into the layer's frame (R12
 
 Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; a drag by a box edge snaps the box edges (`snapMoveBox`). The Select tool's marquee Shift-toggle, the E swap and Alt distance guides have no touch substitute (the marquee rule is an option, the rest are desktop-only). Small each.
 
-## Moving an object between frames folds its turn into a `matrix()` (2026-12-20)
+## Release to Layers (Build) does not carry a transformed layer's frame (2026-12-20)
 
-`keepPosition` (`object-state.ts`, used by `moveObjects` and `moveSelectedToLayer`) re-expresses an object's transform as one
-`matrix(...)` when the old and new parents differ in frame, so a turned object moved out of a transformed group loses its leading
-`rotate()` (drawn right, but the box no longer hugs it and the next turn lands on top; see `rotation-first.ts`). Restate it
-with `rotationFirst` (centre = the object's own box centre). Small. Found with the move-to-layer fix.
+Every other write that reparents objects between layers or groups (move to layer, merge, flatten, release to layers, the panel's
+drag) goes through `keepingPlace` (`object-state.ts`), which restates each object's transform for the new frame. Release to Layers
+in *Build* mode copies the objects into new layers from markup (`layer-batch.ts`), so a source layer that carries a transform
+shifts the copies. Layers rarely carry one (imported SVGs only). Small.
 
 ## Snapping engine (2026-12)
 

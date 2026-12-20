@@ -23,6 +23,8 @@ import { NS } from './namespaces.ts'
 import {
   getMatrixToContent, getTransformList, isIdentity, matrixMultiply, transformListToTransform
 } from './math.ts'
+import { getRotationAngle } from './dom-utils.ts'
+import { rotationFirst } from './rotation-first.ts'
 
 const isLayer = (el: Element | null | undefined): boolean => Layer.isLayer(el)
 
@@ -94,17 +96,35 @@ export const isObjectHidden = (el: Element): boolean => el.getAttribute('display
 export const canHoldObjects = (parent: Element | null): boolean => !!parent && (isLayer(parent) || isExpandableGroup(parent))
 
 /**
- * Re-express `el`'s transform so that it stays where it is on screen after it
- * moves from `oldParent` to `newParent`: `new⁻¹ · old · own`.
+ * Restate `el`'s transform for a new frame, so that it is drawn where it was: `toM⁻¹ · fromM · own`, where `fromM` and `toM` are
+ * the matrices of the parent it left and the one it entered (to the content root). The turn stays a leading `rotate()` (the
+ * editor's reading of an object's rotation, see `rotation-first.ts`); a matrix is written only for what is left.
  */
-export const keepPosition = (el: Element, oldParent: Element, newParent: Element): void => {
-  const oldM = getMatrixToContent(oldParent)
-  const newM = getMatrixToContent(newParent)
-  if (isIdentity(oldM) && isIdentity(newM)) return
+const carryFrame = (el: Element, fromM: SVGMatrix, toM: SVGMatrix): void => {
+  if (isIdentity(fromM) && isIdentity(toM)) return
   const own = transformListToTransform(getTransformList(el)).matrix
-  const m = matrixMultiply(newM.inverse(), oldM, own)
-  if (isIdentity(m)) el.removeAttribute('transform')
-  else el.setAttribute('transform', `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`)
+  const m = matrixMultiply(toM.inverse(), fromM, own)
+  let value = ''
+  if (!isIdentity(m)) {
+    let box: DOMRect | null = null
+    try { box = (el as SVGGraphicsElement).getBBox() } catch { /* not rendered: no box */ }
+    value = box && Number.isFinite(box.x) && Number.isFinite(box.y)
+      ? rotationFirst(m, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, getRotationAngle(el))
+      : `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`
+  }
+  if (value) el.setAttribute('transform', value)
+  else el.removeAttribute('transform')
+}
+
+/**
+ * Reparent objects with `move` and keep each where it was drawn: every `el` of `pairs` goes into its `to` (a layer or group)
+ * and its transform takes up the difference between the two parents' frames. The frames are read before `move` runs, because
+ * the old parent may be gone after (a merged layer). Call it inside the transaction that holds the move, so it is one step.
+ */
+export const keepingPlace = (pairs: ReadonlyArray<{ el: Element, to: Element }>, move: () => void): void => {
+  const frames = pairs.map(({ el, to }) => ({ el, from: getMatrixToContent(el.parentNode as Element), to: getMatrixToContent(to) }))
+  move()
+  for (const { el, from, to } of frames) carryFrame(el, from, to)
 }
 
 /**
@@ -300,11 +320,10 @@ export const createObjectState = (canvas: SvgCanvas): ObjectStateApi => {
         e.nextSibling === (ordered[i + 1] ?? anchor))
       if (unchanged) return false
       svgCanvas.transact('Move', () => {
-        for (const el of ordered) {
-          const oldParent = el.parentNode as Element
-          parent.insertBefore(el, anchor)
-          if (oldParent !== parent) keepPosition(el, oldParent, parent)
-        }
+        const crossing = ordered.filter((el) => el.parentNode !== parent).map((el) => ({ el, to: parent }))
+        keepingPlace(crossing, () => {
+          for (const el of ordered) parent.insertBefore(el, anchor)
+        })
       })
       return true
     }

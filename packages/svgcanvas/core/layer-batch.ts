@@ -13,7 +13,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import Layer, { layerColorLabel, layerColorValue } from './layer.ts'
 import type { LayerRef } from './layer.ts'
 import { appendIdsTo, mergeInto, removeIds, reverseIds, setAttrsById } from './model/edit.ts'
-import { isPanelObject } from './object-state.ts'
+import { isPanelObject, keepingPlace } from './object-state.ts'
 import { NS } from './namespaces.ts'
 import { toXml } from './encoding-utils.ts'
 
@@ -117,12 +117,17 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
     const at = stack.indexOf(target)
     const into = withId(target)
     const todo = stack.filter((g) => others.includes(g)).map((g) => ({ id: withId(g), hidden: drop && g.getAttribute('display') === 'none', below: stack.indexOf(g) < at }))
-    svgCanvas.snapshotHistory.edit(label, (root) => {
-      let out = root
-      for (const { id, hidden, below } of [...todo.filter((t) => t.below).reverse(), ...todo.filter((t) => !t.below)]) {
-        out = hidden ? removeIds(out, [id]) : mergeInto(out, id, into, below ? 'start' : 'end')
-      }
-      return out
+    // the merged layers' objects stay where they are drawn, whatever transform either layer carries
+    const kept = stack.filter((g) => others.includes(g) && !(drop && g.getAttribute('display') === 'none'))
+      .flatMap((g) => Array.from(g.children).filter((c) => c.localName !== 'title').map((el) => ({ el, to: target })))
+    svgCanvas.transact(label, () => {
+      keepingPlace(kept, () => svgCanvas.snapshotHistory.edit(label, (root) => {
+        let out = root
+        for (const { id, hidden, below } of [...todo.filter((t) => t.below).reverse(), ...todo.filter((t) => !t.below)]) {
+          out = hidden ? removeIds(out, [id]) : mergeInto(out, id, into, below ? 'start' : 'end')
+        }
+        return out
+      }))
     })
     settle(target)
   }
@@ -175,11 +180,12 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
       const gone = withId(src)
       const moves = made.map((g, i) => ({ into: g.id, id: objects[i].id }))
       for (const o of objects) withId(o)
-      svgCanvas.snapshotHistory.edit('Release to Layers', (root) => {
+      const carried = build ? [] : objects.map((el, i) => ({ el, to: made[i] }))
+      keepingPlace(carried, () => svgCanvas.snapshotHistory.edit('Release to Layers', (root) => {
         const out = build ? root : moves.reduce((r, m) => appendIdsTo(r, m.into, [m.id]), root)
         // the layer goes, unless it holds something that is no object (and so did not move)
         return Array.from(src.children).some((c) => c.localName !== 'title' && !isPanelObject(c)) ? out : removeIds(out, [gone])
-      })
+      }))
     })
     settle(svgCanvas.getElement(made[made.length - 1].id) as SVGGElement | null)
     return true
