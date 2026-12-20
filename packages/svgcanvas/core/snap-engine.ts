@@ -40,11 +40,11 @@ const linesNear = (sorted: readonly TargetLine[], v: number, tol: number, s: Sna
 const nearestLine = (sorted: readonly TargetLine[], v: number, tol: number, s: SnapSettings): TargetLine | null =>
   linesNear(sorted, v, tol, s).reduce<TargetLine | null>((best, l) => (!best || Math.abs(l.pos - v) < Math.abs(best.pos - v) ? l : best), null)
 
-/** The point targets within `tol` of `at`, nearest first. */
+/** The point targets within `tol` of `at`: anchors first (a corner a pixel away must not win over the anchor beside it), each kind nearest first. */
 const pointsNear = (t: SnapTargets, at: Pt, tol: number, s: SnapSettings): TargetPoint[] =>
   within(t.points, at.x, tol, (p) => p.x)
     .filter((p) => pointOn(p, s) && dist(p, at) <= tol)
-    .sort((a, b) => dist(a, at) - dist(b, at))
+    .sort((a, b) => Number(b.kind === 'anchor') - Number(a.kind === 'anchor') || dist(a, at) - dist(b, at))
 
 const ringMarks = (p: Pt, kind: Parameters<typeof kindLabel>[0], s: SnapSettings): SnapMark[] => {
   const marks: SnapMark[] = [{ t: 'ring', x: p.x, y: p.y }]

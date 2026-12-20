@@ -81,6 +81,13 @@ describe('snapMovePixel', () => {
 })
 
 describe('snapPoint', () => {
+  it('an anchor within tolerance wins over a nearer corner', () => {
+    const t = targets({ points: [{ x: 50, y: 50, kind: 'corner' }, { x: 55, y: 50, kind: 'anchor' }] })
+    expect(snapPoint(t, S, { pt: { x: 51, y: 50 }, tol: 8 })).toMatchObject({ x: 55, y: 50, how: 'point' })
+    // out of the anchor's reach, the corner still snaps
+    expect(snapPoint(t, S, { pt: { x: 47, y: 50 }, tol: 4 })).toMatchObject({ x: 50, y: 50 })
+  })
+
   it('takes a point target, then a line, and reports what it took', () => {
     const t = targets({ points: [{ x: 50, y: 50, kind: 'corner' }], xLines: [{ pos: 80 }] })
     expect(snapPoint(t, S, { pt: { x: 52, y: 49 }, tol: 8 })).toMatchObject({ x: 50, y: 50, how: 'point' })
