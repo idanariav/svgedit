@@ -408,7 +408,7 @@ class TopPanel {
   }
 
   changeBlur (e: Event): void {
-    this.editor.svgCanvas.setBlur(Number(targetValue(e)) / 10, true)
+    this.editor.svgCanvas.setBlur(Number(targetValue(e)) / 10)
   }
 
   clickGroup (): void {

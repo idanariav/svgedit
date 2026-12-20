@@ -6,7 +6,6 @@
  * @license MIT
  */
 import type { BBox } from '../svgcanvas.ts'
-import type { BatchCommand } from './history.js'
 
 export interface XY { x: number, y: number }
 
@@ -76,7 +75,6 @@ export interface CanvasState {
     bboxes: ElementAndBBox[]
   }
   style: { shape: StyleProps, text: StyleProps, brush: BrushParams, properties: StyleProps }
-  history: { curCommand: BatchCommand | null }
   drawing: {
     started: boolean
     currentMode: string
@@ -97,7 +95,5 @@ export interface CanvasState {
     end: XY
     bSpline: XY
     nextPos: XY
-    filter: Element | null
-    filterHidden: boolean
   }
 }

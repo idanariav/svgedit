@@ -176,7 +176,6 @@ import type { ProportionSnapGuides } from './core/proportions.ts'
 import type { Drawing } from './core/draw.ts'
 import type { Units } from './core/units.ts'
 import type { StyleProps, BrushParams, XY, CanvasState, ElementAndBBox } from './core/canvas-state.ts'
-import type { BatchCommand } from './core/history.js'
 
 const visElems =
   'a,circle,ellipse,foreignObject,g,image,line,path,polygon,polyline,rect,svg,text,tspan,use'
@@ -702,9 +701,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
         brush: allProperties.brush,
         properties: allProperties.shape // Current general properties
       },
-      history: {
-        curCommand: null
-      },
       drawing: {
         started: false, // Boolean indicating whether or not a draw action has been started
         currentMode: 'select', // String indicating the current editor mode
@@ -730,9 +726,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
         start: { x: 0, y: 0 },
         end: { x: 0, y: 0 },
         bSpline: { x: 0, y: 0 },
-        nextPos: { x: 0, y: 0 },
-        filter: null,
-        filterHidden: false
+        nextPos: { x: 0, y: 0 }
       }
     } as CanvasState)
 
@@ -1589,30 +1583,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
 
   getNonceId (base: string) {
     return this.getCurrentDrawing().getNonceId(base)
-  }
-
-  getCurCommand () {
-    return this.state.history.curCommand
-  }
-
-  setCurCommand (value: BatchCommand | null) {
-    this.state.history.curCommand = value
-  }
-
-  getFilter () {
-    return this.state.drawing.filter
-  }
-
-  setFilter (value: Element | null) {
-    this.state.drawing.filter = value
-  }
-
-  getFilterHidden () {
-    return this.state.drawing.filterHidden
-  }
-
-  setFilterHidden (value: boolean) {
-    this.state.drawing.filterHidden = value
   }
 
   /**

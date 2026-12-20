@@ -63,7 +63,7 @@ describe('blur-event', () => {
     svgCanvas.selectOnly([rect], true)
     const undoSize = svgCanvas.undoMgr.getUndoStackSize()
 
-    svgCanvas.setBlur(0, true)
+    svgCanvas.setBlur(0)
 
     expect(rect.hasAttribute('filter')).toBe(false)
     expect(svgCanvas.getSvgContent().querySelector('#rect-blur-zero_blur')).toBeNull()
@@ -85,7 +85,7 @@ describe('blur-event', () => {
     svgCanvas.selectOnly([rect], true)
     const undoSize = svgCanvas.undoMgr.getUndoStackSize()
 
-    svgCanvas.setBlur(1.2, true)
+    svgCanvas.setBlur(1.2)
 
     expect(rect.getAttribute('filter')).toBe('url(#rect-blur-create_blur)')
     const filter = svgCanvas.getSvgContent().querySelector('#rect-blur-create_blur')
@@ -107,10 +107,10 @@ describe('blur-event', () => {
     })
 
     svgCanvas.selectOnly([rect], true)
-    svgCanvas.setBlur(2, true)
+    svgCanvas.setBlur(2)
 
     const undoSize = svgCanvas.undoMgr.getUndoStackSize()
-    svgCanvas.setBlur(0, true)
+    svgCanvas.setBlur(0)
 
     expect(rect.hasAttribute('filter')).toBe(false)
     expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(undoSize + 1)
@@ -128,10 +128,10 @@ describe('blur-event', () => {
     svgCanvas.selectOnly([rect], true)
     svgCanvas.changeSelectedAttribute('fill', '#00ff00')
     const before = svgCanvas.getSvgContent().outerHTML
-    svgCanvas.setBlur(1.5, true)
+    svgCanvas.setBlur(1.5)
     // a press or a field's change event lands while the step is open: nothing of it may join the state before it
     svgCanvas.undoMgr.snapshots.baseline()
-    svgCanvas.setBlur(4, true)
+    svgCanvas.setBlur(4)
     svgCanvas.undoMgr.undo()
     svgCanvas.undoMgr.undo()
     expect(svgCanvas.getSvgContent().outerHTML).toBe(before)
@@ -143,14 +143,14 @@ describe('blur-event', () => {
     svgCanvas.findDefs().insertAdjacentHTML('beforeend', '<filter id="rect-fx_fx" data-fx="1"><feDropShadow dx="2" dy="2"/></filter>')
     svgCanvas.selectOnly([rect], true)
     const undoSize = svgCanvas.undoMgr.getUndoStackSize()
-    svgCanvas.setBlur(2, true)
+    svgCanvas.setBlur(2)
     expect(rect.getAttribute('filter')).toBe('url(#rect-fx_fx)')
     expect(svgCanvas.getElement('rect-fx_blur')).toBeNull()
     expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(undoSize)
     // with it, the composer gets the element and the value
     const calls = []
     svgCanvas.composedFilterBlur = (elem, val) => calls.push([elem.id, val])
-    svgCanvas.setBlur(2, true)
+    svgCanvas.setBlur(2)
     expect(calls).toEqual([['rect-fx', 2]])
   })
 
@@ -170,7 +170,7 @@ describe('blur-event', () => {
     const original = svgCanvas.buildElementFromJson.bind(svgCanvas)
     svgCanvas.buildElementFromJson = (data) => (data.element === 'filter' ? null : original(data))
 
-    expect(() => svgCanvas.setBlur(1.5, true)).not.toThrow()
+    expect(() => svgCanvas.setBlur(1.5)).not.toThrow()
     expect(rect.hasAttribute('filter')).toBe(false)
     expect(svgCanvas.getSvgString()).not.toMatch(/undefined/)
     // nor a stray blur primitive in the layer
