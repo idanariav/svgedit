@@ -22,6 +22,12 @@ const FIXTURES = path.resolve('tests/e2e/fixtures/roundtrip')
 const VIEW_STATE = new Set(['tool_layerView', 'layer_template', 'layer_outline'])
 // Commands that open the browser's file picker, which needs a fresh user gesture (the page's expires within seconds).
 const FILE_PICKER = ['tool_save', 'tool_save_as']
+// Commands that only restructure (reparent or reorder) and so must leave every drawn object where it was: its on-screen
+// rectangle, which is the whole chain of transforms above it, is compared before and after (techdebt: a writer that
+// reparents without `keepingPlace` displaces objects).
+const STRUCTURE_ONLY = ['tool_group_elements', 'tool_ungroup', 'object_group_columns', 'object_group_rows', 'object_group_overlapping',
+  'layer_collect', 'layer_release_to_layers', 'layer_flatten', 'layer_merge_selected', 'layer_reverse', 'layer_up', 'layer_down',
+  'object_send_to_current_layer', 'move_to_front', 'move_to_back', 'switch_zorder']
 // Problems the sweep found that are real but not fixed yet (each is in techdebt.md).
 // A listed problem is tolerated; one that stops reproducing fails the run so the entry gets deleted.
 const KNOWN_ISSUES = []
@@ -39,7 +45,7 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
       document.querySelector('.svg_editor')?.classList.remove('ui-tablet')
     })
 
-    const report = await page.evaluate(async ({ svg, maxElements, viewState, skip }) => {
+    const report = await page.evaluate(async ({ svg, maxElements, viewState, skip, structureOnly }) => {
       const ed = window.svgEditor
       const c = ed.svgCanvas
       const logged = []
@@ -77,6 +83,17 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
         // An empty <defs> is what findDefs() leaves behind after undoing the first thing that needed one.
         for (const defs of clone.querySelectorAll('defs')) if (!defs.children.length) defs.remove()
         return clone.innerHTML
+      }
+
+      // Every drawn object's on-screen rectangle by id (what a reparenting command must not change).
+      const rects = () => {
+        const out = new Map()
+        for (const el of c.getSvgContent().querySelectorAll('g.layer *')) {
+          if (!el.id || el.closest('defs') || el.closest('[data-se-ephemeral]') || ['title', 'tspan', 'g'].includes(el.localName)) continue
+          const b = el.getBoundingClientRect()
+          if (b.width || b.height) out.set(el.id, b)
+        }
+        return out
       }
 
       const reset = async () => {
@@ -130,6 +147,7 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
           if (els.some((el) => !el)) continue
           c.selectOnly(els)
           const pre = snap()
+          const rectsBefore = structureOnly.includes(id) ? rects() : null
           const undoBefore = c.undoMgr.getUndoStackSize()
           let outcome = 'ran'
           current.id = id
@@ -158,6 +176,17 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
           const findings = c.checkDrawing()
           if (findings.length) problems.push(`${label}: ${id} left an unhealthy drawing: ${JSON.stringify(findings)}`)
 
+          if (rectsBefore) {
+            const after = rects()
+            for (const [rid, b] of rectsBefore) {
+              const a = after.get(rid)
+              if (a && ['x', 'y', 'width', 'height'].some((k) => Math.abs(a[k] - b[k]) > 0.6)) {
+                problems.push(`${label}: ${id} moved ${rid} on screen (${[b.x, b.y].map(Math.round)} -> ${[a.x, a.y].map(Math.round)})`)
+                break
+              }
+            }
+          }
+
           const post = snap()
           const steps = c.undoMgr.getUndoStackSize() - undoBefore
           if (steps === 0) {
@@ -177,11 +206,13 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
       const targets = pickTargets()
       for (const target of targets) await sweepSelection(target, [target])
       // Commands that need several shapes (group, align, boolean ops, join, …) only exist for a multi-selection.
-      if (targets.length > 1) await sweepSelection(`multi(${targets.slice(0, 2).join('+')})`, targets.slice(0, 2))
-      if (targets.length > 2) await sweepSelection(`multi(${targets.slice(0, 4).join('+')})`, targets.slice(0, 4))
+      // (A selection never holds a group with one of its own members, so a target nested in another is left out of those.)
+      const unnested = targets.filter((t) => !targets.some((o) => o !== t && document.getElementById(o).contains(document.getElementById(t))))
+      if (unnested.length > 1) await sweepSelection(`multi(${unnested.slice(0, 2).join('+')})`, unnested.slice(0, 2))
+      if (unnested.length > 2) await sweepSelection(`multi(${unnested.slice(0, 4).join('+')})`, unnested.slice(0, 4))
       ed.setLogSink(null)
       return { problems, logged, targets, ran: [...ran], dialogs: [...openedDialog] }
-    }, { svg, maxElements: MAX_ELEMENTS, viewState: [...VIEW_STATE], skip: FILE_PICKER })
+    }, { svg, maxElements: MAX_ELEMENTS, viewState: [...VIEW_STATE], skip: FILE_PICKER, structureOnly: STRUCTURE_ONLY })
 
     // Known issues are tolerated; one that no longer reproduces must be removed from the list.
     const known = KNOWN_ISSUES.filter((k) => k.file === file)

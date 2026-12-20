@@ -143,15 +143,6 @@ outside `#svgcontent` needs their coordinates mapped into the layer's frame (R12
 
 Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; a drag by a box edge snaps the box edges (`snapMoveBox`). The Select tool's marquee Shift-toggle, the E swap and Alt distance guides have no touch substitute (the marquee rule is an option, the rest are desktop-only). Small each.
 
-## No sweep oracle for "a structure-only command leaves every drawn rectangle where it was" (2026-12-20)
-
-VectorCraft's command sweep checks invariants after every command; svgedit's (`command-sweep.spec.js`) checks drawing health and
-announced changes, not positions. Four reparenting writers (move to layer, group across parents, merge layers, Duplicate / Paste
-out of a group) displaced objects until `keepingPlace` / `carryFrame` (`object-state.ts`) became their one primitive; only
-`move-to-layer.spec.js` guards them. A sweep fixture with a transformed group plus a per-command "reparents, so no object's
-on-screen rectangle may change" flag would catch the next unrouted writer (extension tools that move objects, drag in the layers
-panel). Medium.
-
 ## Snapping engine (2026-12)
 
 - **Resize snapping is skipped** for rotated / skewed shapes and for groups under a transformed parent (`event-resize.ts` `snapFrame`): the affine edge functions assume an axis-aligned box in content space. A rotated shape's resize falls back to the old free drag.
