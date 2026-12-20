@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { visitAndApproveStorage } from './helpers.js'
+import { visitAndApproveStorage, openPanel } from './helpers.js'
 
 // The top bar as a context bar (TopPanel.html, panels/viewMenu.ts, topPanelContext.ts): the View ▾ menu of labelled view
 // toggles, the selection box (X / Y / W / H), the paint tray in the bottom bar, and the Arrange section (order, flip,
@@ -70,11 +70,14 @@ test.describe('Context bar', () => {
   })
 
   test('Properties › Arrange: one object aligns to the page; distribute waits for three; order and flip are there', async ({ page }) => {
-    await page.evaluate(() => window.svgEditor.rightPanel.toggleSidePanel(true))
     await addRect(page)
+    await openPanel(page, 'arrange')
     await expect(page.locator('#sidepanel_arrange')).toBeVisible()
     await expect(page.locator('#arrange_switch')).toBeHidden()
+    await openPanel(page, 'align')
+    await expect(page.locator('#sidepanel_align')).toBeVisible()
     await page.locator('#align_left_btn').click()
+    await openPanel(page, 'arrange')
     expect((await box(page)).x).toBe(0)
     expect(await page.evaluate(() => window.svgEditor.commands.isEnabled('distribute_horizontal'))).not.toBe(true)
     for (const id of ['arrange_to_front', 'arrange_raise', 'arrange_lower', 'arrange_to_back', 'tool_flip_h', 'tool_flip_v']) {

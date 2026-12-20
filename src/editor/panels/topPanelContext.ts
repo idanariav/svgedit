@@ -137,6 +137,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
       topPanel.setSidepanelVisible('sidepanel_identity', false)
       topPanel.setSidepanelVisible('sidepanel_document', false)
       topPanel.setSidepanelVisible('sidepanel_arrange', false)
+      topPanel.setSidepanelVisible('sidepanel_align', false)
       topPanel.setSidepanelVisible('sidepanel_text', false)
       topPanel.setSidepanelVisible('sidepanel_typography', false)
       topPanel.setSidepanelVisible('clipmask_panel', false)
@@ -157,6 +158,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
           topPanel.setSidepanelVisible('sidepanel_transform', true)
           topPanel.setSidepanelVisible('sidepanel_identity', true)
           topPanel.setSidepanelVisible('sidepanel_arrange', true)
+          topPanel.setSidepanelVisible('sidepanel_align', true)
           $req('arrange_switch').style.display = 'none'
           // Clip & Mask: Feather / Release and the mask row for a clipped or masked object, Make Mask for any other
           // (clipMaskRow.ts shows which)
@@ -440,6 +442,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
         else topPanel.hideTool('tool_smooth_path_multi')
         showSelectionSize(topPanel, selElems.filter(Boolean))
         topPanel.setSidepanelVisible('sidepanel_arrange', true)
+        topPanel.setSidepanelVisible('sidepanel_align', true)
         // Switch Layers only applies to exactly two selected elements
         $req('arrange_switch').style.display =
           selElems.filter(Boolean).length === 2 ? '' : 'none'

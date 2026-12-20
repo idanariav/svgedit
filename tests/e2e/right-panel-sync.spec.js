@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { visitAndApproveStorage } from './helpers.js'
+import { visitAndApproveStorage, openPanel } from './helpers.js'
 
 // Regression coverage for a gap in the unit tests: unit
 // tests mock the DOM they already know about and can't catch a selection ->
@@ -13,9 +13,7 @@ const readSpinValue = (id) =>
 test.describe('Right panel selection sync', () => {
   test.beforeEach(async ({ page }) => {
     await visitAndApproveStorage(page)
-    const panelHandle = page.locator('div#sidepanel_handle').first()
-    await panelHandle.waitFor({ state: 'visible' })
-    await panelHandle.click()
+    await openPanel(page)
   })
 
   test('selecting a rect updates the right panel x/y/width/height fields', async ({ page }) => {
@@ -45,6 +43,7 @@ test.describe('Right panel selection sync', () => {
       })
       canv.selectOnly([rect], true)
     })
+    await openPanel(page, 'appearance')
     await page.waitForSelector('#stroke_linejoin', { state: 'visible' })
     const frame = (id) => page.evaluate((i) => {
       const box = document.getElementById(i).shadowRoot.querySelector('#select-container')

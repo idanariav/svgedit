@@ -29,7 +29,7 @@ describe('panelI18n', () => {
       const doc = document.createElement('template')
       doc.innerHTML = readFileSync(join(__dirname, '../../src/editor/panels', f), 'utf8')
       const seen = fake(Object.fromEntries(Object.entries(en.panel).map(([k, v]) => ['panel.' + k, v])))
-      doc.content.querySelectorAll('.sidepanel_section_label, .sub_label, .sidepanel_tab, summary').forEach((el) => {
+      doc.content.querySelectorAll('.sidepanel_section_label, .sub_label, summary').forEach((el) => {
         if (!el.children.length && el.textContent.trim() && !seen.exists(panelKey(el.textContent))) missing.push(el.textContent.trim())
       })
     }

@@ -756,8 +756,8 @@
 | `layerTree.ts` | Object rows of the Layers panel: under each expanded layer, a row per object and group (groups expand), with an eye (hide), a lock, a thumbnail, the name (double-click renames), the selection highlight, and drag to… |
 | `LeftPanel.ts` | Drawing tool button handlers; mode switching |
 | `MobileShell.ts` | Mobile mode shell: opens view-only (pan / pinch-zoom); Edit switches to a bottom bar of Pan, Pencil and Text with colours, stroke widths and undo / redo |
-| `panelSections.ts` | The Properties panel's sections: where each goes and whether it is folded |
-| `RightPanel.ts` | The right panel: the Properties tab (one scroll of sections, `panelSections.ts`) and the Layers tab with its layer ops |
+| `panelSections.ts` | The side panels and the Properties panel's sections: which panel each section belongs to, where it goes and whether it is folded |
+| `RightPanel.ts` | The right side: an icon rail of panels (Properties, Appearance, Effects, Align, Arrange, Combine, Layers, History) that open as a flyout over the canvas, and the Layers panel's layer ops |
 | `TabletShell.ts` | Tablet mode shell: builds the touch command bar + contextual bottom sheet, binds directly to the `selected`/`changed`/`zoomed` `svgCanvas` events (`svgCanvas.bind` is backed by a native… |
 | `textStyles.ts` | Character and paragraph styles in Properties › Paragraph & Type: a picker per kind, "new from selection", "update the style from the selection" (every text using it follows, except where it was overridden) and "clear… |
 | `toolOptionsBar.ts` | The options bar of the current tool: a tray in the top panel (and, in tablet mode, a strip in the shell) drawn from the tool's `options()` descriptors (`ToolDef.options` / `setOption`, core/tool-registry.js) |

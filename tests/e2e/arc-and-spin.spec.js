@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { visitAndApproveStorage } from './helpers.js'
+import { visitAndApproveStorage, openPanel } from './helpers.js'
 
 // Right-panel spin-input behaviors that unit fixtures can't observe: real
 // mouse press-and-hold auto-repeat, and the panel's scroll position surviving
@@ -22,9 +22,7 @@ test.describe('Right panel spin inputs', () => {
       window.svgEditor?.configObj?.pref('uiMode', 'desktop', true)
       document.querySelector('.svg_editor')?.classList.remove('ui-tablet')
     })
-    const panelHandle = page.locator('div#sidepanel_handle').first()
-    await panelHandle.waitFor({ state: 'visible' })
-    await panelHandle.click()
+    await openPanel(page)
     await page.evaluate(() => {
       const canv = window.svgEditor.svgCanvas
       const circle = canv.addSVGElementsFromJson({

@@ -392,13 +392,13 @@ interface ElementIdMap {
   shadow_opacity: HTMLElementTagNameMap['se-spin-input']
   shadow_panel: HTMLDivElement
   show_rulers: HTMLInputElement
+  sidepanel_align: HTMLDivElement
   sidepanel_arrange: HTMLDivElement
   sidepanel_content: HTMLDivElement
   sidepanel_document: HTMLDivElement
-  sidepanel_handle: HTMLElementTagNameMap['se-text']
   sidepanel_identity: HTMLDivElement
+  sidepanel_rail: HTMLDivElement
   sidepanel_stroke: HTMLDivElement
-  sidepanel_tabs: HTMLDivElement
   sidepanel_text: HTMLDivElement
   sidepanel_transform: HTMLDivElement
   sidepanel_typography: HTMLDivElement

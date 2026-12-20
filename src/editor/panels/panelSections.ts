@@ -1,5 +1,5 @@
 /**
- * The Properties panel's sections: where each goes and whether it is folded. The panel is one scroll of slots in a fixed
+ * The side panels and the Properties panel's sections: which panel each section belongs to, where it goes and whether it is folded. The panel is one scroll of slots in a fixed
  * order (Document, Transform, Shape, Appearance, Effects, Actions, Identity); a section, built in `RightPanel.html` or
  * added by an extension through `placeSection`, sits in its slot by its `data-order`, so the order never depends on
  * which extension loaded first. A click on a section's header folds it; the folds are kept in the `panel_folds` pref.
@@ -8,6 +8,61 @@
 
 export const SLOTS = ['document', 'transform', 'shape', 'appearance', 'effects', 'actions', 'identity'] as const
 export type Slot = typeof SLOTS[number]
+
+/**
+ * The panels of the side rail: one icon each, one open at a time. A Properties-tab panel (`tab: 'properties'`) shows the
+ * sections of `#tab_properties` that belong to it, and nothing else; Layers and History are tabs of their own. A section
+ * belongs to the panel its `data-panel` names, else the panel of its slot (`SLOT_PANEL`), so an extension that places a
+ * section by slot (`placeSection`) needs no panel of its own. `group` puts a divider between the rail's groups.
+ */
+export const PANELS = [
+  { id: 'properties', group: 0, tab: 'properties', icon: 'panel_properties.svg' },
+  { id: 'appearance', group: 0, tab: 'properties', icon: 'panel_appearance.svg' },
+  { id: 'effects', group: 0, tab: 'properties', icon: 'panel_effects.svg' },
+  { id: 'align', group: 1, tab: 'properties', icon: 'panel_align.svg' },
+  { id: 'arrange', group: 1, tab: 'properties', icon: 'panel_arrange.svg' },
+  { id: 'combine', group: 1, tab: 'properties', icon: 'bool_ops.svg' },
+  { id: 'layers', group: 2, tab: 'layers', icon: 'panel_layers.svg' },
+  { id: 'history', group: 2, tab: 'history', icon: 'panel_history.svg' }
+] as const
+export type PanelId = typeof PANELS[number]['id']
+export const PANEL_IDS: readonly PanelId[] = PANELS.map((p) => p.id)
+export const isPanelId = (id: unknown): id is PanelId => PANEL_IDS.includes(id as PanelId)
+
+/** The panel a slot's sections belong to, unless a section names another with `data-panel`. */
+export const SLOT_PANEL: Record<Slot, PanelId> = {
+  document: 'properties',
+  transform: 'properties',
+  shape: 'properties',
+  appearance: 'appearance',
+  effects: 'effects',
+  actions: 'arrange',
+  identity: 'properties'
+}
+
+/** The panel a section of the Properties tab belongs to. */
+export const panelOf = (section: Element): PanelId => {
+  const named = (section as HTMLElement).dataset?.panel
+  if (isPanelId(named)) return named
+  const slot = section.closest<HTMLElement>('.props_slot')?.dataset.slot as Slot | undefined
+  return (slot && SLOT_PANEL[slot]) || 'properties'
+}
+
+/** The tab (`#tab_<tab>`) that shows a panel. */
+export const tabOf = (panel: PanelId): string => PANELS.find((p) => p.id === panel)?.tab ?? 'properties'
+
+/** The panel to show after an old tab name (`design`, `text`, `effects`, a tab id) or a panel id; Properties for anything else. */
+export const panelFromName = (name: string): PanelId => (isPanelId(name) ? name : 'properties')
+
+/**
+ * The panels with something to show, given which of them have a visible section: Layers and History always do, and so
+ * does Properties (the document, with nothing selected).
+ */
+export const applicablePanels = (withVisibleSection: ReadonlySet<PanelId>): Set<PanelId> =>
+  new Set<PanelId>([...withVisibleSection, 'properties', 'layers', 'history'])
+
+/** The panel to show when `open` is no longer applicable: where the user was, else Properties. */
+export const settlePanel = (open: PanelId, applicable: ReadonlySet<PanelId>): PanelId => (applicable.has(open) ? open : 'properties')
 
 /** Section key → folded, as the user left it; a key that is absent takes the section's default (`data-folded`). */
 export type Folds = Record<string, boolean>
@@ -70,6 +125,7 @@ export const placeSection = (panel: ParentNode | null, nodes: Node, slot: Slot, 
   const sections = nodes instanceof DocumentFragment ? [...nodes.children] : [nodes as Element]
   for (const section of sections) {
     ;(section as HTMLElement).dataset.order = String(order)
+    ;(section as HTMLElement).dataset.panel ||= SLOT_PANEL[slot]
     if (section.id && !section.classList.contains('fx_section') && !(section as HTMLElement).dataset.fold) {
       ;(section as HTMLElement).dataset.fold = section.id
     }
@@ -77,6 +133,15 @@ export const placeSection = (panel: ParentNode | null, nodes: Node, slot: Slot, 
     host.insertBefore(section, next ?? null)
   }
   return true
+}
+
+/** The sections of the Properties tab that are visible when every panel is shown, grouped by the panel they belong to. */
+export const panelsWithVisibleSection = (tab: Element): Set<PanelId> => {
+  const found = new Set<PanelId>()
+  for (const section of tab.querySelectorAll<HTMLElement>('.props_slot > *')) {
+    if (getComputedStyle(section).display !== 'none') found.add(panelOf(section))
+  }
+  return found
 }
 
 /** A section's own header: the label that folds it. */

@@ -135,6 +135,7 @@ export default class ConfigObj {
       action_bar: '',
       /** The Properties panel's section folds the user chose (panelSections.ts `Folds` as JSON: section key → folded); '' = the defaults */
       panel_folds: '',
+      side_panel: '',
       /** Drag a numeric field's label to change its value (seSpinInput.js); a stored 'false' turns it off */
       scrub_numeric_fields: true,
       /** Enter in a text being edited adds a new row (Escape or a click outside finishes); a stored 'false' makes Enter finish it and Shift+Enter add the row */

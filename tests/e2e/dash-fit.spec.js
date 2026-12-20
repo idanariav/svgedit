@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { setSvgSource, visitAndApproveStorage } from './helpers.js'
+import { setSvgSource, visitAndApproveStorage, openPanel } from './helpers.js'
 
 // Fit dashes: the Dash row's Fit button stretches the selected stroke's dash pattern to a whole number of periods,
 // with a dash centred on each end of an open stroke.
@@ -21,7 +21,11 @@ test.describe('Fitted dashes', () => {
     </svg>`)
   })
 
-  const select = (page, id) => page.evaluate((i) => window.svgEditor.svgCanvas.selectOnly([document.getElementById(i)], true), id)
+  // the Fit dashes button is in the Appearance panel
+  const select = async (page, id) => {
+    await page.evaluate((i) => window.svgEditor.svgCanvas.selectOnly([document.getElementById(i)], true), id)
+    await openPanel(page, 'appearance')
+  }
   const attrs = (page, id) => page.evaluate((i) => {
     const el = document.getElementById(i)
     const array = (el.getAttribute('stroke-dasharray') || '').split(/[\s,]+/).map(Number)

@@ -50,7 +50,7 @@ test.describe('side panel', () => {
     await selectRect(page)
     await expect.poll(() => page.evaluate(() => document.querySelector('.svg_editor').classList.contains('open'))).toBe(true)
     // Closing it by hand is remembered, so it never auto-opens again.
-    await page.locator('se-text#sidepanel_handle').click()
+    await page.locator('#sidepanel_rail .rail_btn[data-panel="properties"]').click()
     expect(await page.evaluate(() => document.querySelector('.svg_editor').classList.contains('open'))).toBe(false)
     expect(await page.evaluate(() => String(window.svgEditor.configObj.pref('sidePanelManual')))).toBe('true')
   })

@@ -278,7 +278,7 @@ se-command-search-dialog.theme-dark {
 .svg_editor {
   display: grid;
   grid-template-rows: minmax(var(--top-toolbar-min-height), auto) 15px 1fr 56px;
-  grid-template-columns: 56px 15px 50px 1fr 15px;
+  grid-template-columns: 56px 15px 50px 1fr var(--rail-w, 44px);
   grid-template-areas:
     "main main   top  top top"
     "left corner rulerX rulerX side"
@@ -316,11 +316,6 @@ se-command-search-dialog.theme-dark {
   letter-spacing: -0.003em;
   cursor: text;
   margin: 0;
-}
-
-/* class to open the right panel */
-.svg_editor.open {
-  grid-template-columns: 56px 15px 50px 1fr 280px;
 }
 
 #svgroot {
@@ -700,61 +695,62 @@ se-command-search-dialog.theme-dark {
   position: relative;
   /* let the grid cell constrain instead of stretch */
   min-height: 0;
+  /* above the canvas, which the open panel overlays */
+  z-index: 6;
 }
 
-/* Scroll the content area, not #sidepanels — otherwise the panel handle
-   (which sits at `right: 100%` when open) gets clipped. */
-#sidepanel_content {
+/* ── Panel rail: one icon per panel (RightPanel.buildRail) ───────────── */
+#sidepanel_rail {
   position: absolute;
   inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: var(--chrome-bg);
+  border-left: 1px solid var(--chrome-border);
+}
+.rail_btn {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--icon);
+  cursor: pointer;
+  transition: color 0.12s, background 0.12s;
+}
+.rail_btn svg { width: 20px; height: 20px; }
+.rail_btn:hover:not(:disabled) { color: var(--icon-hover); background: var(--icon-hover-bg); }
+.rail_btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rail_btn.active { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+.rail_btn:disabled { opacity: 0.35; cursor: default; }
+.rail_divider { width: 22px; margin: 4px 0; border: none; border-bottom: 1px solid var(--chrome-border); }
+
+/* The open panel is a flyout beside the rail, over the canvas (the canvas does not move). Scroll the content area, not
+   #sidepanels: the flyout sits outside the rail's box. */
+#sidepanel_content {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: 280px;
+  max-width: calc(100vw - 120px);
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-gutter: stable;
-}
-
-/* ── Panel handle ─────────────────────────────────────────────────── */
-#sidepanel_handle {
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  color: var(--muted);
-  position: absolute;
-  right: 0;
-  /* Centre vertically with a negative margin (height is fixed) rather than a
-     `transform: translateY(-50%)`. A GPU compositor can fail to paint the
-     rotated vertical text when `writing-mode` is combined with a transform on
-     the same element (the label then renders as a blank tab), so the handle is
-     kept transform-free. */
-  top: 50%;
-  margin-top: -60px;
-  cursor: pointer;
-  height: 120px;
-  width: 28px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   background: var(--chrome-bg);
-  border: 1px solid var(--chrome-border);
-  border-right: none;
-  border-top-left-radius: 10px;
-  border-bottom-left-radius: 10px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  transition: background 0.12s, color 0.12s;
-  z-index: 4;
-}
-#sidepanel_handle:hover {
-  background: var(--icon-hover-bg);
-  color: var(--icon-hover);
-}
-
-/* When the panel is open, anchor the handle to the panel's left edge
-   so it stops covering the content inside. */
-.svg_editor.open #sidepanel_handle {
-  right: 100%;
+  border-left: 1px solid var(--chrome-border);
+  box-shadow: -6px 0 18px rgba(0, 0, 0, 0.12);
 }
 
 .svg_editor:not(.open) #sidepanel_content {
@@ -775,42 +771,16 @@ hr {
   padding-top: 4px;
 }
 
-/* ── Right-panel tab bar ──────────────────────────────────────────── */
-#sidepanel_tabs {
-  display: flex;
-  gap: 2px;
-  padding: 6px 8px 0;
-  position: sticky;
-  top: 0;
-  background: var(--chrome-bg);
-  border-bottom: 1px solid var(--section-rule, #EEF0F3);
-  z-index: 1;
-}
-.sidepanel_tab {
-  flex: 1;
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font: 600 12.5px var(--ui-font);
-  padding: 9px 4px 11px;
-  cursor: pointer;
-  position: relative;
-  border-radius: 7px 7px 0 0;
-  transition: color 0.12s, background 0.12s;
-}
-.sidepanel_tab:hover { color: var(--fg); background: var(--icon-hover-bg); }
-.sidepanel_tab.active { color: var(--accent); }
-.sidepanel_tab.active::after {
-  content: "";
-  position: absolute;
-  left: 8px; right: 8px; bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent);
-}
+/* ── Panels (the Properties tab, Layers and History each show as one panel) ─ */
 .sidepanel_tabpanel { display: none; padding: 2px 0 10px; }
 .sidepanel_tabpanel.active { display: block; }
+/* A Properties panel shows only the sections that belong to it (panelSections.ts panelOf; data-panel is stamped on each). */
+#tab_properties[data-open="properties"] .props_slot > :not([data-panel="properties"]),
+#tab_properties[data-open="appearance"] .props_slot > :not([data-panel="appearance"]),
+#tab_properties[data-open="effects"] .props_slot > :not([data-panel="effects"]),
+#tab_properties[data-open="align"] .props_slot > :not([data-panel="align"]),
+#tab_properties[data-open="arrange"] .props_slot > :not([data-panel="arrange"]),
+#tab_properties[data-open="combine"] .props_slot > :not([data-panel="combine"]) { display: none !important; }
 
 /* ── History tab (panels/historyPanel.ts) ──────────────────────────── */
 #history_list { list-style: none; margin: 0; padding: 4px 8px; }

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { visitAndApproveStorage } from './helpers.js'
+import { visitAndApproveStorage, openPanel } from './helpers.js'
 
 // Hover tooltips come up quickly (tooltips.js), also on a disabled tool, and the repeat popover
 // survives the canvas click that picks its custom centre.
@@ -47,6 +47,7 @@ test.describe('repeat centre pick', () => {
       c.selectOnly([el], true)
     })
     await page.waitForTimeout(300)
+    await openPanel(page, 'arrange')
     await page.locator('#tool_repeat').click()
     await page.locator('#tool_repeat .center-custom').click()
     await page.locator('#tool_repeat .pick-center').click()

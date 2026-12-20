@@ -1,12 +1,8 @@
 <div id="sidepanels">
-    <se-text id="sidepanel_handle" title="ui.panel_action" text="ui.panel"></se-text>
+    <!-- The rail: one icon per panel (panelSections.ts PANELS), drawn by RightPanel.buildRail. The open panel is a flyout
+         over the canvas beside it (#sidepanel_content). -->
+    <div id="sidepanel_rail" role="toolbar" aria-orientation="vertical"></div>
     <div id="sidepanel_content">
-        <div id="sidepanel_tabs">
-            <button type="button" class="sidepanel_tab active" data-tab="properties">Properties</button>
-            <button type="button" class="sidepanel_tab" data-tab="layers">Layers</button>
-            <button type="button" class="sidepanel_tab" data-tab="history">History</button>
-        </div>
-
         <!-- ───────────────── PROPERTIES TAB ─────────────────
              One scroll in a fixed order of slots; a section sits in its slot by data-order, and extensions add theirs with
              placeSection (panelSections.ts). A click on a section's header folds it (kept in the panel_folds pref). -->
@@ -358,7 +354,7 @@
             </div>
             </div>
             <div class="props_slot" data-slot="actions">
-            <!-- Order, flip and align: any selection (they were the top bar's object trays) -->
+            <!-- Order, group and flip: any selection (they were the top bar's object trays) -->
             <div id="sidepanel_arrange" class="sidepanel_section" data-order="5" data-fold="arrange" style="display:none">
                 <div class="sidepanel_section_label">Arrange</div>
                 <div class="sidepanel_btn_group">
@@ -385,8 +381,11 @@
                         <se-button id="tool_flip_v" command="tool_flip_v" size="small" title="tools.flip_vertical" src="flip_vertical.svg"></se-button>
                     </div>
                 </div>
+            </div>
+            <!-- Align: its own panel (a single object aligns to the page, more to the relative-to choice) -->
+            <div id="sidepanel_align" class="sidepanel_section" data-panel="align" data-order="6" data-fold="align" style="display:none">
+                <div class="sidepanel_section_label">Align</div>
                 <div class="sidepanel_btn_group">
-                    <div class="sub_label">Align</div>
                     <div class="sidepanel_btn_row">
                         <se-button id="align_left_btn" command="align_left" size="small" title="tools.align_left" src="align_left.svg"></se-button>
                         <se-button id="align_center_btn" command="align_center" size="small" title="tools.align_center" src="align_center.svg"></se-button>
@@ -453,7 +452,7 @@
                     </label>
                 </div>
             </div>
-            <div data-order="20" class="multiselected_panel sidepanel_section" data-fold="combine" style="display:none">
+            <div data-order="20" class="multiselected_panel sidepanel_section" data-panel="combine" data-fold="combine" style="display:none">
                 <div class="sidepanel_section_label">Combine</div>
                 <div class="sidepanel_subsection">
                     <div class="sub_label">Boolean</div>

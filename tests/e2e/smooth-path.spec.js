@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { visitAndApproveStorage } from './helpers.js'
+import { visitAndApproveStorage, openPanel } from './helpers.js'
 
 // Smooth Path (core/path-simplify.ts, <se-smooth-path-settings>) on what the unit tests cannot reach: a tapered stroke (its
 // outline is built by paper.js), and the popover on a group (a tracing) and on a multi-selection, with its anchor count.
@@ -50,6 +50,7 @@ test.describe('Smooth Path', () => {
       c.selectOnly([document.getElementById('a'), document.getElementById('b')], true)
       c.groupSelectedElements()
     }, { wobblySrc: wobbly.toString() })
+    await openPanel(page, 'arrange')
     const popover = page.locator('#tool_smooth_path')
     await expect(popover).toBeVisible()
     await popover.locator('button.trigger').click()
@@ -75,6 +76,7 @@ test.describe('Smooth Path', () => {
       c.selectOnly([a, r], true)
       return a.getAttribute('d')
     }, { wobblySrc: wobbly.toString() })
+    await openPanel(page, 'combine')
     const popover = page.locator('#tool_smooth_path_multi')
     await expect(popover).toBeVisible()
     await popover.locator('button.trigger').click()

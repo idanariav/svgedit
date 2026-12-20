@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { visitAndApproveStorage, answerTextPrompt } from './helpers.js'
+import { visitAndApproveStorage, answerTextPrompt, openPanel } from './helpers.js'
 
 const layerNames = async (page) => {
   return page.$$eval('#layerlist tbody tr.layer td.layername', (nodes) =>
@@ -24,12 +24,8 @@ const toggleLockFor = async (page, name) => {
 test.describe('Layers panel', () => {
   test.beforeEach(async ({ page }) => {
     await visitAndApproveStorage(page)
-    const panelHandle = page.locator('div#sidepanel_handle').first()
-    await panelHandle.waitFor({ state: 'visible' })
-    await panelHandle.click()
-    // The right panel is tabbed (design/text/effects/layers); #layer_new
-    // lives in the layers tabpanel, which is hidden until its tab is active.
-    await page.click('[data-tab="layers"]')
+    await openPanel(page, 'layers')
+    // #layer_new lives in the Layers panel, hidden until its rail icon is open.
     await page.waitForSelector('#layer_new', { state: 'visible' })
   })
 
@@ -53,9 +49,9 @@ test.describe('Layers panel', () => {
     )
     expect(visibilityClass).toContain('layerinvis')
 
-    const panelHandle = page.locator('div#sidepanel_handle').first()
-    await panelHandle.click()
-    await panelHandle.click()
+    const layersIcon = page.locator('#sidepanel_rail .rail_btn[data-panel="layers"]')
+    await layersIcon.click()
+    await layersIcon.click()
 
     await page.locator('#layerlist td.layername', { hasText: 'Renamed Layer' }).click()
     await page.click('#layer_delete')
@@ -554,8 +550,7 @@ test.describe('Layers panel', () => {
 test.describe('Layer batch commands', () => {
   test.beforeEach(async ({ page }) => {
     await visitAndApproveStorage(page)
-    await page.locator('div#sidepanel_handle').first().click()
-    await page.click('[data-tab="layers"]')
+    await openPanel(page, 'layers')
     await page.waitForSelector('#layer_new', { state: 'visible' })
     // three layers with one rect each
     await page.evaluate(() => {

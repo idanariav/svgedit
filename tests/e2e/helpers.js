@@ -13,6 +13,16 @@ export async function visitAndApproveStorage (page) {
   await page.waitForFunction(() => window.svgEditor?.setConfig, null, { timeout: 20000 })
 }
 
+/**
+ * Open the side panel on one of the rail's panels (`properties`, `appearance`, `effects`, `align`, `arrange`, `combine`,
+ * `layers`, `history`): a click on its icon, unless it is the one already showing. The panel's controls are visible after it.
+ */
+export async function openPanel (page, panel = 'properties') {
+  const btn = page.locator(`#sidepanel_rail .rail_btn[data-panel="${panel}"]`)
+  await btn.waitFor({ state: 'visible' })
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click()
+}
+
 export async function openMainMenu (page) {
   await page.locator('#main_button').click()
 }

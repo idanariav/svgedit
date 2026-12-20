@@ -10,6 +10,7 @@ test.describe('Distort tool', () => {
       window.svgEditor.setConfig({ gridSnapping: false })
       window.svgEditor.svgCanvas.getCurConfig().smartSnapping = false
       window.svgEditor.configObj.pref('uiMode', 'desktop', true)
+      window.svgEditor.configObj.pref('sidePanelManual', true, true) // the open panel would cover the canvas
       document.querySelector('.svg_editor')?.classList.remove('ui-tablet')
     })
     await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">

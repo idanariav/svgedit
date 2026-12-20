@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { visitAndApproveStorage } from './helpers.js'
+import { visitAndApproveStorage, openPanel } from './helpers.js'
 
 // A selection whose stroke widths differ shows a blank stroke-width field (the value is mixed). A step from that blank
 // field used to start from 0, so one arrow press set every shape's width to 1 (and a step down to 0, hiding the
@@ -27,9 +27,7 @@ test.describe('stroke width of a mixed selection', () => {
       window.svgEditor?.configObj?.pref('uiMode', 'desktop', true)
       document.querySelector('.svg_editor')?.classList.remove('ui-tablet')
     })
-    const handle = page.locator('div#sidepanel_handle').first()
-    await handle.waitFor({ state: 'visible' })
-    await handle.click()
+    await openPanel(page)
     await page.evaluate((svg) => window.svgEditor.svgCanvas.setSvgString(svg), DOC)
   })
 

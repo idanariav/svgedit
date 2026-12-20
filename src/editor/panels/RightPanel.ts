@@ -1,4 +1,4 @@
-// RightPanel.ts — The right panel: the Properties tab (one scroll of sections, `panelSections.ts`) and the Layers tab with its layer ops
+// RightPanel.ts — The right side: an icon rail of panels (Properties, Appearance, Effects, Align, Arrange, Combine, Layers, History) that open as a flyout over the canvas, and the Layers panel's layer ops
 /* globals seAlert, sePrompt */
 import SvgCanvas from '@svgedit/svgcanvas'
 import RightPanelHtml from './RightPanel.html'
@@ -8,7 +8,10 @@ import { traceImageToSvg } from '../dialogs/traceImage.ts'
 import { LayerTree } from './layerTree.ts'
 import { LayerGestures } from './layerGestures.ts'
 import { HistoryPanel } from './historyPanel.ts'
-import { kindKey, wireSectionFolds, type SectionFolds } from './panelSections.ts'
+import {
+  PANELS, applicablePanels, isPanelId, kindKey, panelFromName, panelOf, panelsWithVisibleSection, settlePanel, tabOf, wireSectionFolds,
+  type PanelId, type SectionFolds
+} from './panelSections.ts'
 
 const { $click } = SvgCanvas
 
@@ -28,7 +31,11 @@ const renderLockIcon = (span: Element, locked: boolean): void => {
 class RightPanel {
   updateContextPanel: () => void
   editor: EditorInstance
+  /** the tab (`properties` / `layers` / `history`) the open panel shows */
   activeTab: string
+  /** the panel the rail has open (or would open); the flyout itself is `.svg_editor.open` */
+  openPanel: PanelId = 'properties'
+  private extensionsAdded = false
   layerTree: LayerTree
   layerGestures: LayerGestures
   historyPanel: HistoryPanel
@@ -54,37 +61,154 @@ class RightPanel {
   }
 
   /**
-   * Show one of the right-panel tabs (Properties / Layers / History). The tabs it replaced (Design, Text, Effects) name the
-   * Properties tab, for a caller that still uses them.
+   * Make a panel the current one: its sections show and the rail marks it. The flyout is opened by `toggleSidePanel` (or
+   * `showPanel`). The names of the tabs it replaced (`design`, `text`, `effects`, `properties`, `layers`, `history`) work too.
    */
   activateTab (name: string): void {
-    if (name === 'design' || name === 'text' || name === 'effects') name = 'properties'
-    this.activeTab = name
-    ;(this.editor.$qa('#sidepanel_tabs .sidepanel_tab') as HTMLElement[]).forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === name)
+    this.setPanel(panelFromName(name))
+  }
+
+  /** Open the flyout on a panel, whatever was open. */
+  showPanel (panel: PanelId): void {
+    this.setPanel(panel)
+    this.toggleSidePanel(true)
+  }
+
+  /** Open a panel, or put it away when it is the one showing. */
+  togglePanel (panel: PanelId): void {
+    if (this.panelShowing(panel)) this.toggleSidePanel(false)
+    else this.showPanel(panel)
+  }
+
+  /** Whether a panel has something to show now (the rail disables the icon of one that has not). */
+  panelAvailable (panel: PanelId): boolean {
+    return !this.editor.$id('sidepanel_rail')?.querySelector<HTMLButtonElement>(`.rail_btn[data-panel="${panel}"]`)?.disabled
+  }
+
+  panelShowing (panel: PanelId): boolean {
+    return this.editor.$svgEditor.classList.contains('open') && this.openPanel === panel
+  }
+
+  private setPanel (panel: PanelId): void {
+    const tab = tabOf(panel)
+    this.openPanel = panel
+    this.activeTab = tab
+    const props = this.editor.$id('tab_properties')
+    if (props) props.dataset.open = panel
+    ;(this.editor.$qa('#sidepanel_content .sidepanel_tabpanel') as HTMLElement[]).forEach((el) => {
+      el.classList.toggle('active', el.id === `tab_${tab}`)
     })
-    ;(this.editor.$qa('#sidepanel_content .sidepanel_tabpanel') as HTMLElement[]).forEach((panel) => {
-      panel.classList.toggle('active', panel.id === `tab_${name}`)
-    })
-    // The object rows are not kept current while the tab is hidden.
-    if (name === 'layers') this.layerTree.refresh()
-    // ...and neither are the history rows
-    if (name === 'history') this.historyPanel.refresh(true)
+    this.editor.configObj?.pref('side_panel', panel, true)
+    this.syncRail()
+    // The object rows are not kept current while the tab is hidden, and neither are the history rows.
+    if (tab === 'layers') this.layerTree.refresh()
+    if (tab === 'history') this.historyPanel.refresh(true)
   }
 
   /**
-   * Bring a control of the panel into view (a search result, a feature to show): open the panel and its tab, unfold
-   * its section and scroll to it.
+   * Bring a control of the panel into view (a search result, a feature to show): open the panel that holds it, unfold its
+   * section and scroll to it.
    * @returns whether the control is in the panel
    */
   reveal (el: Element | null | undefined): boolean {
     const tabPanel = el?.closest?.('.sidepanel_tabpanel')
     if (!el || !tabPanel) return false
-    this.toggleSidePanel(true)
-    this.activateTab(tabPanel.id.replace('tab_', ''))
+    const section = el.closest('.props_slot > *')
+    this.showPanel(section ? panelOf(section) : panelFromName(tabPanel.id.replace('tab_', '')))
     this.sections?.reveal(el)
     el.scrollIntoView?.({ block: 'nearest' })
     return true
+  }
+
+  /** The rail's label for a panel (`ui.panels.<id>`). */
+  private panelLabel (panel: PanelId): string {
+    return this.editor.i18next.t(`ui.panels.${panel}`)
+  }
+
+  /** Draw the rail: one button per panel, a divider between groups, one tab stop with the arrow keys (the toolbar pattern). */
+  private buildRail (): void {
+    const rail = this.editor.$id('sidepanel_rail')
+    if (!rail) return
+    rail.setAttribute('aria-label', this.editor.i18next.t('ui.panels.rail'))
+    let group = 0
+    for (const { id, group: g, icon } of PANELS) {
+      if (g !== group) {
+        group = g
+        const rule = document.createElement('hr')
+        rule.className = 'rail_divider'
+        rail.append(rule)
+      }
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'rail_btn'
+      btn.dataset.panel = id
+      btn.setAttribute('aria-controls', 'sidepanel_content')
+      btn.setAttribute('aria-label', this.panelLabel(id))
+      btn.title = this.panelLabel(id)
+      fetchSvgEl(icon).then((svg) => { if (svg) btn.append(svg) })
+      $click(btn, () => {
+        // A manual toggle means the user has an opinion: never auto-open again.
+        this.editor.configObj.pref('sidePanelManual', true, true)
+        this.editor.commands.tryRun(`panel_${id}`, {}, 'button')
+      })
+      rail.append(btn)
+    }
+    rail.addEventListener('keydown', (e) => {
+      const buttons = [...rail.querySelectorAll<HTMLButtonElement>('.rail_btn:not(:disabled)')]
+      const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
+      if (at < 0) return
+      const next = ({ ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: buttons.length - 1 } as Record<string, number>)[e.key]
+      if (next === undefined) return
+      e.preventDefault()
+      buttons[(next + buttons.length) % buttons.length].focus()
+    })
+    // Escape puts the flyout away and gives the focus back to its icon
+    this.editor.$id('sidepanels')?.addEventListener('keydown', (e) => {
+      const target = e.target as HTMLElement
+      if (e.key !== 'Escape' || e.defaultPrevented || !this.editor.$svgEditor.classList.contains('open')) return
+      // an input, or a component with a popup of its own (its Escape closes that, not the panel)
+      if (target.closest('input, textarea, select, [contenteditable]') || target.tagName.startsWith('SE-')) return
+      this.toggleSidePanel(false)
+      rail.querySelector<HTMLButtonElement>(`.rail_btn[data-panel="${this.openPanel}"]`)?.focus()
+    })
+  }
+
+  /** Mark the open panel in the rail (`aria-expanded`, the active look) and keep one tab stop on it. */
+  private syncRail (): void {
+    const open = this.editor.$svgEditor.classList.contains('open')
+    ;(this.editor.$qa('#sidepanel_rail .rail_btn') as HTMLButtonElement[]).forEach((btn) => {
+      const here = btn.dataset.panel === this.openPanel
+      btn.setAttribute('aria-expanded', String(here && open))
+      btn.classList.toggle('active', here && open)
+      btn.tabIndex = here ? 0 : -1
+    })
+  }
+
+  /**
+   * Which panels have something to show: a rail icon with nothing behind it (Align with nothing selected) is disabled, its
+   * tooltip says what it needs, and an open panel that lost its sections gives way to Properties. The sections are measured
+   * with the panel filter off, so a section another panel hides still counts.
+   */
+  refreshRail (): void {
+    const props = this.editor.$id('tab_properties')
+    if (!props) return
+    const filter = props.dataset.open
+    delete props.dataset.open
+    const visible = panelsWithVisibleSection(props)
+    if (filter) props.dataset.open = filter
+    const applicable = applicablePanels(visible)
+    ;(this.editor.$qa('#sidepanel_rail .rail_btn') as HTMLButtonElement[]).forEach((btn) => {
+      const id = btn.dataset.panel as PanelId
+      const ok = applicable.has(id)
+      btn.disabled = !ok
+      const why = id === 'combine' ? 'needs_two' : 'needs_selection'
+      btn.title = ok ? this.panelLabel(id) : `${this.panelLabel(id)}: ${this.editor.i18next.t(`ui.panels.${why}`)}`
+    })
+    // Not before the extensions have added their sections: the panel the user left open comes back, even if a section of it
+    // is not drawn yet.
+    if (!this.extensionsAdded) return
+    const settled = settlePanel(this.openPanel, applicable)
+    if (settled !== this.openPanel) this.setPanel(settled)
   }
 
   /** Name the selection at the top of the Properties panel ("Rectangle", "3 objects", "Document"). */
@@ -154,11 +278,7 @@ class RightPanel {
       const cell = (evt.target as Element).closest('tr.layer')?.querySelector('td.layername') as HTMLElement | null
       if (cell && cell.textContent !== this.editor.svgCanvas.getCurrentDrawing().getCurrentLayerName()) this.selectLayerRow(cell)
     })
-    $click($req('sidepanel_handle'), () => {
-      // A manual toggle means the user has an opinion: never auto-open again.
-      this.editor.configObj.pref('sidePanelManual', true, true)
-      this.toggleSidePanel()
-    })
+    this.buildRail()
     // "Convert to editable SVG" (image trace): the `tool_trace_image` command opens
     // the options dialog (openTraceDialog); the trace runs when the user confirms.
     const traceDialog = $id('se-trace-dialog') as HTMLElementTagNameMap['se-trace-dialog'] | null
@@ -179,13 +299,18 @@ class RightPanel {
       }
     })
     this.historyPanel.init()
-    // Tab bar (Properties / Layers / History)
-    ;(this.editor.$qa('#sidepanel_tabs .sidepanel_tab') as HTMLElement[]).forEach((btn) => {
-      $click(btn, () => this.activateTab(String(btn.dataset.tab)))
-    })
-    this.activateTab(this.activeTab)
     const { configObj } = this.editor
+    const saved = configObj.pref('side_panel')
+    this.activateTab(isPanelId(saved) ? saved : this.activeTab)
     this.sections = wireSectionFolds($req('tab_properties'), () => configObj.pref('panel_folds'), (raw) => { configObj.pref('panel_folds', raw) })
+    this.stampPanels()
+    this.watchSections()
+    this.autoOpenOnFirstSelection()
+    this.editor.svgCanvas.bind('extensions_added', () => {
+      this.extensionsAdded = true
+      this.stampPanels()
+      this.refreshRail()
+    })
     this.updateHeader(null, false)
     // Document: the canvas size, with nothing selected
     const setSize = () => {
@@ -196,7 +321,6 @@ class RightPanel {
     $req('doc_width').addEventListener('change', setSize)
     $req('doc_height').addEventListener('change', setSize)
     this.toggleSidePanel(this.editor.configObj.curConfig.showlayers)
-    this.autoOpenOnFirstSelection()
 
     // Group name input in objects panel — renames the group context, not necessarily
     // the currently selected element (which may be a child of the group).
@@ -209,8 +333,8 @@ class RightPanel {
 
   /**
    * The panel starts closed, so the editor stays uncluttered, but a first
-   * selection is when its fields become useful: open it once, in a pane wide
-   * enough to spare the space, unless the user ever toggled it by hand.
+   * selection is when its fields become useful: open Properties once, in a pane wide
+   * enough to spare the space, unless the user ever used the rail by hand.
    */
   autoOpenOnFirstSelection (): void {
     const { configObj, svgCanvas, $svgEditor } = this.editor
@@ -225,13 +349,33 @@ class RightPanel {
   }
 
   toggleSidePanel (displayFlag?: boolean | undefined) {
-    if (displayFlag === undefined) {
-      this.editor.$svgEditor.classList.toggle('open')
-    } else if (displayFlag) {
-      this.editor.$svgEditor.classList.add('open')
-    } else {
-      this.editor.$svgEditor.classList.remove('open')
+    this.editor.$svgEditor.classList.toggle('open', displayFlag)
+    this.syncRail()
+  }
+
+  /** Give every section of the Properties tab the panel it belongs to (`data-panel`), which the flyout filters by. */
+  stampPanels (): void {
+    for (const section of this.editor.$qa('#tab_properties .props_slot > *') as HTMLElement[]) {
+      if (!section.dataset.panel) section.dataset.panel = panelOf(section)
     }
+  }
+
+  /** Re-measure the rail whenever a section appears, disappears or folds (one pass per task, not one per change). */
+  private watchSections (): void {
+    const props = this.editor.$id('tab_properties')
+    if (!props) return
+    let pending = false
+    const run = () => {
+      pending = false
+      this.stampPanels()
+      this.refreshRail()
+    }
+    new MutationObserver(() => {
+      if (pending) return
+      pending = true
+      queueMicrotask(run)
+    }).observe(props, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] })
+    run()
   }
 
   /**

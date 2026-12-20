@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { setSvgSource, visitAndApproveStorage } from './helpers.js'
+import { setSvgSource, visitAndApproveStorage, openPanel } from './helpers.js'
 
 // The Layers panel is one tab stop: arrows move an active row, Enter / Space select, → ← open and close,
 // H / L toggle the eye and the padlock, F2 renames, Alt+↑↓ reorder. Handled keys must not reach the editor's shortcuts.
@@ -10,8 +10,7 @@ test.describe('Layers panel keyboard access', () => {
       window.svgEditor.configObj.pref('uiMode', 'desktop', true)
       document.querySelector('.svg_editor')?.classList.remove('ui-tablet')
     })
-    await page.locator('div#sidepanel_handle').first().click()
-    await page.click('[data-tab="layers"]')
+    await openPanel(page, 'layers')
     await page.waitForSelector('#layer_new', { state: 'visible' })
     await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
       <g class="layer"><title>Layer 1</title>
@@ -107,8 +106,7 @@ test.describe('Layers panel scrolled', () => {
       window.svgEditor.configObj.pref('uiMode', 'desktop', true)
       document.querySelector('.svg_editor')?.classList.remove('ui-tablet')
     })
-    await page.locator('div#sidepanel_handle').first().click()
-    await page.click('[data-tab="layers"]')
+    await openPanel(page, 'layers')
     await page.waitForSelector('#layer_new', { state: 'visible' })
     const layers = Array.from({ length: 30 }, (_, i) => `<g class="layer"><title>L${i}</title><rect id="r${i}" x="${i}" y="5" width="9" height="9"/></g>`).join('')
     await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">${layers}</svg>`)

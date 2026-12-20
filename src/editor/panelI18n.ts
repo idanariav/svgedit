@@ -12,7 +12,7 @@
  * @module panelI18n
  */
 
-const TEXT_SELECTOR = '.sidepanel_section_label, .sub_label, .sidepanel_tab, summary, .sidepanel_hint'
+const TEXT_SELECTOR = '.sidepanel_section_label, .sub_label, summary, .sidepanel_hint'
 const ATTR_RE = /^[A-Z][^.]*$/
 
 /** @returns locale key under `panel.` */

@@ -412,6 +412,15 @@
 | `guides_clear` | Clear all guides |  |  |  |
 | `guides_toggle_lock` | Lock / unlock guides |  |  |  |
 | `guides_toggle_show` | Show / hide guides | `meta+;` |  |  |
+| `panel_align` | Align |  |  |  |
+| `panel_appearance` | Appearance |  |  |  |
+| `panel_arrange` | Arrange |  |  |  |
+| `panel_combine` | Combine |  |  |  |
+| `panel_effects` | Effects |  |  |  |
+| `panel_history` | History |  |  |  |
+| `panel_layers` | Layers |  |  |  |
+| `panel_properties` | Properties |  |  |  |
+| `panel_show` | Panels |  | `panel!: "properties" \| "appearance" \| "effects" \| "align" \| "arrange" \| "combine" \| "layers" \| "history"` | hidden |
 | `tool_frame` | Frame | `u` |  |  |
 | `tool_grayscale_view` | Grayscale drawing: show the whole drawing in greys, saved with it |  |  |  |
 | `tool_wireframe` | Wireframe Mode | `f` |  |  |

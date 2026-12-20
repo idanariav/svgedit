@@ -23,5 +23,8 @@ test('the drag rectangle follows the cursor after the document was cleared', asy
     return q && [Math.round(q.left), Math.round(q.top), Math.round(q.width), Math.round(q.height)]
   })
   await page.mouse.up()
-  expect(r).toEqual([Math.round(a.x), Math.round(a.y), 150, 100])
+  // within a pixel: the workarea's width (and so a.x) is fractional, and rounds either way
+  expect(Math.abs(r[0] - Math.round(a.x))).toBeLessThanOrEqual(1)
+  expect(Math.abs(r[1] - Math.round(a.y))).toBeLessThanOrEqual(1)
+  expect(r.slice(2)).toEqual([150, 100])
 })

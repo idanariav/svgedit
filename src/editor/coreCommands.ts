@@ -15,6 +15,7 @@ import type { GroupByMode } from '@svgedit/svgcanvas/core/group-by.ts'
 import { isExpandableGroup, OBJECT_SCOPES, type ObjectScope } from '@svgedit/svgcanvas/core/object-state.ts'
 import { parentContext } from './contextBreadcrumb.ts'
 import type { ParamSpec } from './commands.ts'
+import { PANEL_IDS, type PanelId } from './panels/panelSections.ts'
 
 const hasSelection = (editor: EditorInstance): true | string => (editor.selectedElement || editor.multiselected) ? true : 'No selection'
 
@@ -236,11 +237,28 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
     id: 'history_show',
     label: 'history.title',
     group: 'Edit',
-    run: (editor) => {
-      editor.rightPanel.toggleSidePanel(true)
-      editor.rightPanel.activateTab('history')
-    }
+    run: (editor) => editor.rightPanel.showPanel('history')
   })
+  // The side rail's panels (panelSections.ts PANELS): `panel_show` opens one (what a host or the palette runs), `panel_<id>`
+  // is the rail icon's own command: it opens its panel, or puts it away when it is the one showing.
+  commands.register({
+    id: 'panel_show',
+    label: 'ui.panels.rail',
+    group: 'View',
+    palette: false,
+    params: { panel: { type: 'enum', values: [...PANEL_IDS], required: true } },
+    enabled: (editor, params) => (params?.panel && !editor.rightPanel.panelAvailable(params.panel as PanelId)) ? 'Nothing to show here yet' : true,
+    run: (editor, params: { panel: PanelId }) => editor.rightPanel.showPanel(params.panel)
+  })
+  for (const panel of PANEL_IDS) {
+    commands.register({
+      id: `panel_${panel}`,
+      label: `ui.panels.${panel}`,
+      group: 'View',
+      enabled: (editor) => editor.rightPanel.panelAvailable(panel) ? true : 'Nothing to show here yet',
+      run: (editor) => editor.rightPanel.togglePanel(panel)
+    })
+  }
   // Context-menu staples that have no toolbar button (formerly `EXTRA_TRIGGERS`
   // in favoriteActions.js).
   commands.register({

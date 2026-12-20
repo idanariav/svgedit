@@ -1,14 +1,12 @@
 import { test, expect } from './fixtures.js'
-import { setSvgSource, visitAndApproveStorage } from './helpers.js'
+import { setSvgSource, visitAndApproveStorage, openPanel } from './helpers.js'
 
 test.describe('Text tools', () => {
   test.beforeEach(async ({ page }) => {
     await visitAndApproveStorage(page)
     // The right side panel (design/text/effects/layers tabs, incl. #tool_bold
     // / #tool_italic) is collapsed by default (curConfig.showlayers: false).
-    const panelHandle = page.locator('div#sidepanel_handle').first()
-    await panelHandle.waitFor({ state: 'visible' })
-    await panelHandle.click()
+    await openPanel(page)
   })
 
   test('creates and styles text', async ({ page }) => {

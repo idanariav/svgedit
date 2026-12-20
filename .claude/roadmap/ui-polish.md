@@ -84,6 +84,8 @@ control (`isFocusControl` in `Hotkeys.ts`) they move focus normally. The Shapes 
 
 ### Side panel and top bar: remaining polish
 
+**Panel rail** (done 2026-12-20, from `plans/vectorcraft-compare/side-panel-icon-rail.md`): icons on the right edge, each opening one panel as a flyout over the canvas (tools.md › Right Side Panel). Follow-ups: pin the open panel as a docked column and a resizable flyout width (VectorCraft's flyout resize); show / hide / reorder rail icons; `registerPanel` so a host or `ext-*` can add a rail icon of its own (today an extension adds a section to a slot); an option to close the flyout on a click outside it; a touch story (tablet and mobile shells have no rail).
+
 Done: panel opens once on the first selection in a pane ≥1100px wide (a manual toggle is
 remembered, `sidePanelManual` pref); Path actions carry captions (`data-caption`); the
 theme toggle is no longer a default extension (Preferences has theme). The six top-bar toggles (frame,

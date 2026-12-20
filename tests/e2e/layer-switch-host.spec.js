@@ -16,9 +16,8 @@ async function openLayersTab (page, id) {
   await page.evaluate((id) => {
     const c = window.host.leaves.get(id).container
     c.scrollIntoView()
-    const tab = c.querySelector('[data-tab="layers"]')
-    if (!tab || tab.offsetParent === null) c.querySelector('#sidepanel_handle').click()
-    c.querySelector('[data-tab="layers"]').click()
+    const icon = c.querySelector('#sidepanel_rail .rail_btn[data-panel="layers"]')
+    if (icon.getAttribute('aria-expanded') !== 'true') icon.click()
   }, id)
 }
 
