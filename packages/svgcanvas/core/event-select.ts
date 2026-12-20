@@ -31,6 +31,7 @@ import type { BBox } from '../svgcanvas.ts'
 import type { Gesture } from './gesture-session.ts'
 import type { DragEntry } from './model-commands.ts'
 import type { Pt } from './snap-targets.ts'
+import { markRubberBandRule, hideRubberBandBox } from './marquee-view.ts'
 
 const { BatchCommand, ChangeElementCommand } = hstry
 
@@ -182,7 +183,7 @@ export const init = (canvas: SvgCanvas): {
    */
   const applyMarquee = (state: MarqueeState): void => {
     const enclosed = marqueeEncloses(normalizeMarqueeMode(svgCanvas.getCurConfig().marqueeMode), state.inverted, state.rightward)
-    svgCanvas.getRubberBox()?.setAttribute('data-rule', enclosed ? 'enclose' : 'touch')
+    markRubberBandRule(svgCanvas.getRubberBox(), enclosed)
     const taken = svgCanvas.getIntersectionList(undefined, { enclosed }) ?? []
     const want = new Set(marqueeSelection(state.base, taken, state.toggle))
     const have = svgCanvas.getSelectedElements().filter((el): el is Element => Boolean(el))
@@ -205,7 +206,7 @@ export const init = (canvas: SvgCanvas): {
   const hideRubberBand = (): void => {
     const box = svgCanvas.getRubberBox()
     if (!box) return
-    box.setAttribute('display', 'none')
+    hideRubberBandBox(box)
     svgCanvas.setCurBBoxes([])
   }
 

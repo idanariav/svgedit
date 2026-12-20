@@ -110,6 +110,7 @@
 | `live-stack.ts` | The live stack: how corner radius, live effects and a variable-width stroke combine on one element |
 | `load-image.ts` | Load an image href into an `HTMLImageElement`, ready for `drawImage` |
 | `marquee-tool.ts` | The registered tool of mode `multiselect`, the rubber band's own mode: the keys of a marquee under way (E swaps the rule it takes by, touching or enclosed) |
+| `marquee-view.ts` | The marquee's rubber band as a view: which rule it shows (`data-rule`, styled by the editor) and hiding it |
 | `mask-edit.ts` | Mask-editing mode: the shapes of an object's mask become the drawing target, in place |
 | `mask-view.ts` | The mask view: only one object's mask on the canvas, as greyscale (white = shown), so what a mask does can be seen without releasing it |
 | `math.ts` | Mathematical utilities |
@@ -705,6 +706,7 @@
 | File | What it is |
 |---|---|
 | `ext-smart-guides.ts` | Draws the snap overlay: every snap of the canvas (a dragged selection lining up with other objects or sitting at an equal gap, a scaled box meeting a line, a turn landing on an angle, a drawn point taking hold of an… |
+| `guideOverlay.ts` | The smart-guides overlay: the `<svg>` the snap marks are drawn into, beside the drawing in `#svgroot` (never part of the drawing), and the painter that turns a list of marks into its contents |
 
 ### `src/editor/extensions/ext-smooth-tool/`
 

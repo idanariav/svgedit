@@ -156,14 +156,6 @@ outside `#svgcontent` needs their coordinates mapped into the layer's frame (R12
 
 Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; a drag by a box edge snaps the box edges (`snapMoveBox`). The Select tool's marquee Shift-toggle, the E swap and Alt distance guides have no touch substitute (the marquee rule is an option, the rest are desktop-only). `snapPoint` picks the nearest target, so a stroked-box corner a pixel from a polygon anchor can win over the anchor; prefer anchors within the tolerance. Small each.
 
-## `check-dom-writes` counts overlay writes (2026-12-16)
-
-The baseline is for writes to the *drawing*, but it counts every `setAttribute`-style call in a file, so overlay-only writes
-(the selector rect's key-object mark in `key-object.ts`, the marquee's `data-rule` in `event-select.ts`, the smart-guide
-overlay in `ext-smart-guides`) raised their files' entries when the select work landed (the baseline was refreshed with
-`--update` on 2026-12-16 for them). Move overlay writers to their own files and add those to the script's `EXEMPT` list, as
-`object-highlight.ts` and `mask-view.ts` are, so the ratchet stays about the drawing. Small.
-
 ## Snapping engine (2026-12)
 
 - **Resize snapping is skipped** for rotated / skewed shapes and for groups under a transformed parent (`event-resize.ts` `snapFrame`): the affine edge functions assume an axis-aligned box in content space. A rotated shape's resize falls back to the old free drag.
