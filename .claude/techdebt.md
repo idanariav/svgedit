@@ -152,13 +152,6 @@ out of a group) displaced objects until `keepingPlace` / `carryFrame` (`object-s
 on-screen rectangle may change" flag would catch the next unrouted writer (extension tools that move objects, drag in the layers
 panel). Medium.
 
-## Release to Layers (Build) does not carry a transformed layer's frame (2026-12-20)
-
-Every other write that reparents objects between layers or groups (move to layer, merge, flatten, release to layers, the panel's
-drag) goes through `keepingPlace` (`object-state.ts`), which restates each object's transform for the new frame. Release to Layers
-in *Build* mode copies the objects into new layers from markup (`layer-batch.ts`), so a source layer that carries a transform
-shifts the copies. Layers rarely carry one (imported SVGs only). Small.
-
 ## Snapping engine (2026-12)
 
 - **Resize snapping is skipped** for rotated / skewed shapes and for groups under a transformed parent (`event-resize.ts` `snapFrame`): the affine edge functions assume an axis-aligned box in content space. A rotated shape's resize falls back to the old free drag.

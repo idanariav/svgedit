@@ -13,9 +13,10 @@ import type SvgCanvas from '../svgcanvas.ts'
 import Layer, { layerColorLabel, layerColorValue } from './layer.ts'
 import type { LayerRef } from './layer.ts'
 import { appendIdsTo, mergeInto, removeIds, reverseIds, setAttrsById } from './model/edit.ts'
-import { isPanelObject, keepingPlace } from './object-state.ts'
+import { carryFrame, isPanelObject, keepingPlace } from './object-state.ts'
 import { NS } from './namespaces.ts'
 import { toXml } from './encoding-utils.ts'
+import { getMatrixToContent } from './math.ts'
 
 /** The members `layer-batch.ts` gives its canvas. */
 export interface LayerBatchApi {
@@ -177,6 +178,7 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
     const before = after && withId(after) ? after : null
     svgCanvas.transact(build ? 'Release to Layers (Build)' : 'Release to Layers', () => {
       svgCanvas.insertLooseElements(made.map((el) => ({ parent: src.parentNode as Element, el, before })))
+      const fromM = getMatrixToContent(src)
       const gone = withId(src)
       const moves = made.map((g, i) => ({ into: g.id, id: objects[i].id }))
       for (const o of objects) withId(o)
@@ -186,6 +188,14 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
         // the layer goes, unless it holds something that is no object (and so did not move)
         return Array.from(src.children).some((c) => c.localName !== 'title' && !isPanelObject(c)) ? out : removeIds(out, [gone])
       }))
+      // a build layer's copies were serialized without the source layer's frame: restate each so it is drawn where its original is
+      // (after the edit, which rebuilds the live elements from the model; `fromM` was read before the layer could go)
+      if (build) {
+        for (const g of made) {
+          const layer = svgCanvas.getElement(g.id)
+          if (layer) for (const c of Array.from(layer.children)) if (c.localName !== 'title') carryFrame(c, fromM, getMatrixToContent(layer))
+        }
+      }
     })
     settle(svgCanvas.getElement(made[made.length - 1].id) as SVGGElement | null)
     return true

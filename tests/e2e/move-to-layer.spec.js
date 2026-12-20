@@ -112,4 +112,23 @@ test.describe('Move to layer keeps the place', () => {
     expect(await parentOf(page, 'b')).toBe('Layer 1')
     near(await rect(page, 'b'), before)
   })
+
+  test('Release to Layers (Build) under a transformed layer draws every copy where its original was', async ({ page }) => {
+    await load(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+  <g class="layer" transform="translate(70 40) scale(0.8)"><title>T</title>
+    <rect id="p" x="20" y="20" width="60" height="40" fill="#ff0000" />
+    <rect id="q" x="120" y="20" width="60" height="40" fill="#00ff00" transform="rotate(30 150 40)" />
+  </g>
+</svg>`)
+    const before = { p: await rect(page, 'p'), q: await rect(page, 'q') }
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.releaseToLayers('T', true))).toBe(true)
+    // the last new layer holds a copy of both; the originals are gone with the emptied layer
+    const copies = await page.evaluate(() => [...document.querySelectorAll('#svgcontent > g.layer:last-of-type > rect')].map((r) => {
+      const b = r.getBoundingClientRect()
+      return { x: b.x, y: b.y, w: b.width, h: b.height }
+    }))
+    expect(copies).toHaveLength(2)
+    near(copies[0], before.p)
+    near(copies[1], before.q)
+  })
 })
