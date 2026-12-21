@@ -278,7 +278,7 @@ se-command-search-dialog.theme-dark {
 .svg_editor {
   display: grid;
   grid-template-rows: minmax(var(--top-toolbar-min-height), auto) 15px 1fr 56px;
-  grid-template-columns: 56px 15px 50px 1fr var(--rail-w, 44px);
+  grid-template-columns: 56px 15px 50px 1fr var(--rail-w, 52px);
   grid-template-areas:
     "main main   top  top top"
     "left corner rulerX rulerX side"
@@ -713,26 +713,31 @@ se-command-search-dialog.theme-dark {
   background: var(--chrome-bg);
   border-left: 1px solid var(--chrome-border);
 }
-.rail_btn {
+.svg_editor #sidepanel_rail .rail_btn {
   appearance: none;
   flex: none;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  box-sizing: border-box;
+  /* the same box as a left-panel tool button (seButton.ts) */
+  width: 40px;
+  height: 40px;
+  min-height: 0;
   padding: 0;
+  margin: 0;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
+  box-shadow: none;
   color: var(--icon);
   cursor: pointer;
-  transition: color 0.12s, background 0.12s;
+  transition: color 0.12s, background 0.12s, border-color 0.12s;
 }
-.rail_btn svg { width: 20px; height: 20px; }
-.rail_btn:hover:not(:disabled) { color: var(--icon-hover); background: var(--icon-hover-bg); }
-.rail_btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.rail_btn.active { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
-.rail_btn:disabled { opacity: 0.35; cursor: default; }
+.svg_editor #sidepanel_rail .rail_btn svg { width: 22px; height: 22px; }
+.svg_editor #sidepanel_rail .rail_btn:hover:not(:disabled) { color: var(--icon-hover); background: var(--icon-hover-bg); }
+.svg_editor #sidepanel_rail .rail_btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.svg_editor #sidepanel_rail .rail_btn.active { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+.svg_editor #sidepanel_rail .rail_btn:disabled { opacity: 0.35; cursor: default; }
 .rail_divider { width: 22px; margin: 4px 0; border: none; border-bottom: 1px solid var(--chrome-border); }
 
 /* The open panel is a flyout beside the rail, over the canvas (the canvas does not move). Scroll the content area, not
