@@ -126,7 +126,9 @@ interface ElementIdMap {
   'ext-art-brush-panel': HTMLDivElement
   'ext-art-brush-pattern-opts': HTMLDivElement
   'ext-art-brush-pick': HTMLElementTagNameMap['se-select']
+  'ext-art-brush-redefine': HTMLButtonElement
   'ext-art-brush-release': HTMLButtonElement
+  'ext-art-brush-update': HTMLButtonElement
   'ext-blend-align': HTMLInputElement
   'ext-blend-align-row': HTMLDivElement
   'ext-blend-blended': HTMLDivElement

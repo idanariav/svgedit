@@ -47,7 +47,10 @@ export default defineFeature({
       const keep = pick.value
       pick.$select.replaceChildren()
       pick.addOption('', tr('pick'))
-      for (const b of svgCanvas.getArtBrushLibrary()) pick.addOption(b.id, `${b.type === 'art' ? '◢' : '▦'} ${b.name}`)
+      for (const b of svgCanvas.getArtBrushLibrary()) {
+        const uses = svgCanvas.getArtBrushUsage(b.id)
+        pick.addOption(b.id, `${b.type === 'art' ? '◢' : '▦'} ${b.name}${uses ? ` (${uses})` : ''}`)
+      }
       pick.value = svgCanvas.getArtBrushLibrary().some((b) => b.id === keep) ? keep : ''
     }
 
@@ -138,6 +141,8 @@ export default defineFeature({
             <div class="${P}-actions ext-live-effects-actions">
               <button type="button" id="${P}-new-art" class="ext-live-effects-btn" title="${tr('newArtTitle')}">${tr('newArt')}</button>
               <button type="button" id="${P}-new-pattern" class="ext-live-effects-btn" title="${tr('newPatternTitle')}">${tr('newPattern')}</button>
+              <button type="button" id="${P}-redefine" class="ext-live-effects-btn" title="${tr('redefineTitle')}">${tr('redefine')}</button>
+              <button type="button" id="${P}-update" class="ext-live-effects-btn" title="${tr('updateTitle')}">${tr('update')}</button>
               <button type="button" id="${P}-delete" class="ext-live-effects-btn" title="${tr('removeTitle')}">${tr('remove')}</button>
             </div>
             <div id="${P}-brushed" style="display:none">
@@ -200,6 +205,8 @@ export default defineFeature({
         $req(`${P}-new-art`).addEventListener('click', () => run('brush_new_art'))
         $req(`${P}-new-pattern`).addEventListener('click', () => run('brush_new_pattern'))
         $req(`${P}-delete`).addEventListener('click', () => run('brush_delete'))
+        $req(`${P}-redefine`).addEventListener('click', () => run('brush_redefine'))
+        $req(`${P}-update`).addEventListener('click', () => run('brush_update'))
         $req(`${P}-edit`).addEventListener('click', () => run('brush_edit_path'))
         $req(`${P}-expand`).addEventListener('click', () => run('brush_expand'))
         $req(`${P}-release`).addEventListener('click', () => run('brush_release'))
@@ -214,6 +221,17 @@ export default defineFeature({
         const reg = (id: string, label: string, spec: Omit<import('../../commands.ts').CommandSpec, 'id' | 'label'>) => svgEditor.commands.register({ id, label: `${name}:${label}`, group: 'Tools', pd: true, ...spec })
         reg('brush_new_art', 'newArt', { enabled: needArt, run: () => make('art') })
         reg('brush_new_pattern', 'newPattern', { enabled: needArt, run: () => make('pattern') })
+        reg('brush_redefine', 'redefine', {
+          enabled: () => (!pickedBrush() ? tr('needBrush') : svgCanvas.canMakeArtBrush() ? true : tr('needArt')),
+          run: () => { svgCanvas.redefineArtBrush(pickedBrush()); refresh() }
+        })
+        reg('brush_update', 'update', {
+          enabled: () => {
+            const id = pickedBrush()
+            return (id ? svgCanvas.getArtBrushUsage(id) : brushedSelection()?.hasAttribute('se:brush-from')) ? true : tr('needLinked')
+          },
+          run: () => { svgCanvas.updateArtBrushFromLibrary(pickedBrush() || undefined); refresh() }
+        })
         reg('brush_delete', 'remove', {
           enabled: () => (pickedBrush() ? true : tr('needBrush')),
           run: () => {

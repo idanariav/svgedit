@@ -41,6 +41,8 @@ export const SRC_ATTR = 'se:art-src'
 export const OUT_ATTR = 'se:art-out'
 export const LIB_ATTR = 'se:brush'
 export const LIB_NAME_ATTR = 'se:brush-name'
+/** On a brushed group: the id of the library brush it was made from. The group keeps its own copy of the art (`se:art-src`); this is what "Update from library" refreshes it from. */
+export const LINK_ATTR = 'se:brush-from'
 /** The spine's own opacity, kept while it is hidden (restored by release). */
 const SPINE_OPACITY_ATTR = 'se:art-opacity'
 
@@ -262,6 +264,12 @@ const artFor = (p: Pick<BrushParts, 'group' | 'spine' | 'src'>): ArtPath[] => {
 export interface ArtBrushApi {
   /** Art and pattern brushes (`core/art-brush-canvas.js`). */
   getArtBrushLibrary(): Array<{ id: string, name: string, type: 'art' | 'pattern' }>
+  /** How many brushed groups were made from the library brush `id` (and still follow it). */
+  getArtBrushUsage(id: string): number
+  /** Copy the library brush `id` (default: the brushes of the selected strokes) into every stroke linked to it; one undo step. @returns the groups updated */
+  updateArtBrushFromLibrary(id?: string): Element[]
+  /** Replace the library brush `id` by the selected artwork and update every stroke linked to it; one undo step. */
+  redefineArtBrush(id: string): Element[] | null
   canMakeArtBrush(): boolean
   makeArtBrush(type: 'art' | 'pattern', name?: string): string | null
   deleteArtBrush(id: string): boolean
@@ -280,6 +288,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
   svgCanvas.bind('documentChanged', (_win: Window, detail: { cause?: string }) => { if (detail?.cause === 'history') forgetPathMemory() })
 
   registerAttrValidator(BRUSH_ATTR, (value) => (parseBrush(value) ? true : 'is not art(…) or pattern(…)'))
+  registerAttrValidator(LINK_ATTR, (value) => (value.trim() ? true : 'is empty'))
   registerAttrValidator(LIB_ATTR, (value) => (value === 'art' || value === 'pattern' ? true : 'is not art or pattern'))
 
   const getSelected = (): Element[] => svgCanvas.getSelectedElements().filter(Boolean)
@@ -338,6 +347,9 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
 
   const libraryDefs = (): Element[] => [...svgCanvas.findDefs().children].filter((c) => c.tagName === 'g' && c.hasAttribute(LIB_ATTR))
 
+  /** The brushed groups linked to library brush `id`. */
+  const linkedGroups = (id: string): Element[] => [...svgCanvas.getSvgContent().querySelectorAll('g')].filter((g) => g.getAttribute(LINK_ATTR) === id && !!brushParts(g))
+
   /** The brushes of the drawing. */
   const getArtBrushLibrary = (): Array<{ id: string, name: string, type: BrushType }> => libraryDefs().map((g) => ({
     id: g.id,
@@ -377,7 +389,11 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     const def = libraryDefs().find((g) => g.id === id)
     if (!def) return false
     if (!def.id) return false
-    svgCanvas.removeElements('Delete brush', [def])
+    // the strokes keep their copy of the art and stop following a brush that is gone
+    svgCanvas.transact('Delete brush', () => {
+      for (const g of linkedGroups(def.id)) g.removeAttribute(LINK_ATTR)
+      def.remove()
+    })
     return true
   }
 
@@ -414,6 +430,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     g.setAttribute('id', elem.id)
     if (elem.hasAttribute('transform')) g.setAttribute('transform', elem.getAttribute('transform') as string)
     g.setAttribute(BRUSH_ATTR, formatBrush(type))
+    g.setAttribute(LINK_ATTR, def.id)
     const src = svgNS(doc, 'g')
     src.setAttribute(SRC_ATTR, '1')
     src.setAttribute('display', 'none')
@@ -443,6 +460,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
           writeArtPaths(existing.ownerDocument, p.src, readArtPaths(def), null)
           const was = parseBrush(existing.getAttribute(BRUSH_ATTR))
           existing.setAttribute(BRUSH_ATTR, formatBrush(type, was?.type === type ? was.opts : {}))
+          existing.setAttribute(LINK_ATTR, def.id)
           regenerate(existing, true)
           done.push(existing)
           continue
@@ -503,6 +521,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
         p.src.remove()
         p.out.remove()
         g.removeAttribute(BRUSH_ATTR)
+        g.removeAttribute(LINK_ATTR)
       }
     })
     svgCanvas.selectOnly(groups, true)
@@ -539,7 +558,49 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     return paths
   }
 
+  /** Copy library brush `def`'s art into each linked group and regenerate it. No history. */
+  const pushLibrary = (def: Element): Element[] => {
+    const groups = linkedGroups(def.id)
+    for (const g of groups) {
+      const p = brushParts(g) as BrushParts
+      writeArtPaths(g.ownerDocument, p.src, readArtPaths(def), null)
+      const was = parseBrush(g.getAttribute(BRUSH_ATTR))
+      const type = def.getAttribute(LIB_ATTR) === 'pattern' ? 'pattern' : 'art'
+      g.setAttribute(BRUSH_ATTR, formatBrush(type, was?.type === type ? was.opts : {}))
+      regenerate(g, true)
+    }
+    return groups
+  }
+
+  const getArtBrushUsage = (id: string): number => linkedGroups(id).length
+
+  const updateArtBrushFromLibrary = (id?: string): Element[] => {
+    const ids = id ? [id] : [...new Set(selectedBrushGroups().map((g) => g.getAttribute(LINK_ATTR)).filter(Boolean) as string[])]
+    const defs = ids.map((i) => libraryDefs().find((g) => g.id === i)).filter(Boolean) as Element[]
+    if (!defs.some((d) => linkedGroups(d.id).length)) return []
+    let done: Element[] = []
+    svgCanvas.transact('Update brushes', () => { done = defs.flatMap(pushLibrary) })
+    svgCanvas.call('changed', done)
+    return done
+  }
+
+  const redefineArtBrush = (id: string): Element[] | null => {
+    const def = libraryDefs().find((g) => g.id === id)
+    const art = artPathsFromElements(getSelected().filter((e) => !brushGroupOf(e)))
+    if (!def || !art.length) return null
+    let done: Element[] = []
+    svgCanvas.transact('Redefine brush', () => {
+      writeArtPaths(def.ownerDocument, def, art, null)
+      done = pushLibrary(def)
+    })
+    svgCanvas.call('changed', done)
+    return done
+  }
+
   return {
+    getArtBrushUsage,
+    updateArtBrushFromLibrary,
+    redefineArtBrush,
     getArtBrushLibrary,
     canMakeArtBrush,
     makeArtBrush,

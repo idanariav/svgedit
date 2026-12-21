@@ -217,6 +217,13 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
       }
     }
 
+    // unlinked-brush: a brushed group names the library brush it follows (`se:brush-from`); the brush went (deleting one unlinks its
+    // strokes, which keep their own copy of the art)
+    const link = tag === 'g' ? el.getAttribute('se:brush-from') : null
+    if (link && !all.some((d) => d.localName === 'g' && d.getAttribute('id') === link && d.hasAttribute('se:brush'))) {
+      add('unlinked-brush', `<g> se:brush-from="${link}" names a brush the drawing does not have`, el)
+    }
+
     // stray-text-in-defs
     if (tag === 'defs') {
       for (const node of Array.from(el.childNodes)) {

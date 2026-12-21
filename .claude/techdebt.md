@@ -156,6 +156,7 @@ close it. Small.
 
 `.claude/plans/vectorcraft-compare/text.md` is the status board. Compromises of the first pass:
 
+- **`art-brush-canvas.ts` writes the DOM directly** (baseline 39→45: the link attribute, `pushLibrary`'s rewrite, the delete-unlink), as the rest of the file does inside `transact`. Move the brush groups onto the model together (R1).
 - **`ext-markers.ts` writes marker attributes directly** (baseline 21→23: `setMarkerSize` sets `markerWidth`/`markerHeight` inside `transact`, like `addMarker` around it). Move the marker pipeline onto `snapshotHistory.edit` together.
 - **Dash fit and the width-profile dashes write the DOM** (`dash-fit.ts` 14→16, `taper-stroke.ts` 29→34 in `dom-writes-baseline.json`): `setDashes`/`clearFit` and the `se:taper-dash` moves in `drawWidthProfile`/`remapTaperSource` set attributes inside `transact`, like the code around them. Move the fit onto `snapshotHistory.edit` with the rest of dash-fit (R1).
 - **`text-frame.ts`, `text-runs.ts` write the DOM directly** (baseline entries 5 and 6 in `dom-writes-baseline.json`), like `text-rows.ts`: a text's rows and runs are rebuilt as a unit, not edited as model nodes. Move them onto the model with the rest of the text pipeline (R1).

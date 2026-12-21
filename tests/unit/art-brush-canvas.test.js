@@ -235,6 +235,93 @@ describe('art brushes on the canvas', () => {
     expect(part(g, 'out').children).toHaveLength(1)
   })
 
+  describe('linked brushes', () => {
+    const linkAttr = 'se:brush-from'
+    const reArt = () => make('path', { d: 'M0,0 L40,0 L40,30 L0,30 L10,15 Z', fill: '#00ff00' })
+    const brushed = (brush, id) => {
+      svgCanvas.selectOnly([spineOf(id)], true)
+      return svgCanvas.applyArtBrush(brush)[0]
+    }
+    const srcOf = (g) => part(g, 'src').innerHTML
+
+    it('a brushed stroke remembers its library brush, and the library counts its strokes', () => {
+      const brush = newBrush()
+      expect(svgCanvas.getArtBrushUsage(brush)).toBe(0)
+      const a = brushed(brush, 'sa')
+      const b = brushed(brush, 'sb')
+      expect(a.getAttribute(linkAttr)).toBe(brush)
+      expect(b.getAttribute(linkAttr)).toBe(brush)
+      expect(svgCanvas.getArtBrushUsage(brush)).toBe(2)
+      expect(svgCanvas.getArtBrushUsage('nope')).toBe(0)
+      expect(checks()).toEqual([])
+    })
+
+    it('redefining the brush from the selected art updates every linked stroke in one undo step, keeping their options', () => {
+      const brush = newBrush()
+      const a = brushed(brush, 'sa')
+      const b = brushed(brush, 'sb')
+      svgCanvas.selectOnly([a], true)
+      svgCanvas.setArtBrushOptions({ width: 150 })
+      const before = part(a, 'out').innerHTML
+      svgCanvas.selectOnly([reArt()], true)
+      const steps = svgCanvas.undoMgr.getUndoStackSize()
+      expect(svgCanvas.redefineArtBrush(brush)).toEqual([a, b])
+      expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(steps + 1)
+      expect(part(a, 'out').innerHTML).not.toBe(before)
+      expect(svgCanvas.getArtBrush(a).opts.width).toBe(150)
+      expect(srcOf(a)).toBe(srcOf(b))
+      expect(checks()).toEqual([])
+      svgCanvas.undoMgr.undo()
+      expect(part(a, 'out').innerHTML).toBe(before)
+    })
+
+    it('Update from library copies a changed library entry into the selected stroke\'s siblings, and leaves unlinked strokes alone', () => {
+      const brush = newBrush()
+      const a = brushed(brush, 'sa')
+      const b = brushed(brush, 'sb')
+      svgCanvas.selectOnly([b], true)
+      svgCanvas.expandArtBrush() // b is a plain group now: no link
+      svgCanvas.selectOnly([a], true)
+      const def = svgCanvas.findDefs().querySelector(`[id="${brush}"]`)
+      def.firstElementChild.setAttribute('d', 'M0,0 L40,0 L40,40 Z')
+      const out = part(a, 'out').innerHTML
+      expect(svgCanvas.updateArtBrushFromLibrary()).toEqual([a])
+      expect(part(a, 'out').innerHTML).not.toBe(out)
+      expect(svgCanvas.updateArtBrushFromLibrary('nope')).toEqual([])
+      expect(b.hasAttribute(linkAttr)).toBe(false)
+    })
+
+    it('deleting the brush unlinks its strokes (they keep their art) and checkDrawing stays clean', () => {
+      const brush = newBrush()
+      const a = brushed(brush, 'sa')
+      svgCanvas.deleteArtBrush(brush)
+      expect(a.hasAttribute(linkAttr)).toBe(false)
+      expect(part(a, 'out').children).toHaveLength(1)
+      expect(svgCanvas.checkDrawing().filter((f) => f.code === 'unlinked-brush')).toEqual([])
+      svgCanvas.undoMgr.undo()
+      expect(document.getElementById(a.id).getAttribute(linkAttr)).toBe(brush)
+    })
+
+    it('checkDrawing flags a link to a brush the drawing does not have', () => {
+      const brush = newBrush()
+      const a = brushed(brush, 'sa')
+      a.setAttribute(linkAttr, 'gone')
+      expect(svgCanvas.checkDrawing().some((f) => f.code === 'unlinked-brush')).toBe(true)
+      a.setAttribute(linkAttr, brush)
+      expect(svgCanvas.checkDrawing().some((f) => f.code === 'unlinked-brush')).toBe(false)
+    })
+
+    it('choosing another brush on a stroke links it to the new one', () => {
+      const one = newBrush()
+      const a = brushed(one, 'sa')
+      const two = newBrush('pattern')
+      svgCanvas.selectOnly([a], true)
+      svgCanvas.applyArtBrush(two)
+      expect(a.getAttribute(linkAttr)).toBe(two)
+      expect(svgCanvas.getArtBrushUsage(one)).toBe(0)
+    })
+  })
+
   it('checkDrawing flags a malformed brush attribute; a group that lost a part is just a group', () => {
     const brush = newBrush()
     svgCanvas.selectOnly([spineOf('sp')], true)

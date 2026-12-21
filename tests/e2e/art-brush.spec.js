@@ -131,6 +131,31 @@ test.describe('Art and pattern brushes', () => {
     expect(await page.evaluate(() => document.getElementById('line').getAttribute('stroke'))).toBe('#2b6cb0')
   })
 
+  test('a stroke follows its library brush: redefine updates every linked stroke in one undo step, and the link survives save and load', async ({ page }) => {
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await apply(page, brush, 'wave')
+    await apply(page, brush, 'line')
+    expect(await page.evaluate((b) => window.svgEditor.svgCanvas.getArtBrushUsage(b), brush)).toBe(2)
+    expect(await page.evaluate(() => document.getElementById('wave').getAttribute('se:brush-from'))).toBe(brush)
+    const before = await outD(page, 'wave')
+    // pick the brush in the panel; the count shows in the picker
+    await page.evaluate((b) => { document.getElementById('ext-art-brush-pick').value = b }, brush)
+    await select(page, 'tile')
+    await page.evaluate((b) => { document.getElementById('ext-art-brush-pick').value = b }, brush)
+    const undo0 = await undoSize(page)
+    await run(page, 'brush_redefine')
+    expect(await undoSize(page)).toBe(undo0 + 1)
+    expect(await outD(page, 'wave')).not.toBe(before)
+    expect(await outD(page, 'line')).not.toBe(await outD(page, 'wave'))
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
+    const svg = await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await outD(page, 'wave')).toBe(before)
+    await setSvgSource(page, svg)
+    expect(await page.evaluate((b) => window.svgEditor.svgCanvas.getArtBrushUsage(b), brush)).toBe(2)
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
+  })
+
   test('save → load keeps brushed paths and the library', async ({ page }) => {
     const art = await makeBrush(page, 'art', 'leaf')
     const pat = await makeBrush(page, 'pattern', 'tile')

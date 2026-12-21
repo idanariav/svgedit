@@ -148,7 +148,7 @@ The group remembers its library entry (`se:brush-name` already exists, `art-brus
 - [x] R6 Blend easing and colour shift — S — deps: none
 - [x] R7 Width outline verification (property tests) and cubic fitting — M — deps: none
 - [x] R8 Arrowhead scale per end and more kinds — M — deps: none
-- [ ] R9 Linked brushes (update strokes from library) — M — deps: none
+- [x] R9 Linked brushes (update strokes from library) — M — deps: none
 - [ ] R10 Art brush: between guides, corner overlap, cubic refit — L — deps: none
 
 Suggested first batch (value over cost): R6, R3, R2, R1.

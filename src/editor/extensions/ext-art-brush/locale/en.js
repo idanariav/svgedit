@@ -6,6 +6,10 @@ export default {
   newArtTitle: 'Make an art brush from the selected artwork: it is stretched along a path',
   newPattern: 'New pattern brush',
   newPatternTitle: 'Make a pattern brush from the selected artwork: it is repeated along a path',
+  redefine: 'Redefine',
+  redefineTitle: 'Replace the chosen brush by the selected artwork, and update every stroke made from it',
+  update: 'Update strokes',
+  updateTitle: 'Copy the chosen brush (or the selected stroke\'s brush) into every stroke made from it',
   remove: 'Delete brush',
   removeTitle: 'Delete the chosen brush from the drawing (paths already brushed keep their art)',
   editPath: 'Edit path',
@@ -33,5 +37,6 @@ export default {
   fitApproximate: 'Approximate',
   needArt: 'Select the artwork first',
   needBrushed: 'Select a brushed path',
-  needBrush: 'Choose a brush first'
+  needBrush: 'Choose a brush first',
+  needLinked: 'No stroke uses this brush'
 }

@@ -325,9 +325,11 @@
 | `brush_expand` | Expand |  |  |  |
 | `brush_new_art` | New art brush |  |  |  |
 | `brush_new_pattern` | New pattern brush |  |  |  |
+| `brush_redefine` | Redefine |  |  |  |
 | `brush_release` | Release |  |  |  |
 | `brush_stroke_apply` | Brush: apply the current brush to the selected strokes |  |  |  |
 | `brush_stroke_release` | Brush: release the selected strokes into plain strokes |  |  |  |
+| `brush_update` | Update strokes |  |  |  |
 | `corner_kind_c` | Chamfered corners |  |  |  |
 | `corner_kind_i` | Inverted round corners |  |  |  |
 | `corner_kind_r` | Round corners |  |  |  |
