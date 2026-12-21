@@ -47,19 +47,6 @@ group selection boxes), an open path's butt ends are over-estimated by up to hal
 does); and the first call on a very large path parses it (12 ms for 2,000 cubics; memoized by `d` after). Small; most of this is on the "not worth doing" list in
 `roadmap/rearchitecture.md`.
 
-## Ghost path-node grips after leaving path-edit (unreproduced)
-
-An Obsidian-plugin log (2026-09-28) showed 4 `pathpointgrip_*` still
-`display:inline` in select mode, belonging to no selected path. Every exit
-route tried in a browser (setMode, click empty/other shape, Escape, tool
-buttons, undo) hides them correctly, so the trigger is unknown. The debug
-snapshot now includes `pathEditing.mode`, flags any visible grip outside
-`path`/`pathedit` as stale, and records grip x/y; freehand closes log a
-`path-draw-commit` event. Next time it shows up, the log should identify the
-sequence. Since 2026-10-15 the log also records every key, pointer press / release, command, tool
-gesture and history push in order (`.claude/debug-log.md`): when a `stale: true` grip appears, read the entries before it.
-Don't add speculative hide-all calls before then.
-
 ## Closed subpaths must carry an explicit closing lineto
 
 The node editor (`Path#init`, `opencloseSubPath`, delete-node) models a closed
@@ -100,8 +87,7 @@ The compromises left from the Tier 0 port (planned follow-ups are in `roadmap.md
 
 Over ~1,500 lines (counted 2026-12-12): `svgcanvas.ts` (2,004: the canvas class and its API wiring). Next in size: `seShapeLibrary.ts` 1,430 (one class: store, view and menu not separated),
 `Editor.ts` 1,265, `svg-exec.ts` 1,209, `EditorStartup.ts` 1,164 (most of it listener wiring in `init()`), `TopPanel.ts` 1,127
-(`init()`), `event.ts` 1,120, `draw.ts` 1,119 (the `Drawing` class). Split one only with a concrete reason. (`core/path-actions.ts`, 1,690 then, was reworked on 2026-12-21: 676 lines, the converter and the node commands are
-`path-convert.ts` and `path-node-commands.ts`.)
+(`init()`), `event.ts` 1,120, `draw.ts` 1,119 (the `Drawing` class). Split one only with a concrete reason.
 
 ## Editor state still on the drawing after R11 (2026-11-25)
 
