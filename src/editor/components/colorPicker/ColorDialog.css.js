@@ -78,7 +78,8 @@ export const css = /* css */`
     max-width: calc(100vw - 48px);
     max-height: calc(100vh - 48px);
     max-height: calc(100dvh - 48px);
-    overflow-y: auto;
+    /* the body slot scrolls; the header and the Apply / Cancel footer stay in view */
+    overflow: hidden;
     background: var(--cp-modal-bg);
     border: 1px solid var(--chrome-border);
     border-radius: 16px;
@@ -395,29 +396,7 @@ export const css = /* css */`
   .cp-num.is-invalid { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .cp-hex .cp-num-value { text-align: left; font-variant-numeric: normal; font-family: ui-monospace, monospace; }
 
-  /* ── Contrast readout ───────────────────────────────────────────────────── */
   .cp-body-solid.has-contrast { flex-wrap: wrap; }
-  .cp-contrast {
-    flex: 1 0 100%;
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
-    margin-top: 12px; padding-top: 10px;
-    border-top: 1px solid var(--chrome-border);
-    font-size: 12px; color: var(--muted);
-  }
-  .cp-contrast-label { font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; font-size: 11px; }
-  .cp-contrast-ratio { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .cp-contrast-level { font-variant-numeric: tabular-nums; }
-  .cp-contrast-level.is-pass { color: var(--fg); }
-  .cp-contrast-level.is-fail { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
-  .cp-contrast-fix {
-    width: 18px; height: 18px; padding: 0; border-radius: 50%;
-    border: 2px solid var(--field-border); background: var(--cp-fix, transparent); cursor: pointer;
-  }
-  .cp-contrast-fix:hover, .cp-contrast-fix:focus-visible { border-color: var(--accent); outline: none; }
-  .cp-contrast-for {
-    margin-left: auto; height: 24px; font-size: 12px; color: var(--fg);
-    background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 6px;
-  }
 
   /* ── Colour guide ──────────────────────────────────────────────────────── */
   .cp-guide {
@@ -857,7 +836,7 @@ export const css = /* css */`
     position: fixed;
     left: var(--cp-left, 8px);
     top: var(--cp-top, 8px);
-    width: 360px;
+    width: 420px;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     max-height: calc(100dvh - 16px);
@@ -883,6 +862,17 @@ export const css = /* css */`
   :host(.popover) .cp-preview-big { height: 110px; }
   :host(.popover) .cp-grad-top { flex-direction: column; gap: 14px; }
   :host(.popover) .cp-grad-colors { flex: none; width: 100%; }
+  /* Gradient tabs: nothing may be wider than the popover (rows shrink or wrap, the slot scrolls vertically only). */
+  :host(.popover) .cp-body-slot { overflow-x: hidden; }
+  :host(.popover) .cp-body-grad > *,
+  :host(.popover) .cp-grad-left,
+  :host(.popover) .cp-grad-left > *,
+  :host(.popover) .cp-stop-list,
+  :host(.popover) .cp-stop-row,
+  :host(.popover) .cp-section { min-width: 0; max-width: 100%; }
+  :host(.popover) .cp-dir-body { flex-wrap: wrap; gap: 12px; }
+  :host(.popover) .cp-dir-body .cp-dir-presets { flex: 1 1 200px; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  :host(.popover) .cp-stop-pos { padding: 4px 8px; }
 
   .cp-body-pattern { display: flex; flex-direction: column; gap: 10px; }
   .cp-pattern-preview { display: block; border: 1px solid var(--cp-field-border, var(--field-border)); border-radius: 8px; background: repeating-conic-gradient(#d8d8d8 0% 25%, #fff 0% 50%) 0 0 / 12px 12px; }

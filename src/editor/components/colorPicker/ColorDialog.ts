@@ -284,7 +284,7 @@ export class SeColorDialog extends HTMLElement {
     } else if (tab === 'pattern') {
       panel = createPatternPanel(this._paint)
     } else {
-      panel = createSolidPanel(this._paint, this._contrastBackground(), (key, fallback) => {
+      panel = createSolidPanel(this._paint, (key, fallback) => {
         const text = this._i18next?.t(`config.${key}`, { defaultValue: fallback })
         return text && text !== `config.${key}` ? text : fallback
       })
@@ -295,13 +295,6 @@ export class SeColorDialog extends HTMLElement {
     slot.innerHTML = ''
     slot.appendChild(panel)
     this._currentPanel = panel
-  }
-
-  /** The colour behind what this dialog paints: the canvas background, for a fill or an outline (the background's own picker has none). */
-  _contrastBackground (): string | null {
-    if (this._type === 'background') return null
-    const bg = ownerEditor(this)?.configObj?.pref?.('bkgd_color')
-    return typeof bg === 'string' && bg ? (bg.startsWith('#') || !/^[0-9a-f]{3,8}$/i.test(bg) ? bg : '#' + bg) : '#ffffff'
   }
 
   // ── Eyedropper pick ────────────────────────────────────────────────────────

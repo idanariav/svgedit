@@ -168,4 +168,4 @@ Icons are injected by `src/editor/components/svgIconLoader.ts`, which normalises
 
 ## Colour dialog additions
 
-`.cp-contrast*` (contrast row), `.cp-guide*` (harmony / shades strip, hidden in the popover) and `.cp-stop-tools` / `.cp-stop-tool` (reverse / distribute under the stop bar) in `ColorDialog.css.js` use only the standard tokens (`--fg`, `--muted`, `--field-*`, `--accent`).
+`.cp-guide*` (harmony / shades strip, hidden in the popover) and `.cp-stop-tools` / `.cp-stop-tool` (reverse / distribute under the stop bar) in `ColorDialog.css.js` use only the standard tokens (`--fg`, `--muted`, `--field-*`, `--accent`).

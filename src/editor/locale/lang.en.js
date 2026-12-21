@@ -918,15 +918,6 @@ export default {
     jgraduate_enter_focal_y: 'Enter y value between 0.0 and 1.0',
     jgraduate_spread_method: 'Spread method',
     guide: { label: 'Guide', rule: 'Harmony rule', off: 'Off', shades: 'Shades & tints' },
-    contrast: {
-      label: 'Contrast',
-      title: 'WCAG 2 contrast ratio against the canvas background',
-      for: 'Contrast for',
-      pass: 'passes',
-      fail: 'fails',
-      fix: 'Use the closest colour that passes',
-      category: { normalText: 'Normal text', largeText: 'Large text', graphics: 'Graphics' }
-    },
     jgraduate_radius: 'Radius:',
     jgraduate_set_radius: 'Click to set radius',
     jgraduate_ellip: 'Ellip:',

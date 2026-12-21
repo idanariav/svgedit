@@ -32,23 +32,10 @@ describe('se-color-dialog as a popover', () => {
     .dispatchEvent(new CustomEvent('color-change', { bubbles: true }))
   const outside = () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }))
 
-  it('shows a contrast readout against the canvas background for a fill, and none for the background itself', () => {
+  it('has no contrast readout, and no stray pass / fail rows', () => {
     const { dialog } = open()
-    expect(dialog._shadowRoot.querySelector('.cp-contrast')).not.toBeNull()
-    // red on the default white is 4.0:1, short of AA for text
-    expect(dialog._shadowRoot.querySelector('[data-role="aa"]').textContent).toBe('AA ✗')
-    document.body.innerHTML = ''
-    const bgDialog = document.createElement('se-color-dialog')
-    bgDialog.paint = new Paint({ alpha: 100, solidColor: 'ff0000' })
-    bgDialog.type = 'background'
-    document.body.append(bgDialog)
-    expect(bgDialog._shadowRoot.querySelector('.cp-contrast')).toBeNull()
-  })
-
-  it('reads the background from the editor preference', () => {
-    globalThis.svgEditor.configObj.pref = (k) => (k === 'bkgd_color' ? '000000' : '')
-    const { dialog } = open()
-    expect(dialog._shadowRoot.querySelector('[data-role="aa"]').textContent).toBe('AA ✓')
+    expect(dialog._shadowRoot.querySelector('.cp-contrast')).toBeNull()
+    expect(dialog._shadowRoot.querySelector('[data-role="aa"]')).toBeNull()
   })
 
   it('is a popover only when it has an anchor', () => {

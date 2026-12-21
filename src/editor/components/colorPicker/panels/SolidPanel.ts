@@ -4,14 +4,12 @@
 
 import { createHsvBox } from './shared/HsvBox.ts'
 import { paintToState } from '../PaintModel.ts'
-import { createContrastRow } from './shared/ContrastRow.ts'
 import { createHarmonyRow } from './shared/HarmonyRow.ts'
 
 /**
- * @param contrastBackground the colour behind what is being painted, to show its contrast; null leaves the readout out
- * @param t translates a key (falling back to English) for the readout
+ * @param t translates a key (falling back to English) for the colour guide
  */
-export function createSolidPanel (paint: import('@svgedit/svgcanvas/core/paint.ts').default | null, contrastBackground: string | null = null, t: (key: string, fallback: string) => string = (_k, fallback) => fallback): import('../PaintModel.ts').PaintPanel {
+export function createSolidPanel (paint: import('@svgedit/svgcanvas/core/paint.ts').default | null, t: (key: string, fallback: string) => string = (_k, fallback) => fallback): import('../PaintModel.ts').PaintPanel {
   const state = paintToState(paint)
   const hex = state.tab === 'solid' ? (state.hex || '2962ff') : '2962ff'
   const alpha = state.tab === 'solid' ? (state.alpha ?? 100) : 100
@@ -23,14 +21,6 @@ export function createSolidPanel (paint: import('@svgedit/svgcanvas/core/paint.t
   panel.className = 'cp-body cp-body-solid'
   panel.appendChild(hsvBox)
 
-  const contrast = createContrastRow(contrastBackground, t, (h) => hsvBox.setHex(h))
-  if (contrast) {
-    // below the picker, across both columns
-    panel.classList.add('has-contrast')
-    panel.appendChild(contrast)
-    contrast.update(hsvBox.hex, hsvBox.alpha)
-  }
-
   // the colour guide: harmony rules and shades, under the picker (the popover leaves it out: it has no room)
   const guide = createHarmonyRow(t, (h) => hsvBox.setHex(h))
   panel.classList.add('has-contrast')
@@ -39,7 +29,6 @@ export function createSolidPanel (paint: import('@svgedit/svgcanvas/core/paint.t
 
   // Forward color-change events
   hsvBox.addEventListener('color-change', (e) => {
-    contrast?.update(hsvBox.hex, hsvBox.alpha)
     guide.update(hsvBox.hex)
     panel.dispatchEvent(new CustomEvent('color-change', { detail: (e as CustomEvent).detail, bubbles: true }))
   })

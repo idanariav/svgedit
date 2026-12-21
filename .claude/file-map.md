@@ -384,7 +384,6 @@
 
 | File | What it is |
 |---|---|
-| `ContrastRow.ts` | The contrast readout of the solid colour tab: the WCAG 2 ratio of the colour being picked against the colour behind it (the canvas background), whether it passes AA and AAA for what the colour is for (normal text, large… |
 | `Dial.ts` | Direction dial for linear gradient angle |
 | `HarmonyRow.ts` | The colour guide of the solid colour tab: pick a harmony rule (complementary, triad, analogous…) and a strip of the colours that go with the colour being picked appears, or pick "Shades & tints" for the same hue from… |
 | `HsvBox.ts` | HSV color picker with hue strip, alpha strip, numeric inputs, and preset palette |
