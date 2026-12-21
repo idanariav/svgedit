@@ -1,20 +1,9 @@
 import '../../packages/svgcanvas/core/path-seg-shim.js'
-import { vi } from 'vitest'
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
 import * as draw from '../../packages/svgcanvas/core/draw.ts'
 import { Layer } from '../../packages/svgcanvas/core/draw'
 
 describe('draw.Drawing', function () {
-  const addOwnSpies = (obj) => {
-    const methods = Object.keys(obj)
-    methods.forEach((method) => {
-      const spy = vi.spyOn(obj, method)
-      spy.getCall = (idx = 0) => ({ args: spy.mock.calls[idx] || [] })
-      Object.defineProperty(spy, 'calledOnce', { get: () => spy.mock.calls.length === 1 })
-      Object.defineProperty(spy, 'callCount', { get: () => spy.mock.calls.length })
-    })
-  }
-
   const LAYER_CLASS = draw.Layer.CLASS_NAME
   const NONCE = 'foo'
   const LAYER1 = 'Layer 1'
@@ -506,13 +495,6 @@ describe('draw.Drawing', function () {
   })
 
   it('Test setCurrentLayerName()', function () {
-    const mockHrService = {
-      changeElement () {
-        // empty
-      }
-    }
-    addOwnSpies(mockHrService)
-
     const drawing = new draw.Drawing(svg)
     setupSVGWith3Layers(svg)
     drawing.identifyLayers()
@@ -524,28 +506,17 @@ describe('draw.Drawing', function () {
     const newName = 'New Name'
     assert.ok(drawing.layer_map[oldName])
     assert.equal(drawing.layer_map[newName], undefined) // newName shouldn't exist.
-    const result = drawing.setCurrentLayerName(newName, mockHrService)
+    const result = drawing.setCurrentLayerName(newName)
     assert.equal(result, newName)
     assert.equal(drawing.getCurrentLayerName(), newName)
     // Was the map updated?
     assert.equal(drawing.layer_map[oldName], undefined)
     assert.equal(drawing.layer_map[newName], drawing.current_layer)
-    // Was mockHrService called?
-    assert.ok(mockHrService.changeElement.calledOnce)
-    assert.equal(oldName, mockHrService.changeElement.getCall(0).args[1]['#text'])
-    assert.equal(newName, mockHrService.changeElement.getCall(0).args[0].textContent)
 
     cleanupSVG(svg)
   })
 
   it('Test createLayer()', function () {
-    const mockHrService = {
-      startBatchCommand () { /* empty fn */ },
-      endBatchCommand () { /* empty fn */ },
-      insertElement () { /* empty fn */ }
-    }
-    addOwnSpies(mockHrService)
-
     const drawing = new draw.Drawing(svg)
     setupSVGWith3Layers(svg)
     drawing.identifyLayers()
@@ -554,29 +525,17 @@ describe('draw.Drawing', function () {
     assert.equal(typeof drawing.createLayer, typeof function () { /* empty fn */ })
 
     const NEW_LAYER_NAME = 'Layer A'
-    const layerG = drawing.createLayer(NEW_LAYER_NAME, mockHrService)
+    const layerG = drawing.createLayer(NEW_LAYER_NAME)
     assert.equal(drawing.getNumLayers(), 4)
     assert.equal(layerG, drawing.getCurrentLayer())
     assert.equal(layerG.getAttribute('class'), LAYER_CLASS)
     assert.equal(NEW_LAYER_NAME, drawing.getCurrentLayerName())
     assert.equal(NEW_LAYER_NAME, drawing.getLayerName(3))
 
-    assert.equal(layerG, mockHrService.insertElement.getCall(0).args[0])
-    assert.ok(mockHrService.startBatchCommand.calledOnce)
-    assert.ok(mockHrService.endBatchCommand.calledOnce)
-
     cleanupSVG(svg)
   })
 
   it('Test mergeLayer()', function () {
-    const mockHrService = {
-      startBatchCommand () { /* empty fn */ },
-      endBatchCommand () { /* empty fn */ },
-      moveElement () { /* empty fn */ },
-      removeElement () { /* empty fn */ }
-    }
-    addOwnSpies(mockHrService)
-
     const drawing = new draw.Drawing(svg)
     const layers = setupSVGWith3Layers(svg)
     const elementCount = createSomeElementsInGroup(layers[2]) + 1 // +1 for title element
@@ -588,39 +547,24 @@ describe('draw.Drawing', function () {
     assert.ok(drawing.mergeLayer)
     assert.equal(typeof drawing.mergeLayer, typeof function () { /* empty fn */ })
 
-    drawing.mergeLayer(mockHrService)
+    drawing.mergeLayer()
 
     assert.equal(drawing.getNumLayers(), 2)
     assert.equal(svg.childElementCount, 2)
     assert.equal(drawing.getCurrentLayer(), layers[1])
     assert.equal(layers[1].childElementCount, elementCount)
 
-    // check history record
-    assert.ok(mockHrService.startBatchCommand.calledOnce)
-    assert.ok(mockHrService.endBatchCommand.calledOnce)
-    assert.equal(mockHrService.startBatchCommand.getCall(0).args[0], 'Merge Layer')
-    assert.equal(mockHrService.moveElement.callCount, elementCount - 1) // -1 because the title was not moved.
-    assert.equal(mockHrService.removeElement.callCount, 2) // remove group and title.
-
     cleanupSVG(svg)
   })
 
   it('Test mergeLayer() when no previous layer to merge', function () {
-    const mockHrService = {
-      startBatchCommand () { /* empty fn */ },
-      endBatchCommand () { /* empty fn */ },
-      moveElement () { /* empty fn */ },
-      removeElement () { /* empty fn */ }
-    }
-    addOwnSpies(mockHrService)
-
     const drawing = new draw.Drawing(svg)
     const layers = setupSVGWith3Layers(svg)
     drawing.identifyLayers()
     drawing.setCurrentLayer(LAYER1)
     assert.equal(drawing.getCurrentLayer(), layers[0])
 
-    drawing.mergeLayer(mockHrService)
+    drawing.mergeLayer()
 
     assert.equal(drawing.getNumLayers(), 3)
     assert.equal(svg.childElementCount, 3)
@@ -629,24 +573,10 @@ describe('draw.Drawing', function () {
     assert.equal(layers[1].childElementCount, 1)
     assert.equal(layers[2].childElementCount, 1)
 
-    // check history record
-    assert.equal(mockHrService.startBatchCommand.callCount, 0)
-    assert.equal(mockHrService.endBatchCommand.callCount, 0)
-    assert.equal(mockHrService.moveElement.callCount, 0)
-    assert.equal(mockHrService.removeElement.callCount, 0)
-
     cleanupSVG(svg)
   })
 
   it('Test mergeAllLayers()', function () {
-    const mockHrService = {
-      startBatchCommand () { /* empty fn */ },
-      endBatchCommand () { /* empty fn */ },
-      moveElement () { /* empty fn */ },
-      removeElement () { /* empty fn */ }
-    }
-    addOwnSpies(mockHrService)
-
     const drawing = new draw.Drawing(svg)
     const layers = setupSVGWith3Layers(svg)
     const elementCount = createSomeElementsInGroup(layers[0]) + 1 // +1 for title element
@@ -660,35 +590,17 @@ describe('draw.Drawing', function () {
     assert.ok(drawing.mergeAllLayers)
     assert.equal(typeof drawing.mergeAllLayers, typeof function () { /* empty fn */ })
 
-    drawing.mergeAllLayers(mockHrService)
+    drawing.mergeAllLayers()
 
     assert.equal(drawing.getNumLayers(), 1)
     assert.equal(svg.childElementCount, 1)
     assert.equal(drawing.getCurrentLayer(), layers[0])
     assert.equal(layers[0].childElementCount, elementCount * 3 - 2) // -2 because two titles were deleted.
 
-    // check history record
-    assert.equal(mockHrService.startBatchCommand.callCount, 3) // mergeAllLayers + 2 * mergeLayer
-    assert.equal(mockHrService.endBatchCommand.callCount, 3)
-    assert.equal(mockHrService.startBatchCommand.getCall(0).args[0], 'Merge all Layers')
-    assert.equal(mockHrService.startBatchCommand.getCall(1).args[0], 'Merge Layer')
-    assert.equal(mockHrService.startBatchCommand.getCall(2).args[0], 'Merge Layer')
-    // moveElement count is times 3 instead of 2, because one layer's elements were moved twice.
-    // moveElement count is minus 3 because the three titles were not moved.
-    assert.equal(mockHrService.moveElement.callCount, elementCount * 3 - 3)
-    assert.equal(mockHrService.removeElement.callCount, 2 * 2) // remove group and title twice.
-
     cleanupSVG(svg)
   })
 
   it('Test cloneLayer()', function () {
-    const mockHrService = {
-      startBatchCommand () { /* empty fn */ },
-      endBatchCommand () { /* empty fn */ },
-      insertElement () { /* empty fn */ }
-    }
-    addOwnSpies(mockHrService)
-
     const drawing = new draw.Drawing(svg)
     const layers = setupSVGWith3Layers(svg)
     const layer3 = layers[2]
@@ -699,19 +611,12 @@ describe('draw.Drawing', function () {
     assert.ok(drawing.cloneLayer)
     assert.equal(typeof drawing.cloneLayer, typeof function () { /* empty fn */ })
 
-    const clone = drawing.cloneLayer('clone', mockHrService)
+    const clone = drawing.cloneLayer('clone')
 
     assert.equal(drawing.getNumLayers(), 4)
     assert.equal(svg.childElementCount, 4)
     assert.equal(drawing.getCurrentLayer(), clone)
     assert.equal(clone.childElementCount, elementCount)
-
-    // check history record
-    assert.ok(mockHrService.startBatchCommand.calledOnce) // mergeAllLayers + 2 * mergeLayer
-    assert.ok(mockHrService.endBatchCommand.calledOnce)
-    assert.equal(mockHrService.startBatchCommand.getCall(0).args[0], 'Duplicate Layer')
-    assert.equal(mockHrService.insertElement.callCount, 1)
-    assert.equal(mockHrService.insertElement.getCall(0).args[0], clone)
 
     // check that path is cloned properly
     assert.equal(clone.childNodes.length, elementCount)

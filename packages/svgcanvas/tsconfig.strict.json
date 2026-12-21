@@ -86,7 +86,6 @@
   "core/group-ops.ts",
   "core/guides.ts",
   "core/history.js",
-  "core/historyrecording.js",
   "core/image-crop.ts",
   "core/json.ts",
   "core/layer-batch.ts",

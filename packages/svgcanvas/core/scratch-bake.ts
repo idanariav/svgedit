@@ -27,7 +27,7 @@ export const bakeInScratch = (svgCanvas: SvgCanvas, el: Element): Record<string,
   scratch.append(copy)
   parent.append(scratch)
   try {
-    svgCanvas.recalculateDimensions(copy, { startTransform: el.getAttribute('transform') || '' })
+    svgCanvas.recalculateDimensions(copy)
     const changes: Record<string, string | null> = {}
     for (const { name, value } of Array.from(copy.attributes)) {
       if (name !== 'id' && el.getAttribute(name) !== value) changes[name] = value

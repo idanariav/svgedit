@@ -17,7 +17,6 @@ import {
   matrixMultiply
 } from './math.ts'
 import { leadingAngle, rotationFirst } from './rotation-first.ts'
-import * as hstry from './history.js'
 import { getClosest } from '../common/util.ts'
 import Layer from './layer.ts'
 import { isObjectLocked, isObjectHidden } from './object-state.ts'
@@ -33,8 +32,6 @@ import type { ElementAndBBox } from './canvas-state.ts'
 import type { ExtensionHookPayloads } from './extension-hooks.ts'
 
 type ExtensionHook = (vars: unknown) => unknown
-
-const { BatchCommand } = hstry
 
 /** The members `selection.ts` gives its canvas. */
 export interface SelectionApi {
@@ -507,24 +504,19 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
 
   /**
  * Runs `recalculateDimensions` on the selected elements,
- * adding the changes to a single batch command.
+ * recording one step when any of them baked its transform.
  */
   const recalculateAllSelectedDimensions = (): void => {
     const text =
     svgCanvas.getCurrentResizeMode() === 'none' ? 'position' : 'size'
-    const batchCmd = new BatchCommand(text)
+    let baked = false
     const selectedElements = svgCanvas.getSelectedElements()
 
     selectedElements.forEach((elem) => {
-      const cmd = svgCanvas.recalculateDimensions(elem)
-      if (cmd) {
-        batchCmd.addSubCommand(cmd)
-      }
+      if (svgCanvas.recalculateDimensions(elem)) baked = true
     })
 
-    if (!batchCmd.isEmpty()) {
-      svgCanvas.addCommandToHistory(batchCmd)
-    }
+    if (baked) svgCanvas.undoMgr.record(text)
   }
 
   return {

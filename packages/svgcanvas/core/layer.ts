@@ -245,11 +245,9 @@ class Layer {
   /**
    * Set the name of this layer.
    * @param name - The new name.
-   * @param hrService - History recording service
    * @returns The new name if changed; otherwise, null.
    */
-  setName (name: string, hrService?: { changeElement: (elem: Element, attrs: Record<string, string | null>) => unknown }): string | null {
-    const previousName = this.name_
+  setName (name: string): string | null {
     name = toXml(name)
     // now change the underlying title element contents
     const title = this.getTitleElement()
@@ -257,9 +255,6 @@ class Layer {
       while (title.firstChild) { title.removeChild(title.firstChild) }
       title.textContent = name
       this.name_ = name
-      if (hrService) {
-        hrService.changeElement(title, { '#text': previousName })
-      }
       return this.name_
     }
     return null

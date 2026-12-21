@@ -512,7 +512,7 @@ describe('recalculate', function () {
 
     // Rotation should be preserved
     assert.ok(image.getAttribute('transform').includes('rotate'))
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles image with scale transform', () => {
@@ -548,7 +548,7 @@ describe('recalculate', function () {
 
     // Rotation should be preserved
     assert.ok(text.getAttribute('transform').includes('rotate'))
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() keeps a turned matrix on a text instead of baking its cos as a scale', () => {
@@ -566,7 +566,7 @@ describe('recalculate', function () {
 
     const cmd = recalculateCanvas.recalculateDimensions(text)
 
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
     assert.equal(text.getAttribute('font-size'), '40')
     assert.equal(text.getAttribute('x'), '150')
     assert.ok(text.getAttribute('transform').startsWith('matrix(0.965926'))
@@ -598,7 +598,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(use)
 
     // Use elements return null to preserve referenced positioning
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles use element with scale', () => {
@@ -614,7 +614,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(use)
 
     // Use elements return null to preserve referenced positioning
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   // Tests for group with rotation
@@ -626,7 +626,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(elem)
 
     // Groups return null per line 146 - transforms stay on the group
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles group with matrix transform', () => {
@@ -637,7 +637,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(elem)
 
     // Groups return null per line 146 - transforms stay on the group
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
     // Child rect should be unchanged
     assert.ok(rect !== null)
   })
@@ -662,7 +662,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(elem)
 
     // Groups return null per line 146 - transforms stay on the group
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
     assert.equal(elem.hasAttribute('transform'), true)
   })
 
@@ -690,7 +690,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(elem)
 
     // Groups return null per line 146
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
     assert.equal(elem.hasAttribute('transform'), true)
   })
 
@@ -717,7 +717,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(elem)
 
     // Groups return null per line 146
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
     assert.ok(rect !== null)
   })
 
@@ -731,7 +731,7 @@ describe('recalculate', function () {
 
     const cmd = recalculateCanvas.recalculateDimensions(defs)
 
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() returns null for element with no transforms', () => {
@@ -746,7 +746,7 @@ describe('recalculate', function () {
 
     const cmd = recalculateCanvas.recalculateDimensions(rect)
 
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() returns null for group with only rotation', () => {
@@ -761,7 +761,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(elem)
 
     // Group with only rotation returns null
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles foreignObject with scale', () => {
@@ -830,7 +830,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(ellipse)
 
     // Rotation only returns null
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles rect with combined transforms', () => {
@@ -916,7 +916,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(rect)
 
     // Element with nested clip-paths should return null
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles image with translate', () => {
@@ -952,7 +952,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(rect)
 
     // Identity matrix should be removed and return null
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
     assert.equal(rect.hasAttribute('transform'), false)
   })
 
@@ -1034,7 +1034,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(use)
 
     // use elements should preserve transforms
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles foreignObject', () => {
@@ -1082,7 +1082,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(rect)
 
     // Should return null for matrix + rotation
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() bakes a lone non-identity matrix on a rect into x/y', () => {
@@ -1165,7 +1165,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(polyline)
 
     // Identity matrix should be removed
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
     assert.equal(polyline.hasAttribute('transform'), false)
   })
 
@@ -1212,7 +1212,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(rect)
 
     // No transform should return null
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles circle with no transform', () => {
@@ -1226,7 +1226,7 @@ describe('recalculate', function () {
 
     const cmd = recalculateCanvas.recalculateDimensions(circle)
 
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('updateClipPath() with valid clip-path URL', () => {
@@ -1282,7 +1282,7 @@ describe('recalculate', function () {
 
     const cmd = recalculateCanvas.recalculateDimensions(ellipse)
 
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles path with no transform', () => {
@@ -1294,7 +1294,7 @@ describe('recalculate', function () {
 
     const cmd = recalculateCanvas.recalculateDimensions(path)
 
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles line with no transform', () => {
@@ -1309,7 +1309,7 @@ describe('recalculate', function () {
 
     const cmd = recalculateCanvas.recalculateDimensions(line)
 
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles image with no transform', () => {
@@ -1324,7 +1324,7 @@ describe('recalculate', function () {
 
     const cmd = recalculateCanvas.recalculateDimensions(image)
 
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles text with no transform', () => {
@@ -1338,7 +1338,7 @@ describe('recalculate', function () {
 
     const cmd = recalculateCanvas.recalculateDimensions(text)
 
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles g element with child elements', () => {
@@ -1380,7 +1380,7 @@ describe('recalculate', function () {
     const cmd = recalculateCanvas.recalculateDimensions(rect)
 
     // Single rotation should return null
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles ellipse with only rotation', () => {
@@ -1396,7 +1396,7 @@ describe('recalculate', function () {
 
     const cmd = recalculateCanvas.recalculateDimensions(ellipse)
 
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles circle with only rotation', () => {
@@ -1411,7 +1411,7 @@ describe('recalculate', function () {
 
     const cmd = recalculateCanvas.recalculateDimensions(circle)
 
-    assert.equal(cmd, null)
+    assert.equal(cmd, false)
   })
 
   it('recalculateDimensions() handles rect with scale and translate', () => {

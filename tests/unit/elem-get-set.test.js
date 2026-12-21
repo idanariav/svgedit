@@ -54,9 +54,7 @@ describe('elem-get-set', () => {
           zoom: this.zoom
         }
       },
-      addCommandToHistory (cmd) {
-        historyStack.push(cmd)
-      },
+      undoMgr: { record (label) { historyStack.push(label) } },
       setElementAttributes () { return false }, // no model here: the DOM path records the step
       setCurText () {},
       // no characters selected in an edit buffer: the setters style the whole text

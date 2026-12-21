@@ -8,7 +8,6 @@ import { getUnits } from './units.ts'
 import { assignAttributes, getRotationAngle } from './dom-utils.ts'
 import { strokeForBake } from './model-commands.ts'
 import { getBBox } from './bbox-utils.ts'
-import { BatchCommand, ChangeElementCommand } from './history.js'
 import {
   isIdentity,
   matrixMultiply,
@@ -17,11 +16,8 @@ import {
   hasMatrixTransform,
   getTransformList
 } from './math.ts'
-import { mergeDeep } from '../common/util.ts'
-import { remapSourceAttrs } from './geometry-remap-registry.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BBoxObject } from './bbox-utils.ts'
-import type { Command } from './history.js'
 import type { RemapChanges } from './coords.ts'
 
 /**
@@ -62,8 +58,6 @@ const translatePoints = (pointsStr: string, tx: number, ty: number): string => p
 /** The members `recalculate.ts` gives its canvas. */
 /** What the caller of `recalculateDimensions` knows about the transform being baked. */
 export interface RecalculateOptions {
-  /** the element's transform before the gesture that changed it: what its undo command records (default: the transform it has now) */
-  startTransform?: string | null
   /** the scale of the element's transform before the gesture, which a bake of the whole transform keeps in the stroke (default:
    * none, the bake leaves the stroke alone) */
   bakeStrokeScale?: number | null
@@ -71,7 +65,7 @@ export interface RecalculateOptions {
 
 export interface RecalculateApi {
   updateClipPath(attr: string, tx: number, ty: number, elem?: Element | undefined): string | undefined
-  recalculateDimensions(selected: Element, options?: RecalculateOptions): Command | null
+  recalculateDimensions(selected: Element, options?: RecalculateOptions): boolean
 }
 
 /** Shapes remapElement rewrites point by point, so any affine map (a turn, a skew) survives being baked into them. */
@@ -182,16 +176,15 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
  * Recalculates the dimensions and transformations of a selected element.
  * @param selected - The DOM element to recalculate
  * @param options - the transform before the gesture, and the stroke scale a bake keeps (`RecalculateOptions`)
- * @returns Undo command object with the resulting change, or null if no change
+ * @returns whether the element's transform was baked into its geometry (the caller records the step)
  */
-  const recalculateDimensions = (selected: Element, options: RecalculateOptions = {}): Command | null => {
-    if (!selected) return null
-    const startTransform = options.startTransform ?? selected.getAttribute('transform') ?? ''
+  const recalculateDimensions = (selected: Element, options: RecalculateOptions = {}): boolean => {
+    if (!selected) return false
 
     // Don't recalculate dimensions for groups - this would push their transforms down to children
     // Groups should maintain their transform attribute on the group element itself
     if (selected.tagName === 'g' || selected.tagName === 'a') {
-      return null
+      return false
     }
 
     if (
@@ -207,7 +200,7 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
     // renders entirely outside its own (now stale) clip window and
     // disappears, while still being selectable since selection uses the
     // element's own geometry, not the clipped paint region.
-      return null
+      return false
     }
     const svgroot = svgCanvas.getSvgRoot()
     const dataStorage = svgCanvas.getDataStorage()
@@ -224,7 +217,7 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
             if (noi === 1) {
             // Remove the 'transform' attribute if only identity matrix remains
               selected.removeAttribute('transform')
-              return null
+              return false
             }
             tlist.removeItem(k)
           }
@@ -244,23 +237,20 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
 
       // End here if all it has is a rotation
       if (tlist.numberOfItems === 1 && getRotationAngle(selected)) {
-        return null
+        return false
       }
     }
 
     // If this element had no transforms, we are done
     if (!tlist || tlist.numberOfItems === 0) {
       selected.removeAttribute('transform')
-      return null
+      return false
     }
 
     // Avoid remapping transforms on <use> to preserve referenced positioning/rotation
     if (selected.tagName === 'use') {
-      return null
+      return false
     }
-
-    // Set up undo command
-    const batchCmd = new BatchCommand('Transform')
 
     // Handle special cases for specific elements
     switch (selected.tagName) {
@@ -281,7 +271,7 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
         tlist.getItem(0).type === SVGTransform.SVG_TRANSFORM_MATRIX &&
         tlist.getItem(1).type === SVGTransform.SVG_TRANSFORM_ROTATE
         ) {
-          return null
+          return false
         }
     }
 
@@ -290,17 +280,13 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
       ? dataStorage.get(selected, 'gsvg')
       : undefined
 
-    // Store initial values affected by reducing the transform list
     let changes: Record<string, unknown> = {}
-    let initial: Record<string, unknown> | null = null
     let attrs: string[] = []
     // `changes` starts as the element's own values (a `points` or `d` string for those) and the remap rewrites it
     const remapWith = (matrix: SVGMatrix): void => svgCanvas.remapElement(selected, changes as Partial<RemapChanges>, matrix)
 
     // Determine which attributes to adjust based on element type
     if (selected.tagName === 'polygon' || selected.tagName === 'polyline') {
-      initial = {}
-      initial.points = selected.getAttribute('points')
       const list = (selected as SVGPolygonElement).points
       const len = list.numberOfItems
       const points: Array<{ x: number, y: number }> = new Array(len)
@@ -310,8 +296,6 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
       }
       changes.points = points
     } else if (selected.tagName === 'path') {
-      initial = {}
-      initial.d = selected.getAttribute('d')
       changes.d = selected.getAttribute('d')
     } else if (TAG_RECALC_ATTRS[selected.tagName]) {
       attrs = TAG_RECALC_ATTRS[selected.tagName]
@@ -330,25 +314,6 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
       }
     }
 
-    // If initial values were not set for polygon/polyline/path, create a copy
-    if (!initial) {
-      const copy = mergeDeep({}, changes) as Record<string, unknown>
-      for (const [attr, val] of Object.entries(copy)) {
-        copy[attr] = convertToNum(attr, val as string | number)
-      }
-      initial = copy
-    }
-    // An attribute the element did not have is put back by removing it, not by writing its default.
-    for (const attr of attrs) {
-      if (!selected.hasAttribute(attr)) initial[attr] = null
-    }
-    // Save the start transform value
-    initial.transform = startTransform || ''
-    // The cached source geometry of live features is rewritten by the bake too: undo restores it with the rest.
-    for (const attr of remapSourceAttrs()) {
-      if (selected.hasAttribute(attr)) initial[attr] = selected.getAttribute(attr)
-    }
-
     // Both are set below whenever `angle` is, and only read then.
     let oldcenter: { x: number, y: number } = { x: 0, y: 0 }
     let newcenter: { x: number, y: number } = { x: 0, y: 0 }
@@ -359,7 +324,7 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
     const box = getBBox(selected) as BBoxObject // null only for the guarded no-box cases
 
     // Handle elements without a bounding box (e.g., <defs>, <metadata>)
-    if (!box && selected.tagName !== 'path') return null
+    if (!box && selected.tagName !== 'path') return false
 
     let m: SVGMatrix // Transformation matrix
 
@@ -554,7 +519,6 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
         const keep = options.bakeStrokeScale
         const stroke = keep ? strokeForBake(selected, { a: keep, d: keep, e: 0, f: 0 })['stroke-width'] : undefined
         if (stroke) {
-          initial['stroke-width'] = selected.getAttribute('stroke-width')
           assignAttributes(selected, { 'stroke-width': stroke })
         }
       }
@@ -573,7 +537,7 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
       if (tlist.numberOfItems === 0) {
         selected.removeAttribute('transform')
       }
-      return null
+      return false
     }
 
     // Remove the 'transform' attribute if no transforms remain
@@ -581,11 +545,7 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
       selected.removeAttribute('transform')
     }
 
-    // Record the changes for undo functionality
-    // (some values are numbers; setAttribute coerces them back)
-    batchCmd.addSubCommand(new ChangeElementCommand(selected, initial as Record<string, string | null>))
-
-    return batchCmd
+    return true
   }
 
   return {

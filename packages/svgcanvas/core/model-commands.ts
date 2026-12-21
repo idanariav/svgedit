@@ -12,7 +12,6 @@
 import { parseAffine, affineEdit, strokeForBake, translationEdit, composeAffine as compose, IDENTITY_AFFINE as IDENTITY, planPlacement, moveEdit, snapEdit } from './placement.ts'
 import type { Affine, DragEntry, GridSnap } from './placement.ts'
 import { bakeInScratch } from './scratch-bake.ts'
-import { BatchCommand } from './history.js'
 import { readDom } from './model-render.ts'
 import { findById, withChildren, moveToEnd, moveToStart, moveNextTo, swapSiblings, removeIds, setAttrsById } from './model/edit.ts'
 import { getRotationAngle } from './dom-utils.ts'
@@ -185,8 +184,8 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
     const selectedElements = svgCanvas.getSelectedElements()
     const gone: Element[] = [] // selectedElements is emptied below
     svgCanvas.transact('Delete Elements', () => {
-      // Text that follows a path being deleted becomes plain text (needs the rail still in place); the entry it fills is not used
-      svgCanvas.releaseTextOnPath?.(selectedElements.filter(Boolean), new BatchCommand('Delete Elements'))
+      // Text that follows a path being deleted becomes plain text (needs the rail still in place)
+      svgCanvas.releaseTextOnPath?.(selectedElements.filter(Boolean))
       const ids: string[] = []
       for (const selected of selectedElements) {
         if (!selected) continue

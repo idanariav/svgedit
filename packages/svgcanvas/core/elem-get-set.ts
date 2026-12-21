@@ -16,7 +16,6 @@ import { getUnits } from './units.ts'
 import { getParents } from '../common/util.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BBoxObject } from './bbox-utils.ts'
-import type { BatchCommand as BatchCommandType } from './history.js'
 import type { Resolution } from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
 
@@ -111,10 +110,6 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * @todo Combine this with `setDocumentTitle`
 */
   const setGroupTitleMethod = (val: string): void => {
-    const {
-      InsertElementCommand, RemoveElementCommand,
-      ChangeElementCommand, BatchCommand
-    } = svgCanvas.history
     const selectedElements = svgCanvas.getSelectedElements()
     const dataStorage = svgCanvas.getDataStorage()
     let elem = selectedElements[0]
@@ -125,8 +120,6 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       elem = dataStorage.get(elem, 'symbol')
     }
     if (!elem) { return }
-
-    const batchCmd = new BatchCommand('Set Label')
 
     let title: Element | null = null
     for (const child of elem.childNodes as NodeListOf<Element>) {
@@ -139,26 +132,20 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     if (val.length === 0) {
       if (!title) { return }
       // Remove title element
-      const { nextSibling } = title
       title.remove()
-      batchCmd.addSubCommand(new RemoveElementCommand(title, nextSibling, elem))
     } else if (title) {
     // Change title contents
       const oldText = title.textContent
       if (oldText === val) { return }
       title.textContent = val
-      batchCmd.addSubCommand(new ChangeElementCommand(title, { '#text': oldText }))
     } else {
     // Add title element
       title = svgCanvas.getDOMDocument().createElementNS(NS.SVG, 'title')
       title.textContent = val
       elem.insertBefore(title, elem.firstChild)
-      batchCmd.addSubCommand(new InsertElementCommand(title))
     }
 
-    if (!batchCmd.isEmpty()) {
-      svgCanvas.addCommandToHistory(batchCmd)
-    }
+    svgCanvas.undoMgr.record('Set Label')
   }
 
   /**
@@ -167,13 +154,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * @param newTitle - String with the new title
 */
   const setDocumentTitleMethod = (newTitle: string): void => {
-    const {
-      InsertElementCommand, RemoveElementCommand,
-      ChangeElementCommand, BatchCommand
-    } = svgCanvas.history
     const svgContent = svgCanvas.getSvgContent()
-
-    const batchCmd = new BatchCommand('Change Image Title')
 
     let docTitle: Element | null = null
     for (const child of [...svgContent.childNodes] as Element[]) {
@@ -188,22 +169,16 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       docTitle = svgCanvas.getDOMDocument().createElementNS(NS.SVG, 'title') as Element
       docTitle.textContent = newTitle
       svgContent.insertBefore(docTitle, svgContent.firstChild)
-      batchCmd.addSubCommand(new InsertElementCommand(docTitle))
     } else if (newTitle.length) {
       const oldTitle = docTitle.textContent
       if (oldTitle === newTitle) { return }
       docTitle.textContent = newTitle
-      batchCmd.addSubCommand(new ChangeElementCommand(docTitle, { '#text': oldTitle }))
     } else {
     // No title given, so element is not necessary
-      const { nextSibling } = docTitle
       docTitle.remove()
-      batchCmd.addSubCommand(new RemoveElementCommand(docTitle, nextSibling, svgContent))
     }
 
-    if (!batchCmd.isEmpty()) {
-      svgCanvas.addCommandToHistory(batchCmd)
-    }
+    svgCanvas.undoMgr.record('Change Image Title')
   }
 
   /**
@@ -215,17 +190,16 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * It will fail on "fit to content" option with no content to fit to.
 */
   const setResolutionMethod = (x: number | string, y: number | string): boolean => {
-    const { ChangeElementCommand, BatchCommand } = svgCanvas.history
     const res = svgCanvas.getResolution()
     const { w, h } = res
-    let batchCmd: BatchCommandType | undefined
+    let label = 'Change Image Dimensions'
 
     if (x === 'fit') {
     // Get bounding box
       const bbox = svgCanvas.getStrokedBBoxDefaultVisible()
 
       if (bbox) {
-        batchCmd = new BatchCommand('Fit Canvas to Content') as BatchCommandType
+        label = 'Fit Canvas to Content'
         const visEls = svgCanvas.getVisibleElements()
         svgCanvas.addToSelection(visEls)
         const dx: number[] = []
@@ -235,10 +209,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
           dy.push(bbox.y * -1)
         })
 
-        const cmd = svgCanvas.moveSelectedElements(dx, dy, false)
-        if (cmd) {
-          batchCmd.addSubCommand(cmd)
-        }
+        svgCanvas.moveSelectedElements(dx, dy, false)
         svgCanvas.clearSelection()
 
         x = Math.round(bbox.width)
@@ -250,21 +221,14 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     const newW = convertToNum('width', x)
     const newH = convertToNum('height', y)
     if (newW !== w || newH !== h) {
-      if (!batchCmd) {
-        batchCmd = new BatchCommand('Change Image Dimensions') as BatchCommandType
-      }
       const svgContent = svgCanvas.getSvgContent()
-      const oldViewBox = svgContent.getAttribute('viewBox')
-
       svgContent.setAttribute('width', String(newW))
       svgContent.setAttribute('height', String(newH))
 
       svgCanvas.contentW = newW
       svgCanvas.contentH = newH
       svgContent.setAttribute('viewBox', [0, 0, newW, newH].join(' '))
-      batchCmd.addSubCommand(new ChangeElementCommand(svgContent, { width: w, height: h, viewBox: oldViewBox } as unknown as Record<string, string | null>))
-
-      svgCanvas.addCommandToHistory(batchCmd)
+      svgCanvas.undoMgr.record(label)
       svgCanvas.call('changed', [svgContent])
     }
     return true
@@ -672,7 +636,6 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * @param val - String with the image URL/path
 */
   const setImageURLMethod = (val: string): void => {
-    const { ChangeElementCommand, BatchCommand } = svgCanvas.history
     const selectedElements = svgCanvas.getSelectedElements()
     const elem = selectedElements[0]
     if (!elem) { return }
@@ -691,36 +654,27 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       return
     }
 
-    const batchCmd = new BatchCommand('Change Image URL')
+    let changed = hrefChanged
 
-    if (hrefChanged) {
-      setHref(elem, val)
-      batchCmd.addSubCommand(new ChangeElementCommand(elem, {
-        '#href': curHref
-      }))
-    }
+    if (hrefChanged) setHref(elem, val)
 
     let finalized = false
     const finalize = () => {
       if (finalized) { return }
       finalized = true
-      if (batchCmd.isEmpty()) { return }
-      svgCanvas.addCommandToHistory(batchCmd)
+      if (!changed) { return }
+      svgCanvas.undoMgr.record('Change Image URL')
     }
 
     const img = new Image()
     img.onload = () => {
-      const changes = {
-        width: elem.getAttribute('width'),
-        height: elem.getAttribute('height')
-      }
       elem.setAttribute('width', String(img.width))
       elem.setAttribute('height', String(img.height))
 
       const selector = svgCanvas.selectorManager.requestSelector(elem)
       selector && selector.resize()
 
-      batchCmd.addSubCommand(new ChangeElementCommand(elem, changes))
+      changed = true
       finalize()
     }
     img.onerror = () => {
@@ -734,7 +688,6 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * @param val - String with the link URL/path
 */
   const setLinkURLMethod = (val: string): void => {
-    const { ChangeElementCommand, BatchCommand } = svgCanvas.history
     const selectedElements = svgCanvas.getSelectedElements()
     let elem = selectedElements[0]
     if (!elem) { return }
@@ -752,14 +705,8 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 
     if (curHref === val) { return }
 
-    const batchCmd = new BatchCommand('Change Link URL')
-
     setHref(elem, val)
-    batchCmd.addSubCommand(new ChangeElementCommand(elem, {
-      '#href': curHref
-    }))
-
-    svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record('Change Link URL')
   }
 
   /**
@@ -768,7 +715,6 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * @param val - The new radius
 */
   const setRectRadiusMethod = (val: string | number): void => {
-    const { ChangeElementCommand } = svgCanvas.history
     const selectedElements = svgCanvas.getSelectedElements()
     const selected = selectedElements[0]
     if (selected?.tagName !== 'rect') { return }
@@ -791,7 +737,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     if (!svgCanvas.setElementAttributes('Radius', selected, { rx: String(radius), ry: String(radius) })) {
       selected.setAttribute('rx', String(radius))
       selected.setAttribute('ry', String(radius))
-      svgCanvas.addCommandToHistory(new ChangeElementCommand(selected, { rx: oldRx, ry: oldRy }, 'Radius'))
+      svgCanvas.undoMgr.record('Radius')
     }
   }
 
@@ -970,7 +916,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
  *   or an <ellipse>.
  * - arcDegrees < 360 converts a <circle>/<ellipse> to a <path data-arc> (or
  *   updates an existing arc path in place).
- * Supports full undo/redo via BatchCommand / ChangeElementCommand.
+ * One undo step.
  */
   const setCircleArcMethod = (arcDegrees: number): void => {
     const selected = svgCanvas.getSelectedElements()[0]
@@ -986,8 +932,6 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     const currentArc = isArcPath ? Number(selected.getAttribute('data-arc')) : 360
     if (arc === currentArc) return
 
-    const { BatchCommand, RemoveElementCommand, InsertElementCommand, ChangeElementCommand } = svgCanvas.history
-
     // Collect presentational attributes from elem
     const collectPresAttrs = (elem: Element): Record<string, string> => ARC_PRES_ATTRS.reduce((o, a) => {
       const v = elem.getAttribute(a)
@@ -997,17 +941,14 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 
     // Swap `selected` out for `replacement`, preserving id/transform, as one undo step.
     const replaceSelected = (replacement: Element, label: string): void => {
-      const batchCmd = new BatchCommand(label)
       const eltrans = selected.getAttribute('transform')
       if (eltrans) replacement.setAttribute('transform', eltrans)
-      const { id, parentNode, nextSibling } = selected
-      batchCmd.addSubCommand(new RemoveElementCommand(selected, nextSibling, parentNode))
+      const { id } = selected
       svgCanvas.clearSelection()
       selected.remove()
-      batchCmd.addSubCommand(new InsertElementCommand(replacement))
       replacement.setAttribute('id', id)
       svgCanvas.addToSelection([replacement], true)
-      svgCanvas.addCommandToHistory(batchCmd)
+      svgCanvas.undoMgr.record(label)
       svgCanvas.call('changed', [replacement])
     }
 
@@ -1030,15 +971,11 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       replaceSelected(path, 'Create Arc')
     } else {
     // arc path → update arc in place
-      const oldArc = selected.getAttribute('data-arc')
-      const oldD = selected.getAttribute('d')
       const newD = computeArcPathD(cx, cy, rx, ry, arc)
       if (!svgCanvas.setElementAttributes('Arc', selected, { 'data-arc': String(arc), d: newD })) {
         selected.setAttribute('data-arc', String(arc))
         selected.setAttribute('d', newD)
-        svgCanvas.addCommandToHistory(
-          new ChangeElementCommand(selected, { 'data-arc': oldArc, d: oldD }, 'Arc')
-        )
+        svgCanvas.undoMgr.record('Arc')
       }
     }
   }
@@ -1053,14 +990,9 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     const selected = svgCanvas.getSelectedElements()[0]
     if (!selected || selected.tagName !== 'path' || !selected.hasAttribute('data-arc')) return
 
-    const oldD = selected.getAttribute('d')
     const geom = readArcGeom(selected)
-    // The data-* attributes this edit will write (snapshotted for undo).
+    // The data-* attributes this edit will write.
     const changedAttrs = attr === 'r' ? ['data-rx', 'data-ry'] : [`data-${attr}`]
-    const oldVals = changedAttrs.reduce((o, a) => {
-      o[a] = selected.getAttribute(a)
-      return o
-    }, {} as Record<string, string | null>)
 
     if (attr === 'cx') {
       geom.cx = val
@@ -1081,10 +1013,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     if (!svgCanvas.setElementAttributes(attr, selected, { ...values, d: newD })) {
       changedAttrs.forEach(a => selected.setAttribute(a, values[a]))
       selected.setAttribute('d', newD)
-      const { ChangeElementCommand } = svgCanvas.history
-      svgCanvas.addCommandToHistory(
-        new ChangeElementCommand(selected, { ...oldVals, d: oldD }, attr)
-      )
+      svgCanvas.undoMgr.record(attr)
     }
   }
 

@@ -199,15 +199,9 @@ export const insertSvgElements = (editor: EditorInstance, svgString: string, opt
     ? drawNodes.map((node) => convertShapesToPaths(node, doc, svgCanvas))
     : drawNodes
 
-  const batchCmd = new svgCanvas.history.BatchCommand('Insert SVG elements')
-  defsNodes.forEach((node) => {
-    batchCmd.addSubCommand(new svgCanvas.history.InsertElementCommand(node))
-  })
-
   // A multi-element import is wrapped in one <g> so the drawing moves/selects as
   // a unit (double-click to edit members), like Excalidraw's import grouping. A
-  // single element needs no wrapper. The group's InsertElementCommand records the
-  // whole subtree, so the import stays one undo step.
+  // single element needs no wrapper. The import is one undo step.
   let unit
   if (finalNodes.length > 1) {
     const group = svgCanvas.addSVGElementsFromJson({
@@ -215,12 +209,8 @@ export const insertSvgElements = (editor: EditorInstance, svgString: string, opt
       attr: { id: svgCanvas.getNextId() }
     })
     finalNodes.forEach((node) => group.appendChild(node))
-    batchCmd.addSubCommand(new svgCanvas.history.InsertElementCommand(group))
     unit = [group]
   } else {
-    finalNodes.forEach((node) => {
-      batchCmd.addSubCommand(new svgCanvas.history.InsertElementCommand(node))
-    })
     unit = finalNodes
   }
 
@@ -245,15 +235,14 @@ export const insertSvgElements = (editor: EditorInstance, svgString: string, opt
     if (bbox) {
       const dx = svgCanvas.getContentW() / 2 - (bbox.x + bbox.width / 2)
       const dy = svgCanvas.getContentH() / 2 - (bbox.y + bbox.height / 2)
-      const moveCmd = svgCanvas.moveSelectedElements(
+      svgCanvas.moveSelectedElements(
         unit.map(() => dx),
         unit.map(() => dy),
         false
       )
-      if (moveCmd && !moveCmd.isEmpty()) batchCmd.addSubCommand(moveCmd)
     }
   }
-  svgCanvas.addCommandToHistory(batchCmd)
+  svgCanvas.undoMgr.record('Insert SVG elements')
   svgCanvas.call('changed', unit)
 
   editor.topPanel.updateContextPanel()

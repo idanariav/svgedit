@@ -24,7 +24,6 @@ import { toCurrentGroupLocalDelta } from './event-group-context.ts'
 import { isDrag } from './pointer-intent.ts'
 import { dragReadsRightward, marqueeEncloses, marqueeSelection, normalizeMarqueeMode } from './hit.ts'
 import { hidesRotation, rotationFirst } from './rotation-first.ts'
-import * as hstry from './history.js'
 import { parseMatrix } from './model/matrix.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
@@ -32,8 +31,6 @@ import type { Gesture } from './gesture-session.ts'
 import type { DragEntry } from './model-commands.ts'
 import type { Pt } from './snap-targets.ts'
 import { markRubberBandRule, hideRubberBandBox } from './marquee-view.ts'
-
-const { BatchCommand, ChangeElementCommand } = hstry
 
 /** What a drag of the selection keeps from its press to its release. */
 export interface MoveState {
@@ -562,8 +559,8 @@ export const init = (canvas: SvgCanvas): {
         // Only recalculate dimensions after actual dragging/resizing to avoid
         // unwanted transform flattening on simple clicks
 
-        // Create a single batch command for all moved elements
-        const batchCmd = new BatchCommand('position')
+        // One step for all moved elements: `changed` says whether the DOM path below moved any
+        let changed = false
         // A drag of plain shapes that only carry a translation is stated on the model (one step); anything else bakes below
         const before = new Map<Element, string>()
         for (const elem of selectedElements) if (elem) before.set(elem, drag?.startTransforms?.get(elem) ?? '')
@@ -595,7 +592,7 @@ export const init = (canvas: SvgCanvas): {
             const value = normalTransform(elem, hint)
             if (value !== null) restoreTransformAttr(elem, value)
             if ((elem.getAttribute('transform') || '') !== oldTransform) {
-              batchCmd.addSubCommand(new ChangeElementCommand(elem, { transform: oldTransform }))
+              changed = true
             }
             return
           }
@@ -606,7 +603,7 @@ export const init = (canvas: SvgCanvas): {
           if (operationMode === 'resize' && hasMatrixTransform(tlist)) {
             consolidateRotationFirst(elem)
             if ((elem.getAttribute('transform') || '') !== oldTransform) {
-              batchCmd.addSubCommand(new ChangeElementCommand(elem, { transform: oldTransform }))
+              changed = true
             }
             return
           }
@@ -626,28 +623,28 @@ export const init = (canvas: SvgCanvas): {
           // look: recalculateDimensions scales the stroke by this, in the same undo command. Only when the start is known.
           const was = drag?.startTransforms?.has(elem) ? parseMatrix(oldTransform) : null
           const bakeStrokeScale = was ? Math.sqrt(Math.abs(was[0] * was[3] - was[1] * was[2])) : null
-          const cmd = svgCanvas.recalculateDimensions(elem, { startTransform: oldTransform, bakeStrokeScale })
+          const baked = svgCanvas.recalculateDimensions(elem, { bakeStrokeScale })
           // what recalculateDimensions keeps as a list (a clipped or masked shape, a <use>) ends in normal form too
           const value = normalTransform(elem)
           if (value !== null) restoreTransformAttr(elem, value)
-          if (cmd) {
-            batchCmd.addSubCommand(cmd)
+          if (baked) {
+            changed = true
           } else {
-            // recalculateDimensions returned null
+            // recalculateDimensions declined
             // Check if the transform actually changed and record it manually
             const newTransform = elem.getAttribute('transform') || ''
             if (newTransform !== oldTransform) {
-              batchCmd.addSubCommand(new ChangeElementCommand(elem, { transform: oldTransform }))
+              changed = true
             }
           }
         })
 
-        if (!batchCmd.isEmpty()) {
+        if (changed) {
           // A committed drag-move is the repeatable delta for transformAgain.
           if (pendingMove && operationMode !== 'resize') {
             svgCanvas.lastMoveDelta = pendingMove
           }
-          svgCanvas.addCommandToHistory(batchCmd)
+          svgCanvas.undoMgr.record('position')
           // A move/resize bakes the new position/scale into real attributes
           // (x/y, width/height, font-size, …) via recalculateDimensions.
           // Fire 'changed' so the context panel reflects those new values

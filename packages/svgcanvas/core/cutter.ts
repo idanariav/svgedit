@@ -32,7 +32,6 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import type { BatchCommand } from './history.js'
 import { getMatrixScale, getOwnTransformScale, getPaperScope, getStyleAttrs, scaleStrokeWidth, svgToPaper, toAbsolutePathData } from './paper-utils.ts'
 import { getMatrixToContent, isIdentity } from './math.ts'
 import { warn } from '../common/logger.ts'
@@ -433,16 +432,13 @@ const cutShapePath = (scope: paper.PaperScope, shapePath: paper.CompoundPath, po
 }
 
 /**
- * Replace `elem` with the cut pieces (2 or more), batched into `batchCmd`.
+ * Replace `elem` with the cut pieces (2 or more).
  */
 const replaceWithPieces = (
-  svgCanvas: SvgCanvas, elem: Element, pieces: paper.PathItem[], batchCmd: BatchCommand, resultElems: Element[],
+  svgCanvas: SvgCanvas, elem: Element, pieces: paper.PathItem[], resultElems: Element[],
   pieceSide: (piece: paper.PathItem) => number, sides: Map<Element, number>
 ): void => {
-  const { InsertElementCommand, RemoveElementCommand } = svgCanvas.history
   const styleAttrs = getStyleAttrs(elem)
-  const elemNext = elem.nextSibling
-  const elemParent = elem.parentNode
 
   // Piece path data is in content-space coordinates, but the new <path> is
   // reinserted as a sibling of elem — inside any ancestor <g>/<a> transforms
@@ -466,14 +462,12 @@ const replaceWithPieces = (
     const newPath = svgCanvas.addSVGElementsFromJson({ element: 'path', attr })
     // Preserve z-order by inserting before the original element
     elem.before(newPath)
-    batchCmd.addSubCommand(new InsertElementCommand(newPath))
     resultElems.push(newPath)
     // a piece may be concave: a point inside it, not its box's centre, says which side it is on
     sides.set(newPath, pieceSide(piece))
     piece.remove()
   }
 
-  batchCmd.addSubCommand(new RemoveElementCommand(elem, elemNext, elemParent))
   elem.remove()
 }
 
@@ -497,8 +491,6 @@ const cutShapes = (svgCanvas: SvgCanvas, points: CutPoint[]): void => {
   if (elems.length === 0) return
 
   const scope = getPaperScope()
-  const { BatchCommand } = svgCanvas.history
-  const batchCmd = new BatchCommand('Cut shapes')
   const resultElems: Element[] = []
   const sides = new Map<Element, number>()
   const line = flattenCut(points)
@@ -518,10 +510,10 @@ const cutShapes = (svgCanvas: SvgCanvas, points: CutPoint[]): void => {
     shapePath.remove()
     if (!pieces) continue
 
-    replaceWithPieces(svgCanvas, elem, pieces, batchCmd, resultElems, pieceSide, sides)
+    replaceWithPieces(svgCanvas, elem, pieces, resultElems, pieceSide, sides)
   }
 
-  if (batchCmd.isEmpty()) return
+  if (resultElems.length === 0) return
 
   // The groups the cut went through split in two along it.
   const sidesOf = (el: Element): Set<number> => {
@@ -544,7 +536,7 @@ const cutShapes = (svgCanvas: SvgCanvas, points: CutPoint[]): void => {
   const selection = [...halves, ...resultElems.filter((piece) => !halves.some((h) => h.contains(piece)))]
 
   svgCanvas.clearSelection()
-  svgCanvas.addCommandToHistory(batchCmd)
+  svgCanvas.undoMgr.record('Cut shapes')
   if (selection.length > 0) {
     svgCanvas.selectOnly(selection, true)
     svgCanvas.call('changed', selection)

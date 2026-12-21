@@ -37,7 +37,6 @@ const SEGMENT_LINE_ATTR = 'se:segment-line'
 const NON_PATH_TAGS = new Set(['text', 'tspan', 'image', 'use', 'symbol', 'g', 'defs'])
 
 type Scope = paper.PaperScope
-type Batch = import('./history.js').BatchCommand
 
 /**
  * Whether `elem` is eligible for the Segment tool — used as the toolbar
@@ -183,7 +182,7 @@ const buildStripPolygon = (scope: Scope, x1: number, y1: number, x2: number, y2:
 
 const createResultPath = (
   piece: paper.PathItem, elem: Element, styleAttrs: Record<string, string>, compensation: SVGMatrix | null,
-  canvas: SvgCanvas, batchCmd: Batch, newPaths: Element[]
+  canvas: SvgCanvas, newPaths: Element[]
 ): void => {
   if (!hasValidPiece(piece)) return
   const attr: Record<string, string> = {
@@ -197,11 +196,10 @@ const createResultPath = (
   const newPath = canvas.addSVGElementsFromJson({ element: 'path', attr })
   elem.before(newPath)
   newPaths.push(newPath)
-  batchCmd.addSubCommand(new canvas.history.InsertElementCommand(newPath))
 }
 
 const splitRadial = (
-  canvas: SvgCanvas, elem: Element, params: SegmentParams, scope: Scope, shapePath: paper.Path | paper.CompoundPath, batchCmd: Batch, newPaths: Element[]
+  canvas: SvgCanvas, elem: Element, params: SegmentParams, scope: Scope, shapePath: paper.Path | paper.CompoundPath, newPaths: Element[]
 ): void => {
   const center = resolveCenter(elem, canvas)
   const bigR = farthestCornerDistance(center, shapePath.bounds)
@@ -214,13 +212,13 @@ const splitRadial = (
     const wedge = buildWedgePolygon(scope, center, bigR, a0, a1)
     const piece = shapePath.intersect(wedge, { insert: false })
     wedge.remove()
-    createResultPath(piece, elem, styleAttrs, compensation, canvas, batchCmd, newPaths)
+    createResultPath(piece, elem, styleAttrs, compensation, canvas, newPaths)
     piece.remove?.()
   }
 }
 
 const splitGrid = (
-  canvas: SvgCanvas, elem: Element, params: SegmentParams, scope: Scope, shapePath: paper.Path | paper.CompoundPath, batchCmd: Batch, newPaths: Element[]
+  canvas: SvgCanvas, elem: Element, params: SegmentParams, scope: Scope, shapePath: paper.Path | paper.CompoundPath, newPaths: Element[]
 ): void => {
   const bounds = shapePath.bounds
   const axis = params.axis === 'horizontal' ? 'horizontal' : 'vertical'
@@ -238,7 +236,7 @@ const splitGrid = (
       : buildStripPolygon(scope, bounds.x - pad, from, bounds.x + bounds.width + pad, to)
     const piece = shapePath.intersect(rect, { insert: false })
     rect.remove()
-    createResultPath(piece, elem, styleAttrs, compensation, canvas, batchCmd, newPaths)
+    createResultPath(piece, elem, styleAttrs, compensation, canvas, newPaths)
     piece.remove?.()
   }
 }
@@ -316,46 +314,29 @@ const buildDividerLines = (canvas: SvgCanvas, elem: Element, params: SegmentPara
  * lines) would be left behind.
  * @returns elem, possibly re-parented
  */
-const unwrapSegmentGroup = (canvas: SvgCanvas, elem: Element, batchCmd: Batch): Element => {
+const unwrapSegmentGroup = (canvas: SvgCanvas, elem: Element): Element => {
   const g = elem.parentNode as Element | null
   if (!g || g.tagName !== 'g' || !g.hasAttribute(SEGMENT_ATTR)) return elem
-  const { RemoveElementCommand, MoveElementCommand } = canvas.history
 
   for (const line of Array.from(g.children).filter(c => c !== elem)) {
-    batchCmd.addSubCommand(new RemoveElementCommand(line, line.nextSibling, line.parentNode))
     line.remove()
   }
 
-  const oldNextSibling = elem.nextSibling
-  const oldParent = elem.parentNode
   g.before(elem)
-  batchCmd.addSubCommand(new MoveElementCommand(elem, oldNextSibling, oldParent))
-
-  const gNext = g.nextSibling
-  const gParent = g.parentNode
-  batchCmd.addSubCommand(new RemoveElementCommand(g, gNext, gParent))
   g.remove()
 
   return elem
 }
 
-const wrapInGroup = (canvas: SvgCanvas, elem: Element, lineElems: Element[], batchCmd: Batch): Element => {
+const wrapInGroup = (canvas: SvgCanvas, elem: Element, lineElems: Element[]): Element => {
   const g = canvas.addSVGElementsFromJson({ element: 'g', attr: { id: canvas.getNextId() } })
   elem.before(g)
-  batchCmd.addSubCommand(new canvas.history.InsertElementCommand(g))
-  for (const el of [elem, ...lineElems]) {
-    const oldNextSibling = el.nextSibling
-    const oldParent = el.parentNode
-    g.append(el)
-    batchCmd.addSubCommand(new canvas.history.MoveElementCommand(el, oldNextSibling, oldParent))
-  }
+  for (const el of [elem, ...lineElems]) g.append(el)
   return g
 }
 
 const segmentSplit = (canvas: SvgCanvas, elem: Element, params: SegmentParams): void => {
-  const { BatchCommand, RemoveElementCommand } = canvas.history
-  const batchCmd = new BatchCommand('Segment shape')
-  elem = unwrapSegmentGroup(canvas, elem, batchCmd)
+  elem = unwrapSegmentGroup(canvas, elem)
 
   const scope = getPaperScope()
   const shapePath = getElemAsPath(elem, scope)
@@ -363,9 +344,9 @@ const segmentSplit = (canvas: SvgCanvas, elem: Element, params: SegmentParams): 
   const newPaths: Element[] = []
 
   if (params.mode === 'radial') {
-    splitRadial(canvas, elem, params, scope, shapePath, batchCmd, newPaths)
+    splitRadial(canvas, elem, params, scope, shapePath, newPaths)
   } else {
-    splitGrid(canvas, elem, params, scope, shapePath, batchCmd, newPaths)
+    splitGrid(canvas, elem, params, scope, shapePath, newPaths)
   }
   shapePath.remove()
 
@@ -374,13 +355,10 @@ const segmentSplit = (canvas: SvgCanvas, elem: Element, params: SegmentParams): 
     return
   }
 
-  const elemNext = elem.nextSibling
-  const elemParent = elem.parentNode
-  batchCmd.addSubCommand(new RemoveElementCommand(elem, elemNext, elemParent))
   elem.remove()
 
   canvas.clearSelection()
-  canvas.addCommandToHistory(batchCmd)
+  canvas.undoMgr.record('Segment shape')
   canvas.selectOnly(newPaths, true)
   canvas.call('changed', newPaths)
 }
@@ -391,9 +369,6 @@ const segmentNonSplit = (canvas: SvgCanvas, elem: Element, params: SegmentParams
   if (!shapePath) return
   const lineSpecs = buildDividerLines(canvas, elem, params, scope, shapePath)
   shapePath.remove()
-
-  const { BatchCommand, InsertElementCommand, ChangeElementCommand } = canvas.history
-  const batchCmd = new BatchCommand('Segment shape (lines)')
 
   const lineStroke = elem.getAttribute('stroke') && elem.getAttribute('stroke') !== 'none'
     ? elem.getAttribute('stroke') as string
@@ -420,27 +395,22 @@ const segmentNonSplit = (canvas: SvgCanvas, elem: Element, params: SegmentParams
   let g: Element
   if (existingGroup) {
     for (const line of Array.from(existingGroup.children).filter(c => c.hasAttribute(SEGMENT_LINE_ATTR))) {
-      batchCmd.addSubCommand(new canvas.history.RemoveElementCommand(line, line.nextSibling, line.parentNode))
       line.remove()
     }
     for (const line of lineElems) {
       elem.after(line)
-      batchCmd.addSubCommand(new InsertElementCommand(line))
     }
-    const oldAttr = existingGroup.getAttribute(SEGMENT_ATTR)
     existingGroup.setAttribute(SEGMENT_ATTR, serializeParams(params))
-    batchCmd.addSubCommand(new ChangeElementCommand(existingGroup, { [SEGMENT_ATTR]: oldAttr }))
     g = existingGroup
   } else {
     for (const line of lineElems) {
       elem.after(line)
-      batchCmd.addSubCommand(new InsertElementCommand(line))
     }
-    g = wrapInGroup(canvas, elem, lineElems, batchCmd)
+    g = wrapInGroup(canvas, elem, lineElems)
     g.setAttribute(SEGMENT_ATTR, serializeParams(params))
   }
 
-  canvas.addCommandToHistory(batchCmd)
+  canvas.undoMgr.record('Segment shape (lines)')
   canvas.selectOnly([g], true)
   canvas.call('changed', [g])
 }

@@ -6,7 +6,6 @@
  * @copyright 2010 Alexis Deveria, 2010 Jeff Schiller
  */
 
-import * as hstry from './history.js'
 import { assignAttributes, consolidateTransformList, getRotationAngle, getUrlFromAttr } from './dom-utils.ts'
 import { matrixMultiply, transformListToTransform, getTransformList } from './math.ts'
 import { rotationFirst } from './rotation-first.ts'
@@ -19,12 +18,6 @@ import { alignType, distributeAxis, planAlign, planDistribute, referenceBox } fr
 import type { AlignOptions, Shifts } from './align.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BBoxObject } from './bbox-utils.ts'
-import type { HistoryCommand } from '../svgcanvas.ts'
-
-const {
-  BatchCommand,
-  ChangeElementCommand
-} = hstry
 
 type Box = BBoxObject
 
@@ -32,7 +25,7 @@ type Box = BBoxObject
 export interface SelectedElemApi {
   copySelectedElements(): void
   // Element manipulation
-  moveSelectedElements(dx: number | number[], dy: number | number[], undoable?: boolean): (HistoryCommand & { isEmpty(): boolean }) | undefined
+  moveSelectedElements(dx: number | number[], dy: number | number[], undoable?: boolean): boolean
   cloneSelectedElements(x: number, y: number): void
   transformAgain(): void
   matchStrokes(): void
@@ -51,10 +44,10 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
  * @param dx - number with the distance to move on the x-axis (or one distance per selected element)
  * @param dy - number with the distance to move on the y-axis (or one distance per selected element)
  * @param undoable - Boolean indicating whether or not the action should be undoable
- * @returns Batch command for the move
+ * @returns whether anything moved; with `undoable` the step is recorded, without it the caller records its own
  */
 
-  const moveSelectedElements = (dx: number | number[], dy: number | number[], undoable = true): hstry.BatchCommand | undefined => {
+  const moveSelectedElements = (dx: number | number[], dy: number | number[], undoable = true): boolean => {
     const selectedElements = svgCanvas.getSelectedElements()
     const zoom = svgCanvas.getZoom()
     // if undoable is not sent, default to true
@@ -66,7 +59,7 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
       if (undoable && (dx || dy)) svgCanvas.lastMoveDelta = { dx, dy }
     }
 
-    const batchCmd = new BatchCommand('position')
+    let domMoved = false
     // The move is written as the placement policy says (placement.ts, roadmap R12), as a drag writes it: baked into a
     // shape's coordinates, a rotation turned about the moved centre, or a matrix in front of the rest; stated on the
     // model, one step. Only what the policy cannot place goes through the DOM below.
@@ -119,16 +112,15 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
           tlist.appendItem(xform)
         }
 
-        // recalculateDimensions() records this as the "old" transform on its undo command
-        const cmd = svgCanvas.recalculateDimensions(selected, { startTransform: existingTransform })
-        if (cmd) {
-          batchCmd.addSubCommand(cmd)
+        const baked = svgCanvas.recalculateDimensions(selected)
+        if (baked) {
+          domMoved = true
         } else {
         // recalculateDimensions() declines to bake a group's transform (it
         // would push it down onto the children) or a clip-path/mask-carrying
         // element's transform (the silhouette in <defs> is static, so baking
         // would desync it — see recalculateDimensions()'s own comments) —
-        // it just returns null and leaves the transform list untouched. The
+        // it just returns false and leaves the transform list untouched. The
         // `xform` inserted above is therefore never merged back in: every
         // nudge on such an element (e.g. holding an arrow key) permanently
         // appends one more raw translate item, forever, with nothing else to
@@ -138,11 +130,7 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
         // chain that both svgedit's own per-frame transform math and the
         // renderer have to multiply through on every later interaction.
           consolidateTransformList(selected, { groups: true })
-          if ((selected.getAttribute('transform') || '') !== existingTransform) {
-            batchCmd.addSubCommand(
-              new ChangeElementCommand(selected, { transform: existingTransform })
-            )
-          }
+          if ((selected.getAttribute('transform') || '') !== existingTransform) domMoved = true
         }
 
         svgCanvas
@@ -151,16 +139,8 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
           .resize()
       }
     })
-    if (!batchCmd.isEmpty()) {
-      if (undoable) {
-        svgCanvas.addCommandToHistory(batchCmd)
-      }
-      return batchCmd
-    }
-    if (shifts.length) {
-      return batchCmd
-    }
-    return undefined
+    if (domMoved && undoable) svgCanvas.undoMgr.record('position')
+    return domMoved || shifts.length > 0
   }
 
   /**
@@ -317,21 +297,19 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
     if (!targets.length) return
 
     const width = targets[0].getAttribute('stroke-width') || '1'
-    const batchCmd = new BatchCommand('Match strokes')
+    let changed = false
     const changeAttr = (el: Element, attr: string, val: string): void => {
       const old = el.getAttribute(attr)
       if (old === val) return
       el.setAttribute(attr, val)
-      batchCmd.addSubCommand(new ChangeElementCommand(el, { [attr]: old }))
+      changed = true
     }
     for (const el of targets) {
       changeAttr(el, 'stroke-width', width)
       changeAttr(el, 'stroke-linejoin', 'round')
       changeAttr(el, 'stroke-linecap', 'round')
     }
-    if (!batchCmd.isEmpty()) {
-      svgCanvas.addCommandToHistory(batchCmd)
-    }
+    if (changed) svgCanvas.undoMgr.record('Match strokes')
   }
   /**
    * Aligns or distributes the selection (core/align.ts plans it; this measures the boxes and moves the objects).

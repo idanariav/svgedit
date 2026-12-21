@@ -13,7 +13,6 @@ import { hoistResources } from './hoist-resources.ts'
 import { nestingIssue } from './group-depth.ts'
 import { element } from './model/node.ts'
 import { wrapIds, unwrapId } from './model/edit.ts'
-import * as hstry from './history.js'
 import { warn, error } from '../common/logger.ts'
 import { getHref, getRotationAngle, walkTreePost, getFeGaussianBlur } from './dom-utils.ts'
 import { splitRotation } from './rotation-first.ts'
@@ -31,14 +30,6 @@ import { isGecko } from '../common/browser.ts'
 import { getParents } from '../common/util.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
-const {
-  Command,
-  BatchCommand,
-  InsertElementCommand,
-  RemoveElementCommand,
-  ChangeElementCommand
-} = hstry
-
 /** The members `group-ops.ts` gives its canvas. */
 export interface GroupOpsApi {
   groupSelectedElements(type?: string, urlArg?: string): void
@@ -50,7 +41,7 @@ export interface GroupOpsApi {
   groupElements(els: readonly Element[], options?: { type?: string, url?: string, label?: string }): Element | null
   /** Why `els` cannot be grouped (groups would nest past the limit, nothing to group), or null. */
   groupingIssue(els: readonly Element[]): string | null
-  pushGroupProperties(g: SVGAElement | SVGGElement, undoable: boolean): void | import('./history.js').BatchCommand
+  pushGroupProperties(g: SVGAElement | SVGGElement): void
   ungroupSelectedElement(): void
 }
 
@@ -114,15 +105,13 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
  * Pushes all appropriate parent group properties down to its children, then
  * removes them from the group.
  */
-  const pushGroupProperty = (g: SVGAElement | SVGGElement, undoable: boolean): hstry.BatchCommand | void => {
+  const pushGroupProperty = (g: SVGAElement | SVGGElement): void => {
     const children = g.childNodes
     const len = children.length
     const xform = g.getAttribute('transform')
 
     const glist = getTransformList(g) as SVGTransformList
     const m = transformListToTransform(glist).matrix
-
-    const batchCmd = new BatchCommand('Push group properties')
 
     // TODO: get all fill/stroke properties from the group that we are about to destroy
     // "fill", "fill-opacity", "fill-rule", "stroke", "stroke-dasharray", "stroke-dashoffset",
@@ -139,7 +128,6 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     }
     let gfilter: Element | null | undefined
     let gblur: number | string | undefined
-    let changes: Record<string, string>
     const drawing = svgCanvas.getDrawing()
 
     for (let i = 0; i < len; i++) {
@@ -247,11 +235,6 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
 
           // [Tr] = [Rg] [Rc] [Rc2_inv]
 
-          // Capture the child's pre-bake transform so the change is undoable.
-          // Without this, undo restores the group's rotation but leaves the
-          // baked rotation on the children, producing a double transform.
-          const oldChildXform = elem.getAttribute('transform') || ''
-
           // get group's rotation matrix (Rg)
           const rgm = glist.getItem(0).matrix
 
@@ -303,20 +286,10 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
               chtlist.appendItem(tr)
             }
           }
-
-          // Record the child's transform change for undo/redo
-          if (undoable) {
-            batchCmd.addSubCommand(
-              new ChangeElementCommand(elem, { transform: oldChildXform })
-            )
-          }
         } else {
         // more complicated than just a rotate
         // transfer the group's transform down to each child and then
         // call recalculateDimensions()
-          const oldxform = elem.getAttribute('transform')
-          changes = {}
-          changes.transform = oldxform || ''
 
           // New transform = [group transform] [child transform], written rotation-first: prepending the group's
           // matrix would leave the child's rotate() behind it (or a turned group's turn inside it), where the selection
@@ -352,11 +325,6 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
               chtlist.appendItem(newxform)
             }
           }
-
-          // Record the transform change for undo/redo
-          if (undoable) {
-            batchCmd.addSubCommand(new ChangeElementCommand(elem, changes))
-          }
         }
       // NOTE: We intentionally do NOT call recalculateDimensions here because:
       // 1. It reorders transforms (moves rotate before translate), changing the visual result
@@ -366,19 +334,10 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       }
     }
 
-    // remove transform and make it undo-able
     if (xform) {
-      changes = {}
-      changes.transform = xform
       g.setAttribute('transform', '')
       g.removeAttribute('transform')
-      batchCmd.addSubCommand(new ChangeElementCommand(g, changes))
     }
-
-    if (undoable && !batchCmd.isEmpty()) {
-      return batchCmd
-    }
-    return undefined
   }
 
   /**
@@ -403,8 +362,8 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       elem = selectedElements[0]
     }
     const $elem = elem
-    const batchCmd = new BatchCommand()
     let ts: string
+    let changed = false
     const dataStorage = svgCanvas.getDataStorage()
     if (dataStorage.has($elem, 'gsvg')) {
     // Use the gsvg as the new group
@@ -417,32 +376,8 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       // $(elem.firstChild.firstChild).unwrap();
       const firstChild = (elem.firstChild as ChildNode).firstChild as Element | null
       if (firstChild) {
-        const container = svg
-        // Snapshot before/after as detached clones (rather than innerHTML
-        // strings) so apply/unapply only ever use plain DOM node ops — some
-        // DOM implementations mishandle innerHTML/outerHTML round-trips for
-        // foreign-namespace (SVG-in-SVG) content.
-        const beforeNodes = Array.from(container.childNodes).map(n => n.cloneNode(true))
         firstChild.outerHTML = firstChild.innerHTML
-        const afterNodes = Array.from(container.childNodes).map(n => n.cloneNode(true))
-        const replaceChildren = (nodes: Node[]): void => {
-          while (container.firstChild) { container.removeChild(container.firstChild) }
-          nodes.forEach(n => container.appendChild(n.cloneNode(true)))
-        }
-        const unwrapCmd = new Command()
-        ;(unwrapCmd as unknown as { text: string }).text = 'Unwrap SVG'
-        unwrapCmd.elements = () => [elem]
-        unwrapCmd.apply = handler => {
-          Command.prototype.apply.call(unwrapCmd, handler, () => {
-            replaceChildren(afterNodes)
-          })
-        }
-        unwrapCmd.unapply = handler => {
-          Command.prototype.unapply.call(unwrapCmd, handler, () => {
-            replaceChildren(beforeNodes)
-          })
-        }
-        batchCmd.addSubCommand(unwrapCmd)
+        changed = true
       }
       dataStorage.remove(elem, 'gsvg')
 
@@ -452,14 +387,10 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       xform.setTranslate(pt.x, pt.y)
       tlist.appendItem(xform)
       const newTransform = elem.getAttribute('transform') || ''
-      if (newTransform !== oldTransform) {
-        batchCmd.addSubCommand(new ChangeElementCommand(elem, { transform: oldTransform }))
-      }
+      if (newTransform !== oldTransform) changed = true
       svgCanvas.recalculateDimensions(elem)
       svgCanvas.call('selected', [elem])
-      if (!batchCmd.isEmpty()) {
-        svgCanvas.addCommandToHistory(batchCmd)
-      }
+      if (changed) svgCanvas.undoMgr.record('Convert to Group')
     } else if (dataStorage.has($elem, 'symbol')) {
       elem = dataStorage.get($elem, 'symbol')
       if (!elem) {
@@ -488,13 +419,6 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       const useNextSibling = $elem.nextSibling
 
       // Remove <use> element
-      batchCmd.addSubCommand(
-        new RemoveElementCommand(
-          $elem,
-          useNextSibling,
-          useParent
-        )
-      )
       $elem.remove()
 
       // See if other elements reference this symbol
@@ -551,13 +475,8 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       if (parent) {
         if (!hasMore) {
         // remove symbol/svg element
-          const { nextSibling } = elem
           elem.remove()
-          batchCmd.addSubCommand(
-            new RemoveElementCommand(elem, nextSibling, parent)
-          )
         }
-        batchCmd.addSubCommand(new InsertElementCommand(g))
       }
 
       svgCanvas.setUseData(g)
@@ -588,12 +507,9 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
 
       svgCanvas.selectOnly([g])
 
-      const cm = pushGroupProperty(g, true)
-      if (cm) {
-        batchCmd.addSubCommand(cm)
-      }
+      pushGroupProperty(g)
 
-      svgCanvas.addCommandToHistory(batchCmd)
+      svgCanvas.undoMgr.record('Convert to Group')
       return g
     } else {
       warn('Unexpected element to ungroup:', elem, 'selected-elem')
@@ -611,7 +527,7 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     // The properties go down to the children (measuring, still DOM work), then the model drops the group: one step
     let children: Element[] = []
     svgCanvas.transact('Ungroup Elements', () => {
-      pushGroupProperty(group as SVGGElement, true)
+      pushGroupProperty(group as SVGGElement)
       // the children leave the group: an alignment box mark would mean nothing (or the wrong thing in a later group)
       svgCanvas.snapshotHistory.edit('Ungroup Elements', (root) => unwrapId(clearAlignBoxMarks(group)(root), group.id))
       children = kids.map((c) => svgCanvas.getElement(c.id)).filter((c): c is Element => Boolean(c))

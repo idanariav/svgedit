@@ -124,12 +124,7 @@ test.describe('SVG core history and draw', () => {
       drawing.identifyLayers()
       const defaultLayer = drawing.getCurrentLayer()
       const defaultName = drawing.getCurrentLayerName()
-      const hrCounts = { start: 0, end: 0, insert: 0 }
-      const newLayer = drawing.createLayer('Layer A', {
-        startBatchCommand: () => { hrCounts.start++ },
-        endBatchCommand: () => { hrCounts.end++ },
-        insertElement: () => { hrCounts.insert++ }
-      })
+      const newLayer = drawing.createLayer('Layer A')
       const afterCreate = {
         num: drawing.getNumLayers(),
         currentName: drawing.getCurrentLayerName(),
@@ -144,7 +139,6 @@ test.describe('SVG core history and draw', () => {
         defaultName,
         defaultLayerClass: defaultLayer?.getAttribute('class'),
         afterCreate,
-        hrCounts,
         nonceAfterRandomize,
         nonceAfterClear
       }
@@ -155,7 +149,6 @@ test.describe('SVG core history and draw', () => {
     expect(result.afterCreate.num).toBe(2)
     expect(result.afterCreate.currentName).toBe('Layer A')
     expect(result.afterCreate.className).toBe(result.defaultLayerClass)
-    expect(result.hrCounts).toEqual({ start: 1, end: 1, insert: 1 })
     expect(result.nonceAfterRandomize).toBeTruthy()
     expect(result.nonceAfterClear).toBe('')
   })

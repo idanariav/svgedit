@@ -64,7 +64,6 @@ export const createPathJoin = (canvas: SvgCanvas): PathJoinApi => {
     const selected = svgCanvas.getSelectedElements().filter(Boolean).sort((a: Element, b: Element) =>
       (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
     if (!canJoinPaths(selected)) return null
-    const { BatchCommand, ChangeElementCommand, RemoveElementCommand } = svgCanvas.history
     const [first, second] = selected
     const subpaths = parseAnchors(first.getAttribute('d') || '', CLOSE_TOL)
     if (second) {
@@ -84,16 +83,9 @@ export const createPathJoin = (canvas: SvgCanvas): PathJoinApi => {
     const d = anchorsToD(joinSubpaths(subpaths, JOIN_TOLERANCE / zoom))
     if (!d) return null
 
-    const batchCmd = new BatchCommand(second ? 'Join paths' : 'Close path')
-    const oldD = first.getAttribute('d')
     first.setAttribute('d', d)
-    // The command reads the new value when it is created, so it follows the change.
-    batchCmd.addSubCommand(new ChangeElementCommand(first, { d: oldD }))
-    if (second) {
-      batchCmd.addSubCommand(new RemoveElementCommand(second, second.nextSibling, second.parentNode))
-      second.remove()
-    }
-    svgCanvas.addCommandToHistory(batchCmd)
+    second?.remove()
+    svgCanvas.undoMgr.record(second ? 'Join paths' : 'Close path')
     svgCanvas.selectOnly([first], true)
     svgCanvas.call('changed', [first])
     return first

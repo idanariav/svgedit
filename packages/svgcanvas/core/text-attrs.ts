@@ -412,16 +412,13 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
  * @param val - Degrees (-80…80)
  */
   const applyTextPerspective = (axis: 'x' | 'y', val: number | string): void => {
-    const { ChangeElementCommand, BatchCommand } = svgCanvas.history
     const textElements = getSelectedTextElements()
     if (!textElements.length) return
 
-    const batchCmd = new BatchCommand('Change text perspective')
     textElements.forEach(elem => {
       const attrKey = axis === 'x' ? 'data-perspective-x' : 'data-perspective-y'
       const otherKey = axis === 'x' ? 'data-perspective-y' : 'data-perspective-x'
 
-      const oldAttr = elem.getAttribute(attrKey) || '0'
       const oldStyle = elem.getAttribute('style') || ''
       const otherVal = Number(elem.getAttribute(otherKey) || 0)
 
@@ -438,12 +435,9 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
       elem.setAttribute(attrKey, String(val))
       const newTransform = buildPerspectiveTransform(degX, degY, bbox)
       elem.setAttribute('style', setTransformInStyle(oldStyle, newTransform, cx, cy))
-
-      // ChangeElementCommand stores OLD values so undo can restore them
-      batchCmd.addSubCommand(new ChangeElementCommand(elem, { [attrKey]: oldAttr, style: oldStyle }))
     })
 
-    if (!batchCmd.isEmpty()) svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record('Change text perspective')
   }
 
   /**

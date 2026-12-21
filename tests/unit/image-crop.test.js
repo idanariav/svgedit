@@ -122,9 +122,7 @@ describe('image-crop: apply/cancel', () => {
       getSvgContent () { return svgContent },
       call () {},
       setElementAttributes () { return false }, // no model here: the DOM path records the step
-      addCommandToHistory (cmd) {
-        historyStack.push(cmd)
-      }
+      undoMgr: { record (label) { historyStack.push(label) } }
     }
     imageCrop = createImageCrop(canvas)
 

@@ -8,7 +8,6 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import HistoryRecordingService from './historyrecording.js'
 import { toXml } from './encoding-utils.ts'
 import { removeIds, withChildren, moveNextTo, moveToEnd, setAttrsById, appendIdsTo, mergeInto } from './model/edit.ts'
 import { text } from './model/node.ts'
@@ -17,24 +16,13 @@ import type { LayerRef } from './layer.ts'
 import { isLockedWithin, reparentEdit } from './object-state.ts'
 import { warn } from '../common/logger.ts'
 
-type HrService = InstanceType<typeof HistoryRecordingService>
-
-/**
- * Get a HistoryRecordingService.
- * @param hrService - if exists, return it instead of creating a new service.
- */
-const historyRecordingService = (svgCanvas: SvgCanvas, hrService?: HrService): HrService => {
-  // (the canvas types describe its undo manager narrowly; the service wants the history module's class)
-  return hrService || new HistoryRecordingService(svgCanvas.undoMgr as ConstructorParameters<typeof HistoryRecordingService>[0])
-}
-
 /** The members `layer-ops.ts` gives its canvas. */
 export interface LayerOpsApi {
   identifyLayers(): void
   indexCurrentLayer(): number
   // Layers / content
-  createLayer(name?: string, hrService?: unknown): unknown
-  cloneLayer(name?: string, hrService?: unknown): void
+  createLayer(name?: string): unknown
+  cloneLayer(name?: string): void
   deleteCurrentLayer(): boolean
   setCurrentLayer(name: LayerRef): boolean
   renameCurrentLayer(newName: string): boolean
@@ -57,8 +45,8 @@ export interface LayerOpsApi {
   setAllLayersMode(bAllLayers: boolean): void
   getAllLayersMode(): boolean
   moveSelectedToLayer(layerName: LayerRef): void
-  mergeLayer(hrService?: unknown): void
-  mergeAllLayers(hrService?: unknown): void
+  mergeLayer(): void
+  mergeAllLayers(): void
 }
 
 export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
@@ -101,10 +89,9 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     return drawing.getCurrentLayer() as SVGGElement
   }
 
-  const createLayer = (name: string, hrService?: HrService): void => {
+  const createLayer = (name: string): void => {
     const drawing = svgCanvas.getCurrentDrawing()
-    const made = drawing.createLayer(name, hrService ? historyRecordingService(svgCanvas, hrService) : (null as never))
-    const newLayer = hrService ? made : adoptLayer(made, 'Create Layer')
+    const newLayer = adoptLayer(drawing.createLayer(name), 'Create Layer')
     svgCanvas.clearSelection()
     svgCanvas.call('changed', [newLayer])
   }
@@ -114,12 +101,12 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
    * to it, and then clears the selection. This function then calls the 'changed' handler.
    * This is an undoable action.
    */
-  const cloneLayer = (name: string, hrService?: HrService): void => {
+  const cloneLayer = (name: string): void => {
   // Clone the current layer and make the cloned layer the new current layer
     const cloned = svgCanvas
       .getCurrentDrawing()
-      .cloneLayer(name, hrService ? historyRecordingService(svgCanvas, hrService) : (null as never))
-    const newLayer = cloned && !hrService ? adoptLayer(cloned, 'Duplicate Layer') : cloned
+      .cloneLayer(name)
+    const newLayer = cloned ? adoptLayer(cloned, 'Duplicate Layer') : cloned
     if (!newLayer) {
       warn('cloneLayer: no layer returned', null, 'draw')
       return
@@ -411,23 +398,19 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     drawing.setCurrentLayer(prevName)
   }
 
-  const mergeLayer = (hrService?: HrService): void => {
-    if (hrService) svgCanvas.getCurrentDrawing().mergeLayer(hrService)
-    else mergeOne()
+  const mergeLayer = (): void => {
+    mergeOne()
     svgCanvas.clearSelection()
     svgCanvas.leaveContext()
     svgCanvas.changeSvgContent()
   }
 
-  const mergeAllLayers = (hrService?: HrService): void => {
+  const mergeAllLayers = (): void => {
     const drawing = svgCanvas.getCurrentDrawing()
-    if (hrService) drawing.mergeAllLayers(hrService)
-    else {
-      svgCanvas.transact('Merge all Layers', () => {
-        drawing.setCurrentLayer(drawing.getLayerName(drawing.getNumLayers() - 1))
-        while (drawing.getNumLayers() > 1) mergeOne()
-      })
-    }
+    svgCanvas.transact('Merge all Layers', () => {
+      drawing.setCurrentLayer(drawing.getLayerName(drawing.getNumLayers() - 1))
+      while (drawing.getNumLayers() > 1) mergeOne()
+    })
     svgCanvas.clearSelection()
     svgCanvas.leaveContext()
     svgCanvas.changeSvgContent()

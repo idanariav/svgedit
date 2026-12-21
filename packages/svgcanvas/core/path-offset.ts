@@ -7,7 +7,7 @@
  *
  * Both rely on polygon offsetting (clipper-lib), since paper.js has no offset.
  * Curved paths are flattened to line segments via paper.js before offsetting, so
- * results are polyline `<path>`s. Undo/redo is supported via the BatchCommand system.
+ * results are polyline `<path>`s. Undo/redo records one step.
  *
  * @module path-offset
  * @license MIT
@@ -112,18 +112,12 @@ export const createPathOffset = (canvas: SvgCanvas): PathOffsetApi => {
     })
     elem.before(newPath)
 
-    const { BatchCommand, InsertElementCommand, RemoveElementCommand } = svgCanvas.history
-    const batchCmd = new BatchCommand('Path offset')
-    batchCmd.addSubCommand(new InsertElementCommand(newPath))
-    svgCanvas.releaseTextOnPath?.([elem], batchCmd) // text on the old path becomes plain text
+    svgCanvas.releaseTextOnPath?.([elem]) // text on the old path becomes plain text
 
-    const nextSibling = elem.nextSibling
-    const parent = elem.parentNode
-    batchCmd.addSubCommand(new RemoveElementCommand(elem, nextSibling, parent))
     elem.remove()
 
     svgCanvas.clearSelection()
-    svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record('Path offset')
     svgCanvas.selectOnly([newPath], true)
   }
 

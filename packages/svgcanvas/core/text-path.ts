@@ -27,7 +27,6 @@ import { parseAnchors, anchorsToD } from './anchor-path.ts'
 import { reversedSubpath } from './path-edit.ts'
 import { warn } from '../common/logger.ts'
 import type SvgCanvas from '../svgcanvas.ts'
-import type { BatchCommand } from './history.js'
 
 // Geometry attributes dropped when a shape is rebuilt as a different tag.
 const SHAPE_GEOM_ATTRS = ['x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'points', 'x1', 'y1', 'x2', 'y2', 'd']
@@ -36,7 +35,7 @@ const SHAPE_GEOM_ATTRS = ['x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', '
 export interface TextPathApi {
   attachTextToPath(): void
   detachTextFromPath(): void
-  releaseTextOnPath(removing: Element[], batchCmd: import('./history.js').BatchCommand): Element[]
+  releaseTextOnPath(removing: Element[]): Element[]
   canTextOnPath(): boolean
   /** Move the selected text-on-path start offset to `pct` percent. */
   textPathOffset(pct?: number): number | null
@@ -96,8 +95,6 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
       return null
     }
     let { text, rail } = pair
-    const { BatchCommand, InsertElementCommand, RemoveElementCommand } = svgCanvas.history
-    const batchCmd = new BatchCommand('Text on path')
     const doc = text.ownerDocument
 
     // textPath can only follow a real <path> — swap other shapes for one.
@@ -111,8 +108,6 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
       path.setAttribute('d', d as string)
       path.id = svgCanvas.getNextId()
       rail.before(path)
-      batchCmd.addSubCommand(new InsertElementCommand(path))
-      batchCmd.addSubCommand(new RemoveElementCommand(rail, rail.nextSibling, rail.parentNode))
       rail.remove()
       rail = path
     }
@@ -135,11 +130,9 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     tp.textContent = content
     newText.append(tp)
     text.before(newText)
-    batchCmd.addSubCommand(new InsertElementCommand(newText))
-    batchCmd.addSubCommand(new RemoveElementCommand(text, text.nextSibling, text.parentNode))
     text.remove()
 
-    svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record('Text on path')
     svgCanvas.selectOnly([newText], true)
     svgCanvas.call('changed', [newText])
     return newText
@@ -149,12 +142,11 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
    * Replace a text-on-path with plain text at its current rendered position
    * (baseline of the first glyph). Must run while the rail is still in the
    * document (the position is read from the laid-out glyphs). Records the
-   * swap in `batchCmd`; does not touch history or the selection.
+   * swap; does not touch history or the selection.
    * @param elem the `<text>` holding a `<textPath>`
    * @returns The new plain text element.
    */
-  const plainifyTextPath = (elem: Element, batchCmd: BatchCommand): Element => {
-    const { InsertElementCommand, RemoveElementCommand } = svgCanvas.history
+  const plainifyTextPath = (elem: Element): Element => {
     const tp = elem.querySelector('textPath') as Element
     const doc = elem.ownerDocument
 
@@ -181,8 +173,6 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     newText.setAttribute('y', String(y))
     newText.textContent = tp.textContent
     elem.before(newText)
-    batchCmd.addSubCommand(new InsertElementCommand(newText))
-    batchCmd.addSubCommand(new RemoveElementCommand(elem, elem.nextSibling, elem.parentNode))
     elem.remove()
     return newText
   }
@@ -195,9 +185,8 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
   const detachTextFromPath = (): Element | null => {
     const [elem] = svgCanvas.getSelectedElements().filter(Boolean)
     if (!elem?.querySelector?.('textPath')) return null
-    const batchCmd = new svgCanvas.history.BatchCommand('Detach text from path')
-    const newText = plainifyTextPath(elem, batchCmd)
-    svgCanvas.addCommandToHistory(batchCmd)
+    const newText = plainifyTextPath(elem)
+    svgCanvas.undoMgr.record('Detach text from path')
     svgCanvas.selectOnly([newText], true)
     svgCanvas.call('changed', [newText])
     return newText
@@ -209,10 +198,9 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
    * instead of being left on a rail that no longer exists (it would stop
    * rendering and could no longer be selected).
    * @param removing the elements about to leave the document
-   * @param batchCmd receives the swap commands
    * @returns the new plain texts
    */
-  const releaseTextOnPath = (removing: Element[], batchCmd: BatchCommand): Element[] => {
+  const releaseTextOnPath = (removing: Element[]): Element[] => {
     const ids = new Set<string>()
     for (const el of removing) {
       if (el.id) ids.add(el.id)
@@ -228,7 +216,7 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
         texts.add(owner)
       }
     }
-    return [...texts].map((text) => plainifyTextPath(text, batchCmd))
+    return [...texts].map((text) => plainifyTextPath(text))
   }
 
   /**
@@ -245,9 +233,7 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     const old = tp.getAttribute('startOffset')
     if (clamped === (parseFloat(old ?? '') || 0)) return clamped
     tp.setAttribute('startOffset', `${clamped}%`)
-    svgCanvas.addCommandToHistory(
-      new svgCanvas.history.ChangeElementCommand(tp, { startOffset: old })
-    )
+    svgCanvas.undoMgr.record('Text path offset')
     const text = tp.closest('text')
     svgCanvas.selectorManager.requestSelector(text)?.resize()
     svgCanvas.call('changed', [text])
@@ -292,9 +278,7 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     tp.textContent = EMPTY_PATH_TEXT
     text.append(tp)
     rail.after(text)
-    const batchCmd = new svgCanvas.history.BatchCommand('Text on path')
-    batchCmd.addSubCommand(new svgCanvas.history.InsertElementCommand(text))
-    svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record('Text on path')
     return text
   }
 

@@ -14,7 +14,6 @@ import { NS } from './namespaces.ts'
 import { spaceHostOf } from './math.ts'
 import { copyElem as utilCopyElem } from './copy-elem.ts'
 import type SvgCanvas from '../svgcanvas.ts'
-import type HistoryRecordingService from './historyrecording.js'
 
 const visElems =
   'a,circle,ellipse,foreignObject,g,image,line,path,polygon,polyline,rect,svg,text,tspan,use'.split(
@@ -443,14 +442,13 @@ export class Drawing {
   /**
    * Set the current layer's name.
    * @param name The new name.
-   * @param hrService History recording service
    * @returns The new name if changed; otherwise, null.
    */
-  setCurrentLayerName (name: string, hrService: HistoryRecordingService): string | null {
+  setCurrentLayerName (name: string): string | null {
     let finalName = null
     if (this.current_layer) {
       const oldName = this.current_layer.getName()
-      finalName = this.current_layer.setName(name, hrService)
+      finalName = this.current_layer.setName(name)
       if (finalName) {
         delete this.layer_map[oldName]
         this.layer_map[finalName] = this.current_layer
@@ -499,28 +497,20 @@ export class Drawing {
     }
   }
 
-  mergeLayer (hrService: HistoryRecordingService): void {
+  mergeLayer (): void {
     const currentGroup = this.current_layer.getGroup()
     const prevGroup = currentGroup.previousElementSibling
     if (!prevGroup) {
       return
     }
 
-    hrService.startBatchCommand('Merge Layer')
-
-    const layerNextSibling = currentGroup.nextSibling as Element | null
-    hrService.removeElement(currentGroup, layerNextSibling, this.svgElem_)
-
     while (currentGroup.firstChild) {
       const child = currentGroup.firstChild as Element
       if (child.localName === 'title') {
-        hrService.removeElement(child, child.nextSibling as Element | null, currentGroup)
         child.remove()
         continue
       }
-      const oldNextSibling = child.nextSibling as Element | null
       prevGroup.append(child)
-      hrService.moveElement(child, oldNextSibling, currentGroup)
     }
 
     // Remove current layer's group
@@ -533,19 +523,15 @@ export class Drawing {
       this.all_layers.splice(index, 1)
       delete this.layer_map[name]
     }
-
-    hrService.endBatchCommand()
   }
 
-  mergeAllLayers (hrService: HistoryRecordingService): void {
+  mergeAllLayers (): void {
     // Set the current layer to the last layer.
     this.current_layer = this.all_layers[this.all_layers.length - 1]
 
-    hrService.startBatchCommand('Merge all Layers')
     while (this.all_layers.length > 1) {
-      this.mergeLayer(hrService)
+      this.mergeLayer()
     }
-    hrService.endBatchCommand()
   }
 
   /**
@@ -688,11 +674,10 @@ export class Drawing {
    * Creates a new top-level layer in the drawing with the given name and
    * makes it the current layer.
    * @param name The given name. If the layer name exists, a new name will be generated.
-   * @param hrService History recording service
    * @returns The SVGGElement of the new layer, which is
    *     also the current layer of this drawing.
    */
-  createLayer (name: string, hrService: HistoryRecordingService): SVGGElement {
+  createLayer (name: string): SVGGElement {
     // Check for duplicate name.
     if (
       name === undefined ||
@@ -705,13 +690,6 @@ export class Drawing {
 
     // Crate new layer and add to DOM as last layer
     const layer = new Layer(name, null, this.svgElem_)
-    // Like to assume hrService exists, but this is backwards compatible with old version of createLayer.
-    if (hrService) {
-      hrService.startBatchCommand('Create Layer')
-      hrService.insertElement(layer.getGroup())
-      hrService.endBatchCommand()
-    }
-
     this.all_layers.push(layer)
     this.layer_map[name] = layer
     this.current_layer = layer
@@ -722,10 +700,9 @@ export class Drawing {
   /**
    * Creates a copy of the current layer with the given name and makes it the current layer.
    * @param name The given name. If the layer name exists, a new name will be generated.
-   * @param hrService History recording service
    * @returns The SVGGElement of the new layer (also the current layer of this drawing), or null when there is no current layer.
    */
-  cloneLayer (name: string, hrService: HistoryRecordingService): SVGGElement | null {
+  cloneLayer (name: string): SVGGElement | null {
     if (!this.current_layer) {
       return null
     }
@@ -756,12 +733,6 @@ export class Drawing {
       }
       group.append(this.copyElem(child))
     })
-
-    if (hrService) {
-      hrService.startBatchCommand('Duplicate Layer')
-      hrService.insertElement(group)
-      hrService.endBatchCommand()
-    }
 
     // Update layer containers and current_layer.
     const index = this.indexCurrentLayer()
