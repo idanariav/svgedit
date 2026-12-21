@@ -178,9 +178,9 @@ export default defineFeature({
           { id: 'mode', type: 'select', label: tr('spacing'), value: cur.mode, choices: modeChoices() },
           { id: 'steps', type: 'number', label: tr('steps'), value: cur.steps, min: 1, max: 200, step: 1, hidden: cur.mode !== 'steps' },
           { id: 'distance', type: 'number', label: tr('distance'), value: cur.distance, min: 1, max: 10000, step: 5, hidden: cur.mode !== 'distance' },
-          { id: 'ease', type: 'select', label: tr('ease'), value: cur.ease, choices: easeChoices() },
-          { id: 'ramp', type: 'number', label: tr('ramp'), value: cur.ramp, min: 0, max: 100, step: 5 },
-          { id: 'colorShift', type: 'number', label: tr('colorShift'), value: cur.colorShift, min: -100, max: 100, step: 5 }
+          { id: 'ease', type: 'select', label: tr('ease'), value: cur.ease, choices: easeChoices(), detail: true },
+          { id: 'ramp', type: 'number', label: tr('ramp'), value: cur.ramp, min: 0, max: 100, step: 5, detail: true },
+          { id: 'colorShift', type: 'number', label: tr('colorShift'), value: cur.colorShift, min: -100, max: 100, step: 5, detail: true }
         ]
       },
       setOption: (id, value) => setSpacing({ [id]: value })

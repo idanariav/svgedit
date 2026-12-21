@@ -110,7 +110,7 @@ test.describe('Tablet shell tools', () => {
 
   test('the strip follows the tool: Blend has its own options, a tool without any hides it', async ({ page }) => {
     await runTool(page, 'Blend')
-    expect(await strip(page).locator('[data-option]').evaluateAll((els) => els.map((e) => e.dataset.option))).toEqual(['mode', 'steps'])
+    expect(await strip(page).locator('[data-option]').evaluateAll((els) => els.map((e) => e.dataset.option))).toEqual(['mode', 'steps', 'ease', 'ramp', 'colorShift']) // the last three are details (in the popover)
     await runTool(page, 'Shaper')
     await expect(strip(page)).toBeHidden()
     // Measure and Corners have the touch stand-ins for Shift (45° steps, Pick several)
