@@ -5,7 +5,7 @@ import { parseBrush, formatBrush, sanitizeOptions } from '../../packages/svgcanv
 describe('brush attribute', () => {
   it('parses and formats, filling defaults and clamping', () => {
     expect(parseBrush('art(scale=proportional,width=150,flipAlong=1,dir=ttb)')).toEqual({
-      type: 'art', opts: { scale: 'proportional', width: 150, flipAlong: true, flipAcross: false, dir: 'ttb' }
+      type: 'art', opts: { scale: 'proportional', width: 150, flipAlong: true, flipAcross: false, dir: 'ttb', colorize: 'none', colorKey: '' }
     })
     expect(parseBrush('pattern(fit=addSpace,spacing=20)').opts).toMatchObject({ fit: 'addSpace', spacing: 20, scale: 100 })
     expect(parseBrush('art()').opts).toMatchObject({ scale: 'stretch', width: 100, dir: 'ltr' })
@@ -13,6 +13,8 @@ describe('brush attribute', () => {
     expect(parseBrush(null)).toBeNull()
     expect(sanitizeOptions('art', { width: 99999, dir: 'sideways' })).toMatchObject({ width: 1000, dir: 'ltr' })
     expect(sanitizeOptions('pattern', { scale: 0, fit: 'nope' })).toMatchObject({ scale: 5, fit: 'stretch' })
+    expect(parseBrush('pattern(colorize=tintsShades,colorKey=#AABBCC)').opts).toMatchObject({ colorize: 'tintsShades', colorKey: '#aabbcc' })
+    expect(parseBrush('art(colorize=sepia,colorKey=blue)').opts).toMatchObject({ colorize: 'none', colorKey: '' })
     const s = formatBrush('pattern', { spacing: 10, flipAcross: true })
     expect(parseBrush(s).opts).toMatchObject({ spacing: 10, flipAcross: true })
   })
@@ -319,6 +321,47 @@ describe('art brushes on the canvas', () => {
       svgCanvas.applyArtBrush(two)
       expect(a.getAttribute(linkAttr)).toBe(two)
       expect(svgCanvas.getArtBrushUsage(one)).toBe(0)
+    })
+  })
+
+  describe('colorization', () => {
+    const fillsOf = (g) => [...part(g, 'out').children].map((c) => c.getAttribute('fill'))
+    const stroked = (d = 'M0,100 L200,100') => {
+      const sp = make('path', { d, stroke: '#ff0000', 'stroke-width': 4, fill: 'none' })
+      svgCanvas.selectOnly([sp], true)
+      return sp
+    }
+
+    it('the art takes the stroke colour as the option says, and follows a change of it', () => {
+      svgCanvas.selectOnly([make('rect', { x: 0, y: 0, width: 20, height: 6, fill: '#000000' })], true)
+      const brush = svgCanvas.makeArtBrush('art')
+      stroked()
+      const [g] = svgCanvas.applyArtBrush(brush)
+      expect(fillsOf(g)).toEqual(['#000000']) // the art keeps its own colours
+      svgCanvas.setArtBrushOptions({ colorize: 'tints' })
+      expect(g.getAttribute('se:art-brush')).toMatch(/colorize=tints/)
+      expect(fillsOf(g)).toEqual(['#ff0000'])
+      // the stroke colour of the group, as the stroke picker sets it
+      g.setAttribute('stroke', '#00ff00')
+      svgCanvas.refreshArtBrush(g)
+      expect(fillsOf(g)).toEqual(['#00ff00'])
+      // the art copy itself is untouched
+      expect(part(g, 'src').firstElementChild.getAttribute('fill')).toBe('#000000')
+      svgCanvas.setArtBrushOptions({ colorize: 'none' })
+      expect(fillsOf(g)).toEqual(['#000000'])
+      expect(checks()).toEqual([])
+    })
+
+    it('a bad mode or key falls back to none and no key', () => {
+      svgCanvas.selectOnly([make('rect', { x: 0, y: 0, width: 20, height: 6, fill: '#112233' })], true)
+      const brush = svgCanvas.makeArtBrush('pattern')
+      stroked()
+      const [g] = svgCanvas.applyArtBrush(brush)
+      svgCanvas.setArtBrushOptions({ colorize: 'sepia', colorKey: 'red' })
+      expect(svgCanvas.getArtBrush(g).opts).toMatchObject({ colorize: 'none', colorKey: '' })
+      svgCanvas.setArtBrushOptions({ colorize: 'hueShift', colorKey: '#112233' })
+      expect(svgCanvas.getArtBrush(g).opts).toMatchObject({ colorize: 'hueShift', colorKey: '#112233' })
+      expect(fillsOf(g).every((f) => f === '#ff0000')).toBe(true) // the key colour became the stroke colour
     })
   })
 

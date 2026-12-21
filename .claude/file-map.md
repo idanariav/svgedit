@@ -40,6 +40,7 @@
 | `blob-merge.ts` | The Blob Brush's merge: a finished blob is united with the filled shapes it overlaps, so painting over a shape grows it instead of stacking a second path on it (Illustrator's Blob Brush, VectorCraft's `blobBrush`) |
 | `blur-event.ts` | Tools for blur event |
 | `boolean-ops.ts` | Pathfinder operations on the selected shapes: union, intersect, subtract (minus front), exclude, divide, trim, merge, crop and minus back |
+| `brush-colorize.ts` | Brush colorization: the art of an art or pattern brush recoloured toward the stroke's colour, as a pure function of the art's paints and the stroke paint (so a brushed stroke follows its stroke colour, and the art copy… |
 | `brush-model.ts` | Live brush strokes: the data and the geometry behind a stroke drawn with the Brush tool |
 | `brush-stroke.ts` | Custom brush geometry: centerline smoothing + a nib-based variable-width outline generator for the freehand "brush" tool (see `ext-brush`) |
 | `canvas-state.ts` | The session/UI state of one canvas (`svgCanvas.state`), grouped by concern: zoom, selection, current styles, history scratch and the drawing gesture's working values |

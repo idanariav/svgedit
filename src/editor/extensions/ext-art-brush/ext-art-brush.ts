@@ -81,6 +81,10 @@ export default defineFeature({
       $req(`${P}-brushed`).style.display = brush ? '' : 'none'
       for (const type of ['art', 'pattern']) $req(`${P}-${type}-opts`).style.display = brush?.type === type ? '' : 'none'
       if (!brush) return
+      const colour = brush.opts as { colorize: string, colorKey: string }
+      field('colorize').value = colour.colorize
+      field('colorKey').value = colour.colorKey || '#000000'
+      $req(`${P}-row-colorKey`).style.display = colour.colorize === 'hueShift' ? '' : 'none'
       const o = brush.opts as { scale: number | string, width: number | string, dir: string, flipAlong: boolean, flipAcross: boolean, spacing: number | string, fit: string, outerSource: string, innerSource: string }
       if (brush.type === 'art') {
         field('scale').value = String(o.scale)
@@ -169,6 +173,8 @@ export default defineFeature({
                 ${optionRow('pflipAlong', tr('flipAlong'), check('pflipAlong'))}
                 ${optionRow('pflipAcross', tr('flipAcross'), check('pflipAcross'))}
               </div>
+              ${optionRow('colorize', tr('colorize'), select('colorize'))}
+              <div class="sidepanel_btn_row" id="${P}-row-colorKey" style="display:none"><label class="ext-live-effects-check" title="${tr('colorKeyTitle')}">${tr('colorKey')} <input type="color" id="${P}-colorKey" value="#000000"></label><button type="button" id="${P}-colorKey-auto" class="ext-live-effects-btn" title="${tr('colorKeyAutoTitle')}">${tr('colorKeyAuto')}</button></div>
               <div class="${P}-actions ext-live-effects-actions">
                 <button type="button" id="${P}-edit" class="ext-live-effects-btn" title="${tr('editPathTitle')}">${tr('editPath')}</button>
                 <button type="button" id="${P}-expand" class="ext-live-effects-btn" title="${tr('expandTitle')}">${tr('expand')}</button>
@@ -188,6 +194,7 @@ export default defineFeature({
         fill('dir', [['ltr', 'dirLtr'], ['rtl', 'dirRtl'], ['ttb', 'dirTtb'], ['btt', 'dirBtt']])
         fill('fit', [['stretch', 'fitStretch'], ['addSpace', 'fitAddSpace'], ['approximate', 'fitApproximate']])
         const corners = [['none', 'cornerNone'], ['autoCentered', 'cornerCentered'], ['autoBetween', 'cornerBetween'], ['autoSliced', 'cornerSliced'], ['autoOverlap', 'cornerOverlap']]
+        fill('colorize', [['none', 'colorizeNone'], ['tints', 'colorizeTints'], ['tintsShades', 'colorizeTintsShades'], ['hueShift', 'colorizeHueShift']])
         fill('outerSource', corners)
         fill('innerSource', corners)
         fill('slot', [['start', 'slotStart'], ['end', 'slotEnd'], ['outer', 'slotOuter'], ['inner', 'slotInner']])
@@ -202,6 +209,9 @@ export default defineFeature({
         onChange('tileScale', (t) => ({ scale: parseFloat(t.value) || 100 }))
         onChange('spacing', (t) => ({ spacing: parseFloat(t.value) || 0 }))
         onChange('fit', (t) => ({ fit: t.value }))
+        onChange('colorize', (t) => ({ colorize: t.value }))
+        onChange('colorKey', (t) => ({ colorKey: t.value }))
+        $req(`${P}-colorKey-auto`).addEventListener('click', () => set({ colorKey: '' }))
         onChange('outerSource', (t) => ({ outerSource: t.value }))
         onChange('innerSource', (t) => ({ innerSource: t.value }))
         onChange('pflipAlong', (t) => ({ flipAlong: t.checked }))

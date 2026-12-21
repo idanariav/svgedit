@@ -118,6 +118,8 @@ interface ElementIdMap {
   export_title: HTMLHeadingElement
   'ext-art-brush-art-opts': HTMLDivElement
   'ext-art-brush-brushed': HTMLDivElement
+  'ext-art-brush-colorKey': HTMLInputElement
+  'ext-art-brush-colorKey-auto': HTMLButtonElement
   'ext-art-brush-delete': HTMLButtonElement
   'ext-art-brush-edit': HTMLButtonElement
   'ext-art-brush-expand': HTMLButtonElement
@@ -128,6 +130,7 @@ interface ElementIdMap {
   'ext-art-brush-pick': HTMLElementTagNameMap['se-select']
   'ext-art-brush-redefine': HTMLButtonElement
   'ext-art-brush-release': HTMLButtonElement
+  'ext-art-brush-row-colorKey': HTMLDivElement
   'ext-art-brush-row-slot': HTMLDivElement
   'ext-art-brush-slot': HTMLElementTagNameMap['se-select']
   'ext-art-brush-tile-clear': HTMLButtonElement

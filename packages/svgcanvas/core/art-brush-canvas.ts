@@ -32,6 +32,7 @@ import { registerAttrValidator } from './drawing-invariants.ts'
 import { LIVE_ATTRS } from './path-join.ts'
 import { ART_DEFAULTS, PATTERN_DEFAULTS, CORNER_SOURCES, artAlongPath, patternAlongPath } from './art-brush.ts'
 import type { ArtPath, PatternParts } from './art-brush.ts'
+import { COLORIZATIONS, colorizePaths } from './brush-colorize.ts'
 import type { Pt } from './anchor-path.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
@@ -88,6 +89,12 @@ export const parseBrush = (str: string | null): { type: BrushType, opts: BrushOp
   return { type, opts: sanitizeOptions(type, raw) }
 }
 
+/** How the art is recoloured toward the stroke colour (`brush-colorize.ts`); `colorKey` is the art's key colour for a hue shift (empty: its first colour). */
+const colorOptions = (raw: BrushOptions): { colorize: string, colorKey: string } => ({
+  colorize: pick(COLORIZATIONS, raw.colorize, 'none'),
+  colorKey: /^#[0-9a-f]{6}$/i.test(String(raw.colorKey ?? '')) ? String(raw.colorKey).toLowerCase() : ''
+})
+
 /** The options of a brush type with every value checked against its range and its default. */
 export const sanitizeOptions = (type: BrushType, raw: BrushOptions = {}): BrushOptions => {
   const num = (v: unknown, def: number, lo: number, hi: number): number => (Number.isFinite(Number(v)) && v !== '' && v != null ? clamp(Number(v), lo, hi) : def)
@@ -98,7 +105,8 @@ export const sanitizeOptions = (type: BrushType, raw: BrushOptions = {}): BrushO
       width: num(raw.width, d.width, 1, 1000),
       flipAlong: flag(raw.flipAlong),
       flipAcross: flag(raw.flipAcross),
-      dir: pick(DIRS, raw.dir, d.dir as (typeof DIRS)[number])
+      dir: pick(DIRS, raw.dir, d.dir as (typeof DIRS)[number]),
+      ...colorOptions(raw)
     }
   }
   const d = PATTERN_DEFAULTS
@@ -109,7 +117,8 @@ export const sanitizeOptions = (type: BrushType, raw: BrushOptions = {}): BrushO
     flipAlong: flag(raw.flipAlong),
     flipAcross: flag(raw.flipAcross),
     outerSource: pick(CORNER_SOURCES, raw.outerSource, d.outerSource),
-    innerSource: pick(CORNER_SOURCES, raw.innerSource, d.innerSource)
+    innerSource: pick(CORNER_SOURCES, raw.innerSource, d.innerSource),
+    ...colorOptions(raw)
   }
 }
 
@@ -269,7 +278,10 @@ export const brushGroupOf = (elem: Element | null | undefined): Element | null =
 /**
  * What the generated art for a group is made from: the spine, the options and the artwork.
  */
-const signature = (p: Pick<BrushParts, 'group' | 'spine' | 'src'>): string => `${p.spine.getAttribute('d')}|${p.group.getAttribute(BRUSH_ATTR)}|${p.src.innerHTML}`
+const signature = (p: Pick<BrushParts, 'group' | 'spine' | 'src'>): string => `${p.spine.getAttribute('d')}|${p.group.getAttribute(BRUSH_ATTR)}|${strokeOf(p)}|${p.src.innerHTML}`
+
+/** The colour the art is colorized toward: the group's own stroke when it has one (what the stroke picker sets on a selected group), else the spine's. */
+const strokeOf = (p: Pick<BrushParts, 'group' | 'spine'>): string => p.group.getAttribute('stroke') || p.spine.getAttribute('stroke') || ''
 
 /**
  * What a generated path was made from (the group's signature). Kept on the paths, not the group, so that paths an
@@ -295,7 +307,8 @@ const artFor = (p: Pick<BrushParts, 'group' | 'spine' | 'src'>): ArtPath[] => {
   if (!brush) return []
   const art = readArtPaths(p.src)
   const d = p.spine.getAttribute('d') ?? ''
-  return brush.type === 'art' ? artAlongPath(d, art, brush.opts) : patternAlongPath(d, art, brush.opts, readParts(p.src))
+  const made = brush.type === 'art' ? artAlongPath(d, art, brush.opts) : patternAlongPath(d, art, brush.opts, readParts(p.src))
+  return colorizePaths(made, brush.opts.colorize as 'none', strokeOf(p), brush.opts.colorKey as string)
 }
 
 /** The members `art-brush-canvas.ts` gives its canvas. */

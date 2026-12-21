@@ -218,4 +218,32 @@ test.describe('Art and pattern brushes', () => {
     await run(page, 'brush_tile_clear')
     expect(await page.evaluate((b) => window.svgEditor.svgCanvas.getBrushTiles(b), pat)).toEqual([])
   })
+
+  test('colorization: the art takes the stroke colour from the panel, follows a stroke change in the same undo step, and is saved', async ({ page }) => {
+    await page.evaluate(() => {
+      window.svgEditor.svgCanvas.addSVGElementsFromJson({ element: 'rect', attr: { id: 'ink', x: 20, y: 520, width: 20, height: 8, fill: '#000000' } })
+    })
+    const brush = await makeBrush(page, 'art', 'ink')
+    await apply(page, brush, 'wave')
+    await select(page, 'wave')
+    const outFill = () => page.evaluate(() => [...document.getElementById('wave').children].find((c) => c.hasAttribute('se:art-out')).firstChild.getAttribute('fill'))
+    expect(await outFill()).toBe('#000000')
+    await page.evaluate(() => {
+      const el = document.getElementById('ext-art-brush-colorize')
+      el.value = 'tints'
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(await outFill()).toBe('#2b6cb0') // the wave's stroke colour: black art is the stroke colour
+    const undo0 = await undoSize(page)
+    await page.evaluate(() => window.svgEditor.svgCanvas.changeSelectedAttribute('stroke', '#c05621'))
+    expect(await outFill()).toBe('#c05621')
+    expect(await undoSize(page)).toBe(undo0 + 1)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await outFill()).toBe('#2b6cb0')
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
+    const svg = await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())
+    await setSvgSource(page, svg)
+    expect(await outFill()).toBe('#2b6cb0')
+    expect(await page.evaluate(() => document.getElementById('wave').getAttribute('se:art-brush'))).toMatch(/colorize=tints/)
+  })
 })

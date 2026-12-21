@@ -144,7 +144,7 @@ The group remembers its library entry (`se:brush-name` already exists, `art-brus
 - [x] R2 Live dash fit — M — deps: none
 - [x] R3 Width Point numeric editor — M — deps: none
 - [x] R4 Pattern brush corner, start and end tiles — L — deps: none
-- [ ] R5 Brush colorization — M — deps: none (after R4 preferred)
+- [x] R5 Brush colorization — M — deps: none (after R4 preferred)
 - [x] R6 Blend easing and colour shift — S — deps: none
 - [x] R7 Width outline verification (property tests) and cubic fitting — M — deps: none
 - [x] R8 Arrowhead scale per end and more kinds — M — deps: none

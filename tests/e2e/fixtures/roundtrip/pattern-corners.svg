@@ -5,7 +5,7 @@
   <rect fill="#c05621" height="10" id="tile" stroke="#7b341e" width="20" x="20" y="460"/>
   <path d="m60,100c100,-80 200,80 300,0" fill="none" id="wave" stroke="#2b6cb0" stroke-width="3"/>
   <path d="m60,240l360,0" fill="none" id="line" stroke="#2b6cb0" stroke-width="3"/>
-  <g id="frame" se:art-brush="pattern(scale=100,spacing=0,fit=stretch,flipAlong=0,flipAcross=0,outerSource=autoSliced,innerSource=autoSliced)" se:brush-from="svg_2">
+  <g id="frame" se:art-brush="pattern(scale=100,spacing=0,fit=stretch,flipAlong=0,flipAcross=0,outerSource=autoSliced,innerSource=autoSliced,colorize=none,colorKey=)" se:brush-from="svg_2">
    <g display="none" se:art-src="1">
     <path d="m20,460l20,0l0,10l-20,0l0,-10z" fill="#c05621" stroke="#7b341e"/>
     <g se:brush-part="end">
