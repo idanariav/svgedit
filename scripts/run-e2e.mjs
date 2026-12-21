@@ -94,7 +94,10 @@ const ensureBuild = async () => {
 
   if (needsBuild) {
     console.log('Building dist/editor for Playwright preview...')
-    await run('npm', ['run', 'build'])
+    // The coverage-instrumented build outgrows node's default heap on CI (~4 GB: "rendering chunks" aborts with code 134).
+    const heap = '--max-old-space-size=8192'
+    const NODE_OPTIONS = [process.env.NODE_OPTIONS, heap].filter(Boolean).join(' ')
+    await run('npm', ['run', 'build'], { env: { ...sanitizedEnv, NODE_OPTIONS } })
   }
 }
 
