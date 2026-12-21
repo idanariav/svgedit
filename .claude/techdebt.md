@@ -143,13 +143,12 @@ outside `#svgcontent` needs their coordinates mapped into the layer's frame (R12
 
 Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; a drag by a box edge snaps the box edges (`snapMoveBox`). The Select tool's marquee Shift-toggle, the E swap and Alt distance guides have no touch substitute (the marquee rule is an option, the rest are desktop-only). Small each.
 
-## Reparenting guards do not cover extension tools or raw DOM moves (2026-12-20)
+## Reparenting guards: extension tools are checked by grep only (2026-12-20)
 
-`check-reparenting` (model edits must run through `reparentEdit`) and the command sweep's `STRUCTURE_ONLY` position oracle cover the
-core writers and registry commands only. An extension tool that moves objects between parents, or any raw `insertBefore` /
-`appendChild` of a drawn object outside `moveObjects`, is not checked: it can displace objects under a transformed group or layer
-until it calls `keepingPlace`. A fix is a sweep fixture run through the extension tools, or a gate on raw reparenting DOM calls in
-`src/editor/extensions/**`. Small to medium.
+`check-reparenting` fails an extension that inserts into a drawing parent with a raw DOM call (`layer.append`, `parentNode.append`,
+`getCurrentGroup().insertBefore`, …) unless its file is in `EXTENSION_ALLOWLIST` with a reason. It is receiver-name grep: a move through
+another variable name (`const host = layer; host.append(obj)`) is not seen. A sweep fixture that runs the extension tools (position oracle) would
+close it. Small.
 
 ## Snapping engine (2026-12)
 

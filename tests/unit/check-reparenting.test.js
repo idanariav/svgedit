@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findReparentingViolations } from '../../scripts/check-reparenting.mjs'
+import { findReparentingViolations, findRawReparentingViolations } from '../../scripts/check-reparenting.mjs'
 
 describe('check-reparenting', () => {
   it('flags a bare reparenting edit', () => {
@@ -13,5 +13,11 @@ describe('check-reparenting', () => {
   it('ignores comments and imports', () => {
     const src = "import { wrapIds } from './model/edit.ts'\n// wrapIds(root)\n/* mergeInto(a) */\n * appendIdsTo(x)"
     expect(findReparentingViolations('core/x.ts', src)).toEqual([])
+  })
+  it('flags a raw DOM insertion into a drawing parent in an extension', () => {
+    expect(findRawReparentingViolations('e.ts', 'layer?.appendChild(el)\nel.parentNode.append(x)\ncanv.getCurrentGroup().insertBefore(a, b)')).toHaveLength(3)
+  })
+  it('ignores UI appends and comments in an extension', () => {
+    expect(findRawReparentingViolations('e.ts', "host.appendChild(menu)\n// layer.append(x)\n$id('tab').append(node)")).toEqual([])
   })
 })
