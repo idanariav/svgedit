@@ -35,6 +35,26 @@ describe('quantize', () => {
     expect([red, white]).toContain(q.labels[10 * 30 + 20])
   })
 
+  it('a 1 px line drawn off the pixel grid (two rows of mid grey) is a colour of its own', () => {
+    const q = quantize(image(40, 40, (set) => { for (const y of [19, 20]) for (let x = 5; x < 35; x++) set(x, y, [128, 128, 128]) }), opts)
+    expect(q.colors).toHaveLength(2)
+    expect(q.colors.some((c) => near(c, [128, 128, 128]))).toBe(true)
+    // the same line split unevenly between the rows (30 % and 70 %), and a vertical one
+    const uneven = quantize(image(40, 40, (set) => { for (let x = 5; x < 35; x++) { set(x, 19, [90, 90, 90]); set(x, 20, [170, 170, 170]) } }), opts)
+    expect(uneven.colors.some((c) => c[0] < 200 && c[0] > 60)).toBe(true)
+    const vertical = quantize(image(40, 40, (set) => { for (const x of [19, 20]) for (let y = 5; y < 35; y++) set(x, y, [128, 128, 128]) }), opts)
+    expect(vertical.colors.some((c) => near(c, [128, 128, 128]))).toBe(true)
+  })
+
+  it('a soft ramp between two colours, or a blurred line, still makes no colour', () => {
+    // a two-pixel-wide ramp from white to red: unlike flanks
+    const ramp = quantize(image(40, 30, (set) => { rect(set, 20, 5, 40, 25, RED); for (let y = 5; y < 25; y++) { set(18, y, [243, 190, 190]); set(19, y, [232, 120, 120]) } }), opts)
+    expect(ramp.colors).toHaveLength(2)
+    // a line blurred over five columns: its flanks are still ramping
+    const blur = quantize(image(40, 30, (set) => { for (let y = 5; y < 25; y++) [[16, 245], [17, 200], [18, 120], [19, 60], [20, 60], [21, 120], [22, 200], [23, 245]].forEach(([x, v]) => set(x, y, [v, v, v])) }), opts)
+    expect(blur.colors.filter((c) => !isWhite(c)).length).toBeLessThanOrEqual(2)
+  })
+
   it('a 1 px line is a colour of its own, not a blend', () => {
     const q = quantize(image(40, 20, (set) => { for (let x = 3; x < 37; x++) set(x, 10, [20, 20, 20]) }), opts)
     expect(q.colors.some((c) => near(c, [20, 20, 20]))).toBe(true)

@@ -47,10 +47,6 @@ group selection boxes), an open path's butt ends are over-estimated by up to hal
 does); and the first call on a very large path parses it (12 ms for 2,000 cubics; memoized by `d` after). Small; most of this is on the "not worth doing" list in
 `roadmap/rearchitecture.md`.
 
-## Auto color does not see a 1 px anti-aliased line
-
-Image trace's palette comes from flat pixels and thin-line ridges (`quantize.ts` `flatMask`). A 1 px line drawn off the pixel grid is two rows of mid grey, neither flat nor a ridge, so Auto color (and Lines and fills) leaves it out; Line art (centerlines) and Black and white take it by luminance. A proper fix is a second palette pass over the pixels the palette does not explain (and that are not a blend of two colours beside them), measured with the quality harness (`lines` scene, `lines` style). Small, medium risk (blends of three colours must not become colours).
-
 ## Ghost path-node grips after leaving path-edit (unreproduced)
 
 An Obsidian-plugin log (2026-09-28) showed 4 `pathpointgrip_*` still

@@ -115,7 +115,7 @@ Time: a 256 px picture takes 15 to 140 ms; a 2000 × 2000 flat-colour picture 0.
 ### What was not done (and where it is logged)
 - **Sub-pixel edge placement and fitting each shared edge once** (R3's last two parts): the outline follows the pixel edge, then the fit; the edge is within about half a pixel of the true one (the "gap px" column is under 40 on every picture). Both are in `roadmap/drawing-tools.md` › Image trace.
 - **Smoothing a photograph within its tones before quantising**, **Keep Colors / an Ignore Color picker**, **shapes, gradients, auto grouping**: `roadmap/drawing-tools.md`.
-- **1 px anti-aliased lines in Auto color**: such a line has no flat pixels, so Auto does not see it (the Line art style does). `techdebt.md`.
+- **1 px anti-aliased lines in Auto color**: done (2026-12-21): `quantize.ts` `flatMask` also takes a run of two rows that are darker (or lighter) than two matching flanks lying on flat ground, unless a thicker line's core is within a pixel. A blurred 1 px line is still not seen (its flanks ramp); the Line art style takes it by luminance.
 
 ## Logged elsewhere (out of scope)
 - `techdebt.md`: the "Tracing and the Shaper" entry now points to this report and is down to the Shaper (`shaper`, `docs/shaper.md`), which is not covered here; the follow-ups of the trace are under "Image trace" in `roadmap/drawing-tools.md`.

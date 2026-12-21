@@ -49,6 +49,8 @@ const FLAT = 24
 const INK_SPAN = 30
 /** A pixel darker (or lighter) than both neighbours on an axis by more than this (luminance) is a thin line's core. */
 const RIDGE = 16
+/** The two rows of an off-grid 1 px line differ by no more than this (luminance). */
+const PAIR = 2 * FLAT
 /** Two palette colours closer than this (Euclidean, 0-441) are one colour. */
 const MERGE = 12
 /** `auto` starts a new colour at this distance from every colour it has. */
@@ -92,11 +94,14 @@ export const otsu = (hist: ArrayLike<number>, total: number): number => {
  * Which pixels are the picture's own colour: opaque, and either flat (no 4-neighbour differs by more than `FLAT`) or
  * the core of a thin line (along some axis it is darker than both neighbours, or lighter than both, by `RIDGE`: a
  * pixel that lies *outside* the range of its neighbours is a colour of its own, not a blend of them, and a blurred
- * line is still such a ridge).
+ * line is still such a ridge), or the two rows of a thin line that fell between pixel rows (see `PAIR`).
  */
 const flatMask = (img: Raster): { flat: Uint8Array, share: number } => {
   const { data, width: w, height: h } = img
   const flat = new Uint8Array(w * h)
+  // pixels that are the core of a thicker line (a ridge): the shoulders of a blurred line sit beside one
+  const ridge = new Uint8Array(w * h)
+  const pairs: number[] = []
   let count = 0
   let opaque = 0
   const far = (i: number, j: number): boolean =>
@@ -116,7 +121,32 @@ const flatMask = (img: Raster): { flat: Uint8Array, share: number } => {
           if (nb[a] < 0 || nb[b] < 0) continue
           const da = lumaAt(i) - lumaAt(nb[a])
           const db = lumaAt(i) - lumaAt(nb[b])
-          if ((da < -RIDGE && db < -RIDGE) || (da > RIDGE && db > RIDGE)) own = true
+          if ((da < -RIDGE && db < -RIDGE) || (da > RIDGE && db > RIDGE)) { own = true; ridge[i] = 1 }
+        }
+      }
+      // a 1 px line drawn off the pixel grid is two rows of mid colour: a run of two that is darker (or lighter) than both flanks
+      // while the flanks match each other. An edge between two colours has unlike flanks, so a blend never passes.
+      if (!own) {
+        for (const [step, at, limit] of [[1, x, w], [w, y, h]]) {
+          for (const sign of [1, -1]) {
+            // the run is i and j; its flanks are the pixels either side of the pair
+            if (at - 2 * sign < 0 || at - 2 * sign >= limit || at + 3 * sign < 0 || at + 3 * sign >= limit) continue
+            const d = sign * step
+            const j = i + d
+            const before = i - d
+            const after = j + d
+            const outerBefore = before - d
+            const outerAfter = after + d
+            // the flanks lie on flat ground: a blurred line's flanks are still ramping, which is a blend, not a line
+            if (!opaqueAt(j) || !opaqueAt(before) || !opaqueAt(after) || far(before, after)) continue
+            if (!opaqueAt(outerBefore) || !opaqueAt(outerAfter) || far(before, outerBefore) || far(after, outerAfter)) continue
+            const flank = (lumaAt(before) + lumaAt(after)) / 2
+            const li = lumaAt(i)
+            const lj = lumaAt(j)
+            // the two rows are one colour, give or take the line's slope: unlike ones are the two sides of a ramp
+            if (Math.abs(li - lj) > PAIR) continue
+            if ((li < flank - RIDGE && lj < flank - RIDGE) || (li > flank + RIDGE && lj > flank + RIDGE)) pairs.push(i)
+          }
         }
       }
       if (own) {
@@ -124,6 +154,20 @@ const flatMask = (img: Raster): { flat: Uint8Array, share: number } => {
         count++
       }
     }
+  }
+  // a pair's rows count only when no thicker line's core is within a pixel (the shoulders of a blurred line are blends, not a colour)
+  for (const i of pairs) {
+    const x = i % w
+    const y = (i - x) / w
+    let nearRidge = false
+    for (let dy = -1; dy <= 1 && !nearRidge; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx
+        const ny = y + dy
+        if (nx >= 0 && ny >= 0 && nx < w && ny < h && ridge[ny * w + nx]) { nearRidge = true; break }
+      }
+    }
+    if (!nearRidge && !flat[i]) { flat[i] = 1; count++ }
   }
   return { flat, share: opaque ? count / opaque : 0 }
 }
