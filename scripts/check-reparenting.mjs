@@ -10,7 +10,8 @@
 // frame and is displaced under a transformed group or layer; it has to go through a canvas command or `keepingPlace`. A name assigned from
 // such a parent (`const host = layer`) counts as one. A file that
 // only *inserts new* objects (or touches UI) is listed in EXTENSION_ALLOWLIST with the reason.
-// Same grep-based convention as check-layers.mjs.
+// Same grep-based convention as check-layers.mjs. What the grep cannot see (a parent passed through a helper, a field) is covered at run time by
+// the command sweep's bystander check (tests/e2e/command-sweep.spec.js).
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'

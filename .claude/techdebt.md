@@ -130,15 +130,6 @@ outside `#svgcontent` needs their coordinates mapped into the layer's frame (R12
 
 Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; a drag by a box edge snaps the box edges (`snapMoveBox`). The Select tool's marquee Shift-toggle, the E swap and Alt distance guides have no touch substitute (the marquee rule is an option, the rest are desktop-only). Small each.
 
-## Reparenting guards: extension tools are checked by grep only (2026-12-20)
-
-`check-reparenting` fails an extension that inserts into a drawing parent with a raw DOM call (`layer.append`, `parentNode.append`,
-`getCurrentGroup().insertBefore`, …) unless its file is in `EXTENSION_ALLOWLIST` with a reason. Since 2026-12-21 it also follows a name
-assigned from a drawing parent (`const host = layer; host.append(obj)`; not one found through the toolbar DOM: `$id(` / `document.` /
-`querySelector`). Still grep: a parent passed into a helper function, held in an object field or returned from a call other than
-`getCurrentGroup()` / `getCurrentLayer()` / `getSvgContent()` is not seen. A sweep fixture that runs the extension tools (position oracle) would
-close it. Small.
-
 ## Snapping engine (2026-12)
 
 - **Resize snapping is skipped** for rotated / skewed shapes and for groups under a transformed parent (`event-resize.ts` `snapFrame`): the affine edge functions assume an axis-aligned box in content space. A rotated shape's resize falls back to the old free drag.

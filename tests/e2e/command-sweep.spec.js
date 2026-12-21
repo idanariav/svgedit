@@ -28,6 +28,14 @@ const FILE_PICKER = ['tool_save', 'tool_save_as']
 const STRUCTURE_ONLY = ['tool_group_elements', 'tool_ungroup', 'object_group_columns', 'object_group_rows', 'object_group_overlapping',
   'layer_collect', 'layer_release_to_layers', 'layer_flatten', 'layer_merge_selected', 'layer_reverse', 'layer_up', 'layer_down',
   'object_send_to_current_layer', 'move_to_front', 'move_to_back', 'switch_zorder']
+// Every command must also leave the objects it was not given where they were drawn (the bystander check: a writer that moves
+// something it does not own, or reparents it into another frame, displaces it; it is what covers the extension commands and tools,
+// whose code `check-reparenting` can only grep). Objects the command was given (and their ancestors) and connectors bound to
+// them are exempt. A command listed here is not checked, with the reason.
+const MOVES_BYSTANDERS = new Set([
+  // view only: the drawing does not change, and a text's pixel-snapped rectangle moves a fraction of a unit with the zoom
+  'zoom_fit', 'zoom_out', 'zoom_in'
+])
 // Problems the sweep found that are real but not fixed yet (each is in techdebt.md).
 // A listed problem is tolerated; one that stops reproducing fails the run so the entry gets deleted.
 const KNOWN_ISSUES = []
@@ -45,7 +53,7 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
       document.querySelector('.svg_editor')?.classList.remove('ui-tablet')
     })
 
-    const report = await page.evaluate(async ({ svg, maxElements, viewState, skip, structureOnly }) => {
+    const report = await page.evaluate(async ({ svg, maxElements, viewState, skip, structureOnly, movesBystanders }) => {
       const ed = window.svgEditor
       const c = ed.svgCanvas
       const logged = []
@@ -85,13 +93,18 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
         return clone.innerHTML
       }
 
-      // Every drawn object's on-screen rectangle by id (what a reparenting command must not change).
+      // Every drawn object's on-screen rectangle by id (what a reparenting command must not change), in the drawing's own
+      // units: relative to the canvas root and divided by the zoom, so a command that zooms or scrolls does not read as a move.
       const rects = () => {
         const out = new Map()
+        const root = document.querySelector('#svgroot').getBoundingClientRect()
+        const content = c.getSvgContent()
+        const origin = { x: root.left + Number(content.getAttribute('x') || 0), y: root.top + Number(content.getAttribute('y') || 0) }
+        const zoom = c.getZoom()
         for (const el of c.getSvgContent().querySelectorAll('g.layer *')) {
           if (!el.id || el.closest('defs') || el.closest('[data-se-ephemeral]') || ['title', 'tspan', 'g'].includes(el.localName)) continue
           const b = el.getBoundingClientRect()
-          if (b.width || b.height) out.set(el.id, b)
+          if (b.width || b.height) out.set(el.id, { x: (b.x - origin.x) / zoom, y: (b.y - origin.y) / zoom, width: b.width / zoom, height: b.height / zoom })
         }
         return out
       }
@@ -147,7 +160,10 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
           if (els.some((el) => !el)) continue
           c.selectOnly(els)
           const pre = snap()
-          const rectsBefore = structureOnly.includes(id) ? rects() : null
+          // STRUCTURE_ONLY commands are checked for every object; the others for the bystanders (what they were not given)
+          const rectsBefore = structureOnly.includes(id) || !movesBystanders.includes(id) ? rects() : null
+          const touched = new Set(els.flatMap((el) => [el, ...el.querySelectorAll('*')]).map((el) => el.id))
+          const owners = els.flatMap((el) => { const up = []; for (let p = el.parentElement; p; p = p.parentElement) up.push(p.id); return up })
           const undoBefore = c.undoMgr.getUndoStackSize()
           let outcome = 'ran'
           current.id = id
@@ -178,10 +194,18 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
 
           if (rectsBefore) {
             const after = rects()
+            const strict = structureOnly.includes(id)
             for (const [rid, b] of rectsBefore) {
+              if (!strict && (touched.has(rid) || owners.includes(rid))) continue
+              const bound = document.getElementById(rid)
+              // a part of the live object (blend, art brush) that a selected element belongs to is regenerated with it
+              if (!strict && bound) { let live = false; for (let up = bound.parentElement; up && !live; up = up.parentElement) live = (up.hasAttribute('se:blend') || up.hasAttribute('se:art-brush')) && els.some((el) => up.contains(el)); if (live) continue }
+              // a connector follows the shapes it is bound to, by design
+              const bindings = ['se:bind-start', 'se:bind-end'].map((a) => bound?.getAttribute(a)).concat((bound?.getAttribute('se:connector') ?? '').split(/\s+/))
+              if (!strict && bindings.some((b) => b && touched.has(b))) continue
               const a = after.get(rid)
               if (a && ['x', 'y', 'width', 'height'].some((k) => Math.abs(a[k] - b[k]) > 0.6)) {
-                problems.push(`${label}: ${id} moved ${rid} on screen (${[b.x, b.y].map(Math.round)} -> ${[a.x, a.y].map(Math.round)})`)
+                problems.push(`${label}: ${id} ${strict ? 'moved' : 'moved the bystander'} ${rid} on screen (${[b.x, b.y].map(Math.round)} -> ${[a.x, a.y].map(Math.round)})`)
                 break
               }
             }
@@ -214,7 +238,7 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
       if (unnested.length > 2) await sweepSelection(`multi(${unnested.slice(0, 4).join('+')})`, unnested.slice(0, 4))
       ed.setLogSink(null)
       return { problems, logged, targets, ran: [...ran], dialogs: [...openedDialog] }
-    }, { svg, maxElements: MAX_ELEMENTS, viewState: [...VIEW_STATE], skip: FILE_PICKER, structureOnly: STRUCTURE_ONLY })
+    }, { svg, maxElements: MAX_ELEMENTS, viewState: [...VIEW_STATE], skip: FILE_PICKER, structureOnly: STRUCTURE_ONLY, movesBystanders: [...MOVES_BYSTANDERS] })
 
     // Known issues are tolerated; one that no longer reproduces must be removed from the list.
     const known = KNOWN_ISSUES.filter((k) => k.file === file)

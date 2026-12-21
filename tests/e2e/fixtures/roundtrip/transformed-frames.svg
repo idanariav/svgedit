@@ -1,0 +1,23 @@
+<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com">
+ <g class="layer" id="layer_1">
+  <title>Layer 1</title>
+  <rect fill="#999999" height="30" id="plain" stroke="#000000" width="40" x="20" y="20"/>
+  <ellipse cx="120" cy="40" fill="#33ccff" id="plain_ellipse" rx="30" ry="18"/>
+  <g id="turned_group" transform="translate(220 90) rotate(20) scale(1.4 1.1)">
+   <rect fill="#ff0000" height="40" id="in_rect" stroke="#000000" width="60" x="0" y="0"/>
+   <ellipse cx="110" cy="20" fill="#00ff00" id="in_ellipse" rx="25" ry="15"/>
+   <path d="m0,80l60,-20l40,50z" fill="#ffcc00" id="in_path" stroke="#000000" stroke-width="3"/>
+   <line id="in_line" stroke="#0000ff" stroke-width="4" x1="0" x2="100" y1="130" y2="150"/>
+   <polygon fill="#aa44cc" id="in_polygon" points="130,70 170,90 150,130"/>
+   <text fill="#000000" font-size="18" id="in_text" x="10" y="180">Hi</text>
+  </g>
+ </g>
+ <g class="layer" id="layer_2" transform="translate(60 300) scale(0.8)">
+  <title>Layer 2 (scaled)</title>
+  <rect fill="#ff9900" height="50" id="scaled_rect" width="80" x="0" y="0"/>
+  <g id="skewed_group" transform="matrix(1 0.2 0.1 1 40 0)">
+   <rect fill="#44aa66" height="40" id="skew_rect" width="60" x="120" y="10"/>
+   <path d="m200,10c40,0 40,60 0,60" fill="none" id="skew_curve" stroke="#222222" stroke-width="4"/>
+  </g>
+ </g>
+</svg>
