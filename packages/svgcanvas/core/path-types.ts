@@ -63,6 +63,8 @@ export interface PathSegment {
   next: PathSegment | null
   /** The `M` segment of a closed subpath, on the subpath's last real segment. */
   mate: PathSegment | null
+  /** The element of the path this segment belongs to. */
+  pathElem(): PathElement
   showCtrlPts(y: boolean): void
   showCtrlPt(which: 'c1' | 'c2', y: boolean): void
   selectCtrls(y: boolean): void
@@ -95,7 +97,8 @@ export interface PathObject {
   imatrix: SVGMatrix | null
   /** The path's bbox from before a rotation (see `recalcRotatedPath`). */
   oldbbox?: { x: number, y: number, width: number, height: number } | null
-  setPathContext(): void
+  /** Whether the subpath that holds node `index` ends in a `Z`. */
+  subpathIsClosed(index: number): boolean
   init(): PathObject
   /** Calls `fn` with each segment as `this`; returning `false` stops the walk. */
   eachSeg(fn: (this: PathSegment, index: number) => boolean | void): void
@@ -121,7 +124,6 @@ export interface PathObject {
 
 export interface PathClassApi {
   new (elem: SVGPathElement): PathObject
-  subpathIsClosed(index: number): boolean
 }
 
 export interface SegmentClassApi {

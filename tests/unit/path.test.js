@@ -100,13 +100,14 @@ describe('path', function () {
     const [mockPathContext, mockUtilitiesContext] = getMockContexts()
     Object.assign(mockPathContext, pathModule.createPathState(mockPathContext))
     utilities.init(mockUtilitiesContext)
-    new mockPathContext.PathClass(path) // eslint-disable-line no-new
+    const pathObj = new mockPathContext.PathClass(path)
 
     assert.equal(path.pathSegList.getItem(1).pathSegTypeAsLetter, 'L')
     assert.equal(path.pathSegList.getItem(1).x, 10)
     assert.equal(path.pathSegList.getItem(1).y, 11)
 
     const segment = new mockPathContext.SegmentClass(1, path.pathSegList.getItem(1))
+    segment.path = pathObj
     segment.setType(SVGPathSeg.PATHSEG_LINETO_REL, [30, 31])
     assert.equal(segment.item.pathSegTypeAsLetter, 'l')
     assert.equal(segment.item.x, 30)
@@ -156,13 +157,14 @@ describe('path', function () {
     const [mockPathContext, mockUtilitiesContext] = getMockContexts()
     Object.assign(mockPathContext, pathModule.createPathState(mockPathContext))
     utilities.init(mockUtilitiesContext)
-    new mockPathContext.PathClass(path) // eslint-disable-line no-new
+    const pathObj = new mockPathContext.PathClass(path)
 
     assert.equal(path.pathSegList.getItem(1).pathSegTypeAsLetter, 'L')
     assert.equal(path.pathSegList.getItem(1).x, 10)
     assert.equal(path.pathSegList.getItem(1).y, 11)
 
     const segment = new mockPathContext.SegmentClass(1, path.pathSegList.getItem(1))
+    segment.path = pathObj
     segment.move(-3, 4)
     assert.equal(path.pathSegList.getItem(1).pathSegTypeAsLetter, 'L')
     assert.equal(path.pathSegList.getItem(1).x, 7)
@@ -233,7 +235,7 @@ describe('path', function () {
     const [mockPathContext, mockUtilitiesContext] = getMockContexts()
     Object.assign(mockPathContext, pathModule.createPathState(mockPathContext))
     utilities.init(mockUtilitiesContext)
-    new mockPathContext.PathClass(path) // eslint-disable-line no-new
+    const pathObj = new mockPathContext.PathClass(path)
 
     assert.equal(path.pathSegList.getItem(1).pathSegTypeAsLetter, 'C')
     assert.equal(path.pathSegList.getItem(1).x1, 11)
@@ -244,6 +246,7 @@ describe('path', function () {
     assert.equal(path.pathSegList.getItem(1).y, 16)
 
     const segment = new mockPathContext.SegmentClass(1, path.pathSegList.getItem(1))
+    segment.path = pathObj
     segment.moveCtrl(1, 100, -200)
     assert.equal(path.pathSegList.getItem(1).pathSegTypeAsLetter, 'C')
     assert.equal(path.pathSegList.getItem(1).x1, 111)

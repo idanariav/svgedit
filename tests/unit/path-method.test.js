@@ -355,10 +355,10 @@ describe('path-method Path#endChanges', () => {
   })
 })
 
-describe('path-method Path#init with another path current', () => {
-  // Regression guard (ghost nodes): clear() re-inits a stale session while a newer, shorter path is the canvas-wide
-  // current one. Control points were read from that current path's segs, so a longer stale path threw partway through
-  // building its grips, leaving them visible.
+describe('path-method Path#init with another path alive', () => {
+  // Regression guard (ghost nodes): clear() re-inits a stale session while a newer, shorter path exists. Control points
+  // were read from that other path's segs, so a longer stale path threw partway through building its grips, leaving them
+  // visible. A segment reads its own path now; nothing keeps a canvas-wide "current" one.
   it('builds control points from its own segments', () => {
     const svg = createSvgElement('svg')
     const selectorParentGroup = createSvgElement('g')
@@ -377,7 +377,7 @@ describe('path-method Path#init with another path current', () => {
     const stale = new svgCanvas.PathClass(long)
     const short = createSvgElement('path')
     short.setAttribute('d', 'M0,0 L5,5')
-    const current = new svgCanvas.PathClass(short) // becomes the canvas-wide current path
+    const current = new svgCanvas.PathClass(short)
 
     expect(current.elem).toBe(short)
     expect(() => stale.init()).not.toThrow()

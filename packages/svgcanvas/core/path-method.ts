@@ -24,7 +24,7 @@ import type {
 
 /** The members `path-method.ts` gives its canvas. */
 export interface PathMethodApi {
-  replacePathSeg(type: number, index: number, pts: number[], elem?: Element): void
+  replacePathSeg(type: number, index: number, pts: number[], elem: Element): void
   addPointGrip(index: number, x?: number | undefined, y?: number | undefined): SVGRectElement
   addCtrlGrip(id: string | number): SVGCircleElement
   /** Hover tooltips of the path editor's node and control-point grips (a `<title>` child; the editor passes translated text). */
@@ -153,10 +153,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
       // same-index grip comes first in DOM order when multiple drawings are
       // open, wiring this dblclick handler to the wrong pane's grip.
       pointGrip.addEventListener('dblclick', () => {
-        const path = svgCanvas.getPathObj()
-        if (path) {
-          path.setSegType()
-        }
+        svgCanvas.pathActions.current()?.setSegType()
       })
     }
     if (x !== undefined && y !== undefined) {
@@ -229,9 +226,8 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
     /* const pointGripContainer = */ getGripContainerMethod()
 
     // Note that this is intentionally not seg.prev.item
-    // The segment's own path, not the canvas-wide current one: a stale session being re-init'ed (clear()) must not index
-    // into another path's segs.
-    const path = (seg.path ?? svgCanvas.getPathObj()) as PathObject
+    // The segment's own path, never the one being edited: a stale path being re-init'ed (clear()) must not index into another's segs.
+    const path = seg.path as PathObject
     const prev = path.segs[index - 1].item
 
     const segItems = [prev, item]
@@ -267,8 +263,8 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
     return cpt as unknown as CtrlPoints
   }
   /** This replaces the segment at the given index. `type` is an SVG path segment type number (see `getPathFuncs`). */
-  const replacePathSegMethod = (type: number, index: number, pts: number[], elem?: Element): void => {
-    const pth = (elem || (svgCanvas.getPathObj() as PathObject).elem) as PathElement
+  const replacePathSegMethod = (type: number, index: number, pts: number[], elem: Element): void => {
+    const pth = elem as PathElement
     const pathFuncs = svgCanvas.getPathFuncs()
     const func = 'createSVGPathSeg' + pathFuncs[type]
     const segData = svgCanvas.getSegData?.()
@@ -433,14 +429,18 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
 
         if (this.ctrlpts) {
           if (full) {
-            const path = svgCanvas.getPathObj() as PathObject
-            this.item = path.elem.pathSegList.getItem(this.index)
+            this.item = (this.path as PathObject).elem.pathSegList.getItem(this.index)
             this.type = this.item.pathSegType
           }
           getControlPointsMethod(this)
         }
       // this.segsel.setAttribute('display', y ? 'inline' : 'none');
       }
+    }
+
+    /** The element of the path this segment belongs to (linked by `Path#init`). */
+    pathElem (): PathElement {
+      return (this.path as PathObject).elem
     }
 
     move (dx: number, dy: number): void {
@@ -456,7 +456,8 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
       replacePathSegMethod(
         this.type,
         this.index,
-        ptObjToArrMethod(this.type, item)
+        ptObjToArrMethod(this.type, item),
+        this.pathElem()
       )
 
       const next = this.next?.item
@@ -465,7 +466,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         next.x1 += dx
         next.y1 += dy
         const nextSeg = this.next as PathSegment
-        replacePathSegMethod(nextSeg.type, nextSeg.index, ptObjToArrMethod(nextSeg.type, next))
+        replacePathSegMethod(nextSeg.type, nextSeg.index, ptObjToArrMethod(nextSeg.type, next), this.pathElem())
       }
 
       if (this.mate) {
@@ -473,7 +474,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
       // which is the 'M' segment of the subpath
         const { item: itm } = this.mate
         const pts = [itm.x += dx, itm.y += dy]
-        replacePathSegMethod(this.mate.type, this.mate.index, pts)
+        replacePathSegMethod(this.mate.type, this.mate.index, pts, this.pathElem())
       // Has no grip, so does not need 'updating'?
       }
 
@@ -505,7 +506,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         item.x2, item.y2
       ]
 
-      replacePathSegMethod(seg.type, seg.index, pts)
+      replacePathSegMethod(seg.type, seg.index, pts, this.pathElem())
       seg.update(true)
     }
 
@@ -519,14 +520,14 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         item.x1, item.y1, item.x2, item.y2
       ]
 
-      replacePathSegMethod(this.type, this.index, pts)
+      replacePathSegMethod(this.type, this.index, pts, this.pathElem())
       this.update(true)
     }
 
     setType (newType: number, pts: number[]): void {
-      replacePathSegMethod(newType, this.index, pts)
+      const path = this.path as PathObject
+      replacePathSegMethod(newType, this.index, pts, path.elem)
       this.type = newType
-      const path = svgCanvas.getPathObj() as PathObject
       this.item = path.elem.pathSegList.getItem(this.index)
       this.showCtrlPts(newType === 6)
       this.ctrlpts = getControlPointsMethod(this)
@@ -588,14 +589,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
       }
 
       this.elem = elem as PathElement
-      svgCanvas.setPathObj(this)
-      // path = this;
-
       this.init()
-    }
-
-    setPathContext (): void {
-      svgCanvas.setPathObj(this)
     }
 
     /** Reset path data. */
@@ -721,7 +715,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
           newY = (p01y + p12y) / 2
           newseg = this.elem.createSVGPathSegCurvetoCubicAbs(newX, newY, p0x, p0y, p01x, p01y)
           const pts = [seg.item.x, seg.item.y, p12x, p12y, p2x, p2y]
-          replacePathSegMethod(seg.type, index, pts)
+          replacePathSegMethod(seg.type, index, pts, this.elem)
           break
         }
       }
@@ -874,9 +868,8 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
 
         cur.setType(newType, points)
       }
-      const path = svgCanvas.getPathObj() as PathObject
-      path.refreshCtrlPtDisplay()
-      path.endChanges(text)
+      this.refreshCtrlPtDisplay()
+      this.endChanges(text)
     }
 
     /**
@@ -1012,17 +1005,16 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         grips[i] = seg.ptgrip
       }
 
-      const closedSubpath = Path.subpathIsClosed(this.selected_pts[0])
+      const closedSubpath = this.subpathIsClosed(this.selected_pts[0])
       svgCanvas.addPtsToSelection({ grips, closedSubpath })
       this.refreshCtrlPtDisplay()
     }
 
-    // STATIC
-    static subpathIsClosed (index: number): boolean {
+    /** Whether the subpath that holds node `index` ends in a `Z`. */
+    subpathIsClosed (index: number): boolean {
       let clsd = false
       // Check if subpath is already open
-      const path = svgCanvas.getPathObj() as PathObject
-      path.eachSeg(function (i) {
+      this.eachSeg(function (i) {
         if (i <= index) { return true }
         if (this.type === 2) {
         // Found M first, so open

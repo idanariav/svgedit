@@ -40,5 +40,8 @@ export const gestureLeftovers = (canvas: SvgCanvas): string[] => {
   if (canvas.stretch?.isActive()) out.push('stretch')
   if (canvas.inTransaction?.()) out.push('transaction open')
   if (canvas.snapshotHistory?.previewing) out.push('preview open')
+  // the node-edit session lasts as long as node editing (`pathedit`, or `path` for Add Subpath) and no longer
+  const mode = canvas.getCurrentMode?.()
+  if (canvas.pathActions?.current() && mode !== 'pathedit' && mode !== 'path') out.push('path session outside node edit')
   return out
 }

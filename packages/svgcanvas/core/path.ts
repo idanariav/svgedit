@@ -40,9 +40,8 @@ export interface PathStateApi {
   recalcRotatedPath(): void
   clearData(): void
   getSegData(): Record<number, string[]>
-  /** The path being edited (`null` outside path editing). */
+  /** The path being edited (`null` outside path editing): the node-edit session of `pathActions` (`pathActions.current()`). */
   getPathObj(): PathObject | null
-  setPathObj(obj: PathObject | null): void
   getPathFuncs(): (string | number)[]
   getLinkControlPts(): boolean
 }
@@ -66,9 +65,6 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
   const setLinkControlPoints = (lcp: boolean): void => {
     linkControlPts = lcp
   }
-
-  /** The path being edited, with its bbox from before a rotation (see `recalcRotatedPath`). */
-  let path: PathObject | null = null
 
   const getPath_ = (elem: SVGPathElement) => {
     let p = pathData[elem.id]
@@ -120,12 +116,13 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
  * be optimized or even taken care of by `recalculateDimensions`
  */
   const recalcRotatedPath = (): void => {
+    const path = svgCanvas.pathActions.current()
     const currentPath = path?.elem
-    if (!currentPath) { return }
+    if (!path || !currentPath) { return }
     angle = getRotationAngle(currentPath, true)
     if (!angle) { return }
     // selectedBBoxes[0] = path.oldbbox;
-    const oldbox = path?.oldbbox // selectedBBoxes[0],
+    const oldbox = path.oldbbox // selectedBBoxes[0],
     if (!oldbox) { return }
     oldcx = oldbox.x + oldbox.width / 2
     oldcy = oldbox.y + oldbox.height / 2
@@ -143,7 +140,7 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
     newcx = r * Math.cos(theta) + oldcx
     newcy = r * Math.sin(theta) + oldcy
 
-    const list = path?.elem.pathSegList
+    const list = currentPath.pathSegList
     if (!list) { return }
 
     let i = list.numberOfItems
@@ -180,7 +177,7 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
         const val = seg[prop]
         return val === null || val === undefined ? 0 : val
       })
-      svgCanvas.replacePathSeg(type, i, points)
+      svgCanvas.replacePathSeg(type, i, points, currentPath)
     } // loop for each point
 
     /* box = */ getBBox(currentPath)
@@ -277,8 +274,7 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
     recalcRotatedPath,
     clearData,
     getSegData: () => { return segData },
-    getPathObj: () => { return path },
-    setPathObj: (obj: PathObject | null) => { path = obj },
+    getPathObj: () => svgCanvas.pathActions.current(),
     getPathFuncs: () => { return pathFuncs },
     getLinkControlPts: () => { return linkControlPts }
   }

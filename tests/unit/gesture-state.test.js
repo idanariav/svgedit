@@ -39,6 +39,16 @@ describe('gestureLeftovers (the gesture rest check)', () => {
     expect(gestureLeftovers(c)).toEqual(['started', 'justSelected', 'rubberBox shown', 'stretch', 'transaction open', 'preview open'])
   })
 
+  it('names a node-edit session left behind outside node editing, and accepts one inside it', () => {
+    const path = { elem: {} }
+    const left = fakeCanvas({ getCurrentMode: () => 'select', pathActions: { current: () => path } })
+    expect(gestureLeftovers(left)).toEqual(['path session outside node edit'])
+    for (const mode of ['pathedit', 'path']) {
+      expect(gestureLeftovers(fakeCanvas({ getCurrentMode: () => mode, pathActions: { current: () => path } }))).toEqual([])
+    }
+    expect(gestureLeftovers(fakeCanvas({ getCurrentMode: () => 'select', pathActions: { current: () => null } }))).toEqual([])
+  })
+
   it('names an active gesture', () => {
     expect(gestureLeftovers(fakeCanvas({ activeGesture: () => ({ kind: 'move' }) }))).toEqual(['active gesture: move'])
   })

@@ -48,6 +48,11 @@ interface ConvertSeg {
 
 /** The path-drawing and node-editing gestures of one canvas (`svgCanvas.pathActions`). */
 export interface PathActionsApi {
+  /**
+   * The path whose nodes are being edited, or null: outside node editing (and Add Subpath), and once its element has left the
+   * drawing. The node-edit session starts in `toEditMode` and ends in `toSelectMode` / `clear`.
+   */
+  current: () => PathObject | null
   select: (target: Element) => void
   mouseDown: (evt: MouseEvent, target: Element, startX: number, startY: number) => void
   /** `snap` (Shift): a dragged anchor snaps to the other nodes' x / y */
@@ -90,9 +95,6 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
   const { shortFloat } = getUnits(canvas)
   /** Screen pixels within which a press counts as on an open path's end. */
   const END_HINT_ID = 'pen_end_hint'
-  /** The `Path` being edited (per instance); its class is built in path-method.ts's `init`. */
-  let path = null as unknown as PathObject
-
   /**
  * Convert a path to one with only absolute or relative values.
  * @todo move to pathActions.js
@@ -324,7 +326,8 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
 * Functions relating to editing path elements.
 */
   class PathActions {
-    #subpath = false
+    /** The node-edit session: the path, and whether Add Subpath has the Pen drawing a new loop for it. Null outside node editing. */
+    #session: { path: PathObject, subpath: boolean } | null = null
     #currentPath: (Element | false) | null = null
     #hasMoved = false
     #downOnPath = false
@@ -335,6 +338,18 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     #snappedDuringDrag = false
     /** How far a Shift-snap has put the dragged anchor from the pointer (path units) */
     #snapOffset = { x: 0, y: 0 }
+
+    current (): PathObject | null {
+      const session = this.#session
+      return session && session.path.elem.isConnected ? session.path : null
+    }
+
+    /** The path being edited, for the handlers and commands that only exist while one is: a call without a session is a bug. */
+    #requirePath (): PathObject {
+      const path = this.current()
+      if (!path) throw new Error('svgedit: pathActions: no path is being edited')
+      return path
+    }
 
     /**
      * The pointer moved with no button down in `fhpath` mode (`null` coordinates just hide the ring). The Pen marks its
@@ -350,7 +365,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
      */
     #showEndHint (mouseX: number, mouseY: number): void {
       const zoom = svgCanvas.getZoom()
-      const end = this.#subpath ? null : svgCanvas.pencilEnd?.(mouseX / zoom, mouseY / zoom)
+      const end = this.#session?.subpath ? null : svgCanvas.pencilEnd?.(mouseX / zoom, mouseY / zoom)
       if (!end) {
         this.#hideEndHint()
         return
@@ -378,7 +393,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     mouseDown (evt: MouseEvent, mouseTarget: Element, startX: number, startY: number): boolean | void {
-      // TODO: Make sure currentPath isn't null at this point
+      const path = this.current()
       if (!path) { return undefined }
 
       path.storeD()
@@ -456,6 +471,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       // Mousedown landed on the path's own stroke (not a grip): ignore any
       // drag so it can't marquee-select or reselect a neighbouring node.
       if (this.#downOnPath) { return }
+      const path = this.#requirePath()
 
       // if we are dragging a point, let's move it
       if (path.dragging) {
@@ -540,6 +556,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         return undefined
       }
 
+      const path = this.#requirePath()
       const rubberBox = svgCanvas.getRubberBox()
       if (path.dragging) {
         const lastPt = path.cur_pt
@@ -578,7 +595,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     toEditMode (element: Element): void {
-      path = svgCanvas.getPath_((element as SVGPathElement))
+      const path = svgCanvas.getPath_((element as SVGPathElement))
       // getPath_() caches this wrapper by element id for the session's whole
       // lifetime. If `element`'s `d` changed while some other path was being
       // tracked (e.g. a node was added/removed here, then undone/redone while
@@ -589,10 +606,9 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       path.init()
       svgCanvas.setCurrentMode('pathedit')
       svgCanvas.clearSelection()
-      path.setPathContext()
+      this.#session = { path, subpath: false }
       path.show(true).update()
       path.oldbbox = getBBox(path.elem)
-      this.#subpath = false
       svgCanvas.logDebugEvent?.('pathedit-enter', {
         elemId: path.elem.id, segCount: path.segs.length, d: path.elem.getAttribute('d')
       })
@@ -602,12 +618,21 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     * @fires module:svgcanvas.SvgCanvas#event:selected
     */
     toSelectMode (elem?: Element | null): void {
+      // The session itself, even for an element that has left the drawing: its grips still have to be hidden.
+      const path = this.#session?.path
+      if (!path) {
+        // The mode says `pathedit` but nothing was ever set up (a mode committed without `toEditMode`): just leave it.
+        svgCanvas.setCurrentMode('select')
+        this.#currentPath = false
+        svgCanvas.clearSelection()
+        return
+      }
       svgCanvas.logDebugEvent?.('pathedit-exit', {
         elemId: path.elem.id, segCount: path.segs.length, d: path.elem.getAttribute('d')
       })
-      const selPath = (elem === path.elem)
+      const pathElem = path.elem
+      const selPath = (elem === pathElem)
       svgCanvas.setCurrentMode('select')
-      path.setPathContext()
       path.show(false)
       this.#currentPath = false
       svgCanvas.clearSelection()
@@ -640,9 +665,10 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       // one of its children with no group entered). Returns the svgRoot for
       // background/layer/content clicks, which we treat as "nothing to select".
       const target = !selPath && svgCanvas.getMouseTargetFromNode(elem)
+      this.#session = null
       if (selPath) {
-        svgCanvas.call('selected', [path.elem])
-        svgCanvas.addToSelection([path.elem], true)
+        svgCanvas.call('selected', [pathElem])
+        svgCanvas.addToSelection([pathElem], true)
       } else if (target && target !== svgCanvas.getSvgRoot()) {
         svgCanvas.call('selected', [target])
         svgCanvas.addToSelection([target], true)
@@ -651,15 +677,17 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
 
     /** The path whose nodes are being edited while Add Subpath has the Pen draw a new loop for it, else null (`pen-tool.ts`). */
     subpathTarget (): Element | null {
-      return this.#subpath && path ? path.elem : null
+      const path = this.current()
+      return this.#session?.subpath && path ? path.elem : null
     }
 
     addSubPath (on: boolean): void {
+      const path = this.#requirePath()
       if (on) {
       // Internally we go into "path" mode, but in the UI it will
       // still appear as if in "pathedit" mode.
         svgCanvas.setCurrentMode('path')
-        this.#subpath = true
+        if (this.#session) this.#session.subpath = true
         // A sub-path is drawn to punch a hole (e.g. the counter of a letter
         // "a"/"o"). Under the default nonzero fill-rule that only shows up
         // if the new loop winds opposite the outer one, and when it doesn't,
@@ -673,8 +701,9 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
           svgCanvas.commitUndoableChange(restoreAttr)
         }
       } else {
+        const { elem } = path
         svgCanvas.pathActions.clear(true)
-        svgCanvas.pathActions.toEditMode(path.elem)
+        svgCanvas.pathActions.toEditMode(elem)
       }
     }
 
@@ -694,6 +723,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       this.#snappedDuringDrag = false
       this.#snapOffset = { x: 0, y: 0 }
       svgCanvas.showSnapOverlay?.(null)
+      const path = this.#session?.path
       if (!path) return
       path.dragging = false
       path.dragctrl = false
@@ -707,31 +737,18 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
 
     clear (): void {
       const mode = svgCanvas.getCurrentMode()
-      // `path` (the current path-edit session, if any) is set once by
-      // toEditMode() and stays set for the rest of the svgCanvas instance's
-      // life — it is NOT cleared on leaving pathedit — so its mere presence
-      // can't be used to decide whether *this* clear() call is path-related.
-      // `path.dragging` is the transient signal: truthy only during/just after
-      // an actual node drag.
+      // The session (if any) ends here, whatever the mode: a node-edit session is not kept past leaving node editing. Whether this
+      // call is path-related is told by the mode, or by `dragging` (truthy only during or just after a node drag).
+      const path = this.#session?.path
       const wasDragging = Boolean(path?.dragging)
       this.#currentPath = null
       this.#downOnPath = false
       this.#hasMoved = false
-      this.#subpath = false
       this.#hideEndHint()
       if (mode === 'pathedit') {
-      // toSelectMode() can throw (e.g. it dereferences the tracked path
-      // session's `.elem` when currentMode says 'pathedit' but that session
-      // never got set up — a real mismatch, not just a hypothetical one: it's
-      // exactly what happens if the mode is committed without going through
-      // toEditMode()). clear() has ~7 call sites across the codebase (every
-      // setMode(), svgCanvasToString() i.e. every save, the plain
-      // document-clear(), undo, draw.js, and the select-mode mouseup handler)
-      // and every one of them assumes clear() itself is a safe no-fail
-      // teardown. Guarding here protects all of them — including any future
-      // call site — at the source, instead of relying on each caller to
-      // separately remember to wrap it (which is how most of the existing
-      // call sites ended up unguarded).
+      // clear() has ~7 call sites across the codebase (every setMode(), svgCanvasToString() i.e. every save, the plain
+      // document-clear(), undo, draw.js, and the select-mode mouseup handler) and every one of them assumes clear() itself is
+      // a safe no-fail teardown. Guarding here protects all of them, including any future call site, at the source.
         try {
           this.toSelectMode()
         } catch (e) {
@@ -745,14 +762,12 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
           el.setAttribute('display', 'none')
         }
       }
-      // A session whose element was deleted can only draw ghost grips: drop it.
-      if (path && !path.elem.isConnected) path = null as unknown as PathObject
-      if (path) {
-      // A lost mouseup (e.g. the button released outside the canvas
-      // mid-drag) never reaches path-actions' own dragging=false reset, so a
-      // node can be left permanently "stuck" following the pointer. Reset it
-      // unconditionally whenever a path-edit session exists, regardless of
-      // what state the previous interaction left behind.
+      this.#session = null
+      // A session whose element was deleted can only draw ghost grips: nothing to reset on it.
+      if (path?.elem.isConnected) {
+      // A lost mouseup (e.g. the button released outside the canvas mid-drag) never reaches path-actions' own dragging=false
+      // reset, so a node can be left permanently "stuck" following the pointer (the wrapper is cached by element id and
+      // reused by the next edit): reset it whenever a session ends.
         path.dragging = false
         path.dragctrl = false
         try {
@@ -815,12 +830,14 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     zoomChange (): void {
-      if (svgCanvas.getCurrentMode() === 'pathedit') {
+      const path = this.current()
+      if (svgCanvas.getCurrentMode() === 'pathedit' && path) {
         path.update()
       }
     }
 
     getNodePoint (): NodePoint {
+      const path = this.#requirePath()
       const selPt = path.selected_pts.length ? path.selected_pts[0] : 1
 
       const seg = path.segs[selPt]
@@ -836,6 +853,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     clonePathNode (): void {
+      const path = this.#requirePath()
       path.storeD()
 
       const selPts = path.selected_pts
@@ -857,6 +875,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     opencloseSubPath (): void {
+      const path = this.#requirePath()
       const selPts = path.selected_pts
       // Only allow one selected node for now
       if (selPts.length !== 1) { return }
@@ -977,7 +996,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       const pt = list.getItem(lastM)
 
       // Make this point the new "M"
-      svgCanvas.replacePathSeg(2, lastM, [pt.x, pt.y])
+      svgCanvas.replacePathSeg(2, lastM, [pt.x, pt.y], elem)
 
       // i = index; // i is local here, so has no effect; what was the intent for this?
 
@@ -995,6 +1014,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
   */
     deletePathNode (): void {
       if (!svgCanvas.pathActions.canDeleteNodes) { return }
+      const path = this.#requirePath()
       path.storeD()
       const deletedIndexes = [...path.selected_pts]
 
@@ -1027,6 +1047,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
   * `'both'` onto one point. One undo step.
   */
     averageSelectedNodes (axis: 'h' | 'v' | 'both' = 'both'): void {
+      const path = this.current()
       if (!path || path.selected_pts.length < 2) { return }
       const newD = averageNodesD(path.segs, path.selected_pts, axis)
       if (!newD) { return }
@@ -1038,10 +1059,12 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     }
 
     selectedNodeCount (): number {
+      const path = this.current()
       return svgCanvas.getCurrentMode() === 'pathedit' && path ? path.selected_pts.length : 0
     }
 
     alignSelectedNodes (type: string, relativeTo: RelativeTo, options: AlignOptions = {}): void {
+      const path = this.current()
       if (!path || path.selected_pts.length < 2) { return }
       const nodes = [...path.selected_pts].sort((a, b) => a - b)
         .filter((i) => typeof path.segs[i]?.item?.x === 'number' && typeof path.segs[i]?.item?.y === 'number')
@@ -1079,6 +1102,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
   * keeping its shape. One undo step.
   */
     addAnchorPoints (): void {
+      const path = this.current()
       if (!path) { return }
       const newD = addAnchorPointsD(path.segs)
       if (!newD) { return }
@@ -1094,7 +1118,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
   * @param v See {@link https://www.w3.org/TR/SVG/single-page.html#paths-InterfaceSVGPathSeg}
   */
     setSegType (v: number | null): void {
-      path?.setSegType(v)
+      this.current()?.setSegType(v)
     }
 
     /**
@@ -1102,15 +1126,16 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
   * their neighbours), without moving any anchor. See {@link module:path.Path#smoothSelectedNodes}.
   */
     smoothSelectedNodes (): void {
-      path?.smoothSelectedNodes()
+      this.current()?.smoothSelectedNodes()
     }
 
     /** Make the selected node(s) corners (both handles go), without moving any anchor. See {@link module:path.Path#cornerSelectedNodes}. */
     cornerSelectedNodes (): void {
-      path?.cornerSelectedNodes()
+      this.current()?.cornerSelectedNodes()
     }
 
     moveNode (attr: string, newValue: number): void {
+      const path = this.#requirePath()
       const selPts = path.selected_pts
       if (!selPts.length) { return }
 

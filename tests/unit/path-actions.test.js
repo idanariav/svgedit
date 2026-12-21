@@ -597,11 +597,10 @@ describe('PathActions', () => {
     })
 
     it('should NOT reset started on a later plain click after an earlier, unrelated path-edit session', () => {
-      // `path` (the current path-edit session) is set once by toEditMode()
-      // and is never nulled out again — so its mere presence must not be
-      // used as the signal for "this clear() call is path-related". Confirm
-      // that clicking a plain shape after having edited some path earlier in
-      // the session still leaves `started` alone.
+      // A path-edit session ends when node editing does (the mode told clear()
+      // it was path-related, or the session had a node drag in flight). Confirm
+      // that clicking a plain shape after having edited some path earlier
+      // still leaves `started` alone.
       pathActionsMethod.toEditMode(pathElement)
       svgCanvas.setStarted.mockClear()
       svgCanvas.getCurrentMode.mockReturnValue('select')
@@ -610,6 +609,61 @@ describe('PathActions', () => {
       pathActionsMethod.clear()
 
       expect(svgCanvas.setStarted).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('the node-edit session', () => {
+    it('is none until toEditMode, and current() is the edited path while it lasts', () => {
+      expect(pathActionsMethod.current()).toBeNull()
+      pathActionsMethod.toEditMode(pathElement)
+      expect(pathActionsMethod.current()).toBe(mockPath)
+    })
+
+    it('ends with toSelectMode, so nothing reads the path after leaving node edit', () => {
+      pathActionsMethod.toEditMode(pathElement)
+      pathActionsMethod.toSelectMode(pathElement)
+      expect(pathActionsMethod.current()).toBeNull()
+      expect(pathActionsMethod.selectedNodeCount()).toBe(0)
+    })
+
+    it('ends with clear(), whatever the mode, and a node stuck mid-drag is let go', () => {
+      pathActionsMethod.toEditMode(pathElement)
+      mockPath.dragging = [1, 1]
+      svgCanvas.getCurrentMode.mockReturnValue('select')
+      pathActionsMethod.clear()
+      expect(pathActionsMethod.current()).toBeNull()
+      expect(mockPath.dragging).toBe(false)
+    })
+
+    it('ends when its element leaves the drawing', () => {
+      pathActionsMethod.toEditMode(pathElement)
+      pathElement.remove()
+      expect(pathActionsMethod.current()).toBeNull()
+      expect(() => pathActionsMethod.clear()).not.toThrow()
+    })
+
+    it('a handler or command that needs the path throws a clear error without one, a soft one does nothing', () => {
+      expect(() => pathActionsMethod.mouseMove(1, 1)).toThrow(/no path is being edited/)
+      expect(() => pathActionsMethod.getNodePoint()).toThrow(/no path is being edited/)
+      expect(() => pathActionsMethod.opencloseSubPath()).toThrow(/no path is being edited/)
+      expect(() => pathActionsMethod.setSegType(4)).not.toThrow()
+      expect(() => pathActionsMethod.averageSelectedNodes()).not.toThrow()
+      expect(() => pathActionsMethod.zoomChange()).not.toThrow()
+      expect(pathActionsMethod.subpathTarget()).toBeNull()
+    })
+
+    it('leaving a mode that was never set up (pathedit with no session) just returns to select', () => {
+      expect(() => pathActionsMethod.toSelectMode(pathElement)).not.toThrow()
+      expect(svgCanvas.setCurrentMode).toHaveBeenCalledWith('select')
+    })
+
+    it('Add Subpath keeps the session and names its target; finishing it re-enters node edit on the same path', () => {
+      pathActionsMethod.toEditMode(pathElement)
+      pathActionsMethod.addSubPath(true)
+      expect(pathActionsMethod.subpathTarget()).toBe(pathElement)
+      pathActionsMethod.addSubPath(false)
+      expect(pathActionsMethod.subpathTarget()).toBeNull()
+      expect(pathActionsMethod.current()).toBe(mockPath)
     })
   })
 
