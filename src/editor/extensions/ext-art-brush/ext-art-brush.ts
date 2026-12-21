@@ -81,7 +81,7 @@ export default defineFeature({
       $req(`${P}-brushed`).style.display = brush ? '' : 'none'
       for (const type of ['art', 'pattern']) $req(`${P}-${type}-opts`).style.display = brush?.type === type ? '' : 'none'
       if (!brush) return
-      const o = brush.opts as { scale: number | string, width: number | string, dir: string, flipAlong: boolean, flipAcross: boolean, spacing: number | string, fit: string }
+      const o = brush.opts as { scale: number | string, width: number | string, dir: string, flipAlong: boolean, flipAcross: boolean, spacing: number | string, fit: string, outerSource: string, innerSource: string }
       if (brush.type === 'art') {
         field('scale').value = String(o.scale)
         field('width').value = String(o.width)
@@ -92,6 +92,8 @@ export default defineFeature({
         field('tileScale').value = String(o.scale)
         field('spacing').value = String(o.spacing)
         field('fit').value = o.fit
+        field('outerSource').value = o.outerSource
+        field('innerSource').value = o.innerSource
         field('pflipAlong').checked = o.flipAlong
         field('pflipAcross').checked = o.flipAcross
       }
@@ -145,6 +147,11 @@ export default defineFeature({
               <button type="button" id="${P}-update" class="ext-live-effects-btn" title="${tr('updateTitle')}">${tr('update')}</button>
               <button type="button" id="${P}-delete" class="ext-live-effects-btn" title="${tr('removeTitle')}">${tr('remove')}</button>
             </div>
+            <div class="sidepanel_btn_row" id="${P}-row-slot"><se-select id="${P}-slot" title="${tr('slotTitle')}"></se-select></div>
+            <div class="${P}-actions ext-live-effects-actions">
+              <button type="button" id="${P}-tile-set" class="ext-live-effects-btn" title="${tr('tileSetTitle')}">${tr('tileSet')}</button>
+              <button type="button" id="${P}-tile-clear" class="ext-live-effects-btn" title="${tr('tileClearTitle')}">${tr('tileClear')}</button>
+            </div>
             <div id="${P}-brushed" style="display:none">
               <div id="${P}-art-opts" style="display:none">
                 ${optionRow('scale', tr('scale'), select('scale'))}
@@ -157,6 +164,8 @@ export default defineFeature({
                 ${optionRow('tileScale', tr('tileScale'), spin('tileScale', 5, 1000, 5))}
                 ${optionRow('spacing', tr('spacing'), spin('spacing', 0, 1000, 5, 0))}
                 ${optionRow('fit', tr('fit'), select('fit'))}
+                ${optionRow('outerSource', tr('outerCorner'), select('outerSource'))}
+                ${optionRow('innerSource', tr('innerCorner'), select('innerSource'))}
                 ${optionRow('pflipAlong', tr('flipAlong'), check('pflipAlong'))}
                 ${optionRow('pflipAcross', tr('flipAcross'), check('pflipAcross'))}
               </div>
@@ -178,6 +187,10 @@ export default defineFeature({
         fill('scale', [['stretch', 'scaleStretch'], ['proportional', 'scaleProportional']])
         fill('dir', [['ltr', 'dirLtr'], ['rtl', 'dirRtl'], ['ttb', 'dirTtb'], ['btt', 'dirBtt']])
         fill('fit', [['stretch', 'fitStretch'], ['addSpace', 'fitAddSpace'], ['approximate', 'fitApproximate']])
+        const corners = [['none', 'cornerNone'], ['autoCentered', 'cornerCentered'], ['autoBetween', 'cornerBetween'], ['autoSliced', 'cornerSliced'], ['autoOverlap', 'cornerOverlap']]
+        fill('outerSource', corners)
+        fill('innerSource', corners)
+        fill('slot', [['start', 'slotStart'], ['end', 'slotEnd'], ['outer', 'slotOuter'], ['inner', 'slotInner']])
         refillPicker()
 
         const onChange = (id: string, read: (t: HTMLInputElement) => Record<string, unknown>) => $req(`${P}-${id}`).addEventListener('change', (e) => set(read((e.target as HTMLInputElement))))
@@ -189,6 +202,8 @@ export default defineFeature({
         onChange('tileScale', (t) => ({ scale: parseFloat(t.value) || 100 }))
         onChange('spacing', (t) => ({ spacing: parseFloat(t.value) || 0 }))
         onChange('fit', (t) => ({ fit: t.value }))
+        onChange('outerSource', (t) => ({ outerSource: t.value }))
+        onChange('innerSource', (t) => ({ innerSource: t.value }))
         onChange('pflipAlong', (t) => ({ flipAlong: t.checked }))
         onChange('pflipAcross', (t) => ({ flipAcross: t.checked }))
 
@@ -207,6 +222,8 @@ export default defineFeature({
         $req(`${P}-delete`).addEventListener('click', () => run('brush_delete'))
         $req(`${P}-redefine`).addEventListener('click', () => run('brush_redefine'))
         $req(`${P}-update`).addEventListener('click', () => run('brush_update'))
+        $req(`${P}-tile-set`).addEventListener('click', () => run('brush_tile_set'))
+        $req(`${P}-tile-clear`).addEventListener('click', () => run('brush_tile_clear'))
         $req(`${P}-edit`).addEventListener('click', () => run('brush_edit_path'))
         $req(`${P}-expand`).addEventListener('click', () => run('brush_expand'))
         $req(`${P}-release`).addEventListener('click', () => run('brush_release'))
@@ -224,6 +241,16 @@ export default defineFeature({
         reg('brush_redefine', 'redefine', {
           enabled: () => (!pickedBrush() ? tr('needBrush') : svgCanvas.canMakeArtBrush() ? true : tr('needArt')),
           run: () => { svgCanvas.redefineArtBrush(pickedBrush()); refresh() }
+        })
+        const pickedPattern = () => svgCanvas.getArtBrushLibrary().find((b) => b.id === pickedBrush())?.type === 'pattern'
+        const slotValue = () => $req(`${P}-slot`).value as 'start' | 'end' | 'outer' | 'inner'
+        reg('brush_tile_set', 'tileSet', {
+          enabled: () => (!pickedPattern() ? tr('needPattern') : svgCanvas.canMakeArtBrush() ? true : tr('needArt')),
+          run: () => { svgCanvas.setBrushTile(pickedBrush(), slotValue(), true); refresh() }
+        })
+        reg('brush_tile_clear', 'tileClear', {
+          enabled: () => (pickedPattern() && svgCanvas.getBrushTiles(pickedBrush()).includes(slotValue()) ? true : tr('needTile')),
+          run: () => { svgCanvas.setBrushTile(pickedBrush(), slotValue(), false); refresh() }
         })
         reg('brush_update', 'update', {
           enabled: () => {

@@ -1,0 +1,75 @@
+<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com">
+ <g class="layer" id="layer_1">
+  <title>Layer 1</title>
+  <path d="m20,420l40,-20l40,20l-40,20l-40,-20z" fill="#2f855a" id="leaf" stroke="#1c4532" stroke-width="2"/>
+  <rect fill="#c05621" height="10" id="tile" stroke="#7b341e" width="20" x="20" y="460"/>
+  <path d="m60,100c100,-80 200,80 300,0" fill="none" id="wave" stroke="#2b6cb0" stroke-width="3"/>
+  <path d="m60,240l360,0" fill="none" id="line" stroke="#2b6cb0" stroke-width="3"/>
+  <g id="frame" se:art-brush="pattern(scale=100,spacing=0,fit=stretch,flipAlong=0,flipAcross=0,outerSource=autoSliced,innerSource=autoSliced)" se:brush-from="svg_2">
+   <g display="none" se:art-src="1">
+    <path d="m20,460l20,0l0,10l-20,0l0,-10z" fill="#c05621" stroke="#7b341e"/>
+    <g se:brush-part="end">
+     <path d="m20,500l14,0l0,10l-14,0l0,-10z" fill="#c05621"/>
+    </g>
+   </g>
+   <g se:art-out="1">
+    <path d="m55,315l0,-20l0,0l10,10l0,10z" fill="#c05621" id="svg_4" stroke="#7b341e"/>
+    <path d="m55,295l20,0l0,10l-10,0l-10,-10z" fill="#c05621" id="svg_5" stroke="#7b341e"/>
+    <path d="m345,295l20,0l0,0l-10,10l-10,0z" fill="#c05621" id="svg_6" stroke="#7b341e"/>
+    <path d="m365,295l0,20l-10,0l0,-10l10,-10z" fill="#c05621" id="svg_7" stroke="#7b341e"/>
+    <path d="m365,405l0,20l0,0l-10,-10l0,-10z" fill="#c05621" id="svg_8" stroke="#7b341e"/>
+    <path d="m365,425l-20,0l0,-10l10,0l10,10z" fill="#c05621" id="svg_10" stroke="#7b341e"/>
+    <path d="m75,425l-20,0l0,0l10,-10l10,0z" fill="#c05621" id="svg_11" stroke="#7b341e"/>
+    <path d="m55,425l0,-20l10,0l0,10l-10,10z" fill="#c05621" id="svg_12" stroke="#7b341e"/>
+    <path d="m75,295l19.29,0l0,10l-19.29,0z" fill="#c05621" id="svg_13" stroke="#7b341e"/>
+    <path d="m94.29,295l19.28,0l0,10l-19.28,0z" fill="#c05621" id="svg_14" stroke="#7b341e"/>
+    <path d="m113.57,295l19.29,0l0,10l-19.29,0z" fill="#c05621" id="svg_15" stroke="#7b341e"/>
+    <path d="m132.86,295l19.28,0l0,10l-19.28,0z" fill="#c05621" id="svg_16" stroke="#7b341e"/>
+    <path d="m152.14,295l19.29,0l0,10l-19.29,0z" fill="#c05621" id="svg_17" stroke="#7b341e"/>
+    <path d="m171.43,295l19.28,0l0,10l-19.28,0z" fill="#c05621" id="svg_18" stroke="#7b341e"/>
+    <path d="m190.71,295l19.29,0l0,10l-19.29,0z" fill="#c05621" id="svg_19" stroke="#7b341e"/>
+    <path d="m210,295l19.29,0l0,10l-19.29,0z" fill="#c05621" id="svg_20" stroke="#7b341e"/>
+    <path d="m229.29,295l19.28,0l0,10l-19.28,0z" fill="#c05621" id="svg_21" stroke="#7b341e"/>
+    <path d="m248.57,295l19.29,0l0,10l-19.29,0z" fill="#c05621" id="svg_22" stroke="#7b341e"/>
+    <path d="m267.86,295l19.28,0l0,10l-19.28,0z" fill="#c05621" id="svg_23" stroke="#7b341e"/>
+    <path d="m287.14,295l19.29,0l0,10l-19.29,0z" fill="#c05621" id="svg_24" stroke="#7b341e"/>
+    <path d="m306.43,295l19.28,0l0,10l-19.28,0z" fill="#c05621" id="svg_25" stroke="#7b341e"/>
+    <path d="m325.71,295l19.29,0l0,10l-19.29,0z" fill="#c05621" id="svg_26" stroke="#7b341e"/>
+    <path d="m365,315l0,18l-10,0l0,-18z" fill="#c05621" id="svg_27" stroke="#7b341e"/>
+    <path d="m365,333l0,18l-10,0l0,-18z" fill="#c05621" id="svg_28" stroke="#7b341e"/>
+    <path d="m365,351l0,18l-10,0l0,-18z" fill="#c05621" id="svg_29" stroke="#7b341e"/>
+    <path d="m365,369l0,18l-10,0l0,-18z" fill="#c05621" id="svg_30" stroke="#7b341e"/>
+    <path d="m365,387l0,18l-10,0l0,-18z" fill="#c05621" id="svg_31" stroke="#7b341e"/>
+    <path d="m345,425l-19.29,0l0,-10l19.29,0z" fill="#c05621" id="svg_32" stroke="#7b341e"/>
+    <path d="m325.71,425l-19.28,0l0,-10l19.28,0z" fill="#c05621" id="svg_33" stroke="#7b341e"/>
+    <path d="m306.43,425l-19.29,0l0,-10l19.29,0z" fill="#c05621" id="svg_34" stroke="#7b341e"/>
+    <path d="m287.14,425l-19.28,0l0,-10l19.28,0z" fill="#c05621" id="svg_35" stroke="#7b341e"/>
+    <path d="m267.86,425l-19.29,0l0,-10l19.29,0z" fill="#c05621" id="svg_36" stroke="#7b341e"/>
+    <path d="m248.57,425l-19.28,0l0,-10l19.28,0z" fill="#c05621" id="svg_37" stroke="#7b341e"/>
+    <path d="m229.29,425l-19.29,0l0,-10l19.29,0z" fill="#c05621" id="svg_38" stroke="#7b341e"/>
+    <path d="m210,425l-19.29,0l0,-10l19.29,0z" fill="#c05621" id="svg_39" stroke="#7b341e"/>
+    <path d="m190.71,425l-19.28,0l0,-10l19.28,0z" fill="#c05621" id="svg_40" stroke="#7b341e"/>
+    <path d="m171.43,425l-19.29,0l0,-10l19.29,0z" fill="#c05621" id="svg_41" stroke="#7b341e"/>
+    <path d="m152.14,425l-19.28,0l0,-10l19.28,0z" fill="#c05621" id="svg_42" stroke="#7b341e"/>
+    <path d="m132.86,425l-19.29,0l0,-10l19.29,0z" fill="#c05621" id="svg_43" stroke="#7b341e"/>
+    <path d="m113.57,425l-19.28,0l0,-10l19.28,0z" fill="#c05621" id="svg_44" stroke="#7b341e"/>
+    <path d="m94.29,425l-19.29,0l0,-10l19.29,0z" fill="#c05621" id="svg_45" stroke="#7b341e"/>
+    <path d="m55,405l0,-18l10,0l0,18z" fill="#c05621" id="svg_46" stroke="#7b341e"/>
+    <path d="m55,387l0,-18l10,0l0,18z" fill="#c05621" id="svg_47" stroke="#7b341e"/>
+    <path d="m55,369l0,-18l10,0l0,18z" fill="#c05621" id="svg_48" stroke="#7b341e"/>
+    <path d="m55,351l0,-18l10,0l0,18z" fill="#c05621" id="svg_49" stroke="#7b341e"/>
+    <path d="m55,333l0,-18l10,0l0,18z" fill="#c05621" id="svg_50" stroke="#7b341e"/>
+   </g>
+   <path d="m60,300l300,0l0,120l-300,0z" fill="none" id="svg_3" opacity="0" se:art-spine="1" stroke="#2b6cb0" stroke-width="3"/>
+  </g>
+  <rect fill="#c05621" height="10" id="cap" width="14" x="20" y="500"/>
+ </g>
+ <defs>
+  <g id="svg_2" se:brush="pattern" se:brush-name="Pattern brush 1">
+   <path d="m20,460l20,0l0,10l-20,0l0,-10z" fill="#c05621" stroke="#7b341e"/>
+   <g se:brush-part="end">
+    <path d="m20,500l14,0l0,10l-14,0l0,-10z" fill="#c05621"/>
+   </g>
+  </g>
+ </defs>
+</svg>

@@ -30,8 +30,8 @@ import { getTransformList, transformListToTransform, matrixMultiply } from './ma
 import { parseAnchors, anchorsToD, sameAnchorGeometry, CLOSE_TOL } from './anchor-path.ts'
 import { registerAttrValidator } from './drawing-invariants.ts'
 import { LIVE_ATTRS } from './path-join.ts'
-import { ART_DEFAULTS, PATTERN_DEFAULTS, artAlongPath, patternAlongPath } from './art-brush.ts'
-import type { ArtPath } from './art-brush.ts'
+import { ART_DEFAULTS, PATTERN_DEFAULTS, CORNER_SOURCES, artAlongPath, patternAlongPath } from './art-brush.ts'
+import type { ArtPath, PatternParts } from './art-brush.ts'
 import type { Pt } from './anchor-path.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
@@ -43,6 +43,10 @@ export const LIB_ATTR = 'se:brush'
 export const LIB_NAME_ATTR = 'se:brush-name'
 /** On a brushed group: the id of the library brush it was made from. The group keeps its own copy of the art (`se:art-src`); this is what "Update from library" refreshes it from. */
 export const LINK_ATTR = 'se:brush-from'
+/** On a `<g>` inside a pattern brush's artwork (a library entry, or a stroke's `se:art-src`): the slot its paths fill, one of `PART_SLOTS`. */
+export const PART_ATTR = 'se:brush-part'
+export const PART_SLOTS = ['start', 'end', 'outer', 'inner'] as const
+export type PartSlot = (typeof PART_SLOTS)[number]
 /** The spine's own opacity, kept while it is hidden (restored by release). */
 const SPINE_OPACITY_ATTR = 'se:art-opacity'
 
@@ -103,7 +107,9 @@ export const sanitizeOptions = (type: BrushType, raw: BrushOptions = {}): BrushO
     spacing: num(raw.spacing, d.spacing, 0, 1000),
     fit: pick(['stretch', 'addSpace', 'approximate'] as const, raw.fit, d.fit),
     flipAlong: flag(raw.flipAlong),
-    flipAcross: flag(raw.flipAcross)
+    flipAcross: flag(raw.flipAcross),
+    outerSource: pick(CORNER_SOURCES, raw.outerSource, d.outerSource),
+    innerSource: pick(CORNER_SOURCES, raw.innerSource, d.innerSource)
   }
 }
 
@@ -180,15 +186,47 @@ const readArtPaths = (container: Element): ArtPath[] => [...container.children]
  * before (so regenerating the same art writes the same document), and new places get a fresh id.
  */
 const writeArtPaths = (doc: Document, container: Element, paths: ArtPath[], newId: (() => string) | null): void => {
-  const ids = [...container.children].map((c) => c.getAttribute('id'))
-  container.replaceChildren()
+  // the tiles of a pattern brush besides its side tile (`PART_ATTR` groups) stay where they are
+  const old = [...container.children].filter((c) => c.tagName === 'path')
+  const ids = old.map((c) => c.getAttribute('id'))
+  old.forEach((c) => c.remove())
+  const first = container.firstElementChild
   paths.forEach((p, i) => {
     const el = svgNS(doc, 'path')
     if (newId) el.setAttribute('id', ids[i] || newId())
     el.setAttribute('d', p.d)
     for (const [k, v] of Object.entries(p.attrs ?? {})) el.setAttribute(k, v)
-    container.append(el)
+    container.insertBefore(el, first)
   })
+}
+
+/** The corner, start and end tiles of a pattern brush's artwork container. */
+const readParts = (container: Element): PatternParts => {
+  const out: PatternParts = {}
+  for (const g of container.children) {
+    const slot = g.tagName === 'g' ? g.getAttribute(PART_ATTR) : null
+    if (slot && (PART_SLOTS as readonly string[]).includes(slot)) out[slot as PartSlot] = readArtPaths(g)
+  }
+  return out
+}
+
+/** Replace the tiles in an artwork container's `PART_ATTR` groups (a slot with no paths is dropped). */
+const writeParts = (doc: Document, container: Element, parts: PatternParts): void => {
+  for (const g of [...container.children]) if (g.tagName === 'g' && g.hasAttribute(PART_ATTR)) g.remove()
+  for (const slot of PART_SLOTS) {
+    const paths = parts[slot]
+    if (!paths?.length) continue
+    const g = svgNS(doc, 'g')
+    g.setAttribute(PART_ATTR, slot)
+    writeArtPaths(doc, g, paths, null)
+    container.append(g)
+  }
+}
+
+/** Copy an artwork container's paths and tiles into another. */
+const copyArt = (doc: Document, from: Element, to: Element): void => {
+  writeArtPaths(doc, to, readArtPaths(from), null)
+  writeParts(doc, to, readParts(from))
 }
 
 /**
@@ -257,7 +295,7 @@ const artFor = (p: Pick<BrushParts, 'group' | 'spine' | 'src'>): ArtPath[] => {
   if (!brush) return []
   const art = readArtPaths(p.src)
   const d = p.spine.getAttribute('d') ?? ''
-  return brush.type === 'art' ? artAlongPath(d, art, brush.opts) : patternAlongPath(d, art, brush.opts)
+  return brush.type === 'art' ? artAlongPath(d, art, brush.opts) : patternAlongPath(d, art, brush.opts, readParts(p.src))
 }
 
 /** The members `art-brush-canvas.ts` gives its canvas. */
@@ -268,6 +306,10 @@ export interface ArtBrushApi {
   getArtBrushUsage(id: string): number
   /** Copy the library brush `id` (default: the brushes of the selected strokes) into every stroke linked to it; one undo step. @returns the groups updated */
   updateArtBrushFromLibrary(id?: string): Element[]
+  /** Which tiles (`start`, `end`, `outer`, `inner`) the pattern brush `id` has besides its side tile. */
+  getBrushTiles(id: string): PartSlot[]
+  /** Make the selected artwork the `slot` tile of pattern brush `id` (`null` clears it) and update the strokes made from it; one undo step. @returns the strokes updated, or null when nothing was done */
+  setBrushTile(id: string, slot: PartSlot, fromSelection: boolean): Element[] | null
   /** Replace the library brush `id` by the selected artwork and update every stroke linked to it; one undo step. */
   redefineArtBrush(id: string): Element[] | null
   canMakeArtBrush(): boolean
@@ -288,6 +330,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
   svgCanvas.bind('documentChanged', (_win: Window, detail: { cause?: string }) => { if (detail?.cause === 'history') forgetPathMemory() })
 
   registerAttrValidator(BRUSH_ATTR, (value) => (parseBrush(value) ? true : 'is not art(…) or pattern(…)'))
+  registerAttrValidator(PART_ATTR, (value) => ((PART_SLOTS as readonly string[]).includes(value) ? true : `is not one of ${PART_SLOTS.join(', ')}`))
   registerAttrValidator(LINK_ATTR, (value) => (value.trim() ? true : 'is empty'))
   registerAttrValidator(LIB_ATTR, (value) => (value === 'art' || value === 'pattern' ? true : 'is not art or pattern'))
 
@@ -434,7 +477,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     const src = svgNS(doc, 'g')
     src.setAttribute(SRC_ATTR, '1')
     src.setAttribute('display', 'none')
-    writeArtPaths(doc, src, readArtPaths(def), null)
+    copyArt(doc, def, src)
     const out = svgNS(doc, 'g')
     out.setAttribute(OUT_ATTR, '1')
     g.append(src, out, makeSpine(elem, doc))
@@ -457,7 +500,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
         const existing = brushGroupOf(elem)
         if (existing) {
           const p = brushParts(existing) as BrushParts
-          writeArtPaths(existing.ownerDocument, p.src, readArtPaths(def), null)
+          copyArt(existing.ownerDocument, def, p.src)
           const was = parseBrush(existing.getAttribute(BRUSH_ATTR))
           existing.setAttribute(BRUSH_ATTR, formatBrush(type, was?.type === type ? was.opts : {}))
           existing.setAttribute(LINK_ATTR, def.id)
@@ -563,7 +606,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     const groups = linkedGroups(def.id)
     for (const g of groups) {
       const p = brushParts(g) as BrushParts
-      writeArtPaths(g.ownerDocument, p.src, readArtPaths(def), null)
+      copyArt(g.ownerDocument, def, p.src)
       const was = parseBrush(g.getAttribute(BRUSH_ATTR))
       const type = def.getAttribute(LIB_ATTR) === 'pattern' ? 'pattern' : 'art'
       g.setAttribute(BRUSH_ATTR, formatBrush(type, was?.type === type ? was.opts : {}))
@@ -590,7 +633,27 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     if (!def || !art.length) return null
     let done: Element[] = []
     svgCanvas.transact('Redefine brush', () => {
-      writeArtPaths(def.ownerDocument, def, art, null)
+      writeArtPaths(def.ownerDocument, def, art, null) // its tiles stay
+      done = pushLibrary(def)
+    })
+    svgCanvas.call('changed', done)
+    return done
+  }
+
+  const getBrushTiles = (id: string): PartSlot[] => {
+    const def = libraryDefs().find((g) => g.id === id)
+    return def ? PART_SLOTS.filter((slot) => !!readParts(def)[slot]?.length) : []
+  }
+
+  const setBrushTile = (id: string, slot: PartSlot, fromSelection: boolean): Element[] | null => {
+    const def = libraryDefs().find((g) => g.id === id)
+    if (!def || def.getAttribute(LIB_ATTR) !== 'pattern' || !PART_SLOTS.includes(slot)) return null
+    const art = fromSelection ? artPathsFromElements(getSelected().filter((e) => !brushGroupOf(e))) : []
+    if (fromSelection && !art.length) return null
+    if (!fromSelection && !getBrushTiles(id).includes(slot)) return null
+    let done: Element[] = []
+    svgCanvas.transact(fromSelection ? 'Brush tile' : 'Clear brush tile', () => {
+      writeParts(def.ownerDocument, def, { ...readParts(def), [slot]: art })
       done = pushLibrary(def)
     })
     svgCanvas.call('changed', done)
@@ -598,6 +661,8 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
   }
 
   return {
+    getBrushTiles,
+    setBrushTile,
     getArtBrushUsage,
     updateArtBrushFromLibrary,
     redefineArtBrush,

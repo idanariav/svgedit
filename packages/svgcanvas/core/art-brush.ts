@@ -7,7 +7,10 @@
  * brush** tiles it along each straight run of the path (a corner starts a new run, so tiles never straddle one).
  *
  * This module is pure geometry (path data in, path data out); `art-brush-canvas.js` owns the elements.
- * Corner / start / end tiles of VectorCraft's pattern brush are not ported yet (see roadmap.md).
+ * A pattern brush also has the corners and the ends of the path (`CornerSource`, `PatternParts`): at each corner a tile of its
+ * own (outer: the path turns away from the tile's +y side, inner: towards it) or one of four **automatic** corners made from
+ * the side tile (centred on the corner, two halves between the sides, two sliced on the corner's diagonal like a mitred
+ * frame, or two overlapping); a start and an end tile at the ends of an open path.
  *
  * Ported from VectorCraft (https://github.com/storytold/vectorcraft), `crates/brush/src/warp.rs` and `track.rs`
  * (`Track`, `art`, `pattern`), MIT OR Apache-2.0.
@@ -143,12 +146,20 @@ export const mapOnTrack = (t: Track, s: number, off: number): Pt => {
   return { x: p.x + n.x * off, y: p.y + n.y * off }
 }
 
-/** Arc-length positions of the corner vertices (a closed track lists vertex 0 once). */
-const cornerPositions = (t: Track): number[] => {
+/** The corner vertices of a track: the vertex index and its arc length (a closed track lists vertex 0 once). */
+const cornersOf = (t: Track): Array<{ i: number, s: number }> => {
   const last = t.closed ? t.dirs.length : t.dirs.length + 1
-  const out: number[] = []
-  for (let i = 0; i < last; i++) if (t.corner[i]) out.push(t.cum[i])
+  const out: Array<{ i: number, s: number }> = []
+  for (let i = 0; i < last; i++) if (t.corner[i]) out.push({ i, s: t.cum[i] })
   return out
+}
+
+/** The directions the path arrives at and leaves vertex `i` in. */
+const inOut = (t: Track, i: number): [Pt, Pt] => {
+  const n = t.dirs.length
+  const inc = i > 0 ? t.dirs[i - 1] : t.closed ? t.dirs[n - 1] : t.dirs[0]
+  const out = i < n ? t.dirs[i] : t.closed ? t.dirs[0] : t.dirs[n - 1]
+  return [inc, out]
 }
 
 // ---------------------------------------------------------------------------
@@ -187,6 +198,7 @@ export interface OrientedArt {
   x1: number
   cy: number
   width: number
+  height: number
 }
 
 /** The art flattened and turned to run left → right (flipped as asked), with its bounds. Null when it has no width. */
@@ -218,7 +230,7 @@ export const orientArt = (art: ArtPath[], dir: string, flipAlong: boolean, flipA
     if (poly.length) flat.push({ poly, attrs: piece.attrs ?? {} })
   }
   if (!flat.length || !(maxX - minX > EPS)) return null
-  return { flat, x0: minX, x1: maxX, cy: (minY + maxY) / 2, width: maxX - minX }
+  return { flat, x0: minX, x1: maxX, cy: (minY + maxY) / 2, width: maxX - minX, height: maxY - minY }
 }
 
 /** Piecewise-linear map from art x (offset from the art's left edge) to arc length: four breakpoints. */
@@ -253,7 +265,14 @@ const num = (n: number): string => String(Math.round(n * 100) / 100)
  */
 const bend = (t: Track, art: OrientedArt, along: AlongMap, cross: number): ArtPath[] => {
   const maxDu = MAX_SEG / maxAlongScale(along)
-  const f = (p: Pt): Pt => mapOnTrack(t, alongAt(along, p.x - art.x0), (p.y - art.cy) * cross)
+  return bendWith(art, (p) => mapOnTrack(t, alongAt(along, p.x - art.x0), (p.y - art.cy) * cross), maxDu, cross)
+}
+
+/**
+ * Bend the flattened art through any map of its points: every polyline is densified along x so no segment is longer than
+ * `maxDu` art units, mapped, and thinned. `cross` scales the stroke widths.
+ */
+const bendWith = (art: OrientedArt, f: (p: Pt) => Pt, maxDu: number, cross: number): ArtPath[] => {
   const out: ArtPath[] = []
   for (const piece of art.flat) {
     const parts: string[] = []
@@ -365,6 +384,18 @@ export const artAlongPath = (d: string, art: ArtPath[], options: Partial<ArtOpti
 // Pattern brush
 // ---------------------------------------------------------------------------
 
+/** What a pattern brush draws at a corner it has no corner tile for: nothing (the side tiles run up to it), or a corner made from the side tile. */
+export const CORNER_SOURCES = ['none', 'autoCentered', 'autoBetween', 'autoSliced', 'autoOverlap'] as const
+export type CornerSource = (typeof CORNER_SOURCES)[number]
+
+/** The tiles of a pattern brush besides its side tile: the corner tiles (outer: the path turns away from the tile's +y side, inner: towards it) and the tiles at the ends of an open path. */
+export interface PatternParts {
+  outer?: ArtPath[]
+  inner?: ArtPath[]
+  start?: ArtPath[]
+  end?: ArtPath[]
+}
+
 export interface PatternOptions {
   /** percent of the tile's own size */
   scale: number
@@ -375,21 +406,174 @@ export interface PatternOptions {
   fit: 'stretch' | 'addSpace' | 'approximate'
   flipAlong: boolean
   flipAcross: boolean
+  /** what the outer and inner corners take when the brush has no tile for them */
+  outerSource: CornerSource
+  innerSource: CornerSource
 }
 
-export const PATTERN_DEFAULTS: PatternOptions = { scale: 100, spacing: 0, fit: 'stretch', flipAlong: false, flipAcross: false }
+export const PATTERN_DEFAULTS: PatternOptions = { scale: 100, spacing: 0, fit: 'stretch', flipAlong: false, flipAcross: false, outerSource: 'none', innerSource: 'none' }
+
+const lerpPt = (a: Pt, b: Pt, w: number): Pt => ({ x: a.x + (b.x - a.x) * w, y: a.y + (b.y - a.y) * w })
+const dotPt = (a: Pt, b: Pt): number => a.x * b.x + a.y * b.y
+
+/** The part of the polygons and polylines in `pieces` on the side of the line through `p` that `towards` points away from. */
+const clipPieces = (pieces: ArtPath[], p: Pt, towards: Pt): ArtPath[] => {
+  const side = (q: Pt): number => (q.x - p.x) * towards.x + (q.y - p.y) * towards.y
+  const cross = (a: Pt, b: Pt): Pt => lerpPt(a, b, side(a) / (side(a) - side(b)))
+  const out: ArtPath[] = []
+  for (const piece of pieces) {
+    const parts: string[] = []
+    for (const sp of parseAnchors(piece.d, CLOSE_TOL)) {
+      const pts = sp.anchors.map((a) => a.p)
+      const n = pts.length
+      if (sp.closed) {
+        const kept: Pt[] = []
+        for (let i = 0; i < n; i++) {
+          const a = pts[i]
+          const b = pts[(i + 1) % n]
+          if (side(a) <= 0) kept.push(a)
+          if ((side(a) <= 0) !== (side(b) <= 0)) kept.push(cross(a, b))
+        }
+        if (kept.length > 2) parts.push(kept.map((q, i) => `${i === 0 ? 'M' : 'L'}${num(q.x)},${num(q.y)}`).join(' ') + ' Z')
+      } else {
+        let run: Pt[] = []
+        const flush = (): void => {
+          if (run.length > 1) parts.push(run.map((q, i) => `${i === 0 ? 'M' : 'L'}${num(q.x)},${num(q.y)}`).join(' '))
+          run = []
+        }
+        for (let i = 0; i < n; i++) {
+          const a = pts[i]
+          if (side(a) <= 0) run.push(a)
+          if (i + 1 < n) {
+            const b = pts[i + 1]
+            if ((side(a) <= 0) !== (side(b) <= 0)) {
+              run.push(cross(a, b))
+              if (side(a) <= 0) flush()
+            }
+          }
+        }
+        flush()
+      }
+    }
+    if (parts.length) out.push({ d: parts.join(' '), attrs: piece.attrs })
+  }
+  return out
+}
+
+/**
+ * The pieces of the corner tile that `source` makes at vertex `i` of `t` from the side tile `art` at scale `k`, and the length
+ * of path on each side of the corner they cover (at most `room`). At the corner the pieces run straight along the directions the
+ * path arrives and leaves in; towards their far ends they move onto the path itself, so they meet the side tiles where the path
+ * curves. The corner's diagonal is the line through the corner that halves the turn, where the two offset edges of the band
+ * meet. `none`, and a turn of nearly 180°, give no pieces. (VectorCraft `warp.rs` `auto_corner`.)
+ */
+const autoCorner = (t: Track, i: number, source: CornerSource, art: OrientedArt, k: number, room: number): { pieces: ArtPath[], trim: number } => {
+  const none = { pieces: [] as ArtPath[], trim: 0 }
+  const [aDir, bDir] = inOut(t, i)
+  const p = t.verts[i]
+  const sc = t.cum[i]
+  const bt = { x: aDir.x + bDir.x, y: aDir.y + bDir.y }
+  if (source === 'none' || dotPt(aDir, bt) < 1e-3) return none
+  const tw = art.width * k
+  const r = (art.height * k) / 2
+  const nrm = normalOf
+  // how far along `d` (from the corner) the diagonal is at offset `y` across `d`
+  const diag = (d: Pt, y: number): number => (-y * dotPt(nrm(d), bt)) / dotPt(d, bt)
+  // `u` along `d` from the corner and `y` across, moved from the straight line onto the path as `u` goes from `from` to `far`
+  const onPath = (d: Pt, u: number, y: number, from: number, far: number): Pt => {
+    const n = nrm(d)
+    const straight = { x: p.x + d.x * u + n.x * y, y: p.y + d.y * u + n.y * y }
+    const span = far - from
+    const w = Math.abs(span) > 1e-9 ? Math.min(1, Math.max(0, (u - from) / span)) : 0
+    return w > 0 ? lerpPt(straight, mapOnTrack(t, sc + u, y), w) : straight
+  }
+  const ahead = (r * Math.abs(dotPt(nrm(aDir), bt))) / dotPt(aDir, bt)
+  const clamp = (v: number, lim: number): number => Math.min(lim, Math.max(-lim, v))
+  const into = (u: number, y: number, len: number): Pt => {
+    const reach = Math.max(len, ahead)
+    const e = clamp(diag(aDir, y), reach)
+    return onPath(aDir, -len + ((u + len) * (e + len)) / Math.max(len, 1e-9), y, Math.min(e, 0), -len)
+  }
+  const outOf = (u: number, y: number, len: number): Pt => {
+    const reach = Math.max(len, ahead)
+    const e = clamp(diag(bDir, y), reach)
+    return onPath(bDir, e + (u * (len - e)) / Math.max(len, 1e-9), y, Math.max(e, 0), len)
+  }
+  const r0 = Math.max(room, 0)
+  const cap = source === 'autoCentered' ? 2 * r0 : source === 'autoBetween' ? r0 : r0 + ahead
+  const len = Math.min(Math.max(tw, 2 * ahead), cap)
+  if (len <= 1e-9) return none
+  const s = tw > 1e-9 ? len / tw : 1
+  const maxDu = MAX_SEG / (2 * k * Math.max(s, 1))
+  const along = (q: Pt): { x: number, y: number } => ({ x: (q.x - art.x0) * k * s, y: (q.y - art.cy) * k })
+  const warp = (f: (q: Pt) => Pt): ArtPath[] => bendWith(art, f, maxDu, k)
+  if (source === 'autoCentered') {
+    const half = len / 2
+    return {
+      pieces: warp((q) => {
+        const { x, y } = along(q)
+        const u = x - half
+        return u < 0 ? into(u, y, half) : outOf(u, y, half)
+      }),
+      trim: half
+    }
+  }
+  if (source === 'autoBetween') {
+    return {
+      pieces: [
+        ...warp((q) => { const { x, y } = along(q); return into(x - len, y, len) }),
+        ...warp((q) => { const { x, y } = along(q); return outOf(x, y, len) })
+      ],
+      trim: len
+    }
+  }
+  // sliced / overlap: each side's tile runs `ahead` past the corner
+  const far = len - ahead
+  const before = warp((q) => { const { x, y } = along(q); return onPath(aDir, x - far, y, 0, -far) })
+  const after = warp((q) => { const { x, y } = along(q); return onPath(bDir, x - ahead, y, 0, far) })
+  if (source === 'autoOverlap') return { pieces: [...before, ...after], trim: far }
+  // sliced: each tile is cut on the corner's diagonal, so the two meet like a mitred frame
+  return { pieces: [...clipPieces(before, p, bt), ...clipPieces(after, p, { x: -bt.x, y: -bt.y })], trim: far }
+}
+
+/**
+ * A corner tile of the brush's own, centred on vertex `i` and turned so that the line halving its two arms (+x and +y as the
+ * flips leave them) lies on the line halving the sides at the corner: at a right angle the arms meet the side tiles, and at other
+ * angles the difference is split between the two sides.
+ */
+const cornerTile = (t: Track, i: number, tile: OrientedArt, k: number, flipAlong: boolean, flipAcross: boolean): ArtPath[] => {
+  const [a, b] = inOut(t, i)
+  const arms = { x: flipAlong ? -1 : 1, y: flipAcross ? -1 : 1 }
+  const angle = Math.atan2(b.y - a.y, b.x - a.x) - Math.atan2(arms.y, arms.x)
+  const c = Math.cos(angle)
+  const sn = Math.sin(angle)
+  const cx = (tile.x0 + tile.x1) / 2
+  const v = t.verts[i]
+  const f = (q: Pt): Pt => {
+    const x = (q.x - cx) * k
+    const y = (q.y - tile.cy) * k
+    return { x: v.x + x * c - y * sn, y: v.y + x * sn + y * c }
+  }
+  return bendWith(tile, f, MAX_SEG / Math.max(k, 1e-6), k)
+}
 
 /** Hard cap on tiles per run. */
 const MAX_TILES = 20000
 
 /**
- * The art repeated along each straight run of `d`.
+ * The art repeated along each straight run of `d`, with the brush's corner and end tiles.
  * @param d the path the tiles follow
+ * @param parts the corner tiles and the tiles at the ends of an open path
  */
-export const patternAlongPath = (d: string, tile: ArtPath[], options: Partial<PatternOptions> = {}): ArtPath[] => {
+export const patternAlongPath = (d: string, tile: ArtPath[], options: Partial<PatternOptions> = {}, parts: PatternParts = {}): ArtPath[] => {
   const o = { ...PATTERN_DEFAULTS, ...options }
   const side = orientArt(tile, 'ltr', o.flipAlong, o.flipAcross)
   if (!side) return []
+  const orient = (art: ArtPath[] | undefined): OrientedArt | null => (art?.length ? orientArt(art, 'ltr', o.flipAlong, o.flipAcross) : null)
+  const outerArt = orient(parts.outer)
+  const innerArt = orient(parts.inner)
+  const startArt = orient(parts.start)
+  const endArt = orient(parts.end)
   const k = Math.max(1, o.scale) / 100
   const tw = side.width * k
   const gap = (tw * Math.max(0, o.spacing)) / 100
@@ -399,21 +583,79 @@ export const patternAlongPath = (d: string, tile: ArtPath[], options: Partial<Pa
   for (const t of tracksOf(d)) {
     const l = t.length
     if (l <= EPS) continue
-    // Runs between corners; a closed track wraps past its end.
-    const corners = cornerPositions(t)
-    let runs: Array<[number, number]>
-    if (!corners.length) {
-      runs = [[0, l]]
-    } else if (t.closed) {
-      const b = [...corners, corners[0] + l]
-      runs = b.slice(0, -1).map((c, i) => [c, b[i + 1]])
-    } else {
-      const b = [0, ...corners, l]
-      runs = b.slice(0, -1).map((c, i) => [c, b[i + 1]])
+    const corners = cornersOf(t)
+    // the path a corner's tile may cover on each side: up to the ends of an open track, and half the way to the next corner
+    const room = (ci: number): number => {
+      const at = (j: number): number | undefined => corners[j]?.s
+      const s = at(ci) ?? 0
+      const last = corners.length - 1
+      const prev = ci > 0 ? at(ci - 1) : undefined
+      const next = at(ci + 1)
+      const before = prev !== undefined ? (s - prev) / 2 : t.closed ? (s - ((at(last) ?? s) - l)) / 2 : s
+      const after = next !== undefined ? (next - s) / 2 : t.closed ? ((at(0) ?? s) + l - s) / 2 : l - s
+      return Math.min(before, after)
     }
-    for (const [a, b] of runs) {
+    // Corner tiles; the path on each side of a corner is shortened by `trims` (null: half the widest corner tile).
+    let cornerHalf = 0
+    const trims: Array<number | null> = []
+    corners.forEach(({ i }, ci) => {
+      const [a, b] = inOut(t, i)
+      // turning towards the left normal puts the tile's +y side on the inside
+      const inside = a.x * b.y - a.y * b.x > 0
+      // a corner takes its own tile, else what its source makes, else the other kind's tile
+      const own = inside ? innerArt : outerArt
+      const source = inside ? o.innerSource : o.outerSource
+      const other = inside ? outerArt : innerArt
+      const tileArt = own ?? (source !== 'none' ? null : other)
+      if (tileArt) {
+        out.push(...cornerTile(t, i, tileArt, k, o.flipAlong, o.flipAcross))
+        trims.push(null)
+        cornerHalf = Math.max(cornerHalf, (tileArt.width * k) / 2)
+      } else if (source !== 'none') {
+        const made = autoCorner(t, i, source, side, k, room(ci))
+        out.push(...made.pieces)
+        trims.push(made.trim)
+      } else {
+        trims.push(0)
+      }
+    })
+    const trimOf = (c: number | null): number => {
+      if (c === null) return 0
+      const v = trims[c]
+      return v === null || v === undefined ? cornerHalf : v
+    }
+    // Runs between corners (a closed track wraps past its end), with the corners they start and end at.
+    const bounds = corners.map((c) => c.s)
+    const nc = bounds.length
+    let runs: Array<[number, number, number | null, number | null]>
+    if (!nc) {
+      runs = [[0, l, null, null]]
+    } else if (t.closed) {
+      const all = [...bounds, bounds[0] + l]
+      runs = all.slice(0, -1).map((c, i) => [c, all[i + 1], i, (i + 1) % nc])
+    } else {
+      const all = [0, ...bounds, l]
+      runs = all.slice(0, -1).map((c, i) => [c, all[i + 1], i > 0 ? i - 1 : null, i < nc ? i : null])
+    }
+    runs.forEach(([a0, b0, ca, cb], ri) => {
+      let a = a0 + trimOf(ca)
+      let b = b0 - trimOf(cb)
+      if (!t.closed && ri === 0 && startArt) {
+        const w = startArt.width * k
+        if (b - a > w) {
+          out.push(...bend(t, startArt, linearAlong(startArt.width, a, a + w), k))
+          a += w
+        }
+      }
+      if (!t.closed && ri + 1 === runs.length && endArt) {
+        const w = endArt.width * k
+        if (b - a > w) {
+          out.push(...bend(t, endArt, linearAlong(endArt.width, b - w, b), k))
+          b -= w
+        }
+      }
       const avail = b - a
-      if (avail <= 1e-6) continue
+      if (avail <= 1e-6) return
       if (o.fit === 'stretch') {
         const n = Math.max(1, Math.round((avail + gap) / unitLen))
         const f = avail / (n * tw + Math.max(0, n - 1) * gap)
@@ -436,7 +678,7 @@ export const patternAlongPath = (d: string, tile: ArtPath[], options: Partial<Pa
           place(t, s0, s0 + tw)
         }
       }
-    }
+    })
   }
   return out
 }

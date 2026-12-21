@@ -166,3 +166,103 @@ describe('pattern brush', () => {
     expect(patternAlongPath('M0,0 L100,0', [])).toEqual([])
   })
 })
+
+describe('pattern brush corners and ends', () => {
+  const SQUARE = 'M0,0 L100,0 L100,100 L0,100 Z'
+  const AUTO = ['autoCentered', 'autoBetween', 'autoSliced', 'autoOverlap']
+  // the band is the 4-wide strip the tiles cover, the art's +y side inward on this clockwise square
+  const OUTSIDE = [[-2, -2], [102, -2], [102, 102], [-2, 102]]
+  const pointsOf = (out) => out.flatMap((o) => nums(o.d))
+  const reaches = (pts, [x, y], tol) => pts.some((p) => Math.hypot(p.x - x, p.y - y) <= tol)
+  const fromOutline = (p) => {
+    const dx = Math.max(0, -p.x, p.x - 100)
+    const dy = Math.max(0, -p.y, p.y - 100)
+    return dx > 0 || dy > 0 ? Math.hypot(dx, dy) : Math.min(p.x, 100 - p.x, p.y, 100 - p.y)
+  }
+
+  it('no corner source and no tile draws nothing at a corner: the side tiles run up to it (as before)', () => {
+    expect(patternAlongPath(SQUARE, BOX)).toEqual(patternAlongPath(SQUARE, BOX, { outerSource: 'none', innerSource: 'none' }, {}))
+  })
+
+  it.each(AUTO)('%s fills each corner of a square: the art reaches the band\'s outer corner and stays in the band', (source) => {
+    const out = patternAlongPath(SQUARE, BOX, { outerSource: source, innerSource: source })
+    const pts = pointsOf(out)
+    for (const corner of OUTSIDE) expect(reaches(pts, corner, 0.8)).toBe(true)
+    expect(Math.max(...pts.map(fromOutline))).toBeLessThanOrEqual(2 * Math.SQRT2 + 0.05)
+  })
+
+  it('the four automatic corners draw four different things', () => {
+    const outs = AUTO.map((source) => JSON.stringify(patternAlongPath(SQUARE, BOX, { outerSource: source, innerSource: source })))
+    expect(new Set(outs).size).toBe(4)
+  })
+
+  it('an automatic corner shortens the runs it covers, and only the kind of corner it is set for gets one', () => {
+    const none = patternAlongPath(SQUARE, BOX)
+    const both = patternAlongPath(SQUARE, BOX, { outerSource: 'autoCentered', innerSource: 'autoCentered' })
+    expect(both).not.toEqual(none)
+    const outerOnly = patternAlongPath(SQUARE, BOX, { outerSource: 'autoCentered' })
+    const innerOnly = patternAlongPath(SQUARE, BOX, { innerSource: 'autoCentered' })
+    // the clockwise square turns towards the tile's +y side at every corner: those are the inner ones
+    expect(outerOnly).toEqual(patternAlongPath(SQUARE, BOX))
+    expect(innerOnly).not.toEqual(none)
+  })
+
+  it('a sliced corner is cut on the diagonal: its two halves do not cross it', () => {
+    const out = patternAlongPath(SQUARE, BOX, { outerSource: 'autoSliced', innerSource: 'autoSliced' })
+    const overlap = patternAlongPath(SQUARE, BOX, { outerSource: 'autoOverlap', innerSource: 'autoOverlap' })
+    expect(out.length).toBeGreaterThanOrEqual(overlap.length)
+    const diag = pointsOf(out).filter((p) => Math.abs(p.x - p.y) < 1e-6 && p.x < 5)
+    expect(diag.length).toBeGreaterThan(0) // the cut runs along the diagonal of the corner at the origin
+  })
+
+  it('a path with no corner has no corner pieces', () => {
+    const plain = patternAlongPath('M0,0 L100,0', BOX)
+    expect(patternAlongPath('M0,0 L100,0', BOX, { outerSource: 'autoBetween', innerSource: 'autoBetween' })).toEqual(plain)
+  })
+
+  it('a corner tile of its own sits on the corner, turned to its bisector, and the runs stop half a tile short of it', () => {
+    const CORNER = [{ d: 'M0,0 L8,0 L8,8 L0,8 Z', attrs: {} }]
+    const out = patternAlongPath('M0,0 L50,0 L50,50', BOX, {}, { outer: CORNER, inner: CORNER })
+    const corner = out.at(-1) // the corner tiles are placed before the runs
+    expect(out.length).toBeGreaterThan(0)
+    const first = out[0]
+    const p = nums(first.d)
+    const cx = (Math.min(...p.map((q) => q.x)) + Math.max(...p.map((q) => q.x))) / 2
+    const cy = (Math.min(...p.map((q) => q.y)) + Math.max(...p.map((q) => q.y))) / 2
+    expect(Math.hypot(cx - 50, cy - 0)).toBeLessThan(6) // a square tile of 8 centred on the corner (50,0)
+    expect(corner).toBeDefined()
+    // no side tile reaches into the corner tile: runs lose half its width (4) on each side
+    const sides = out.slice(1)
+    for (const o of sides) {
+      const q = nums(o.d)
+      expect(q.every((v) => v.x <= 46 + 1e-6 || v.y >= 4 - 1e-6)).toBe(true)
+    }
+  })
+
+  it('a corner takes the other kind\'s tile when it has none of its own and no source', () => {
+    const CORNER = [{ d: 'M0,0 L8,0 L8,8 L0,8 Z', attrs: {} }]
+    const outerOnly = patternAlongPath('M0,0 L50,0 L50,50', BOX, {}, { outer: CORNER })
+    const both = patternAlongPath('M0,0 L50,0 L50,50', BOX, {}, { outer: CORNER, inner: CORNER })
+    expect(outerOnly).toEqual(both)
+    expect(outerOnly.length).toBeGreaterThan(patternAlongPath('M0,0 L50,0 L50,50', BOX).length - 2)
+  })
+
+  it('a start and an end tile sit at the ends of an open path and the side tiles fit between them', () => {
+    const END = [{ d: 'M0,0 L6,0 L6,4 L0,4 Z', attrs: { fill: '#00f' } }]
+    const out = patternAlongPath('M0,0 L100,0', BOX, {}, { start: END, end: END })
+    const blue = out.filter((o) => o.attrs?.fill === '#00f')
+    expect(blue).toHaveLength(2)
+    expect(Math.min(...xs([blue[0]]))).toBeCloseTo(0, 1)
+    expect(Math.max(...xs([blue[0]]))).toBeCloseTo(6, 1)
+    expect(Math.max(...xs([blue[1]]))).toBeCloseTo(100, 1)
+    expect(Math.min(...xs([blue[1]]))).toBeCloseTo(94, 1)
+    const sides = out.filter((o) => o.attrs?.fill === '#f00')
+    expect(Math.min(...xs(sides))).toBeGreaterThanOrEqual(6 - 1e-6)
+    expect(Math.max(...xs(sides))).toBeLessThanOrEqual(94 + 1e-6)
+  })
+
+  it('a closed path has no ends', () => {
+    const END = [{ d: 'M0,0 L6,0 L6,4 L0,4 Z', attrs: { fill: '#00f' } }]
+    expect(patternAlongPath(SQUARE, BOX, {}, { start: END, end: END }).some((o) => o.attrs?.fill === '#00f')).toBe(false)
+  })
+})

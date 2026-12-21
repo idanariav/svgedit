@@ -705,6 +705,8 @@ export default {
       live_effects: 'Live effects',
       lock_layer: 'Lock Layer',
       make_mask: 'Make mask',
+      brush_tile: 'Brush tile',
+      clear_brush_tile: 'Clear brush tile',
       marker_size: 'Marker size',
       match_strokes: 'Match strokes',
       redefine_brush: 'Redefine brush',

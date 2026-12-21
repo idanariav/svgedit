@@ -322,6 +322,82 @@ describe('art brushes on the canvas', () => {
     })
   })
 
+  describe('pattern tiles and corners', () => {
+    const tilePath = () => make('path', { d: 'M0,0 L6,0 L6,6 L0,6 Z', fill: '#0000ff' })
+    const outFills = (g) => [...part(g, 'out').children].map((c) => c.getAttribute('fill'))
+    const stroked = (brush, d = 'M0,100 L200,100') => {
+      const sp = make('path', { d, stroke: '#0000ff', 'stroke-width': 4, fill: 'none' })
+      svgCanvas.selectOnly([sp], true)
+      return svgCanvas.applyArtBrush(brush)[0]
+    }
+
+    it('a start tile is stored in the library brush, put on every linked stroke, and cleared again, one undo step each', () => {
+      const brush = newBrush('pattern')
+      const g = stroked(brush)
+      expect(svgCanvas.getBrushTiles(brush)).toEqual([])
+      expect(outFills(g).filter((f) => f === '#0000ff')).toHaveLength(0)
+      svgCanvas.selectOnly([tilePath()], true)
+      const steps = svgCanvas.undoMgr.getUndoStackSize()
+      expect(svgCanvas.setBrushTile(brush, 'start', true)).toEqual([g])
+      expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(steps + 1)
+      expect(svgCanvas.getBrushTiles(brush)).toEqual(['start'])
+      expect(outFills(g).filter((f) => f === '#0000ff')).toHaveLength(1)
+      expect([...part(g, 'src').children].some((c) => c.getAttribute('se:brush-part') === 'start')).toBe(true)
+      expect(checks()).toEqual([])
+      expect(svgCanvas.setBrushTile(brush, 'start', false)).toEqual([g])
+      expect(svgCanvas.getBrushTiles(brush)).toEqual([])
+      expect(outFills(g).filter((f) => f === '#0000ff')).toHaveLength(0)
+      svgCanvas.undoMgr.undo()
+      expect(outFills(g).filter((f) => f === '#0000ff')).toHaveLength(1)
+    })
+
+    it('only a pattern brush has tiles; nothing selected or a missing slot does nothing', () => {
+      const art = newBrush('art')
+      svgCanvas.selectOnly([tilePath()], true)
+      expect(svgCanvas.setBrushTile(art, 'start', true)).toBeNull()
+      const pat = newBrush('pattern')
+      svgCanvas.clearSelection()
+      expect(svgCanvas.setBrushTile(pat, 'end', true)).toBeNull()
+      expect(svgCanvas.setBrushTile(pat, 'end', false)).toBeNull()
+    })
+
+    it('redefining the brush keeps its tiles; a new side tile does not wipe them', () => {
+      const brush = newBrush('pattern')
+      const g = stroked(brush)
+      svgCanvas.selectOnly([tilePath()], true)
+      svgCanvas.setBrushTile(brush, 'end', true)
+      svgCanvas.selectOnly([art()], true)
+      svgCanvas.redefineArtBrush(brush)
+      expect(svgCanvas.getBrushTiles(brush)).toEqual(['end'])
+      expect(outFills(g).filter((f) => f === '#0000ff')).toHaveLength(1)
+    })
+
+    it('the corner sources are brush options: a corner stroke draws different art with each', () => {
+      const brush = newBrush('pattern')
+      const g = stroked(brush, 'M0,0 L100,0 L100,100')
+      const plain = part(g, 'out').innerHTML
+      svgCanvas.selectOnly([g], true)
+      svgCanvas.setArtBrushOptions({ outerSource: 'autoBetween', innerSource: 'autoBetween' })
+      expect(svgCanvas.getArtBrush(g).opts.outerSource).toBe('autoBetween')
+      expect(g.getAttribute('se:art-brush')).toMatch(/outerSource=autoBetween/)
+      expect(part(g, 'out').innerHTML).not.toBe(plain)
+      svgCanvas.setArtBrushOptions({ outerSource: 'nonsense' })
+      expect(svgCanvas.getArtBrush(g).opts.outerSource).toBe('none')
+      expect(checks()).toEqual([])
+    })
+
+    it('checkDrawing flags a tile in a slot that does not exist', () => {
+      const brush = newBrush('pattern')
+      svgCanvas.selectOnly([tilePath()], true)
+      svgCanvas.setBrushTile(brush, 'start', true)
+      const def = svgCanvas.findDefs().querySelector(`[id="${brush}"]`)
+      const slot = [...def.children].find((c) => c.hasAttribute('se:brush-part'))
+      expect(svgCanvas.checkDrawing().some((f) => f.code === 'se-attr-parse')).toBe(false)
+      slot.setAttribute('se:brush-part', 'middle')
+      expect(svgCanvas.checkDrawing().some((f) => f.code === 'se-attr-parse')).toBe(true)
+    })
+  })
+
   it('checkDrawing flags a malformed brush attribute; a group that lost a part is just a group', () => {
     const brush = newBrush()
     svgCanvas.selectOnly([spineOf('sp')], true)

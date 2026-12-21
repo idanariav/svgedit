@@ -173,4 +173,49 @@ test.describe('Art and pattern brushes', () => {
     expect(await outCount(page, 'line')).toBeGreaterThan(5)
     expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing().filter((f) => /art-brush|se-attr/.test(f.code)))).toEqual([])
   })
+
+  test('a pattern brush with corner sources and start / end tiles: set from the panel, one undo step each, saved and loaded without a rewrite', async ({ page }) => {
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.addSVGElementsFromJson({ element: 'path', attr: { id: 'frame', d: 'M60,300 L360,300 L360,420 L60,420 Z', stroke: '#2b6cb0', 'stroke-width': 3, fill: 'none' } })
+      c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'cap', x: 20, y: 500, width: 14, height: 10, fill: '#c05621' } })
+    })
+    const pat = await makeBrush(page, 'pattern', 'tile')
+    await apply(page, pat, 'frame')
+    const plain = await page.evaluate(() => document.getElementById('frame').querySelector('[se\\:art-out]').innerHTML)
+    // the corner sources, from the options panel
+    await select(page, 'frame')
+    for (const id of ['outerSource', 'innerSource']) {
+      await page.evaluate(([f]) => {
+        const el = document.getElementById(`ext-art-brush-${f}`)
+        el.value = 'autoSliced'
+        el.dispatchEvent(new Event('change', { bubbles: true }))
+      }, [id])
+    }
+    expect(await page.evaluate(() => document.getElementById('frame').getAttribute('se:art-brush'))).toMatch(/outerSource=autoSliced,innerSource=autoSliced/)
+    expect(await page.evaluate(() => document.getElementById('frame').querySelector('[se\\:art-out]').innerHTML)).not.toBe(plain)
+    // an end tile from the selection, onto the chosen library brush
+    await select(page, 'cap')
+    await page.evaluate((b) => {
+      document.getElementById('ext-art-brush-pick').value = b
+      document.getElementById('ext-art-brush-slot').value = 'end'
+    }, pat)
+    const undo0 = await undoSize(page)
+    await run(page, 'brush_tile_set')
+    expect(await undoSize(page)).toBe(undo0 + 1)
+    expect(await page.evaluate((b) => window.svgEditor.svgCanvas.getBrushTiles(b), pat)).toEqual(['end'])
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
+    const svg = await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())
+    if (process.env.WRITE_FIXTURES) {
+      fs.writeFileSync(path.join(process.cwd(), 'tests/e2e/fixtures/roundtrip/pattern-corners.svg'), svg)
+    }
+    await setSvgSource(page, svg)
+    expect(await page.evaluate((b) => window.svgEditor.svgCanvas.getBrushTiles(b), pat)).toEqual(['end'])
+    expect(await page.evaluate(() => document.getElementById('frame').getAttribute('se:art-brush'))).toMatch(/outerSource=autoSliced/)
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
+    await select(page, 'cap')
+    await page.evaluate((b) => { document.getElementById('ext-art-brush-pick').value = b; document.getElementById('ext-art-brush-slot').value = 'end' }, pat)
+    await run(page, 'brush_tile_clear')
+    expect(await page.evaluate((b) => window.svgEditor.svgCanvas.getBrushTiles(b), pat)).toEqual([])
+  })
 })
