@@ -1,5 +1,9 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.45
+- Fix: the panel rail's buttons match the tool buttons (40px, same radius and icon size), the rail column is 52px, and host button styles no longer paint over them.
+- Refactor: Corner radius and Taper stroke record their undo step with `undoMgr.record`.
+
 ## 7.4.1-fork.44
 - Feat: an icon rail of panels replaces the scrolling right panel.
 - Feat: a shared colour module with a contrast row, palette import/export, palette recolour tools and a colour-vision preview.
