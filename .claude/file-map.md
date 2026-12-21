@@ -230,6 +230,17 @@
 | `summary.ts` | Document model, layer 3: a compact structural summary of a drawing, for tools that read a drawing without an editor (the headless CLI, an LLM that wants the shape of a file before it opens it) |
 | `text-metrics.ts` | Text geometry for the document model: the box a `<text>` element occupies, from a cache the renderer fills by measuring the DOM, or from an estimate when nothing was measured (R1: the model never waits for a layout… |
 
+### `packages/svgcanvas/core/trace/`
+
+| File | What it is |
+|---|---|
+| `centerline.ts` | Centerlines: the thin parts of a traced picture become stroked open paths (with their width) instead of filled outlines |
+| `contour.ts` | Trace stage 2: follow the boundary of a pixel mask |
+| `quantize.ts` | Trace stage 1: turn a raster into a small palette and one palette label per pixel |
+| `raster.ts` | The raster a trace reads, and the limits that keep a trace from taking the editor down |
+| `trace.ts` | Image trace: a raster becomes filled shapes and stroked lines |
+| `yield.ts` | Let the event loop run (paint, input) in the middle of a long computation, so a trace of a large picture keeps the editor alive instead of freezing it |
+
 ### `scripts/`
 
 | File | What it is |
@@ -254,6 +265,7 @@
 | `repair-drawings.mjs` | One-off repair of already-saved drawings: rewrites the .svg files themselves, so the editor never has to carry a load-time sanitizer for old corruption |
 | `run-e2e.mjs` | Runs the Playwright e2e suite: builds `dist/editor` with coverage instrumentation, starts the preview server, runs the specs and merges their coverage with vitest's |
 | `svgedit-cli.mjs` | Headless CLI over the document model (R1): read a drawing without an editor or a browser |
+| `trace-quality.mjs` | Prints the image-trace quality table: every scene of tests/unit/helpers/trace-quality.js, drawn in each variant (anti-aliased, aliased, blurred, noisy), traced with each preset, measured against the art. node… |
 | `version-bump.mjs` | Interactive version bump: suggests patch / minor / major from the current version and writes it to the root and workspace packages |
 
 ### `src/editor/`
@@ -432,10 +444,9 @@
 | `seRecolorDialog.ts` | Recolor Artwork dialog (`se-recolor-dialog`): rows "current → new", method / harmony / reduce / hue turn / keep white-black-grays; knows nothing of the drawing, hands `ext-recolor` an old → new `Map` |
 | `seSelectDialog.ts` | Multi-choice select dialog |
 | `seTextPromptDialog.ts` | `<se-text-prompt-dialog>` — themed replacement for the browser `prompt()`; resolves with the entered text, or `null` when cancelled |
-| `seTraceDialog.ts` | `<se-trace-dialog>` — options for tracing a raster image to vector (style, colors) before `traceImageToSvg` runs |
+| `seTraceDialog.ts` | `<se-trace-dialog>` — options for tracing a raster image to vector (style, colors, detail, corners, noise) before `traceImageToSvg` runs |
 | `svgSourceDialog.ts` | View/edit raw SVG source |
-| `traceCenterline.ts` | Centerline tracing: thin strokes of a scanned or photographed drawing become stroked open paths (with their mean width and colour) instead of the filled outlines imagetracerjs makes |
-| `traceImage.ts` | `traceImageToSvg(imageElem, { preset, numberofcolors })` — vectorizes a selected `<image>` (PNG/raster) into editable `<path>` elements via `imagetracerjs`, positioned over the original… |
+| `traceImage.ts` | `traceImageToSvg(editor, imageElem, style, params)` — vectorizes a selected `<image>` (PNG/raster) into editable `<path>` elements positioned over the original, with the pure tracer in `core/trace/` |
 
 ### `src/editor/extensions/`
 

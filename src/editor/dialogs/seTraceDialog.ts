@@ -1,8 +1,10 @@
-// seTraceDialog.ts — `<se-trace-dialog>` — options for tracing a raster image to vector (style, colors) before `traceImageToSvg` runs
+// seTraceDialog.ts — `<se-trace-dialog>` — options for tracing a raster image to vector (style, colors, detail, corners, noise) before `traceImageToSvg` runs
 import traceDialogHTML from './seTraceDialog.html'
 import { requireOwnerEditor } from '../domScope.ts'
 import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
 import { syncDialogTheme } from '../themeUtil.ts'
+import { PRESETS } from '@svgedit/svgcanvas/core/trace/trace.ts'
+import type { TraceParams } from '@svgedit/svgcanvas/core/trace/trace.ts'
 
 const template = document.createElement('template')
 template.innerHTML = traceDialogHTML
@@ -10,9 +12,10 @@ template.innerHTML = traceDialogHTML
 /**
  * @class SeTraceDialog
  * Options dialog for the "Convert to editable SVG" image-trace feature. Lets the
- * user pick a tracing style preset and a palette size, then emits a `change`
- * event ({ trigger:'ok', preset, numberofcolors }) for the panel handler to run
- * the trace. The handler can drive busy/error state via `setBusy()`/`showError()`.
+ * user pick a tracing style (a set of trace parameters, see `PRESETS`) and adjust
+ * its palette size, detail, corners and noise, then emits a `change` event
+ * ({ trigger:'ok', preset, params }) for the panel handler to run the trace. The
+ * handler can drive busy/error state via `setBusy()`/`showError()`.
  */
 export class SeTraceDialog extends HTMLElement {
   _shadowRoot: ShadowRoot
@@ -25,6 +28,18 @@ export class SeTraceDialog extends HTMLElement {
   $colorsField: HTMLDivElement
   $colors: HTMLInputElement
   $colorsVal: HTMLSpanElement
+  $detailLabel: HTMLLabelElement
+  $detail: HTMLInputElement
+  $detailVal: HTMLSpanElement
+  $cornersLabel: HTMLLabelElement
+  $corners: HTMLInputElement
+  $cornersVal: HTMLSpanElement
+  $noiseLabel: HTMLLabelElement
+  $noise: HTMLInputElement
+  $noiseVal: HTMLSpanElement
+  $whiteField: HTMLDivElement
+  $white: HTMLInputElement
+  $whiteLabel: HTMLSpanElement
   $error: HTMLDivElement
   $cancelBtn: HTMLButtonElement
   $okBtn: HTMLButtonElement
@@ -44,6 +59,19 @@ export class SeTraceDialog extends HTMLElement {
     this.$colorsField = (this._shadowRoot.querySelector('#trace_colors_field') as HTMLDivElement)
     this.$colors = (this._shadowRoot.querySelector('#trace_colors') as HTMLInputElement)
     this.$colorsVal = (this._shadowRoot.querySelector('#trace_colors_val') as HTMLSpanElement)
+    const q = <T extends Element>(id: string) => this._shadowRoot.querySelector('#' + id) as T
+    this.$detailLabel = q('trace_detail_label')
+    this.$detail = q('trace_detail')
+    this.$detailVal = q('trace_detail_val')
+    this.$cornersLabel = q('trace_corners_label')
+    this.$corners = q('trace_corners')
+    this.$cornersVal = q('trace_corners_val')
+    this.$noiseLabel = q('trace_noise_label')
+    this.$noise = q('trace_noise')
+    this.$noiseVal = q('trace_noise_val')
+    this.$whiteField = q('trace_white_field')
+    this.$white = q('trace_white')
+    this.$whiteLabel = q('trace_white_label')
     this.$error = (this._shadowRoot.querySelector('#trace_error') as HTMLDivElement)
     this.$cancelBtn = (this._shadowRoot.querySelector('#trace_cancel') as HTMLButtonElement)
     this.$okBtn = (this._shadowRoot.querySelector('#trace_ok') as HTMLButtonElement)
@@ -53,13 +81,17 @@ export class SeTraceDialog extends HTMLElement {
     this.setAttribute('title', i18next.t('tools.trace_image_title'))
     this.setAttribute('preset-label', i18next.t('tools.trace_style'))
     this.setAttribute('colors-label', i18next.t('tools.trace_colors'))
+    this.setAttribute('detail-label', i18next.t('tools.trace_detail'))
+    this.setAttribute('corners-label', i18next.t('tools.trace_corners'))
+    this.setAttribute('noise-label', i18next.t('tools.trace_noise'))
+    this.setAttribute('white-label', i18next.t('tools.trace_ignore_white'))
     this.setAttribute('error-text', i18next.t('tools.trace_error'))
     this.setAttribute('common-ok', i18next.t('tools.trace_convert'))
     this.setAttribute('common-cancel', i18next.t('common.cancel'))
   }
 
   static get observedAttributes () {
-    return ['dialog', 'title', 'preset-label', 'colors-label', 'error-text', 'common-ok', 'common-cancel']
+    return ['dialog', 'title', 'preset-label', 'colors-label', 'detail-label', 'corners-label', 'noise-label', 'white-label', 'error-text', 'common-ok', 'common-cancel']
   }
 
   attributeChangedCallback (name: string, oldValue: string, newValue: string): void {
@@ -82,6 +114,18 @@ export class SeTraceDialog extends HTMLElement {
         break
       case 'colors-label':
         this.$colorsLabel.textContent = newValue
+        break
+      case 'detail-label':
+        this.$detailLabel.textContent = newValue
+        break
+      case 'corners-label':
+        this.$cornersLabel.textContent = newValue
+        break
+      case 'noise-label':
+        this.$noiseLabel.textContent = newValue
+        break
+      case 'white-label':
+        this.$whiteLabel.textContent = newValue
         break
       case 'error-text':
         this.$error.textContent = newValue
@@ -109,13 +153,29 @@ export class SeTraceDialog extends HTMLElement {
   reset (): void {
     this.$error.classList.remove('show')
     this.$okBtn.disabled = false
-    this.$colorsVal.textContent = this.$colors.value
     this.syncPreset()
   }
 
-  /** The centerline style makes stroked paths in the ink's own colours, so the palette size does not apply. */
+  /** The values of the style's parameters in the sliders (the chosen style resets them), and which controls the style uses. */
   syncPreset (): void {
-    this.$colorsField.hidden = this.$preset.value === 'centerline'
+    const p: TraceParams = PRESETS[this.$preset.value] ?? PRESETS.auto
+    this.$colors.value = String(p.colors)
+    this.$detail.value = String(p.paths)
+    this.$corners.value = String(p.corners)
+    this.$noise.value = String(p.noise)
+    this.$white.checked = p.ignoreWhite
+    this.syncValues()
+    // black and white styles have no palette, and leave the paper out whatever the checkbox says
+    this.$colorsField.hidden = p.mode !== 'color' && p.mode !== 'gray'
+    this.$whiteField.hidden = p.mode === 'bw'
+  }
+
+  /** Show each slider's number. */
+  syncValues (): void {
+    this.$colorsVal.textContent = this.$colors.value
+    this.$detailVal.textContent = this.$detail.value
+    this.$cornersVal.textContent = this.$corners.value
+    this.$noiseVal.textContent = this.$noise.value
   }
 
   /** Toggle the converting/busy state (disables Convert, swaps its label). */
@@ -137,9 +197,7 @@ export class SeTraceDialog extends HTMLElement {
     const close = () => this.setAttribute('dialog', 'close')
 
     this.$preset.addEventListener('change', () => this.syncPreset())
-    this.$colors.addEventListener('input', () => {
-      this.$colorsVal.textContent = this.$colors.value
-    })
+    for (const slider of [this.$colors, this.$detail, this.$corners, this.$noise]) slider.addEventListener('input', () => this.syncValues())
 
     $click(this.$cancelBtn, close)
     $click(this.$closeBtn, close)
@@ -149,7 +207,13 @@ export class SeTraceDialog extends HTMLElement {
         detail: {
           trigger: 'ok',
           preset: this.$preset.value,
-          numberofcolors: parseInt(this.$colors.value, 10)
+          params: {
+            colors: parseInt(this.$colors.value, 10),
+            paths: parseInt(this.$detail.value, 10),
+            corners: parseInt(this.$corners.value, 10),
+            noise: parseInt(this.$noise.value, 10),
+            ignoreWhite: this.$white.checked
+          } satisfies Partial<TraceParams>
         }
       }))
     })

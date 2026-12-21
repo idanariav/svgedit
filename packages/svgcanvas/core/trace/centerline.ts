@@ -1,39 +1,31 @@
 /**
- * Centerline tracing: thin strokes of a scanned or photographed drawing become
- * stroked open paths (with their mean width and colour) instead of the filled
- * outlines imagetracerjs makes.
+ * Centerlines: the thin parts of a traced picture become stroked open paths (with their width) instead of
+ * filled outlines.
  *
  * Pipeline, after VectorCraft (https://github.com/storytold/vectorcraft),
  * `crates/trace/src/centerline.rs`, MIT OR Apache-2.0:
- *  1. binarize (Otsu; ink is the minority class, so dark-on-light and
- *     light-on-dark both work);
- *  2. chamfer 3-4 distance transform; 8-connected ink components whose widest
- *     point is at most `maxWidth` are lines, wider ones (filled areas) are left
- *     to the outline tracer;
- *  3. Zhang-Suen thinning, then staircase cleanup;
- *  4. skeleton graph: runs between ends and junctions (junction pixels merged
- *     into one node), short spurs and specks pruned, runs re-joined across
- *     junctions that no longer branch;
- *  5. each run is fitted with `fitFreehand` (corners stay corners); its width is
- *     the ink area that belongs to it divided by its length, its colour the mean
- *     colour of that ink.
+ *  1. `thinParts`: the part of a colour's pixels that no disc `maxWidth` wide fits in (a morphological opening
+ *     takes the wide areas away), so a line that touches a filled area is still found; what is left is kept
+ *     when it is a line of its own or long enough not to be a rounded-off corner of the area;
+ *  2. chamfer 3-4 distance transform, Zhang-Suen thinning, then staircase cleanup;
+ *  3. skeleton graph: runs between ends and junctions (junction pixels merged into one node), short spurs and
+ *     specks pruned, runs re-joined across junctions that no longer branch;
+ *  4. each run is fitted with `fitFreehand` (corners stay corners); its width is the ink area that belongs to
+ *     it divided by its length.
  *
- * Pure: `ImageData`-shaped input (`{data, width, height}`), no DOM. The heavy stages hand control back to the
- * event loop now and then (`tick`), so tracing a large scan keeps the UI alive instead of freezing it for a
- * second or two (measured: a dense 2000 x 2000 drawing takes about 1.6 s end to end, no stage over ~650 ms;
- * a Web Worker was not used because the editor ships as one inlined bundle that hosts re-bundle).
+ * Pure: masks in, runs out, no DOM. The heavy stages hand control back to the event loop now and then
+ * (`tick`), so a large scan keeps the UI alive instead of freezing it for a second or two.
  *
- * @module traceCenterline
+ * @module trace/centerline
  * @license MIT
  */
 
-import { fitFreehand } from '@svgedit/svgcanvas/core/path-fit.ts'
-import { anchorsToD } from '@svgedit/svgcanvas/core/anchor-path.ts'
-import { joinSubpaths } from '@svgedit/svgcanvas/core/path-edit.ts'
+import { fitFreehand } from '../path-fit.ts'
+import { anchorsToD } from '../anchor-path.ts'
+import { joinSubpaths } from '../path-edit.ts'
+import { tick } from './yield.ts'
 
 export interface CenterlineOptions {
-  /** 0-255 luminance at or below which a pixel is ink (default: Otsu) */
-  threshold?: number
   /** widest stroke, in pixels, that counts as a line (default 12) */
   maxWidth?: number
   /** shortest line, in pixels, that is kept (default 6) */
@@ -50,86 +42,12 @@ export interface CenterlineRun {
   closed: boolean
   /** mean stroke width in pixels */
   width: number
-  /** `#rrggbb`, the mean colour of the ink */
-  color: string
 }
 
 export const DEFAULTS = Object.freeze({ maxWidth: 12, minLength: 6, minSpur: 6, tolerance: 1 })
 
-/** Let the event loop run (paint, input) before carrying on. */
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
-
 const DX8 = [0, 1, 1, 1, 0, -1, -1, -1]
 const DY8 = [-1, -1, 0, 1, 1, 1, 0, -1]
-
-// ---- 1. binarize -------------------------------------------------------------
-
-/**
- * Otsu's threshold: the luminance `t` that best splits the histogram into `<= t` and `> t`.
- * @param hist 256 bins
- * @returns -1 when the image has a single luminance (nothing to split)
- */
-export const otsu = (hist: Uint32Array | number[], total: number): number => {
-  let sum = 0
-  for (let t = 0; t < 256; t++) sum += t * hist[t]
-  let wB = 0
-  let sumB = 0
-  let best = -1
-  let bestVar = 0
-  for (let t = 0; t < 256; t++) {
-    wB += hist[t]
-    if (!wB) continue
-    const wF = total - wB
-    if (!wF) break
-    sumB += t * hist[t]
-    const mB = sumB / wB
-    const mF = (sum - sumB) / wF
-    const between = wB * wF * (mB - mF) * (mB - mF)
-    if (between > bestVar) {
-      bestVar = between
-      best = t
-    }
-  }
-  return best
-}
-
-/**
- * Ink mask of an image: the darker class of an Otsu split (or `threshold`), flipped when it turns out to be
- * more than half of the image (a light drawing on a dark ground). Transparent pixels count as white.
- * @returns `rgb` is the colour of every pixel over white (3 bytes each)
- */
-export const binarize = (image: { data: ArrayLike<number>, width: number, height: number }, threshold?: number): { ink: Uint8Array, rgb: Uint8Array } => {
-  const { data, width, height } = image
-  const n = width * height
-  const rgb = new Uint8Array(n * 3)
-  const lum = new Uint8Array(n)
-  const hist = new Uint32Array(256)
-  for (let i = 0; i < n; i++) {
-    const a = data[i * 4 + 3] / 255
-    const r = Math.round(data[i * 4] * a + 255 * (1 - a))
-    const g = Math.round(data[i * 4 + 1] * a + 255 * (1 - a))
-    const b = Math.round(data[i * 4 + 2] * a + 255 * (1 - a))
-    rgb[i * 3] = r
-    rgb[i * 3 + 1] = g
-    rgb[i * 3 + 2] = b
-    lum[i] = Math.round(0.299 * r + 0.587 * g + 0.114 * b)
-    hist[lum[i]]++
-  }
-  const t = threshold ?? otsu(hist, n)
-  const ink = new Uint8Array(n)
-  if (t < 0) return { ink, rgb }
-  let count = 0
-  for (let i = 0; i < n; i++) {
-    if (lum[i] <= t) {
-      ink[i] = 1
-      count++
-    }
-  }
-  if (count * 2 > n && threshold === undefined) {
-    for (let i = 0; i < n; i++) ink[i] ^= 1
-  }
-  return { ink, rgb }
-}
 
 // ---- 2. distance transform and line components --------------------------------
 
@@ -159,30 +77,41 @@ export const distanceTransform = (ink: Uint8Array, w: number, h: number): Uint16
   return d
 }
 
-/** Width in pixels of a stroke whose centre pixel has chamfer distance `d` (exact for odd widths). */
-const widthOfDistance = (d: number) => 2 * (d / 3) - 1
-
 /**
- * The ink pixels of the components that are lines: 8-connected, widest point at most `maxWidth`, and at
- * least `minPixels` pixels.
+ * The thin parts of a mask: what no disc `maxWidth` wide fits in. The mask is opened (eroded, then dilated back by
+ * the same distance), and what the opening loses is the thin part. A leftover that touches the opened area is kept
+ * only when it is at least `2 × maxWidth` pixels (a rounded-off corner of an area is not a line); one that stands
+ * alone is kept from 3 pixels.
+ * @param mask 0/1
+ * @returns 0/1, the pixels of the lines
  */
-export const lineComponents = (ink: Uint8Array, dist: Uint16Array, w: number, h: number, maxWidth: number, minPixels: number): Uint8Array => {
-  const mask = new Uint8Array(w * h)
+export const thinParts = (mask: Uint8Array, w: number, h: number, maxWidth: number): Uint8Array => {
+  const dist = distanceTransform(mask, w, h)
+  // a pixel that is the centre of a disc wider than maxWidth
+  const reach = 1.5 * (maxWidth + 1)
+  const notCore = new Uint8Array(w * h)
+  let anyCore = false
+  for (let i = 0; i < mask.length; i++) {
+    if (mask[i] && dist[i] > reach) anyCore = true
+    else notCore[i] = 1
+  }
+  const opened = new Uint8Array(w * h)
+  if (anyCore) {
+    const fromCore = distanceTransform(notCore, w, h)
+    for (let i = 0; i < mask.length; i++) if (mask[i] && fromCore[i] <= reach) opened[i] = 1
+  }
+  const out = new Uint8Array(w * h)
   const seen = new Uint8Array(w * h)
-  const stack = new Int32Array(w * h)
-  for (let start = 0; start < ink.length; start++) {
-    if (!ink[start] || seen[start]) continue
-    let top = 0
-    let size = 0
-    let maxD = 0
-    const members = []
-    stack[top++] = start
+  const stack: number[] = []
+  for (let start = 0; start < mask.length; start++) {
+    if (!mask[start] || opened[start] || seen[start]) continue
+    const members: number[] = []
+    let touches = false
+    stack.push(start)
     seen[start] = 1
-    while (top) {
-      const i = stack[--top]
+    while (stack.length) {
+      const i = stack.pop() as number
       members.push(i)
-      size++
-      if (dist[i] > maxD) maxD = dist[i]
       const x = i % w
       const y = (i - x) / w
       for (let k = 0; k < 8; k++) {
@@ -190,19 +119,17 @@ export const lineComponents = (ink: Uint8Array, dist: Uint16Array, w: number, h:
         const ny = y + DY8[k]
         if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
         const j = ny * w + nx
-        if (ink[j] && !seen[j]) {
+        if (opened[j]) touches = true
+        else if (mask[j] && !seen[j]) {
           seen[j] = 1
-          stack[top++] = j
+          stack.push(j)
         }
       }
     }
-    if (size >= minPixels && widthOfDistance(maxD) <= maxWidth + 1e-9) {
-      for (const i of members) mask[i] = 1
-    }
+    if (members.length >= (touches ? 2 * maxWidth : 3)) for (const i of members) out[i] = 1
   }
-  return mask
+  return out
 }
-
 // ---- 3. thinning -------------------------------------------------------------
 
 /**
@@ -477,24 +404,22 @@ export const pruneGraph = (nodes: Node[], edges: Edge[], opts: { minLength: numb
   return edges.filter((e) => e.alive)
 }
 
-// ---- 5. runs, widths, colours --------------------------------------------------
+// ---- 5. runs and widths -------------------------------------------------------
 
 /**
- * Give every run the ink that is closest to it: its pixel count over its length is the stroke width, the mean of
- * the colour of its own skeleton pixels (the middle of the stroke, not the anti-aliased fringe) its colour. A
- * breadth-first flood from the runs' skeleton pixels over the line ink.
- * @param lineInk the ink of the line components
+ * Give every run the ink that is closest to it: a breadth-first flood from the runs' skeleton pixels over the
+ * line ink. A run's pixel count over its length is its stroke width.
+ * @param lineInk the ink of the lines
  * @param seeds per run, skeleton pixels
+ * @returns the ink pixels each run owns (`count`), and which pixels of `lineInk` a run owns
  */
-const assignInk = (lineInk: Uint8Array, rgb: Uint8Array, w: number, h: number, seeds: number[][]): { count: number[], color: string[] } => {
+const assignInk = (lineInk: Uint8Array, w: number, h: number, seeds: number[][]): { count: number[], owned: Uint8Array } => {
   const owner = new Int32Array(w * h).fill(-1)
-  const core = new Uint8Array(w * h)
   const queue: number[] = []
   seeds.forEach((list, id) => {
     for (const i of list) {
       if (owner[i] === -1) {
         owner[i] = id
-        core[i] = 1
         queue.push(i)
       }
     }
@@ -515,33 +440,21 @@ const assignInk = (lineInk: Uint8Array, rgb: Uint8Array, w: number, h: number, s
     }
   }
   const count = new Array(seeds.length).fill(0)
-  const sum = seeds.map(() => [0, 0, 0, 0])
+  const owned = new Uint8Array(w * h)
   for (const i of queue) {
-    const id = owner[i]
-    count[id]++
-    if (!core[i]) continue
-    sum[id][0] += rgb[i * 3]
-    sum[id][1] += rgb[i * 3 + 1]
-    sum[id][2] += rgb[i * 3 + 2]
-    sum[id][3]++
+    count[owner[i]]++
+    owned[i] = 1
   }
-  const hex = (v: number) => Math.round(v).toString(16).padStart(2, '0')
-  return {
-    count,
-    color: sum.map(([r, g, b, n]) => `#${hex(r / (n || 1))}${hex(g / (n || 1))}${hex(b / (n || 1))}`)
-  }
+  return { count, owned }
 }
 
-/** Find the centerlines of the strokes of an image. */
-export const centerlineRuns = async (image: { data: ArrayLike<number>, width: number, height: number }, options: CenterlineOptions = {}): Promise<CenterlineRun[]> => {
+/**
+ * The centerlines of the lines in a mask.
+ * @param lineInk 0/1, the pixels of the lines (see `thinParts`)
+ * @returns `runs`, and `owned`: the pixels of `lineInk` that belong to a kept run (what a stroke now stands for)
+ */
+export const runsOfInk = async (lineInk: Uint8Array, w: number, h: number, options: CenterlineOptions = {}): Promise<{ runs: CenterlineRun[], owned: Uint8Array }> => {
   const opts = { ...DEFAULTS, ...options }
-  const { width: w, height: h } = image
-  const { ink, rgb } = binarize(image, options.threshold)
-  await tick()
-  const dist = distanceTransform(ink, w, h)
-  await tick()
-  const lineInk = lineComponents(ink, dist, w, h, opts.maxWidth, 3)
-  await tick()
   const skel = Uint8Array.from(lineInk)
   await thin(skel, w, h)
   const graph = skeletonGraph(skel, w, h)
@@ -559,13 +472,13 @@ export const centerlineRuns = async (image: { data: ArrayLike<number>, width: nu
   for (const r of graph.rings) {
     if (lengthOf(r.points) >= opts.minLength) found.push({ points: [...r.points, r.points[0]], closed: true, seeds: r.seeds })
   }
-  const { count, color } = assignInk(lineInk, rgb, w, h, found.map((f) => f.seeds))
-  return found.map((f, id) => ({
+  const { count, owned } = assignInk(lineInk, w, h, found.map((f) => f.seeds))
+  const runs = found.map((f, id) => ({
     points: f.points,
     closed: f.closed,
-    width: Math.max(1, count[id] / Math.max(1, lengthOf(f.points))),
-    color: color[id]
+    width: Math.max(1, count[id] / Math.max(1, lengthOf(f.points)))
   }))
+  return { runs, owned }
 }
 
 /**
@@ -576,27 +489,4 @@ export const runToD = (run: CenterlineRun, tolerance: number = DEFAULTS.toleranc
   const fitted = fitFreehand(run.points, tolerance)
   if (fitted.anchors.length < 2) return ''
   return anchorsToD(run.closed ? joinSubpaths([fitted], Math.max(2, tolerance * 2)) : [fitted])
-}
-
-const round = (v: number) => Math.round(v * 100) / 100
-
-/**
- * Trace an image's strokes into an SVG document (one stroked `<path>` per run, in pixel units).
- * @returns The SVG source (an `<svg>` with no paths when nothing was found).
- */
-export const traceCenterline = async (image: { data: ArrayLike<number>, width: number, height: number }, options: CenterlineOptions = {}): Promise<string> => {
-  const tolerance = options.tolerance ?? DEFAULTS.tolerance
-  const paths = []
-  let sliceStart = performance.now()
-  for (const run of await centerlineRuns(image, options)) {
-    const d = runToD(run, tolerance)
-    if (d) {
-      paths.push(`<path d="${d}" fill="none" stroke="${run.color}" stroke-width="${round(run.width)}" stroke-linecap="round" stroke-linejoin="round"/>`)
-    }
-    if (performance.now() - sliceStart > 50) {
-      await tick()
-      sliceStart = performance.now()
-    }
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${image.width}" height="${image.height}" viewBox="0 0 ${image.width} ${image.height}">${paths.join('')}</svg>`
 }

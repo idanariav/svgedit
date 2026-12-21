@@ -98,15 +98,21 @@ Done: pressing an open path's end with the Pen carries it on (the same element, 
 - A press on the carried-on path's *other* end closes it (the pen's existing close-on-first-point rule); its other old points do nothing, unlike a brand-new drawing where the second point also closes.
 - The drawing standing in for the carried-on path is the pen's draft (overlays); the original is hidden by the `pen-continued` interaction-style mark while it does, and shown again when the session ends (carried on and left with nothing added changes nothing).
 
-## Centerline tracing (`dialogs/traceCenterline.ts`): follow-ups from T2.12
+## Image trace (`core/trace/`): follow-ups from T2.12 and the 2026-12-21 comparison
 
-Done: **Line art (centerlines)** in Convert to editable SVG traces thin strokes as stroked open (or closed) paths with their width and colour. Remaining:
-- **Wide areas are skipped, not traced.** A component whose widest point is over 12 px is treated as a filled area and left out, so a drawing with a solid block shows only its lines; run the Line art / Color style as well for the fills. VectorCraft handles both in one pass. A line that touches a wide area is in the same component, so it is skipped with it. The width limit (`maxWidth`) and the other thresholds (`minLength`, `minSpur`, `tolerance`) are options of the module but not in the dialog.
-- **No Web Worker.** A dense 2000 × 2000 test drawing took about 1.6 s end to end with no single stage over ~650 ms; the pipeline yields to the event loop between stages (and between thinning passes and every ~50 ms of fitting) instead, so the UI stays responsive. A worker would need an inlined worker in the single bundle the plugin re-bundles; revisit if a huge scan still feels stuck.
-- **Even stroke widths** are measured from ink area over run length (so accurate), but the width limit test uses the distance transform, which reads an even width one pixel narrow.
-- **Ink is chosen by a global Otsu threshold**: uneven lighting or a coloured ground can merge ink with paper. No adaptive threshold, no choice of ink colour.
-- **Zhang-Suen can erase a 2 × 2 blob** (an isolated dot) and rounds the ends of lines by about a pixel; a staircase cleanup runs afterwards. Corners are kept by `fitFreehand`'s own corner finder, tuned for pen strokes at a tolerance of one pixel.
-- Each run is its own `<path>`; touching strokes are not merged, and colour is one per run (the middle of the stroke, not the anti-aliased fringe).
+Done: Convert to editable SVG runs a pure pipeline (`quantize` → `denoise` → strokes → stacked fills fitted with `fitFreehand`), six styles, Detail / Corners / Noise, size and anchor limits, a quality harness (`tests/unit/trace-quality.test.js`, `npm run trace-quality`). The comparison and its numbers are in `plans/vectorcraft-compare/image-tracing.md`. Remaining:
+- **Edges are placed on the pixel edge, not at the sub-pixel position.** An anti-aliased or blurred edge is part one colour, part the other, and the outline lands within about half a pixel of the true edge. VectorCraft moves each crack to where the image says the edge is (`subpixel.rs`) before fitting.
+- **Each shared edge is fitted once per layer, not once.** Layers are stacked (each runs under the ones above), so there is no gap, but the same edge between two colours is fitted by two layers and can differ by up to the fit tolerance (a faint fringe of the lower colour is possible on a very large image). VectorCraft cuts outlines at junctions and fits each piece once from either side (`seam.rs`, `layers.rs`).
+- **No smoothing of continuous-tone input** (a photograph) within its tones before quantising (`smooth.rs`): Limited colors on a photo makes many small regions and can reach the anchor limit; Noise and fewer colours help.
+- **No Ignore Color picker, no Keep Colors**: white is the only colour that can be left out, and only as background (or all paper in Black and white).
+- **No shapes, gradients or auto grouping** (`shapes.rs`, `gradient.rs`, `group.rs`), no Abutting method, no Document Library palette, no Flat Logo mode.
+- **Re-traceable result (R7 of the comparison):** keep the source image and trace parameters on the result so sliders re-trace it (VectorCraft's tracing object, Expand / Release). Needs an `se:*` attribute with a round-trip fixture and a `checkDrawing` rule. Today the original image stays beside the result and Undo is the retry.
+- **A thin sharp tip of a filled area can be traced as a stroke.** The thin parts are what an opening by a 12 px disc loses; the rounded-off corner of an area is filtered by size (`2 × Stroke width` pixels), but a long acute tip is not. The stroke starts where the fill is cut and looks like an extension of the tip.
+- **Stroke width is not in the dialog** (12 px, `strokeWidth` in `TraceParams`); an even stroke width reads one pixel narrow in the opening test (the chamfer distance of an even width is odd).
+- **Ink in Line art (centerlines) is chosen by a global Otsu threshold** (the minority class): uneven lighting or a coloured ground can merge ink with paper. No adaptive threshold, no choice of ink colour.
+- **Zhang-Suen can erase a 2 × 2 blob** (an isolated dot) and rounds the ends of lines by about a pixel; a staircase cleanup runs afterwards.
+- Each run is its own `<path>`; touching strokes are not merged, and colour is one per run (the palette colour of the layer the stroke came from).
+- **No Web Worker.** Measured 0.6 s for a flat 2000 × 2000 picture and 1.8 s for a noisy 1500 × 1500 one; the pipeline yields to the event loop every 40 ms instead. A worker would need an inlined worker in the single bundle the plugin re-bundles; revisit if a huge scan still feels stuck.
 
 ## Pencil continue and settings (`pen-continue.js` `extendWith`): follow-ups from T3.7
 

@@ -97,14 +97,26 @@
         justify-content: space-between;
     }
 
-    #trace_colors_val {
+.trace_val {
         font-size: 12px;
         font-weight: 600;
         color: var(--fg, #1B1F24);
     }
 
-    #trace_colors {
+    .trace_field input[type="range"] {
         width: 100%;
+        accent-color: var(--accent, #2962FF);
+    }
+
+    .trace_check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--fg, #1B1F24);
+    }
+
+    .trace_check input {
         accent-color: var(--accent, #2962FF);
     }
 
@@ -177,19 +189,44 @@
             <div class="trace_field">
                 <label class="trace_label" id="trace_preset_label" for="trace_preset">Style</label>
                 <select id="trace_preset">
-                    <option value="lineart">Line art</option>
-                    <option value="centerline">Line art (centerlines)</option>
-                    <option value="color" selected>Color</option>
-                    <option value="detailed">Detailed</option>
-                    <option value="posterized">Posterized</option>
+                    <option value="auto" selected>Auto color</option>
+                    <option value="color">Limited colors</option>
+                    <option value="gray">Shades of gray</option>
+                    <option value="bw">Black and white</option>
+                    <option value="lines">Lines and fills</option>
+                    <option value="strokes">Line art (centerlines)</option>
                 </select>
             </div>
             <div class="trace_field" id="trace_colors_field">
                 <div class="trace_colors_head">
                     <label class="trace_label" id="trace_colors_label" for="trace_colors">Colors</label>
-                    <span id="trace_colors_val">16</span>
+                    <span class="trace_val" id="trace_colors_val">16</span>
                 </div>
                 <input type="range" id="trace_colors" min="2" max="32" step="1" value="16" />
+            </div>
+            <div class="trace_field">
+                <div class="trace_colors_head">
+                    <label class="trace_label" id="trace_detail_label" for="trace_detail">Detail</label>
+                    <span class="trace_val" id="trace_detail_val">50</span>
+                </div>
+                <input type="range" id="trace_detail" min="0" max="100" step="1" value="50" />
+            </div>
+            <div class="trace_field">
+                <div class="trace_colors_head">
+                    <label class="trace_label" id="trace_corners_label" for="trace_corners">Corners</label>
+                    <span class="trace_val" id="trace_corners_val">50</span>
+                </div>
+                <input type="range" id="trace_corners" min="0" max="100" step="1" value="50" />
+            </div>
+            <div class="trace_field">
+                <div class="trace_colors_head">
+                    <label class="trace_label" id="trace_noise_label" for="trace_noise">Noise</label>
+                    <span class="trace_val" id="trace_noise_val">10</span>
+                </div>
+                <input type="range" id="trace_noise" min="1" max="100" step="1" value="10" />
+            </div>
+            <div class="trace_field" id="trace_white_field">
+                <label class="trace_check"><input type="checkbox" id="trace_white" checked /><span id="trace_white_label">Leave out the white background</span></label>
             </div>
             <div id="trace_error">Could not trace this image.</div>
         </div>

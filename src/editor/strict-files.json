@@ -98,7 +98,6 @@
   "src/editor/dialogs/seTextPromptDialog.ts",
   "src/editor/dialogs/seTraceDialog.ts",
   "src/editor/dialogs/svgSourceDialog.ts",
-  "src/editor/dialogs/traceCenterline.ts",
   "src/editor/dialogs/traceImage.ts",
   "src/editor/documentColors.ts",
   "src/editor/domScope.ts",

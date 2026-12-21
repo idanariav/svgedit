@@ -40,7 +40,6 @@ declare let seSelect: Window['seSelect']
 type EditorInstance = import('./Editor.js').default
 
 /** Untyped packages. */
-declare module 'imagetracerjs'
 declare module 'culori'
 /** `.html` files import as their text (a Vite loader, `vite.config.mjs`). */
 declare module '*.html' {

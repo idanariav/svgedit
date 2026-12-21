@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
-  otsu, binarize, distanceTransform, lineComponents, thin, skeletonGraph, pruneGraph,
-  centerlineRuns, traceCenterline, runToD
-} from '../../../src/editor/dialogs/traceCenterline.ts'
+  distanceTransform, thinParts, thin, skeletonGraph, pruneGraph, runsOfInk, runToD
+} from '../../packages/svgcanvas/core/trace/centerline.ts'
+import { quantize } from '../../packages/svgcanvas/core/trace/quantize.ts'
 
 /** A white W x H image; `paint(set)` blacks (or colours) pixels. */
 const image = (w, h, paint, bg = [255, 255, 255]) => {
@@ -28,60 +28,52 @@ const line = (set, x1, y1, x2, y2, thickness, rgb) => {
     }
   }
 }
+/** The ink of a picture: its dark minority class (as the `bw` trace style reads it), as a 0/1 mask. */
+const inkOf = (img, threshold = null) => {
+  const q = quantize(img, { mode: 'bw', colors: 2, threshold })
+  return Uint8Array.from(q.labels, (l) => (l === 0 ? 1 : 0))
+}
+/** The centerline runs of the thin parts of a picture's ink. */
+const centerlineRuns = async (img, options = {}) => {
+  const ink = inkOf(img)
+  return (await runsOfInk(thinParts(ink, img.width, img.height, options.maxWidth ?? 12), img.width, img.height, options)).runs
+}
 const length = (pts) => pts.slice(1).reduce((l, p, i) => l + Math.hypot(p.x - pts[i].x, p.y - pts[i].y), 0)
 
-describe('binarize', () => {
-  it('otsu splits two clusters and reports a flat image as unsplittable', () => {
-    const hist = new Uint32Array(256)
-    hist[20] = 40
-    hist[230] = 60
-    const t = otsu(hist, 100)
-    expect(t).toBeGreaterThanOrEqual(20)
-    expect(t).toBeLessThan(230)
-    const flat = new Uint32Array(256)
-    flat[128] = 100
-    expect(otsu(flat, 100)).toBe(-1)
-  })
-
-  it('ink is the dark minority, on a light or a dark ground', () => {
-    const dark = image(20, 20, (set) => line(set, 3, 10, 16, 10, 3))
-    const a = binarize(dark).ink
-    expect(a.reduce((s, v) => s + v, 0)).toBeGreaterThan(30)
-    expect(a[10 * 20 + 10]).toBe(1)
-    expect(a[2 * 20 + 2]).toBe(0)
-    const light = image(20, 20, (set) => line(set, 3, 10, 16, 10, 3, [255, 255, 255]), [0, 0, 0])
-    const b = binarize(light).ink
-    expect(Array.from(b)).toEqual(Array.from(a))
-  })
-
-  it('treats transparent pixels as white', () => {
-    const data = new Uint8ClampedArray(4 * 4 * 4) // all transparent black
-    data.set([0, 0, 0, 255], 5 * 4)
-    const { ink } = binarize({ data, width: 4, height: 4 })
-    expect(ink[5]).toBe(1)
-    expect(ink.reduce((s, v) => s + v, 0)).toBe(1)
-  })
-})
-
-describe('distanceTransform and line components', () => {
+describe('distanceTransform and thin parts', () => {
   it('measures a 3 px bar as 2 px deep at its middle', () => {
     const img = image(30, 12, (set) => line(set, 3, 6, 26, 6, 3))
-    const { ink } = binarize(img)
-    const d = distanceTransform(ink, 30, 12)
+    const d = distanceTransform(inkOf(img), 30, 12)
     expect(d[6 * 30 + 15]).toBe(6)
     expect(d[0]).toBe(0)
   })
 
-  it('keeps thin components and leaves wide areas out', () => {
+  it('keeps a line and leaves a wide area out', () => {
     const img = image(80, 40, (set) => {
       line(set, 3, 5, 40, 5, 3)
       for (let y = 15; y < 35; y++) for (let x = 40; x < 70; x++) set(x, y)
     })
-    const { ink } = binarize(img)
-    const d = distanceTransform(ink, 80, 40)
-    const mask = lineComponents(ink, d, 80, 40, 12, 3)
+    const mask = thinParts(inkOf(img), 80, 40, 12)
     expect(mask[5 * 80 + 20]).toBe(1)
     expect(mask[25 * 80 + 55]).toBe(0)
+  })
+
+  it('finds a line that touches a filled area, which a component test would have skipped with the area', () => {
+    const img = image(120, 60, (set) => {
+      for (let y = 20; y < 50; y++) for (let x = 5; x < 45; x++) set(x, y) // a block
+      line(set, 45, 35, 110, 35, 3) // a line out of its side
+    })
+    const mask = thinParts(inkOf(img), 120, 60, 12)
+    expect(mask[35 * 120 + 90]).toBe(1)
+    expect(mask[35 * 120 + 25]).toBe(0)
+    // the rounded-off corners of the block are not lines
+    expect(mask[21 * 120 + 6]).toBe(0)
+  })
+
+  it('a mask with nothing wide in it is all thin', () => {
+    const img = image(60, 20, (set) => line(set, 5, 10, 54, 10, 3))
+    const ink = inkOf(img)
+    expect(Array.from(thinParts(ink, 60, 20, 12))).toEqual(Array.from(ink))
   })
 })
 
@@ -148,7 +140,7 @@ describe('skeleton graph', () => {
   })
 })
 
-describe('centerlineRuns', async () => {
+describe('runsOfInk', () => {
   it('a 3 px bar is one open run of its length and width', async () => {
     const runs = await centerlineRuns(image(80, 30, (set) => line(set, 10, 15, 69, 15, 3)))
     expect(runs).toHaveLength(1)
@@ -214,7 +206,7 @@ describe('centerlineRuns', async () => {
     expect(branch).toHaveLength(3)
   })
 
-  it('specks are dropped, filled areas are left to the outline tracer', async () => {
+  it('specks are dropped, filled areas are left to the fill', async () => {
     const runs = await centerlineRuns(image(100, 60, (set) => {
       set(5, 5)
       set(6, 5)
@@ -225,26 +217,8 @@ describe('centerlineRuns', async () => {
     expect(length(runs[0].points)).toBeLessThan(12)
   })
 
-  it('strokes of different colours keep their own', async () => {
-    const runs = await centerlineRuns(image(80, 40, (set) => {
-      line(set, 5, 10, 74, 10, 3, [200, 20, 20])
-      line(set, 5, 30, 74, 30, 3, [20, 20, 20])
-    }), { threshold: 150 })
-    expect(runs).toHaveLength(2)
-    const byY = [...runs].sort((a, b) => a.points[0].y - b.points[0].y)
-    expect(byY[0].color).toBe('#c81414')
-    expect(byY[1].color).toBe('#141414')
-  })
-
   it('an empty page gives no runs', async () => {
     expect(await centerlineRuns(image(30, 30, () => {}))).toEqual([])
-  })
-
-  it('a light drawing on a dark ground traces the same', async () => {
-    const dark = await centerlineRuns(image(80, 30, (set) => line(set, 10, 15, 69, 15, 3)))
-    const light = await centerlineRuns(image(80, 30, (set) => line(set, 10, 15, 69, 15, 3, [255, 255, 255]), [0, 0, 0]))
-    expect(light).toHaveLength(1)
-    expect(length(light[0].points)).toBeCloseTo(length(dark[0].points), 0)
   })
 
   it('a longer minLength drops short strokes', async () => {
@@ -254,20 +228,7 @@ describe('centerlineRuns', async () => {
   })
 })
 
-describe('traceCenterline', async () => {
-  it('writes one stroked path per run, in pixel units', async () => {
-    const svg = await traceCenterline(image(80, 30, (set) => line(set, 10, 15, 69, 15, 3)))
-    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml')
-    expect(doc.documentElement.getAttribute('width')).toBe('80')
-    expect(doc.documentElement.getAttribute('viewBox')).toBe('0 0 80 30')
-    const paths = doc.querySelectorAll('path')
-    expect(paths).toHaveLength(1)
-    expect(paths[0].getAttribute('fill')).toBe('none')
-    expect(paths[0].getAttribute('stroke')).toBe('#000000')
-    expect(parseFloat(paths[0].getAttribute('stroke-width'))).toBeGreaterThan(2.6)
-    expect(paths[0].getAttribute('d')).toMatch(/^M/)
-  })
-
+describe('runToD', () => {
   it('fits a curved stroke with a few cubics', async () => {
     const runs = await centerlineRuns(image(100, 60, (set) => {
       for (let i = 0; i <= 300; i++) {
@@ -289,9 +250,5 @@ describe('traceCenterline', async () => {
       }
     }))
     expect(runToD(run)).toMatch(/Z$/)
-  })
-
-  it('an empty page is an svg with no paths', async () => {
-    expect(await traceCenterline(image(10, 10, () => {}))).not.toContain('<path')
   })
 })

@@ -320,7 +320,7 @@ Size: L, incremental, low risk per feature.
 ## R6. Bundle size and startup
 
 **Today.** `dist/editor/Editor.ts` is 3.33 MB (2026-10-15, after the svgcanvas alias removed the duplicated core
-modules; it was 3.83 MB) with paper.js, clipper-lib, imagetracerjs, spiro, the shape library JSON, the Google-fonts
+modules; it was 3.83 MB) with paper.js, clipper-lib, spiro, the shape library JSON, the Google-fonts
 catalog and all 45 extensions in one file. The build sets `inlineDynamicImports`, which turns every `import()` back
 into an inline module, because the plugin ships only `Editor.ts` (`fetch-svgedit-dist.mjs`); so code splitting cannot
 help without a plugin change.

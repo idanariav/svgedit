@@ -1,35 +1,29 @@
 import { describe, it, expect } from 'vitest'
-import { buildTraceOptions } from '../../../src/editor/dialogs/traceImage.ts'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { buildTraceParams } from '../../../src/editor/dialogs/traceImage.ts'
+import { PRESETS } from '../../../packages/svgcanvas/core/trace/trace.ts'
 
-describe('buildTraceOptions', () => {
-  it('lineart preset tunes curve-fitting thresholds for a tighter, corner-free trace', () => {
-    const options = buildTraceOptions('lineart')
-    expect(options.numberofcolors).toBe(2)
-    // ltres stays at the grayscale base's default (1) so ordinary
-    // rasterization noise doesn't fragment straight strokes into jitter.
-    expect(options.ltres).toBe(1)
-    expect(options.qtres).toBe(0.2)
-    expect(options.pathomit).toBe(2)
-    expect(options.rightangleenhance).toBe(false)
-    expect(options.roundcoords).toBe(2)
+describe('buildTraceParams', () => {
+  it('a dialog style is its preset', () => {
+    expect(buildTraceParams('lines')).toEqual(PRESETS.lines)
+    expect(buildTraceParams('strokes')).toEqual(expect.objectContaining({ mode: 'bw', fills: false, strokes: true }))
   })
 
-  it('numberofcolors override wins over the lineart preset value', () => {
-    const options = buildTraceOptions('lineart', 4)
-    expect(options.numberofcolors).toBe(4)
-    // Curve-fitting overrides still apply regardless of the color override.
-    expect(options.qtres).toBe(0.2)
+  it('the dialog\'s own values win over the style\'s, and leave the rest of it alone', () => {
+    const p = buildTraceParams('color', { colors: 4, noise: 30, ignoreWhite: false })
+    expect(p).toEqual({ ...PRESETS.color, colors: 4, noise: 30, ignoreWhite: false })
+    expect(p.mode).toBe('color')
   })
 
-  it('non-lineart presets are unaffected by the lineart curve overrides', () => {
-    const options = buildTraceOptions('color')
-    expect(options.ltres).toBe(1)
-    expect(options.qtres).toBe(1)
-    expect(options.rightangleenhance).toBe(true)
+  it('falls back to Auto color for an unknown style', () => {
+    expect(buildTraceParams('bogus')).toEqual(PRESETS.auto)
   })
 
-  it('falls back to the default preset for an unknown preset name', () => {
-    const options = buildTraceOptions('bogus')
-    expect(options).toEqual(expect.objectContaining({ numberofcolors: 16, ltres: 1, qtres: 1 }))
+  it('every style the dialog offers is a preset', () => {
+    const html = readFileSync(resolve(process.cwd(), 'src/editor/dialogs/seTraceDialog.html'), 'utf8')
+    const values = [...html.matchAll(/<option value="(\w+)"/g)].map((m) => m[1])
+    expect(values.length).toBeGreaterThan(3)
+    for (const v of values) expect(PRESETS[v]).toBeDefined()
   })
 })

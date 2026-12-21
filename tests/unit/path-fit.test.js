@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { parseAnchors, anchorsToD, flattenSubpaths, isLineSegment, segmentCount, sameAnchorGeometry } from '../../packages/svgcanvas/core/anchor-path.ts'
 import { simplifyWith, fitFreehand } from '../../packages/svgcanvas/core/path-fit.ts'
+import { isSmooth } from '../../packages/svgcanvas/core/anchor-path.ts'
 
 const P = (x, y) => ({ x, y })
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -338,5 +339,37 @@ describe('fitFreehand: right angles', () => {
     const out = fitFreehand(arc, 2)
     expect(out.anchors.length).toBeLessThanOrEqual(3)
     expect(deviation(arc, [out])).toBeLessThan(2.5)
+  })
+})
+
+describe('fitFreehand corner angle and forced closing', () => {
+  // two legs meeting at a 120 degree turn (60 degrees off straight), sampled densely
+  const bent = (() => {
+    const pts = []
+    for (let i = 0; i <= 40; i++) pts.push({ x: i, y: 0 })
+    for (let i = 1; i <= 40; i++) pts.push({ x: 40 + i * Math.cos(Math.PI / 3), y: i * Math.sin(Math.PI / 3) })
+    return pts
+  })()
+
+  it('a turn of 60 degrees is smoothed by default and a corner when the corner angle is lower', () => {
+    const smooth = fitFreehand(bent, 1)
+    const sharp = fitFreehand(bent, 1, { cornerAngleDeg: 40 })
+    // the anchor nearest the bend is smooth (collinear handles) in one and a corner in the other
+    const nearBend = (sp) => sp.anchors.reduce((best, c) => (Math.hypot(c.p.x - 40, c.p.y) < Math.hypot(best.p.x - 40, best.p.y) ? c : best))
+    expect(isSmooth(nearBend(smooth))).toBe(true)
+    expect(isSmooth(nearBend(sharp))).toBe(false)
+    expect(Math.hypot(nearBend(sharp).p.x - 40, nearBend(sharp).p.y)).toBeLessThan(0.5)
+  })
+
+  it('a thin loop is closed when forceClosed says it is a loop, and stays open otherwise', () => {
+    // a 100 x 2 outline: too thin for the default loop test
+    const loop = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 2 }, { x: 0, y: 2 }, { x: 0, y: 0 }]
+    const dense = []
+    for (let i = 0; i + 1 < loop.length; i++) {
+      for (let k = 0; k < 20; k++) dense.push({ x: loop[i].x + (loop[i + 1].x - loop[i].x) * k / 20, y: loop[i].y + (loop[i + 1].y - loop[i].y) * k / 20 })
+    }
+    dense.push(loop[0])
+    expect(fitFreehand(dense, 1, { closeLoops: true }).closed).toBe(false)
+    expect(fitFreehand(dense, 1, { forceClosed: true }).closed).toBe(true)
   })
 })

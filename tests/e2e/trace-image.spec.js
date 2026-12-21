@@ -1,9 +1,9 @@
 import { test, expect } from './fixtures.js'
 import { setSvgSource, visitAndApproveStorage } from './helpers.js'
 
-// "Convert to editable SVG" in its Line art (centerlines) style: thin strokes of the picture become
-// stroked open paths, filled areas are left alone.
-test.describe('Centerline tracing', () => {
+// "Convert to editable SVG": each style of the dialog traces a picture (a 3 px bar, a 3 px diagonal and a filled block)
+// into editable paths laid over it, in one undo step.
+test.describe('Image tracing', () => {
   test.beforeEach(async ({ page }) => {
     await visitAndApproveStorage(page)
     await page.evaluate(() => {
@@ -41,6 +41,7 @@ test.describe('Centerline tracing', () => {
     })
   })
 
+  /** Open the dialog, choose a style and Convert. */
   const convert = async (page, style) => {
     await page.evaluate(() => window.svgEditor.commands.run('tool_trace_image'))
     const dialog = page.locator('se-trace-dialog')
@@ -48,11 +49,13 @@ test.describe('Centerline tracing', () => {
     await dialog.locator('#trace_ok').click()
   }
 
-  test('the style hides the palette size and traces thin lines as stroked open paths', async ({ page }) => {
+  test('Line art (centerlines) hides the palette size and traces thin lines as stroked open paths', async ({ page }) => {
     await page.evaluate(() => window.svgEditor.commands.run('tool_trace_image'))
     const dialog = page.locator('se-trace-dialog')
+    await expect(dialog.locator('#trace_colors_field')).toBeHidden() // Auto color finds its own colours
+    await dialog.locator('#trace_preset').selectOption('color')
     await expect(dialog.locator('#trace_colors_field')).toBeVisible()
-    await dialog.locator('#trace_preset').selectOption('centerline')
+    await dialog.locator('#trace_preset').selectOption('strokes')
     await expect(dialog.locator('#trace_colors_field')).toBeHidden()
     const undoBefore = await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())
     await dialog.locator('#trace_ok').click()
@@ -87,7 +90,7 @@ test.describe('Centerline tracing', () => {
     await expect(paths).toHaveCount(0)
   })
 
-  test('an image with nothing thin in it says so and adds nothing', async ({ page }) => {
+  test('a style that finds nothing in the image says so and adds nothing', async ({ page }) => {
     await page.evaluate(() => {
       const canvas = document.createElement('canvas')
       canvas.width = 80
@@ -100,8 +103,64 @@ test.describe('Centerline tracing', () => {
       const c = window.svgEditor.svgCanvas
       c.setHref(c.getSelectedElements()[0], canvas.toDataURL('image/png'))
     })
-    await convert(page, 'centerline')
-    await expect(page.locator('se-trace-dialog #trace_error')).toContainText('No thin lines')
+    await convert(page, 'strokes')
+    await expect(page.locator('se-trace-dialog #trace_error')).toContainText('Nothing was found')
     await expect(page.locator('#svgcontent g.layer path')).toHaveCount(0)
+  })
+
+  test('Auto color fills the picture whole: one dark path, the white paper left out', async ({ page }) => {
+    await convert(page, 'auto')
+    const paths = page.locator('#svgcontent g.layer path')
+    await expect(paths).toHaveCount(1)
+    expect(await paths.first().getAttribute('stroke')).toBeNull()
+    expect(await paths.first().getAttribute('fill')).toMatch(/^#[0-3]/)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    await expect(paths).toHaveCount(0)
+  })
+
+  test('Lines and fills makes the block a fill and the bar and diagonal strokes', async ({ page }) => {
+    await convert(page, 'lines')
+    const paths = page.locator('#svgcontent g.layer path')
+    await expect(paths).toHaveCount(3)
+    const strokes = await paths.evaluateAll((els) => els.filter((e) => e.getAttribute('stroke')).length)
+    expect(strokes).toBe(2)
+  })
+
+  test('the style sets the sliders and shows only the controls it uses; Noise reaches the trace', async ({ page }) => {
+    // a 6 x 6 px speck (36 px) beside the bar, block and diagonal
+    await page.evaluate(async () => {
+      const c = window.svgEditor.svgCanvas
+      const img = c.getSelectedElements()[0]
+      const picture = new Image()
+      picture.src = c.getHref(img)
+      await picture.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = picture.width
+      canvas.height = picture.height
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(picture, 0, 0)
+      ctx.fillStyle = '#000'
+      ctx.fillRect(170, 20, 6, 6)
+      c.setHref(img, canvas.toDataURL('image/png'))
+    })
+    await page.evaluate(() => window.svgEditor.commands.run('tool_trace_image'))
+    const dialog = page.locator('se-trace-dialog')
+    await dialog.locator('#trace_preset').selectOption('bw')
+    await expect(dialog.locator('#trace_colors_field')).toBeHidden()
+    await expect(dialog.locator('#trace_white_field')).toBeHidden()
+    expect(await dialog.locator('#trace_corners').inputValue()).toBe('75')
+    await dialog.locator('#trace_noise').fill('60')
+    await expect(dialog.locator('#trace_noise_val')).toHaveText('60')
+    await dialog.locator('#trace_ok').click()
+    const subpaths = async () => page.evaluate(() => (document.querySelector('#svgcontent g.layer path').getAttribute('d').match(/M/g) || []).length)
+    await expect(page.locator('#svgcontent g.layer path')).toHaveCount(1)
+    expect(await subpaths()).toBe(3) // bar, diagonal and block; the speck is under Noise
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.querySelector('#svgcontent g.layer image')], true))
+    await page.evaluate(() => window.svgEditor.commands.run('tool_trace_image'))
+    await dialog.locator('#trace_preset').selectOption('bw')
+    await dialog.locator('#trace_ok').click()
+    await expect(page.locator('#svgcontent g.layer path')).toHaveCount(1)
+    expect(await subpaths()).toBe(4)
   })
 })

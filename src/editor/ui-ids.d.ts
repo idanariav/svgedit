@@ -667,13 +667,25 @@ interface ElementIdMap {
   trace_colors_label: HTMLLabelElement
   trace_colors_val: HTMLSpanElement
   trace_container: HTMLDivElement
+  trace_corners: HTMLInputElement
+  trace_corners_label: HTMLLabelElement
+  trace_corners_val: HTMLSpanElement
+  trace_detail: HTMLInputElement
+  trace_detail_label: HTMLLabelElement
+  trace_detail_val: HTMLSpanElement
   trace_error: HTMLDivElement
   trace_footer: HTMLDivElement
   trace_header: HTMLDivElement
+  trace_noise: HTMLInputElement
+  trace_noise_label: HTMLLabelElement
+  trace_noise_val: HTMLSpanElement
   trace_ok: HTMLButtonElement
   trace_preset: HTMLSelectElement
   trace_preset_label: HTMLLabelElement
   trace_title: HTMLParagraphElement
+  trace_white: HTMLInputElement
+  trace_white_field: HTMLDivElement
+  trace_white_label: HTMLSpanElement
   transparency_isolate: HTMLElementTagNameMap['se-button']
   ts_done: HTMLButtonElement
   ts_hist: HTMLDivElement

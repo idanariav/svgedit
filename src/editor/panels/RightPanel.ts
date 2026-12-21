@@ -289,10 +289,7 @@ class RightPanel {
       if (!img) return
       traceDialog.setBusy(true)
       try {
-        await traceImageToSvg(this.editor, img, {
-          preset: e.detail.preset,
-          numberofcolors: e.detail.numberofcolors
-        })
+        await traceImageToSvg(this.editor, img, e.detail.preset, e.detail.params)
         traceDialog.setAttribute('dialog', 'close')
       } catch (err) {
         traceDialog.showError(err instanceof Error ? err.message : String(err))

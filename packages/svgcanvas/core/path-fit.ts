@@ -186,7 +186,7 @@ const CORNER_COS = 0.1
  * true 130° turn reads as 70°. The price: a smooth curve tighter than about half of `CORNER_REACH × tolerance`
  * in radius also reads as a corner, which at the pen's scale it is.
  */
-const CORNER_REACH = 6
+export const CORNER_REACH = 6
 
 /**
  * Which samples are corners: the sharpest sample of each stretch where the stroke
@@ -194,7 +194,7 @@ const CORNER_REACH = 6
  * samples `reach` of stroke length before and after (at least the neighbours).
  * @param reach arc length each side of a sample the chords span
  */
-const markCorners = (pts: Pt[], reach: number): boolean[] => {
+export const markCorners = (pts: Pt[], reach: number, cornerCos: number = CORNER_COS): boolean[] => {
   const n = pts.length
   const s = [0]
   for (let i = 1; i < n; i++) s.push(s[i - 1] + dist(pts[i - 1], pts[i]))
@@ -212,7 +212,7 @@ const markCorners = (pts: Pt[], reach: number): boolean[] => {
   }
   const corner: boolean[] = new Array(n).fill(false)
   for (let i = 1; i + 1 < n; i++) {
-    if (cosAt[i] >= CORNER_COS) continue
+    if (cosAt[i] >= cornerCos) continue
     // Only the sharpest sample of a stretch counts, or a rounded corner would flag a run of them.
     let sharpest = true
     for (let j = i - 1; j >= 1 && s[i] - s[j] < reach; j--) if (cosAt[j] < cosAt[i]) sharpest = false
@@ -312,10 +312,13 @@ const isLoop = (pts: Pt[], tolerance: number): boolean => {
  * @param opts `closeLoops`: return a stroke that ends on its
  *   start as a closed subpath (default: always open); `startDirection`: a unit direction the stroke should leave
  *   its first point in, so it joins a path arriving that way without a kink (ignored when the stroke itself sets
- *   off at a corner's angle to it)
+ *   off at a corner's angle to it); `cornerAngleDeg`: the turn, in degrees, from which a sample is a corner
+ *   (default about 84); `forceClosed`: the points are a loop whatever their shape (a traced outline, however thin),
+ *   so it comes back closed
  */
-export const fitFreehand = (pts: Pt[], tolerance: number, opts: { closeLoops?: boolean, startDirection?: Pt | null } = {}): SubPath => {
-  const { closeLoops = false, startDirection = null } = opts
+export const fitFreehand = (pts: Pt[], tolerance: number, opts: { closeLoops?: boolean, startDirection?: Pt | null, cornerAngleDeg?: number, forceClosed?: boolean } = {}): SubPath => {
+  const { closeLoops = false, startDirection = null, cornerAngleDeg, forceClosed = false } = opts
+  const cornerCos = cornerAngleDeg === undefined ? CORNER_COS : Math.cos(cornerAngleDeg * Math.PI / 180)
   if (!pts.length) return { closed: false, anchors: [] }
   const min = Math.max(tolerance * 0.3, 0.05)
   const last = pts[pts.length - 1]
@@ -328,11 +331,11 @@ export const fitFreehand = (pts: Pt[], tolerance: number, opts: { closeLoops?: b
   else if (pts.length > 1) kept.push(last)
   if (kept.length < 3) return { closed: false, anchors: kept.map(cornerAnchor) }
 
-  const closed = closeLoops && isLoop(kept, tolerance)
+  const closed = (closeLoops && isLoop(kept, tolerance)) || (forceClosed && kept.length >= 4)
   if (closed) kept[kept.length - 1] = { x: kept[0].x, y: kept[0].y }
 
   const reach = tolerance * CORNER_REACH
-  const flags = markCorners(kept, reach)
+  const flags = markCorners(kept, reach, cornerCos)
   const cuts = [0]
   flags.forEach((f, i) => { if (f) cuts.push(i) })
   cuts.push(kept.length - 1)
@@ -343,9 +346,9 @@ export const fitFreehand = (pts: Pt[], tolerance: number, opts: { closeLoops?: b
   const outDir = runs.map((run, k) => legDirection(run, k === 0 ? 0 : reach / 3, reach, false))
   const inDir = runs.map((run, k) => legDirection(run, k === runs.length - 1 ? 0 : reach / 3, reach, true))
   // A stroke that sets off roughly the way a path arrives carries on in exactly that direction.
-  if (startDirection && dot(outDir[0], startDirection) > CORNER_COS) outDir[0] = startDirection
+  if (startDirection && dot(outDir[0], startDirection) > cornerCos) outDir[0] = startDirection
   // The seam of a closed stroke is smooth (one shared tangent) unless the turn there is a corner.
-  if (closed && dot(inDir[runs.length - 1], outDir[0]) > CORNER_COS) {
+  if (closed && dot(inDir[runs.length - 1], outDir[0]) > cornerCos) {
     const seam = unit({ x: inDir[runs.length - 1].x + outDir[0].x, y: inDir[runs.length - 1].y + outDir[0].y })
     if (seam) { inDir[runs.length - 1] = seam; outDir[0] = seam }
   }
