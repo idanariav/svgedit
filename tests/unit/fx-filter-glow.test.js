@@ -44,7 +44,7 @@ describe('fx-filter glow', () => {
   const OUTER = { blur: 8, color: '#ffff00', opacity: 0.75 }
   const INNER_EDGE = { blur: 6, color: '#ffffff', opacity: 0.5, source: 'edge' }
   const INNER_CENTRE = { ...INNER_EDGE, source: 'centre' }
-  const write = (elem, spec) => fx.writeEffects(elem, spec, new svgCanvas.history.BatchCommand('fx'))
+  const write = (elem, spec) => fx.writeEffects(elem, spec)
   const filterOf = (elem) => svgCanvas.getElement(/url\(#([^)]+)\)/.exec(elem.getAttribute('filter'))[1])
   const results = (filter) => [...filter.children].map((c) => c.tagName + (c.getAttribute('result') ? `:${c.getAttribute('result')}` : ''))
 

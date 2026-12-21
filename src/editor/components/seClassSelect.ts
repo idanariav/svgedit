@@ -235,15 +235,13 @@ select {
 `
 
 /**
- * Set an attribute only if the new value differs from the current one,
- * recording the previous value into `oldAttrs` for undo. `value === null`
- * removes the attribute. Mirrors the helper used by ext-color-shift.
+ * Set an attribute only if the new value differs from the current one.
+ * `value === null` removes the attribute.
  */
-const setAttrIfChanged = (elem: Element, attr: string, value: string | null, oldAttrs: Record<string, string>): void => {
+const setAttrIfChanged = (elem: Element, attr: string, value: string | null): void => {
   const current = elem.getAttribute(attr)
   const next = value === null ? null : String(value)
   if (current === next) return
-  oldAttrs[attr] = current ?? ''
   if (next === null) elem.removeAttribute(attr)
   else elem.setAttribute(attr, next)
 }
@@ -386,42 +384,36 @@ class SeClassSelect extends HTMLElement {
     const elems = svgCanvas.getSelectedElements().filter(Boolean)
     if (!elems.length) return
     const preset = name ? getClass(name) : null
-    const { BatchCommand, ChangeElementCommand } = svgCanvas.history
-    const batch = new BatchCommand('Apply class')
-    elems.forEach(elem => {
-      const oldAttrs: Record<string, string> = {}
-      setAttrIfChanged(elem, 'class', nextClassString(elem, name), oldAttrs)
-      if (preset) {
-        Object.entries(preset.attrs).forEach(([k, v]) =>
-          setAttrIfChanged(elem, k, v, oldAttrs)
-        )
-        // Mirror the normal stroke-width path: paint the stroke beneath the
-        // fill so it grows outward rather than inward (matters for text).
-        if ('stroke-width' in preset.attrs) {
-          setAttrIfChanged(elem, 'paint-order', 'stroke', oldAttrs)
+    svgCanvas.transact('Apply class', () => {
+      elems.forEach(elem => {
+        setAttrIfChanged(elem, 'class', nextClassString(elem, name))
+        if (preset) {
+          Object.entries(preset.attrs).forEach(([k, v]) =>
+            setAttrIfChanged(elem, k, v)
+          )
+          // Mirror the normal stroke-width path: paint the stroke beneath the
+          // fill so it grows outward rather than inward (matters for text).
+          if ('stroke-width' in preset.attrs) {
+            setAttrIfChanged(elem, 'paint-order', 'stroke')
+          }
         }
-      }
-      if (Object.keys(oldAttrs).length) {
-        batch.addSubCommand(new ChangeElementCommand(elem, oldAttrs))
-      }
-      // A captured drop shadow / outline / glow can't be stamped as a flat attribute —
-      // rebuild the per-element effect filter via the extension APIs, adding the
-      // undo subcommands to this same batch. Both share one filter (fx-filter),
-      // so order doesn't matter; each preserves the others' slices.
-      const shadowApi = requireOwnerEditor(this).shadowApi
-      if (preset?.shadow && shadowApi) {
-        shadowApi.apply(elem, preset.shadow, batch)
-      }
-      const outlineApi = requireOwnerEditor(this).outlineApi
-      if (preset?.outline && outlineApi) {
-        outlineApi.apply(elem, preset.outline, batch)
-      }
-      const glowApi = requireOwnerEditor(this).glowApi
-      if (preset?.glow && glowApi) {
-        glowApi.apply(elem, preset.glow, batch)
-      }
+        // A captured drop shadow / outline / glow can't be stamped as a flat attribute —
+        // rebuild the per-element effect filter via the extension APIs, in this same step.
+        // Both share one filter (fx-filter), so order doesn't matter; each preserves the others' slices.
+        const shadowApi = requireOwnerEditor(this).shadowApi
+        if (preset?.shadow && shadowApi) {
+          shadowApi.apply(elem, preset.shadow)
+        }
+        const outlineApi = requireOwnerEditor(this).outlineApi
+        if (preset?.outline && outlineApi) {
+          outlineApi.apply(elem, preset.outline)
+        }
+        const glowApi = requireOwnerEditor(this).glowApi
+        if (preset?.glow && glowApi) {
+          glowApi.apply(elem, preset.glow)
+        }
+      })
     })
-    if (!batch.isEmpty()) svgCanvas.addCommandToHistory(batch)
     // A paint stack is rebuilt on one object at a time (its own undo step, after the attributes above).
     if (preset?.appearance && elems.length === 1) svgCanvas.paintLayers.applyAppearance(preset.appearance)
     // Refresh the panels so the stamped fill/size/etc. are reflected. These

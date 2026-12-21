@@ -21,8 +21,7 @@ describe('styleCopy', () => {
     transacted = []
     svgCanvas = {
       transact: vi.fn((label, fn) => { transacted.push(label); return fn() }),
-      getElement: (id) => document.getElementById(id),
-      history: { BatchCommand: class { addSubCommand () {} } }
+      getElement: (id) => document.getElementById(id)
     }
     editor = { svgCanvas }
   })
@@ -196,7 +195,7 @@ describe('styleCopy', () => {
       const target = make('rect')
       shadows.set(target, { angle: 0, length: 5, blur: 1, opacity: 1, color: '#000000' })
       copyStyle(editor, source, [target])
-      expect(editor.shadowApi.apply).toHaveBeenCalledWith(target, { remove: true }, expect.anything())
+      expect(editor.shadowApi.apply).toHaveBeenCalledWith(target, { remove: true })
       expect(shadows.has(target)).toBe(false)
     })
 

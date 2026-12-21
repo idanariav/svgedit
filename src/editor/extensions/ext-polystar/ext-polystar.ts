@@ -18,8 +18,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { ChangeElementCommand } = svgCanvas.history
-    const addToHistory = (cmd: import('@svgedit/svgcanvas').HistoryCommand) => { svgCanvas.undoMgr.addCommandToHistory(cmd) }
     const { $id, $req } = svgCanvas
     let selElems: Element[] = []
     let newFO: Element | null
@@ -139,11 +137,10 @@ export default defineFeature({
         while (i--) {
           const elem = selElems[i]
           if (elem?.getAttribute('shape') === 'star') {
-            const oldPoints = elem.getAttribute('points')
             const newPoints = buildStarPoints(elem)
             if (newPoints !== null && !svgCanvas.setElementAttributes('Star', elem, { points: newPoints })) {
               elem.setAttribute('points', newPoints)
-              addToHistory(new ChangeElementCommand(elem, { points: oldPoints }))
+              svgCanvas.undoMgr.record('Star')
             }
           }
         }
@@ -441,8 +438,6 @@ export default defineFeature({
           while (i--) {
             const elem = selElems[i]
             if (elem.hasAttribute('edge')) {
-              const oldSides = elem.getAttribute('sides')
-              const oldPoints = elem.getAttribute('points')
               let xpos = 0
               let ypos = 0
               const polygon = elem as SVGPolygonElement
@@ -468,7 +463,7 @@ export default defineFeature({
                 }
                 if (!svgCanvas.setElementAttributes('Polygon', elem, { points })) {
                   elem.setAttribute('points', points)
-                  addToHistory(new ChangeElementCommand(elem, { sides: oldSides, points: oldPoints }))
+                  svgCanvas.undoMgr.record('Polygon')
                 }
               }
             }

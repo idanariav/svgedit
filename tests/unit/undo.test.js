@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
-import * as history from '../../packages/svgcanvas/core/history.js'
 import { createUndo as initUndo } from '../../packages/svgcanvas/core/undo.ts'
 
 const createSvgElement = (name) => document.createElementNS(NS.SVG, name)
@@ -61,7 +60,7 @@ describe('undo', () => {
 
     const canvas = makeCanvas({ mode: 'pathedit', trackedPath, build: (c) => c.append(pathElem) })
     pathElem.setAttribute('d', 'M0,0 L5,5')
-    canvas.undoMgr.addCommandToHistory(new history.ChangeElementCommand(pathElem, { d: 'M0,0 L10,10' }))
+    canvas.undoMgr.record('Change path', () => [pathElem])
 
     canvas.undoMgr.undo()
 
@@ -83,7 +82,7 @@ describe('undo', () => {
     const trackedPath = { elem: pathElem, init () { return this }, show () {} }
     const canvas = makeCanvas({ mode: 'pathedit', trackedPath, build: (c) => c.append(pathElem, otherElem) })
     otherElem.setAttribute('width', '5')
-    canvas.undoMgr.addCommandToHistory(new history.ChangeElementCommand(otherElem, { width: null }))
+    canvas.undoMgr.record('Change rect', () => [otherElem])
 
     canvas.undoMgr.undo()
 
@@ -97,7 +96,7 @@ describe('undo', () => {
 
     const canvas = makeCanvas({ mode: 'select', trackedPath: null, build: (c) => c.append(rectElem) })
     rectElem.setAttribute('width', '5')
-    canvas.undoMgr.addCommandToHistory(new history.ChangeElementCommand(rectElem, { width: '10' }))
+    canvas.undoMgr.record('Change rect', () => [rectElem])
 
     canvas.undoMgr.undo()
 
@@ -117,7 +116,7 @@ describe('undo', () => {
     const logDebugEvent = vi.fn()
     const canvas = makeCanvas({ mode: 'pathedit', trackedPath, logDebugEvent, build: (c) => c.append(pathElem) })
     pathElem.setAttribute('d', 'M0,0 L5,5')
-    canvas.undoMgr.addCommandToHistory(new history.ChangeElementCommand(pathElem, { d: 'M0,0 L10,10' }, 'Move path point(s)'))
+    canvas.undoMgr.record('Change path Move path point(s)', () => [pathElem])
 
     canvas.undoMgr.undo()
     expect(logDebugEvent).toHaveBeenCalledWith('history-apply', {
@@ -131,7 +130,7 @@ describe('undo', () => {
     expect(pathElem.getAttribute('d')).toBe('M0,0 L5,5')
   })
 
-  it('announces one history step for a batch, not one per subcommand', () => {
+  it('announces one history step for a step that changed several attributes', () => {
     const rectElem = /** @type {SVGRectElement} */ (createSvgElement('rect'))
     rectElem.id = 'rect1'
     rectElem.setAttribute('width', '10')
@@ -141,10 +140,7 @@ describe('undo', () => {
     const canvas = makeCanvas({ mode: 'select', trackedPath: null, logDebugEvent, build: (c) => c.append(rectElem) })
     rectElem.setAttribute('width', '5')
     rectElem.setAttribute('height', '5')
-    const batch = new history.BatchCommand('Resize')
-    batch.addSubCommand(new history.ChangeElementCommand(rectElem, { width: '10' }))
-    batch.addSubCommand(new history.ChangeElementCommand(rectElem, { height: '10' }))
-    canvas.undoMgr.addCommandToHistory(batch)
+    canvas.undoMgr.record('Resize', () => [rectElem])
     logDebugEvent.mockClear() // the push above logs a history-push
 
     // (an undo / redo also announces the change itself: `document-changed`, once per step too)
@@ -165,7 +161,7 @@ describe('undo', () => {
     rectElem.id = 'r1'
     const canvas = makeCanvas({ mode: 'select', trackedPath: null, build: (c) => c.append(rectElem) })
     rectElem.setAttribute('width', '5')
-    canvas.undoMgr.addCommandToHistory(new history.ChangeElementCommand(rectElem, { width: null }))
+    canvas.undoMgr.record('Change rect', () => [rectElem])
 
     expect(() => canvas.undoMgr.undo()).not.toThrow()
   })

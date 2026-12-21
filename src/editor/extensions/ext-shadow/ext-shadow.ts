@@ -34,7 +34,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { BatchCommand } = svgCanvas.history
     const { $id, $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
 
@@ -98,7 +97,7 @@ export default defineFeature({
      * the class library's apply path.
  * @param params - { angle, length, blur, opacity, color } or { remove: true }
      */
-    const applyShadowToElement = (elem: Element, params: ShadowParams, batchCmd: InstanceType<typeof BatchCommand>) => {
+    const applyShadowToElement = (elem: Element, params: ShadowParams) => {
       if (!elem) return
       const spec = fx.readEffects(elem)
 
@@ -111,7 +110,7 @@ export default defineFeature({
         const { dx, dy } = toOffset(angle, length)
         spec.shadow = { dx, dy, blur, color, opacity }
       }
-      fx.writeEffects(elem, spec, batchCmd)
+      fx.writeEffects(elem, spec)
     }
 
     /**
@@ -122,11 +121,7 @@ export default defineFeature({
     const setShadow = (params: ShadowParams) => {
       const elem = svgCanvas.getSelectedElements()[0]
       if (!elem) return
-      const batchCmd = new BatchCommand('Set shadow')
-      applyShadowToElement(elem, params, batchCmd)
-      if (!batchCmd.isEmpty()) {
-        svgCanvas.addCommandToHistory(batchCmd)
-      }
+      applyShadowToElement(elem, params)
     }
 
     // Expose a minimal shadow API so other subsystems (e.g. the class library)

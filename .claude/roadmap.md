@@ -17,7 +17,7 @@ short: details belong in the area files.
   (`command="<id>"`, no `$click`). See `CLAUDE.md` › Key source locations.
 - **Drawing tools use `svgCanvas.registerTool`** (document-space events, one undo step per gesture, `options()` for an
   options bar). No new legacy mouse hooks.
-- **Undo goes through `svgCanvas.transact(label, fn)`.** Never construct a `ChangeElementCommand` before its mutation.
+- **Undo goes through `svgCanvas.transact(label, fn)`.** Push a step with `undoMgr.record(label)` after the change; there are no command classes to build.
 - **One entry point per intent** ([R10](roadmap/rearchitecture.md#r10-one-entry-per-intent)): an intent is a command,
   and every source runs it. The keys, the menus, the context menu and the native events all run the same command (a native
   event only supplies what it alone has, such as the clipboard's text). Click versus drag is `core/pointer-intent.ts`

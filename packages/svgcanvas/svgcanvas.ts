@@ -13,7 +13,6 @@ import './core/path-seg-shim.js' // SVGPathSeg/SVGPathSegList replacement (see c
 
 import Paint from './core/paint.ts'
 import * as pathModule from './core/path.ts'
-import * as history from './core/history.js'
 import * as draw from './core/draw.ts'
 import { createPasteElem } from './core/paste-elem.ts'
 import type { PasteElemApi } from './core/paste-elem.ts'
@@ -340,7 +339,8 @@ export interface UndoManager {
   mergeTop(): boolean
   resetUndoStack(): void
   beginUndoableChange(attrName: string, elems: Element[]): void
-  finishUndoableChange(): HistoryCommand & { isEmpty(): boolean }
+  /** What changed since `beginUndoableChange`; the caller records the step. `changes` is empty when nothing did. */
+  finishUndoableChange(): { label: string, changes: Array<{ elem: Element, oldValues: Record<string, string | null> }> }
 }
 
 /** What an extension's hook returns (its shape is the extension's own). */
@@ -468,7 +468,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   assignAttributes = assignAttributes
   cleanupElement = cleanupElement
   declare getTypeMap: Units['getTypeMap']
-  history = history
   NS = NS
   encode64 = encode64
   decode64 = decode64
@@ -1215,8 +1214,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   /**
    * @fires module:svgcanvas.SvgCanvas#event:changed
    */
-  endChanges ({ cmd, elem }: { cmd: import('./core/history.js').ChangeElementCommand; elem: SVGPathElement }): void {
-    this.addCommandToHistory(cmd)
+  endChanges ({ label }: { label: string }): void {
+    this.undoMgr.record(label)
   }
 
   getCurrentMode () {
@@ -1683,8 +1682,12 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     return this.call('extension_added', extObj)
   }
 
-  addCommandToHistory (cmd: HistoryCommand) {
-    this.undoMgr.addCommandToHistory(cmd)
+  /**
+   * A freshly drawn element is in the drawing and not yet on the undo stack: record its creation. The one seam an extension
+   * wraps to add to the same step (ext-mirror makes the twin first).
+   */
+  recordInserted (element: Element) {
+    this.undoMgr.record(`Create ${element.tagName}`, () => [element])
   }
 
   restoreRefElements (elem: Element) {

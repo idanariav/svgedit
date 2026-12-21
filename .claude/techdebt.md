@@ -10,14 +10,8 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
-## Undo history: command classes still built at about 140 sites; memory is estimated; nothing survives a reload
+## Undo history: memory is estimated; nothing survives a reload
 
-- **`UndoManager.record(label)` is the way to push a step**, and the model path (`snapshotHistory.edit`, `transact`, a transaction's commit) uses it
-  (`StepCommand`). About 57 `BatchCommand` and 88 `ChangeElementCommand` sites (`grep -rn "new \(Batch\|Change\|Insert\|Remove\|Move\)\(Element\)\?Command("`)
-  still build a command object that carries nothing but its label and `isEmpty()`, then `addCommandToHistory` it. They work (the stack wraps every
-  command in a `HistoryEntry`) but are noise; the move is mechanical (`undoMgr.record(label)` after the mutation, or `transact`), best done a file at a time
-  with its tests, and then `history.js` keeps `Command` / `StepCommand` only. Not done in one sweep: each site decides whether anything landed
-  (`isEmpty()`), and a wrong guess drops a step or records a no-op.
 - **`bytes` per step is an estimate** (`model/size.ts`: attribute and text characters ×2 plus a flat overhead per node), of what the snapshot does not share
   with its neighbour; a merged step adds its parts (an overestimate). Good for a budget, not an exact heap measurement. A drawing larger than the budget keeps its
   last 8 steps whatever they cost (`MIN_STEPS`).

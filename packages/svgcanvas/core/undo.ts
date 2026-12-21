@@ -225,10 +225,10 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
 
     changeSelectedAttributeNoUndoMethod(attr, val, elems)
 
-    const batchCmd = svgCanvas.undoMgr.finishUndoableChange()
-    if (!batchCmd.isEmpty()) {
+    const { label, changes } = svgCanvas.undoMgr.finishUndoableChange()
+    if (changes.length) {
       // (not `commitUndoableChange`: changing a text attribute lays the text out again, and that is more than this attribute)
-      svgCanvas.undoMgr.addCommandToHistory(batchCmd)
+      svgCanvas.undoMgr.record(label)
     }
   }
 

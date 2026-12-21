@@ -23,10 +23,8 @@ test.describe('Eyedropper copy style', () => {
       </g>
     </svg>`)
     await page.evaluate(() => {
-      const c = window.svgEditor.svgCanvas
       const src = document.getElementById('src')
-      const batch = new c.history.BatchCommand('setup')
-      window.svgEditor.shadowApi.apply(src, { angle: 135, length: 8, blur: 4, opacity: 0.6, color: '#000000' }, batch)
+      window.svgEditor.shadowApi.apply(src, { angle: 135, length: 8, blur: 4, opacity: 0.6, color: '#000000' })
     })
   })
 

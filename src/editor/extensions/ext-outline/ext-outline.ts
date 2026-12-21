@@ -34,7 +34,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { BatchCommand } = svgCanvas.history
     const { $id, $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
 
@@ -65,7 +64,7 @@ export default defineFeature({
      * panel's setOutline and the class library's apply path.
  * @param params - { width, opacity, color } or { remove: true }
      */
-    const applyOutlineToElement = (elem: Element, params: { width?: number, opacity?: number, color?: string, remove?: boolean }, batchCmd: InstanceType<typeof BatchCommand>) => {
+    const applyOutlineToElement = (elem: Element, params: { width?: number, opacity?: number, color?: string, remove?: boolean }) => {
       if (!elem) return
       const spec = fx.readEffects(elem)
 
@@ -76,7 +75,7 @@ export default defineFeature({
         const { width, opacity, color } = params
         spec.outline = { width: (width as number), color: (color as string), opacity: (opacity as number) }
       }
-      fx.writeEffects(elem, spec, batchCmd)
+      fx.writeEffects(elem, spec)
     }
 
     /**
@@ -86,11 +85,7 @@ export default defineFeature({
     const setOutline = (params: { width?: number, opacity?: number, color?: string, remove?: boolean }) => {
       const elem = svgCanvas.getSelectedElements()[0]
       if (!elem) return
-      const batchCmd = new BatchCommand('Set outline')
-      applyOutlineToElement(elem, params, batchCmd)
-      if (!batchCmd.isEmpty()) {
-        svgCanvas.addCommandToHistory(batchCmd)
-      }
+      applyOutlineToElement(elem, params)
       svgEditor.commands.refreshEnablement() // Remove follows whether an outline is left
     }
 

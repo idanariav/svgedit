@@ -96,9 +96,9 @@ class EditorStartup {
   hotkeys: import('./Hotkeys.ts').default
   goodLangs: string[]
   // Seams the built-in extensions fill in when they load (undefined otherwise).
-  shadowApi: { read(el: Element | null): import('./classLibrary.ts').ClassPreset['shadow'] | null, apply(el: Element, spec: unknown, cmd: unknown): void } | undefined
-  outlineApi: { read(el: Element | null): import('./classLibrary.ts').ClassPreset['outline'] | null, apply(el: Element, spec: unknown, cmd: unknown): void } | undefined
-  glowApi: { read(el: Element | null): import('./classLibrary.ts').ClassPreset['glow'] | null, apply(el: Element, spec: unknown, cmd: unknown): void } | undefined
+  shadowApi: { read(el: Element | null): import('./classLibrary.ts').ClassPreset['shadow'] | null, apply(el: Element, spec: unknown): void } | undefined
+  outlineApi: { read(el: Element | null): import('./classLibrary.ts').ClassPreset['outline'] | null, apply(el: Element, spec: unknown): void } | undefined
+  glowApi: { read(el: Element | null): import('./classLibrary.ts').ClassPreset['glow'] | null, apply(el: Element, spec: unknown): void } | undefined
   armShapeInsert: ((detail?: import('./extensions/ext-shapes/ext-shapes.ts').ShapeInsertDetail, target?: Element) => void) | undefined
   fxFilter: ReturnType<typeof import('./extensions/fx-filter.ts').createFxComposer> | undefined
   updateGrid: ((zoom?: number) => void) | undefined

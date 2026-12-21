@@ -579,7 +579,7 @@ describe('event', () => {
     canvas.getId = () => 'test-rect'
     canvas.getCurConfig = () => ({ gridSnapping: false, showRulers: false, selectNew: true })
     canvas.getCurrentDrawing = () => ({ releaseId () {} })
-    canvas.addCommandToHistory = () => {}
+    canvas.recordInserted = () => {}
     canvas.call = () => {}
 
     const modes = []
@@ -604,11 +604,11 @@ describe('event', () => {
     expect(selectOnlyCalled).toBe(false)
   })
 
-  it('mouseUpEvent() fires elementInserted with the new element before InsertElementCommand/changed', async () => {
+  it('mouseUpEvent() fires elementInserted with the new element before recordInserted/changed', async () => {
     // The editor layer (Editor.js#elementInserted) uses this event to stamp a
     // per-object-type default class onto brand-new elements — see
     // classLibrary.js#getDefaultClassForTag. It must fire once, with the
-    // freshly created element, before the InsertElementCommand is recorded.
+    // freshly created element, before its creation is recorded.
     const rectElement = /** @type {SVGRectElement} */ (createSvgElement('rect'))
     rectElement.setAttribute('width', '10')
     rectElement.setAttribute('height', '10')
@@ -629,7 +629,7 @@ describe('event', () => {
     const calls = []
     canvas.call = (name, args) => { calls.push([name, args]) }
     let insertCommandCreated = false
-    canvas.addCommandToHistory = () => { insertCommandCreated = true }
+    canvas.recordInserted = () => { insertCommandCreated = true }
 
     canvas.setCurrentMode('rect')
     canvas.setStarted(true)
@@ -708,7 +708,7 @@ describe('event', () => {
     canvas.getCurrentGroup = () => canvas._cg || null
     canvas.selectOnly = () => {}
     canvas.pushGroupProperties = () => { pushed = true }
-    canvas.addCommandToHistory = () => {}
+    canvas.recordInserted = () => {}
 
     canvas.dblClickEvent({
       clientX: 50,

@@ -22,7 +22,6 @@ describe('ext-eyedropper', () => {
       getSelectedElements: vi.fn(() => []),
       transact: vi.fn((label, fn) => fn()),
       getElement: vi.fn((id) => document.getElementById(id)),
-      history: { BatchCommand: class { addSubCommand () {} } },
       setMode: vi.fn(),
       setColor: vi.fn(),
       registerTool: vi.fn((def) => { tool = def })

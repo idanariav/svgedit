@@ -113,14 +113,13 @@ const copyMarkers = (svgCanvas: import('@svgedit/svgcanvas').default, source: El
 
 /** Copy shadow, outline, glow and feather through the effect extensions. */
 const copyEffects = (editor: EditorInstance, source: Element, target: Element): void => {
-  const { BatchCommand } = editor.svgCanvas.history
-  const sink = new BatchCommand('Copy style') // the enclosing transaction records the change; the APIs just need somewhere to add to
+  // (the enclosing transaction records the change)
   for (const api of [editor.shadowApi, editor.outlineApi, editor.glowApi]) {
     if (!api) continue
     const wanted = api.read(source)
     const has = api.read(target)
-    if (wanted) api.apply(target, wanted, sink)
-    else if (has) api.apply(target, { remove: true }, sink)
+    if (wanted) api.apply(target, wanted)
+    else if (has) api.apply(target, { remove: true })
   }
 }
 

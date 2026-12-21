@@ -376,9 +376,8 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
   /**
    * Apply a combined effect spec to an element, through the model (no selection assumptions): the filter is rebuilt wholesale
    * (remove the old, insert the new, point the element at it) as one step, which joins the caller's transaction if it has one.
-   * The batch argument is the old calling convention and is ignored.
-   */
-  const writeEffects = (elem: Element, spec: FxSpec, _batchCmd?: import('@svgedit/svgcanvas/core/history.js').BatchCommand) => {
+   *   */
+  const writeEffects = (elem: Element, spec: FxSpec) => {
     if (!elem) return
     const existing = getRefFilter(elem)
     const ours = isOurFilter(elem, existing)

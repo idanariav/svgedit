@@ -238,12 +238,10 @@ and the e2e spec only checks the wiring. The rules a session tool follows:
 > should fold with the ones before it while it repeats (a slider, a nudge) runs inside `svgCanvas.undoMgr.coalesce('your-key', fn)`.
 
 Undo and redo are model snapshots (`architecture.md` › Undo): whatever is in the DOM when a step lands is what undo brings back,
-so there is no old value to record and no order to get right. New code should still prefer
-`svgCanvas.transact(label, () => { … })` over hand-built `BatchCommand`s: everything that changes in the callback becomes ONE
+so there is no old value to record and no order to get right. New code should prefer
+`svgCanvas.transact(label, () => { … })`: everything that changes in the callback becomes ONE
 undo step (and a step that changed nothing is not pushed), a throw rolls the drawing back, and a step you forget to push cannot
-happen inside it. If you must push by hand, `svgCanvas.addCommandToHistory(new BatchCommand(label))` after the change is enough
-(the batch needs at least one sub-command, or it is empty and is not pushed; `ChangeElementCommand(elem, oldValues)` is only a
-label now). While a transaction is open, `addCommandToHistory` is swallowed, so existing canvas methods can be called inside one
+happen inside it. If you must push by hand, `svgCanvas.undoMgr.record(label)` after the change is enough (the command classes are gone). While a transaction is open, `record` is swallowed, so existing canvas methods can be called inside one
 unchanged. **Derived data** (blend steps, filter regions, mirrored twins, re-routed connectors, marker colours) is regenerated on
 `documentChanged`, not `elementChanged`: it names every element that differs from the drawing last announced, whatever path the
 change took (an edit whose code never calls `changed` included), and what its handlers write lands in the same change (no undo

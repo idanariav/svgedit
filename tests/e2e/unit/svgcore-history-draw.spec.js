@@ -68,50 +68,14 @@ test.describe('SVG core history and draw', () => {
     expect(result.afterRedo.lastCalled).toBe('Second:apply')
   })
 
-  test('history commands carry a label and the element they are about', async ({ page }) => {
+  test('a step carries a label and the elements it is about', async ({ page }) => {
     const result = await page.evaluate(() => {
       const { history } = window.svgHarness
       const el = document.createElement('div')
-      return {
-        move: new history.MoveElementCommand(el, null, null).getText(),
-        insert: new history.InsertElementCommand(el).getText(),
-        remove: new history.RemoveElementCommand(el, null, null).getText(),
-        change: new history.ChangeElementCommand(el, { a: '1' }, 'Fill').getText(),
-        elements: new history.InsertElementCommand(el).elements()[0] === el
-      }
+      const step = new history.StepCommand('Fill', () => [el])
+      return { label: step.getText(), elements: step.elements()[0] === el }
     })
-    expect(result).toEqual({ move: 'Move DIV', insert: 'Create DIV', remove: 'Delete DIV', change: 'Change DIV Fill', elements: true })
-  })
-
-  test('BatchCommand applies and unapplies subcommands in order', async ({ page }) => {
-    const result = await page.evaluate(() => {
-      const { history } = window.svgHarness
-      let record = ''
-      class TextCommand extends history.Command {
-        constructor (text) {
-          super()
-          this.text = text
-        }
-
-        apply () { record += this.text }
-        unapply () { record += this.text.toUpperCase() }
-        elements () { return [] }
-      }
-      const batch = new history.BatchCommand()
-      const emptyBefore = batch.isEmpty()
-      batch.addSubCommand(new TextCommand('a'))
-      batch.addSubCommand(new TextCommand('b'))
-      batch.addSubCommand(new TextCommand('c'))
-      batch.apply()
-      const afterApply = record
-      record = ''
-      batch.unapply()
-      const afterUnapply = record
-      return { emptyBefore, afterApply, afterUnapply }
-    })
-    expect(result.emptyBefore).toBe(true)
-    expect(result.afterApply).toBe('abc')
-    expect(result.afterUnapply).toBe('CBA')
+    expect(result).toEqual({ label: 'Fill', elements: true })
   })
 
   test('Drawing creates layers, generates ids and toggles nonce randomization', async ({ page }) => {

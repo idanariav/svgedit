@@ -249,7 +249,7 @@ describe('elem-get-set', () => {
     svg.setAttribute('viewBox', '0 0 200 150')
     localCanvas.contentW = 200
     localCanvas.contentH = 150
-    localCanvas.undoMgr.addCommandToHistory(new history.ChangeElementCommand(svg, { viewBox: '0 0 100 100' }))
+    localCanvas.undoMgr.record('Change svg')
 
     localCanvas.undoMgr.undo()
     expect(svg.getAttribute('viewBox')).toBe('0 0 100 100')

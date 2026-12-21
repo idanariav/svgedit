@@ -3,13 +3,19 @@
  * The undo stack and the entries on it.
  *
  * Undo and redo are model snapshots (core/snapshot-history.ts): each entry here records that a step landed and what to
- * call it, and the snapshot taken when it landed is what undo shows again. So the command types carry no old values and
- * do nothing when undone; they exist for their label (`getText()`), for `isEmpty()` (a batch nobody added to is not
- * pushed) and for the debug log (`type()`). A command that changes no element at all (the canvas background is a
- * preference) sets `domless` and brings its own `apply` / `unapply`, which the stack runs instead of a snapshot step.
+ * call it, and the snapshot taken when it landed is what undo shows again. So a step carries no old values and does nothing
+ * when undone; it exists for its label (`getText()`) and for the debug log (`type()`). A command that changes no element at
+ * all (the canvas background is a preference) sets `domless` and brings its own `apply` / `unapply`, which the stack runs
+ * instead of a snapshot step.
  * @module history
  * @license MIT
  * @copyright 2010 Jeff Schiller
+ */
+/**
+ * The result of an undoable attribute change (`UndoManager#finishUndoableChange`).
+ * @typedef {object} UndoableChange
+ * @property {string} label - What the step is called
+ * @property {Array<{ elem: Element, oldValues: Record<string, string | null> }>} changes - The elements that changed, and the values they had
  */
 import { DEFAULT_LIMITS, canCoalesce, historyBytes, mergeEntries, nextSerial, planTrim } from './history-entry.ts'
 
@@ -72,133 +78,8 @@ export class Command {
 }
 
 /**
- * An element had its DOM position changed.
-*/
-export class MoveElementCommand extends Command {
-  /**
-  * @param {Element} elem - The DOM element that was moved
-  * @param {Node|null} _oldNextSibling - unused: the snapshot knows where it was
-  * @param {Node|null} _oldParent - unused
-  * @param {string} [text] - An optional string visible to user related to this change
-  */
-  constructor (elem, _oldNextSibling, _oldParent, text) {
-    super()
-    this.elem = elem
-    this.text = text ? `Move ${elem.tagName} to ${text}` : `Move ${elem.tagName}`
-  }
-}
-
-/**
- * An element was inserted.
-*/
-export class InsertElementCommand extends Command {
-  /**
-  * @param {Element} elem - The new element
-  * @param {string} [text] - An optional string visible to user related to this change
-  */
-  constructor (elem, text) {
-    super()
-    this.elem = elem
-    this.text = text || `Create ${elem.tagName}`
-  }
-}
-
-/**
- * An element was removed.
-*/
-export class RemoveElementCommand extends Command {
-  /**
-  * @param {Element} elem - The removed element
-  * @param {Node|null} _oldNextSibling - unused
-  * @param {Node|null} _oldParent - unused
-  * @param {string} [text] - An optional string visible to user related to this change
-  */
-  constructor (elem, _oldNextSibling, _oldParent, text) {
-    super()
-    this.elem = elem
-    this.text = text || `Delete ${elem.tagName}`
-  }
-}
-
-/**
- * An element had attributes (or its text) changed.
-*/
-export class ChangeElementCommand extends Command {
-  /**
-  * @param {Element} elem - The DOM element that was changed
-  * @param {Record<string, any>} attrs - The attributes that changed, with the values they had before (informational)
-  * @param {string} [text] - An optional string visible to user related to this change
-  */
-  constructor (elem, attrs, text) {
-    super()
-    this.elem = elem
-    this.text = text ? `Change ${elem.tagName} ${text}` : `Change ${elem.tagName}`
-    this.oldValues = attrs
-  }
-}
-
-/**
- * Several entries that are one step.
-*/
-export class BatchCommand extends Command {
-  /**
-  * @param {string} [text] - An optional string visible to user related to this batch
-  */
-  constructor (text) {
-    super()
-    this.text = text || 'Batch Command'
-    this.stack = /** @type {any[]} */ ([])
-  }
-
-  /**
-   * Run by a `domless` batch only.
-   * @param {any} handler
-   */
-  apply (handler) {
-    this.stack.forEach((stackItem) => stackItem && stackItem.apply(handler))
-  }
-
-  /**
-   * Run by a `domless` batch only.
-   * @param {any} handler
-   */
-  unapply (handler) {
-    [...this.stack].reverse().forEach((stackItem) => stackItem && stackItem.unapply(handler))
-  }
-
-  /**
-   * @returns {Element[]} The elements of every entry, without repeats
-   */
-  elements () {
-    const elems = /** @type {Element[]} */ ([])
-    for (let i = this.stack.length - 1; i >= 0; i--) {
-      if (!this.stack[i]) continue
-      for (const el of this.stack[i].elements()) if (!elems.includes(el)) elems.push(el)
-    }
-    return elems
-  }
-
-  /**
-   * @param {any} cmd - The entry to add
-   * @returns {void}
-   */
-  addSubCommand (cmd) {
-    console.assert(cmd !== null, 'cmd should not be null')
-    this.stack.push(cmd)
-  }
-
-  /**
-   * @returns {boolean} Whether nothing was added
-   */
-  isEmpty () {
-    return !this.stack.length
-  }
-}
-
-/**
  * A step that is only a name: the snapshot is what undo shows, so nothing else needs recording. What `UndoManager#record`
- * (and a transaction's commit, and a step written through the model) pushes; the command types above are for the code
- * that still builds a batch by hand.
+ * (and a transaction's commit, and a step written through the model) pushes.
  */
 export class StepCommand extends Command {
   /**
@@ -209,13 +90,6 @@ export class StepCommand extends Command {
     super()
     this.text = label
     if (elements) this.elements = elements
-  }
-
-  /**
-   * @returns {boolean} A step is only pushed when it happened
-   */
-  isEmpty () {
-    return false
   }
 }
 
@@ -238,11 +112,6 @@ export const isEphemeral = (node) => {
 // `Command#type()` reads `constructor.name`, which a minifier renames (the production bundle turned
 // `ChangeElementCommand` into `Ao`). Pin the names so the debug log and the source agree.
 for (const [name, cls] of [
-  ['MoveElementCommand', MoveElementCommand],
-  ['InsertElementCommand', InsertElementCommand],
-  ['RemoveElementCommand', RemoveElementCommand],
-  ['ChangeElementCommand', ChangeElementCommand],
-  ['BatchCommand', BatchCommand],
   ['StepCommand', StepCommand]
 ]) {
   Object.defineProperty(cls, 'name', { value: name, configurable: true })
@@ -573,28 +442,25 @@ export class UndoManager {
   }
 
   /**
-  * This function returns a `BatchCommand` object which summarizes the
-  * change since `beginUndoableChange` was called.  The command can then
-  * be added to the command history.
-  * @returns {BatchCommand} Batch command object with resulting changes
+  * What changed since `beginUndoableChange` was called: the elements whose `attrName` is no longer what it was, with the
+  * value each had. The caller records the step (`record(label)`) or states it on the model.
+  * @returns {UndoableChange} `changes` is empty when nothing changed
   */
   finishUndoableChange () {
     const p = this.undoChangeStackPointer--
     const changeset = this.undoableChangeStack[p]
     const { attrName } = changeset
-    const batchCmd = new BatchCommand(`Change ${attrName}`)
+    /** @type {UndoableChange['changes']} */
+    const changes = []
     let i = changeset.elements.length
     while (i--) {
       const elem = changeset.elements[i]
       if (!elem) { continue }
-      /** @type {Record<string, any>} */
-      const changes = {}
-      changes[attrName] = changeset.oldValues[i]
-      if (changes[attrName] !== elem.getAttribute(attrName)) {
-        batchCmd.addSubCommand(new ChangeElementCommand(elem, changes, attrName))
+      if (changeset.oldValues[i] !== elem.getAttribute(attrName)) {
+        changes.push({ elem, oldValues: { [attrName]: changeset.oldValues[i] } })
       }
     }
     this.undoableChangeStack[p] = null
-    return batchCmd
+    return { label: `Change ${attrName}`, changes }
   }
 }

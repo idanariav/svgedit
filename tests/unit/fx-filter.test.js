@@ -52,8 +52,7 @@ describe('fx-filter', () => {
 
   it('marks a freshly built filter with the data-fx ownership attribute', () => {
     const rect = addRect('rect1')
-    const batchCmd = new svgCanvas.history.BatchCommand('fx')
-    fx.writeEffects(rect, { outline: null, shadow: { dx: 4, dy: 4, blur: 2, color: '#000', opacity: 0.5 } }, batchCmd)
+    fx.writeEffects(rect, { outline: null, shadow: { dx: 4, dy: 4, blur: 2, color: '#000', opacity: 0.5 } })
 
     const filter = svgCanvas.getElement(/url\(#([^)]+)\)/.exec(rect.getAttribute('filter'))[1])
     expect(filter.getAttribute('data-fx')).toBe('1')
@@ -61,8 +60,7 @@ describe('fx-filter', () => {
 
   it('refreshes the region of a filter cloned onto a duplicate, even though its id no longer matches the element', () => {
     const rect = addRect('rect1')
-    const batchCmd = new svgCanvas.history.BatchCommand('fx')
-    fx.writeEffects(rect, { outline: null, shadow: { dx: 4, dy: 4, blur: 2, color: '#000', opacity: 0.5 } }, batchCmd)
+    fx.writeEffects(rect, { outline: null, shadow: { dx: 4, dy: 4, blur: 2, color: '#000', opacity: 0.5 } })
 
     // Simulate what cloneSelectedElements now does: clone the filter onto a
     // duplicate element under a fresh id that does NOT follow the

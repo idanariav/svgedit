@@ -36,20 +36,6 @@ function makeRect (className = '') {
   return el
 }
 
-/** Minimal history stub with BatchCommand/ChangeElementCommand recording. */
-function makeHistory () {
-  const commands = []
-  class BatchCommand {
-    constructor (name) { this.name = name; this.subCommands = [] }
-    addSubCommand (c) { this.subCommands.push(c) }
-    isEmpty () { return this.subCommands.length === 0 }
-  }
-  class ChangeElementCommand {
-    constructor (elem, oldAttrs) { this.elem = elem; this.oldAttrs = oldAttrs }
-  }
-  return { BatchCommand, ChangeElementCommand, commands }
-}
-
 describe('se-class-select', () => {
   let svgCanvas
   let topPanel
@@ -64,8 +50,7 @@ describe('se-class-select', () => {
 
     svgCanvas = {
       getSelectedElements: vi.fn(() => []),
-      history: makeHistory(),
-      addCommandToHistory: vi.fn(),
+      transact: vi.fn((_label, fn) => fn()),
       paintLayers: { capture: vi.fn(() => null), applyAppearance: vi.fn() }
     }
     topPanel = { update: vi.fn(), updateContextPanel: vi.fn() }
@@ -157,11 +142,11 @@ describe('se-class-select', () => {
     it('does nothing when there is no selection', () => {
       const el = mountElement('se-class-select')
       el.applyClass('foo')
-      expect(svgCanvas.addCommandToHistory).not.toHaveBeenCalled()
+      expect(svgCanvas.transact).not.toHaveBeenCalled()
       expect(topPanel.update).not.toHaveBeenCalled()
     })
 
-    it('sets the class attribute on selected elements and records history + refreshes panels', () => {
+    it('sets the class attribute on selected elements and applies in one step + refreshes panels', () => {
       const rect = makeRect()
       svgCanvas.getSelectedElements.mockReturnValue([rect])
       getClass.mockReturnValue(undefined)
@@ -170,7 +155,7 @@ describe('se-class-select', () => {
       el.applyClass('newClass')
 
       expect(rect.getAttribute('class')).toBe('newClass')
-      expect(svgCanvas.addCommandToHistory).toHaveBeenCalledTimes(1)
+      expect(svgCanvas.transact).toHaveBeenCalledWith('Apply class', expect.any(Function))
       expect(topPanel.update).toHaveBeenCalledTimes(1)
       expect(topPanel.updateContextPanel).toHaveBeenCalledTimes(1)
     })
@@ -200,8 +185,8 @@ describe('se-class-select', () => {
 
       el.applyClass('fancy')
 
-      expect(shadowApi.apply).toHaveBeenCalledWith(rect, shadow, expect.anything())
-      expect(outlineApi.apply).toHaveBeenCalledWith(rect, outline, expect.anything())
+      expect(shadowApi.apply).toHaveBeenCalledWith(rect, shadow)
+      expect(outlineApi.apply).toHaveBeenCalledWith(rect, outline)
     })
 
     it('calls glowApi.apply when the preset has a glow', () => {
@@ -215,7 +200,7 @@ describe('se-class-select', () => {
 
       el.applyClass('neon')
 
-      expect(glowApi.apply).toHaveBeenCalledWith(rect, glow, expect.anything())
+      expect(glowApi.apply).toHaveBeenCalledWith(rect, glow)
     })
 
     it('rebuilds a captured paint stack on a single selected object', () => {
@@ -240,7 +225,7 @@ describe('se-class-select', () => {
       expect(svgCanvas.paintLayers.applyAppearance).not.toHaveBeenCalled()
     })
 
-    it('does not add to history when nothing actually changed', () => {
+    it('leaves the element as it was when nothing actually changed', () => {
       const rect = makeRect('same')
       svgCanvas.getSelectedElements.mockReturnValue([rect])
       getClass.mockReturnValue(undefined)
@@ -248,7 +233,7 @@ describe('se-class-select', () => {
 
       el.applyClass('same')
 
-      expect(svgCanvas.addCommandToHistory).not.toHaveBeenCalled()
+      expect(rect.getAttribute('class')).toBe('same')
       // Panels still refresh regardless.
       expect(topPanel.update).toHaveBeenCalledTimes(1)
     })

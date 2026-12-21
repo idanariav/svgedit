@@ -19,12 +19,11 @@
  * linked partner not already selected), as one undo step — same
  * mode-independent link as the live sync above.
  *
- * Detection: new hand-drawn elements are committed by core `event.js` as a
- * bare `InsertElementCommand` through `svgCanvas.addCommandToHistory`. This
- * extension wraps that method (same precedent as ext-connector wrapping
- * `moveSelectedElements`) and replaces the bare insert with one
- * `BatchCommand` holding the source insert + the twin insert — so undoing a
- * mirrored stroke is a single Ctrl+Z. Batched operations (paste, repeat,
+ * Detection: new hand-drawn elements are recorded by core `event.ts` through
+ * `svgCanvas.recordInserted`. This extension wraps that method (same precedent
+ * as ext-connector wrapping `moveSelectedElements`) and makes the twin first, so
+ * the one step that records the source holds the twin too — undoing a mirrored
+ * stroke is a single Ctrl+Z. Batched operations (paste, repeat,
  * boolean ops…) pass through untouched.
  *
  * Also adds a "Mirror-copy selection" button (Object/Combine sections) that
@@ -128,8 +127,7 @@ export default defineFeature({
       }
       clone.setAttribute('transform', own ? `${tf} ${own}` : tf)
       src.parentNode.append(clone)
-      // Bake the reflection into clean geometry; the discarded command is
-      // fine — the twin's InsertElementCommand holds the final node.
+      // Bake the reflection into clean geometry
       try {
         svgCanvas.recalculateDimensions(clone)
       } catch { /* keep the transform form */ }
@@ -212,38 +210,24 @@ export default defineFeature({
       }
     }
 
-    // Wrap history: a bare InsertElementCommand while the mode is on is a
-    // freshly drawn element — replace it with a batch of source + twin.
-    const origAddCommand = svgCanvas.addCommandToHistory.bind(svgCanvas)
-    svgCanvas.addCommandToHistory = (cmd) => {
-      const { InsertElementCommand, BatchCommand } = svgCanvas.history
-      if (!axis || busy || !(cmd instanceof InsertElementCommand)) {
-        origAddCommand(cmd)
-        return
-      }
-      const elem = cmd.elem
+    // Wrap the recording of a freshly drawn element: while the mode is on, its twin is made first, so one step holds both.
+    const origRecordInserted = svgCanvas.recordInserted.bind(svgCanvas)
+    svgCanvas.recordInserted = (elem) => {
       const parent = elem?.parentNode
       const isLayerChild = (parent as Element | null | undefined)?.tagName === 'g' &&
         (parent as Node).parentNode === svgCanvas.getSvgContent()
-      if (!isLayerChild || elem.hasAttribute(MIRROR_OF_ATTR) ||
+      if (!axis || busy || !isLayerChild || elem.hasAttribute(MIRROR_OF_ATTR) ||
         elem.hasAttribute('data-frame') || svgCanvas.getCurrentGroup()) {
-        origAddCommand(cmd)
+        origRecordInserted(elem)
         return
       }
       busy = true
       try {
-        const twin = makeTwin(elem, axis)
-        if (twin) {
-          const batchCmd = new BatchCommand('Draw mirrored')
-          batchCmd.addSubCommand(cmd)
-          batchCmd.addSubCommand(new InsertElementCommand(twin))
-          origAddCommand(batchCmd)
-        } else {
-          origAddCommand(cmd)
-        }
+        makeTwin(elem, axis)
       } finally {
         busy = false
       }
+      origRecordInserted(elem)
     }
 
     // Mirror deletion: deleting a still-linked source or twin takes its
@@ -278,20 +262,16 @@ export default defineFeature({
       const selected = svgCanvas.getSelectedElements().filter(Boolean)
         .filter((el) => !el.hasAttribute('data-frame'))
       if (!selected.length) return
-      const { BatchCommand, InsertElementCommand } = svgCanvas.history
-      const batchCmd = new BatchCommand('Mirror selection')
+      let made = false
       busy = true
       try {
         for (const el of selected) {
-          const twin = makeTwin(el, axis || 'v')
-          if (twin) batchCmd.addSubCommand(new InsertElementCommand(twin))
+          if (makeTwin(el, axis || 'v')) made = true
         }
       } finally {
         busy = false
       }
-      if (!batchCmd.isEmpty()) {
-        origAddCommand(batchCmd)
-      }
+      if (made) svgCanvas.undoMgr.record('Mirror selection')
     }
 
     svgCanvas.setMirrorAxis = setAxis

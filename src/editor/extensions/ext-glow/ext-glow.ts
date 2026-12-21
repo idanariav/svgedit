@@ -46,7 +46,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { BatchCommand } = svgCanvas.history
     const { $id, $req } = svgCanvas
     /** A panel field by id (the glow panel's ids are built per kind, so they are not in the typed id map). */
     const field = (id: string) => ($req(id) as HTMLInputElement)
@@ -97,13 +96,13 @@ export default defineFeature({
 
     /**
      * Apply, update or remove the glow and feather on a specific element,
-     * recording every change into the supplied batch. Reads the combined spec,
+     * through the model. Reads the combined spec,
      * replaces only those slices and writes it back, so a shadow / outline on
      * the element is preserved. Shared by the panel and the class library's
      * apply path.
  * @param params - `{ outer, inner, feather }` (each a glow / feather or null) or `{ remove: true }`
      */
-    const applyGlowToElement = (elem: Element, params: GlowParams, batchCmd: InstanceType<typeof BatchCommand>) => {
+    const applyGlowToElement = (elem: Element, params: GlowParams) => {
       if (!elem) return
       const spec = fx.readEffects(elem)
       const keep = <G extends { blur: unknown }>(g: G | null | undefined) => (g && Number(g.blur) > 0 ? g : null)
@@ -112,16 +111,14 @@ export default defineFeature({
         : { outer: keep(params.outer), inner: keep(params.inner) as InnerGlow | null }
       spec.feather = !params.remove && params.feather && params.feather.radius > 0 ? params.feather : null
       spec.grayscale = !params.remove && params.grayscale && params.grayscale.amount > 0 ? params.grayscale : null
-      fx.writeEffects(elem, spec, batchCmd)
+      fx.writeEffects(elem, spec)
     }
 
     /** Apply the panel's values to the selection as one undo step. */
     const setGlow = (params: GlowParams) => {
       const elem = svgCanvas.getSelectedElements()[0]
       if (!elem) return
-      const batchCmd = new BatchCommand('Set glow')
-      applyGlowToElement(elem, params, batchCmd)
-      if (!batchCmd.isEmpty()) svgCanvas.addCommandToHistory(batchCmd)
+      applyGlowToElement(elem, params)
       showPanel(true, elem)
       svgEditor.commands.refreshEnablement() // Remove follows whether a glow is left
     }

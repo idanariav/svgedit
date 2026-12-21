@@ -51,7 +51,7 @@ describe('the locale names every step the code can record', () => {
     if (statSync(path).isDirectory()) return name === 'locale' ? [] : files(path)
     return /\.(ts|js)$/.test(name) && !/\.test\./.test(name) ? [path] : []
   })
-  const LITERAL = /(?:transact|beginTransaction|snapshotHistory\.edit|\.edit|undoLabel|new BatchCommand)\(\s*['"]([^'"]+)['"]/g
+  const LITERAL = /(?:transact|beginTransaction|snapshotHistory\.edit|\.edit|\.record|undoLabel)\(\s*['"]([^'"]+)['"]/g
   const labels = new Set()
   for (const root of roots) {
     for (const file of files(root)) {

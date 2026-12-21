@@ -149,12 +149,11 @@ describe('ext-glow', function () {
 
   it('keeps an existing shadow and outline, and shows the stored values on reselect', function () {
     const rect = addRect()
-    const batch = new svgCanvas.history.BatchCommand('setup')
     fx.writeEffects(rect, {
       outline: { width: 2, color: '#fff', opacity: 1 },
       shadow: { dx: 3, dy: 3, blur: 2, color: '#000', opacity: 0.5 },
       glow: { outer: null, inner: null }
-    }, batch)
+    })
     select(rect)
     field('glow_outer_blur', 6)
     const spec = fx.readEffects(rect)
@@ -173,10 +172,9 @@ describe('ext-glow', function () {
   it('the remove button clears both glows but not the shadow', function () {
     const rect = addRect()
     select(rect)
-    const batch = new svgCanvas.history.BatchCommand('setup')
     const spec = fx.readEffects(rect)
     spec.shadow = { dx: 3, dy: 3, blur: 2, color: '#000', opacity: 0.5 }
-    fx.writeEffects(rect, spec, batch)
+    fx.writeEffects(rect, spec)
     field('glow_outer_blur', 6)
     field('glow_inner_blur', 6)
     $('glow_remove').dispatchEvent(new Event('click'))
@@ -247,8 +245,7 @@ describe('ext-glow', function () {
 
   it('a partial grayscale from an older drawing reads as on, and the toggle turns it off', function () {
     const rect = addRect()
-    const batch = new (svgCanvas.history.BatchCommand)('seed')
-    fx.writeEffects(rect, { ...fx.readEffects(rect), grayscale: { amount: 0.5 } }, batch)
+    fx.writeEffects(rect, { ...fx.readEffects(rect), grayscale: { amount: 0.5 } })
     select(rect)
     assert.equal($('glow_grayscale').checked, true)
     $('glow_grayscale').checked = false
@@ -266,7 +263,7 @@ describe('ext-glow', function () {
     assert.equal(rect.hasAttribute('filter'), false)
   })
 
-  it('glowApi reads and stamps glow onto another element inside the given batch', function () {
+  it('glowApi reads and stamps glow onto another element', function () {
     const a = addRect()
     const b = addRect()
     select(a)
@@ -276,12 +273,11 @@ describe('ext-glow', function () {
     assert.equal(svgEditor.glowApi.read(b), null)
     field('glow_feather_radius', 9)
     assert.deepEqual(svgEditor.glowApi.read(a).feather, { radius: 9 })
-    const batch = new svgCanvas.history.BatchCommand('stamp')
-    svgEditor.glowApi.apply(b, glow, batch)
-    assert.ok(b.getAttribute('filter')) // stated on the model: the step is its own, the batch is only the old calling convention
+    svgEditor.glowApi.apply(b, glow)
+    assert.ok(b.getAttribute('filter')) // stated on the model: the step is its own
     assert.equal(createFxComposer(svgCanvas).readEffects(b).glow.outer.blur, 7)
     assert.deepEqual(createFxComposer(svgCanvas).readEffects(b).feather, null)
-    svgEditor.glowApi.apply(b, { remove: true }, new svgCanvas.history.BatchCommand('rm'))
+    svgEditor.glowApi.apply(b, { remove: true })
     assert.equal(svgEditor.glowApi.read(b), null)
   })
 })

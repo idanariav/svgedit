@@ -346,13 +346,11 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
   }
 
   const commitUndoableChange = (restore: (el: Element, name: string, was: string | null) => void): void => {
-    const batch = svgCanvas.undoMgr.finishUndoableChange()
-    if (batch.isEmpty()) return
-    type Change = { elem: Element, oldValues: Record<string, string | null> }
-    const changes = (batch as unknown as { stack: Change[] }).stack.filter(Boolean)
+    const { label, changes } = svgCanvas.undoMgr.finishUndoableChange()
+    if (!changes.length) return
     const statable = changes.every(({ elem, oldValues }) => elem.id && Object.keys(oldValues).every((name) => !name.startsWith('#')))
     if (!statable) {
-      svgCanvas.undoMgr.addCommandToHistory(batch)
+      svgCanvas.undoMgr.record(label)
       return
     }
     const entries = changes.map(({ elem, oldValues }) => ({
@@ -361,7 +359,7 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
       attrs: Object.fromEntries(Object.keys(oldValues).map((name) => [name, elem.getAttribute(name)]))
     }))
     for (const { elem, was } of entries) for (const [name, value] of Object.entries(was)) restore(elem, name, value)
-    setElementsAttributes(batch.getText?.() ?? 'Change', entries.map(({ elem, attrs }) => ({ el: elem, attrs })))
+    setElementsAttributes(label, entries.map(({ elem, attrs }) => ({ el: elem, attrs })))
   }
 
   const removeElements = (label: string, els: Element[]): boolean => {

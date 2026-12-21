@@ -26,13 +26,6 @@ import type SvgCanvas from '../svgcanvas.ts'
 import type { ImportEntry, RasterExportOptions, RasterExportResult } from '../svgcanvas.ts'
 import type { Drawing } from './draw.ts'
 
-const {
-  InsertElementCommand,
-  RemoveElementCommand,
-  ChangeElementCommand,
-  BatchCommand
-} = history
-
 /** The members `svg-exec.ts` gives its canvas. */
 export interface SvgExecApi {
   setSvgString(xmlString: string, preventUndo?: boolean): boolean
@@ -497,8 +490,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
       svgCanvas.prepareSvg(newDoc)
 
-      const batchCmd = new BatchCommand('Change Source')
-
       // remove old svg document
       const { nextSibling } = svgCanvas.getSvgContent()
 
@@ -511,9 +502,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         contentW: svgCanvas.contentW,
         contentH: svgCanvas.contentH
       }
-      batchCmd.addSubCommand(
-        new RemoveElementCommand(oldzoom, nextSibling, svgCanvas.getSvgRoot())
-      )
 
       // set new svg document
       // If DOM3 adoptNode() available, use it. Otherwise fall back to DOM2 importNode()
@@ -713,15 +701,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       svgCanvas.contentW = attrs.width as number
       svgCanvas.contentH = attrs.height as number
 
-      batchCmd.addSubCommand(new InsertElementCommand(svgCanvas.getSvgContent()))
-      // update root to the correct size
-      const width = content.getAttribute('width')
-      const height = content.getAttribute('height')
-      const changes = { width, height }
-      batchCmd.addSubCommand(
-        new ChangeElementCommand(svgCanvas.getSvgRoot(), changes)
-      )
-
       // reset zoom
       svgCanvas.setZoom(1)
 
@@ -729,7 +708,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       svgCanvas.clearData()
       svgCanvas.getSvgRoot().append(svgCanvas.selectorManager.selectorParentGroup)
 
-      if (!preventUndo) svgCanvas.addCommandToHistory(batchCmd)
+      if (!preventUndo) svgCanvas.undoMgr.record('Change Source')
       svgCanvas.call('sourcechanged', [svgCanvas.getSvgContent()])
     } catch (e) {
       error('Error setting SVG string', e, 'svg-exec')
@@ -772,7 +751,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         }
       }
 
-      const batchCmd = new BatchCommand('Import Image')
       let symbol
       if (useExisting) {
         symbol = (imported as ImportEntry).symbol
@@ -853,7 +831,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         })
 
         svgCanvas.findDefs().append(symbol)
-        batchCmd.addSubCommand(new InsertElementCommand(symbol))
       }
 
       useEl = svgCanvas.getDOMDocument().createElementNS(NS.SVG, 'use')
@@ -863,7 +840,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         svgCanvas.getCurrentGroup() ||
       svgCanvas.getCurrentDrawing().getCurrentLayer() as Element
       ).append(useEl)
-      batchCmd.addSubCommand(new InsertElementCommand(useEl))
       svgCanvas.clearSelection()
 
       if (!preserveDimension) {
@@ -878,7 +854,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       // if (vb[0] !== 0 || vb[1] !== 0) {
       //   ts = 'translate(' + (-vb[0]) + ',' + (-vb[1]) + ') ' + ts;
       // }
-      svgCanvas.addCommandToHistory(batchCmd)
+      svgCanvas.undoMgr.record('Import Image')
       svgCanvas.call('changed', [svgCanvas.getSvgContent()])
     } catch (e) {
       error('Error importing SVG string', e, 'svg-exec')
@@ -918,12 +894,10 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         svgCanvas.getCurrentGroup() ||
         svgCanvas.getCurrentDrawing().getCurrentLayer()
       ) as Element
-      const batchCmd = new BatchCommand('Insert Elements')
       const inserted = []
       for (const child of [...wrapper.children]) {
         child.id = child.id || svgCanvas.getNextId()
         parent.append(child)
-        batchCmd.addSubCommand(new InsertElementCommand(child))
         inserted.push(child)
       }
       if (!inserted.length) {
@@ -932,7 +906,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
       svgCanvas.clearSelection()
       svgCanvas.addToSelection(inserted)
-      svgCanvas.addCommandToHistory(batchCmd)
+      svgCanvas.undoMgr.record('Insert Elements')
       svgCanvas.call('changed', inserted)
       return inserted
     } catch (e) {

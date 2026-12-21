@@ -63,27 +63,6 @@ describe('utilities', function () {
     return elem
   }
   const mockPathActions = { resetOrientation () { /* empty fn */ } }
-  let mockHistorySubCommands = []
-  const mockHistory = {
-    BatchCommand: class {
-      addSubCommand (cmd) {
-        mockHistorySubCommands.push(cmd)
-      }
-    },
-    RemoveElementCommand: class {
-      // Longhand needed since used as a constructor
-      constructor (elem, nextSibling, parent) {
-        this.elem = elem
-        this.nextSibling = nextSibling
-        this.parent = parent
-      }
-    },
-    InsertElementCommand: class {
-      constructor (path) { // Longhand needed since used as a constructor
-        this.path = path
-      }
-    }
-  }
   const mockCount = {
     clearSelection: 0,
     addToSelection: 0,
@@ -117,15 +96,13 @@ describe('utilities', function () {
     pathActions: mockPathActions,
     clearSelection: mockClearSelection,
     addToSelection: mockAddToSelection,
-    history: mockHistory,
-    addCommandToHistory: mockAddCommandToHistory
+    undoMgr: { record: mockAddCommandToHistory }
   }
 
   let svg; let svgroot
   beforeEach(() => {
     document.body.textContent = ''
 
-    mockHistorySubCommands = []
     mockCount.clearSelection = 0
     mockCount.addToSelection = 0
     mockCount.addCommandToHistory = 0
@@ -357,7 +334,6 @@ describe('utilities', function () {
     assert.equal(path.id, 'rect')
     assert.equal(path.parentNode, svgroot)
     assert.equal(elem.parentNode, null)
-    assert.equal(mockHistorySubCommands.length, 2)
     assert.equal(mockCount.clearSelection, 1)
     assert.equal(mockCount.addToSelection, 1)
     assert.equal(mockCount.addCommandToHistory, 1)
@@ -382,7 +358,6 @@ describe('utilities', function () {
     const path = convertToPath(elem, attrs, mockSvgCanvas)
     assert.equal(path, null)
     assert.equal(elem.parentNode, svgroot)
-    assert.equal(mockHistorySubCommands.length, 0)
     assert.equal(mockCount.clearSelection, 0)
     assert.equal(mockCount.addToSelection, 0)
     assert.equal(mockCount.addCommandToHistory, 0)

@@ -7,7 +7,6 @@
  */
 
 import { NS } from './namespaces.ts'
-import { ChangeElementCommand } from './history.js'
 import { restoreAttr } from './dom-utils.ts'
 import { setNodeKindD } from './node-kind.ts'
 import type { NodeKind } from './node-kind.ts'
@@ -970,10 +969,10 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
   */
     endChanges (text?: string, detail?: object): void {
       const before = this.last_d ?? null
-      const cmd = new ChangeElementCommand(this.elem, { d: before }, text)
+      const label = text ? `Change path ${text}` : 'Change path'
       svgCanvas.logDebugEvent?.('path-commit', {
         elemId: this.elem.id,
-        action: cmd.getText(),
+        action: label,
         before,
         after: this.elem.getAttribute('d'),
         ...detail
@@ -990,7 +989,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         }
         restoreAttr(this.elem, 'd', after)
       }
-      svgCanvas.endChanges({ cmd, elem: this.elem })
+      svgCanvas.endChanges({ label })
     }
 
     addPtsToSelection (indexes: number | number[]): void {

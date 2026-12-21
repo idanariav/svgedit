@@ -14,7 +14,7 @@
  * `<g data-mask-invert="true" filter="…">` whose filter flips the mask. The mask view (an overlay beside `#svgcontent`) and the
  * switch-off (an interaction-style mark) are editor state and never reach the drawing.
  *
- * Undo/redo is fully supported via the history BatchCommand system.
+ * Each operation is one undo step.
  *
  * @module clip-mask
  * @license MIT
@@ -24,7 +24,6 @@ import { addDefinition, pathOfId, removeIds, setAttrsById, withChildren } from '
 import { element } from './model/node.ts'
 import type { Attr, ModelElement, ModelNode } from './model/node.ts'
 import type SvgCanvas from '../svgcanvas.ts'
-import type { BatchCommand } from './history.js'
 import { warn } from '../common/logger.ts'
 import { createMaskView } from './mask-view.ts'
 import { createMaskEdit } from './mask-edit.ts'
@@ -147,7 +146,7 @@ const getFeather = (elem: Element | null | undefined): number => {
 }
 
 /** What the clip / mask operations read from their canvas. */
-type Host = Pick<SvgCanvas, 'getElement' | 'getSvgContent' | 'getNextId' | 'addSVGElementsFromJson' | 'findDefs' | 'history' | 'clearSelection' | 'addCommandToHistory' | 'transact' | 'insertLooseElements' | 'buildElementFromJson' | 'setElementAttributes' | 'snapshotHistory' | 'selectOnly' | 'getSelectedElements' | 'getSvgRoot' | 'frames' | 'interactionStyle' | 'setContext' | 'leaveContext' | 'getCurrentGroup' | 'selectorManager'>
+type Host = Pick<SvgCanvas, 'getElement' | 'getSvgContent' | 'getNextId' | 'addSVGElementsFromJson' | 'findDefs' | 'undoMgr' | 'clearSelection' | 'transact' | 'insertLooseElements' | 'buildElementFromJson' | 'setElementAttributes' | 'snapshotHistory' | 'selectOnly' | 'getSelectedElements' | 'getSvgRoot' | 'frames' | 'interactionStyle' | 'setContext' | 'leaveContext' | 'getCurrentGroup' | 'selectorManager'>
 
 /** The clip / mask / feather operations of one canvas (`svgCanvas.clipMask`). */
 export interface ClipMask {
@@ -274,18 +273,11 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
       return
     }
     svgCanvas.findDefs().append(container)
-    const oldRefValue = topElem.getAttribute(refAttr)
-    const oldFeather = topElem.getAttribute('data-feather')
     topElem.setAttribute(refAttr, `url(#${id})`)
     if (type === 'mask') topElem.removeAttribute('data-feather')
 
-    const { BatchCommand, InsertElementCommand, ChangeElementCommand } = svgCanvas.history
-    const batchCmd = new BatchCommand(type === 'clip' ? 'Set clip' : 'Set mask')
-    batchCmd.addSubCommand(new InsertElementCommand(container))
-    batchCmd.addSubCommand(new ChangeElementCommand(topElem, { [refAttr]: oldRefValue, 'data-feather': oldFeather }))
-
     svgCanvas.clearSelection()
-    svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record(type === 'clip' ? 'Set clip' : 'Set mask')
     svgCanvas.selectOnly([topElem], true)
   }
 
@@ -331,14 +323,8 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
       svgCanvas.selectOnly([elem], true)
       return
     }
-    const { BatchCommand, RemoveElementCommand, ChangeElementCommand } = svgCanvas.history
-    const batchCmd = new BatchCommand('Release clip/mask')
-
-    // Drop the reference from the element. The command is built after the change:
-    // it reads the new value from the DOM at construction, so building it first
-    // made redo restore the reference to a definition that redo then removes.
+    // Drop the reference from the element
     elem.removeAttribute(refAttr)
-    batchCmd.addSubCommand(new ChangeElementCommand(elem, { [refAttr]: refValue }))
 
     // Discard the definition only if nothing else references it
     if (container) {
@@ -346,14 +332,11 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
         .getSvgContent()
         .querySelector(`[clip-path="url(#${id})"], [mask="url(#${id})"]`)
       if (!stillReferenced) {
-        const containerNext = container.nextSibling
-        const containerParent = container.parentNode
-        batchCmd.addSubCommand(new RemoveElementCommand(container, containerNext, containerParent))
         container.remove()
       }
     }
 
-    svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record('Release clip/mask')
     svgCanvas.selectOnly([elem], true)
   }
 
@@ -361,9 +344,7 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
    * Convert a hard clip on `elem` into an equivalent mask, so it can be feathered.
    * The clip's silhouette children are made alpha silhouettes and moved into a new `<mask>`.
    */
-  const convertClipToMask = (elem: Element, batchCmd: BatchCommand): void => {
-    const { InsertElementCommand, RemoveElementCommand, MoveElementCommand, ChangeElementCommand } =
-      svgCanvas.history
+  const convertClipToMask = (elem: Element): void => {
     const clipEl = svgCanvas.getElement(refId(elem.getAttribute('clip-path') as string))
 
     const maskId = svgCanvas.getNextId()
@@ -376,37 +357,18 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
       return
     }
     svgCanvas.findDefs().append(mask)
-    batchCmd.addSubCommand(new InsertElementCommand(mask))
 
     if (clipEl) {
       ;([...clipEl.children] as SVGElement[]).forEach((child) => {
-        const oldNext = child.nextSibling
-        const oldParent = child.parentNode
-        const oldPaint = {
-          fill: child.getAttribute('fill'),
-          stroke: child.getAttribute('stroke'),
-          'stroke-width': child.getAttribute('stroke-width'),
-          'stroke-opacity': child.getAttribute('stroke-opacity'),
-          'fill-opacity': child.getAttribute('fill-opacity'),
-          opacity: child.getAttribute('opacity'),
-          style: child.getAttribute('style')
-        }
         toSilhouette(child)
         mask.append(child)
-        batchCmd.addSubCommand(new ChangeElementCommand(child, oldPaint))
-        batchCmd.addSubCommand(new MoveElementCommand(child, oldNext, oldParent))
       })
     }
 
-    const oldClip = elem.getAttribute('clip-path')
     elem.removeAttribute('clip-path')
     elem.setAttribute('mask', `url(#${maskId})`)
-    batchCmd.addSubCommand(new ChangeElementCommand(elem, { 'clip-path': oldClip, mask: null }))
 
     if (clipEl && !clipEl.children.length) {
-      const cNext = clipEl.nextSibling
-      const cParent = clipEl.parentNode
-      batchCmd.addSubCommand(new RemoveElementCommand(clipEl, cNext, cParent))
       clipEl.remove()
     }
   }
@@ -421,12 +383,9 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     const elem = svgCanvas.getSelectedElements().filter(Boolean)[0]
     if (!elem) return
 
-    const { BatchCommand, ChangeElementCommand } = svgCanvas.history
-    const batchCmd = new BatchCommand('Feather')
-
     if (!elem.getAttribute('mask')) {
       if (elem.getAttribute('clip-path')) {
-        convertClipToMask(elem, batchCmd)
+        convertClipToMask(elem)
       } else {
         warn('Select a clipped or masked shape to feather', null, 'clip-mask')
         return
@@ -434,17 +393,13 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     }
 
     maskChildrenOf(elem).forEach((child) => {
-      const oldStyle = child.getAttribute('style')
       applyFeatherTo(child, px)
-      batchCmd.addSubCommand(new ChangeElementCommand(child, { style: oldStyle }))
     })
 
-    const oldDF = elem.getAttribute('data-feather')
     if (px === 0) elem.removeAttribute('data-feather')
     else elem.setAttribute('data-feather', String(px))
-    batchCmd.addSubCommand(new ChangeElementCommand(elem, { 'data-feather': oldDF }))
 
-    if (!batchCmd.isEmpty()) svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record('Feather')
     svgCanvas.selectOnly([elem], true)
   }
 

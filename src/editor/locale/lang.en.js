@@ -621,6 +621,13 @@ export default {
     // A step name is looked up by its slug (`stepSlug`, src/editor/historyLabels.ts); one that is not here is shown as written.
     steps: {
       delete_point: 'Delete point',
+      radius: 'Radius',
+      arc: 'Arc',
+      convert_element_to_path: 'Convert element to Path',
+      detach_text_from_path: 'Detach text from path',
+      text_path_offset: 'Text path offset',
+      insert_svg_elements: 'Insert SVG elements',
+      convert_to_polyline: 'Convert to polyline',
       add_paint_layer: 'Add paint layer',
       change_paint_layer: 'Change paint layer',
       remove_paint_layer: 'Remove paint layer',

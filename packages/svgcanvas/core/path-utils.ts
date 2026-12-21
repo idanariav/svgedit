@@ -13,7 +13,7 @@ import {
 import { mergeDeep } from '../common/util.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
-type ConvertHost = Pick<SvgCanvas, 'history' | 'addSVGElementsFromJson' | 'pathActions' | 'clearSelection' | 'addToSelection' | 'addCommandToHistory'>
+type ConvertHost = Pick<SvgCanvas, 'undoMgr' | 'addSVGElementsFromJson' | 'pathActions' | 'clearSelection' | 'addToSelection'>
 
 /** One path segment: its command letter and its coordinates, `x,y` pairs flattened. */
 export type PathSegmentArray = [command: string, points: number[]]
@@ -160,8 +160,6 @@ export const getExtraAttributesForConvertToPath = (elem: Element): Record<string
  * @returns The converted path element or null if the DOM element was not recognized.
  */
 export const convertToPath = (elem: Element, attrs: Record<string, string>, svgCanvas: ConvertHost): SVGPathElement | null => {
-  const batchCmd = new svgCanvas.history.BatchCommand('Convert element to Path')
-
   // Any attribute on the element not covered by the passed-in attributes
   attrs = mergeDeep(attrs, getExtraAttributesForConvertToPath(elem))
 
@@ -197,23 +195,14 @@ export const convertToPath = (elem: Element, attrs: Record<string, string>, svgC
       }
     }
 
-    const { nextSibling } = elem
-    batchCmd.addSubCommand(
-      new svgCanvas.history.RemoveElementCommand(
-        elem,
-        nextSibling,
-        elem.parentNode
-      )
-    )
     svgCanvas.clearSelection()
     elem.remove() // We need to remove this element otherwise the nextSibling of 'path' won't be null and an exception will be thrown after subsequent undo and redos.
 
-    batchCmd.addSubCommand(new svgCanvas.history.InsertElementCommand(path))
     path.setAttribute('id', id)
     path.removeAttribute('visibility')
     svgCanvas.addToSelection([path], true)
 
-    svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record('Convert element to Path')
 
     return path
   }

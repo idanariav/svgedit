@@ -38,7 +38,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { BatchCommand, RemoveElementCommand, InsertElementCommand } = svgCanvas.history
     const { $id, $req, addSVGElementsFromJson: addElem } = svgCanvas
     const mtypes: Array<'start' | 'mid' | 'end'> = ['start', 'mid', 'end']
     const markerElems = ['line', 'path', 'polyline', 'polygon']
@@ -212,17 +211,13 @@ export default defineFeature({
       if (filterAttr) { pline.setAttribute('filter', filterAttr) }
       const align = svgCanvas.getArrowAlign(elem)
 
-      const batchCmd = new BatchCommand()
-      batchCmd.addSubCommand(new RemoveElementCommand(elem, elem.nextSibling, (elem.parentNode as Node)))
-      batchCmd.addSubCommand(new InsertElementCommand(pline))
-
       elem.insertAdjacentElement('afterend', pline)
       elem.remove()
       svgCanvas.clearSelection()
       pline.id = id
       if (align) svgCanvas.setArrowAlign(pline, align)
       svgCanvas.addToSelection([pline])
-      svgCanvas.addCommandToHistory(batchCmd)
+      svgCanvas.undoMgr.record('Convert to polyline')
       return (pline as SVGPolylineElement)
     }
 

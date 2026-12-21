@@ -13,7 +13,6 @@ import {
   transformPoint,
   spaceHostOf
 } from './math.ts'
-import * as hstry from './history.js'
 import { error as logError } from '../common/logger.ts'
 import { findPos } from '../../svgcanvas/common/util.ts'
 import { isDrawSnapMode } from './draw-snap.ts'
@@ -38,10 +37,6 @@ import type { GestureStartedPayload, GestureMovedPayload, GestureReleasedPayload
 import { HIT_PX, ROTATE_ZONE_PX } from './pointer-intent.ts'
 import { isOpenShape } from './select-ops.ts'
 import { resolvePressTarget, type PressTarget } from './press-target.ts'
-
-const {
-  InsertElementCommand
-} = hstry
 
 /**
  * The detail of the canvas event `gestureEnded`: a pointer gesture on the canvas has finished and its result (a move baked into the
@@ -278,7 +273,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     }
   }
 
-  // - in create mode, the element's opacity is set properly, we create an InsertElementCommand
+  // - in create mode, the element's opacity is set properly, we record its creation
   // and store it on the Undo stack
   // - in move/resize mode, the element's attributes which were affected by the move/resize are
   // identified, a ChangeElementCommand is created and stored on the stack for those attrs
@@ -494,7 +489,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         const committed = commitDrawn(element)
         if (committed) { element = committed; recorded = true }
       }
-      if (!recorded) svgCanvas.addCommandToHistory(new InsertElementCommand(element))
+      if (!recorded) svgCanvas.recordInserted(element)
       svgCanvas.call('changed', [element])
       /**
 * @name module:svgcanvas.SvgCanvas#addedNew

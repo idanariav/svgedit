@@ -1,4 +1,3 @@
-import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
 import * as utilities from '../../packages/svgcanvas/core/dom-utils.ts'
 import * as history from '../../packages/svgcanvas/core/history.js'
 
@@ -80,17 +79,9 @@ describe('history', function () {
 
   it('Test svgedit.history package', function () {
     assert.ok(history)
-    assert.ok(history.MoveElementCommand)
-    assert.ok(history.InsertElementCommand)
-    assert.ok(history.ChangeElementCommand)
-    assert.ok(history.RemoveElementCommand)
-    assert.ok(history.BatchCommand)
+    assert.ok(history.Command)
+    assert.ok(history.StepCommand)
     assert.ok(history.UndoManager)
-    assert.equal(typeof history.MoveElementCommand, typeof function () { /* empty fn */ })
-    assert.equal(typeof history.InsertElementCommand, typeof function () { /* empty fn */ })
-    assert.equal(typeof history.ChangeElementCommand, typeof function () { /* empty fn */ })
-    assert.equal(typeof history.RemoveElementCommand, typeof function () { /* empty fn */ })
-    assert.equal(typeof history.BatchCommand, typeof function () { /* empty fn */ })
     assert.equal(typeof history.UndoManager, typeof function () { /* empty fn */ })
   })
 
@@ -268,87 +259,6 @@ describe('history', function () {
     undoMgr.redo()
     assert.deepEqual(calls, ['unapply', 'apply'])
     assert.deepEqual(steps, [])
-  })
-
-  it('Test the element commands: a label and the element they are about', function () {
-    const move = new history.MoveElementCommand(div3, div1, divparent)
-    assert.equal(move.getText(), 'Move DIV')
-    assert.deepEqual(move.elements(), [div3])
-    assert.equal(new history.MoveElementCommand(div3, div1, divparent, 'the top').getText(), 'Move DIV to the top')
-
-    const insert = new history.InsertElementCommand(div3)
-    assert.equal(insert.getText(), 'Create DIV')
-    assert.deepEqual(insert.elements(), [div3])
-    assert.equal(new history.InsertElementCommand(div3, 'Draw').getText(), 'Draw')
-
-    const remove = new history.RemoveElementCommand(div3, div1, divparent)
-    assert.equal(remove.getText(), 'Delete DIV')
-    assert.deepEqual(remove.elements(), [div3])
-
-    const change = new history.ChangeElementCommand(div3, { a: '1' })
-    assert.equal(change.getText(), 'Change DIV')
-    assert.deepEqual(change.oldValues, { a: '1' })
-    assert.equal(new history.ChangeElementCommand(div3, { a: '1' }, 'Fill').getText(), 'Change DIV Fill')
-  })
-
-  it('Test BatchCommand', function () {
-    let concatResult = ''
-    MockCommand.prototype.apply = function () { concatResult += this.text }
-
-    const batch = new history.BatchCommand()
-    assert.ok(batch.unapply)
-    assert.ok(batch.apply)
-    assert.ok(batch.addSubCommand)
-    assert.ok(batch.isEmpty)
-    assert.equal(typeof batch.unapply, 'function')
-    assert.equal(typeof batch.apply, 'function')
-    assert.equal(typeof batch.addSubCommand, 'function')
-    assert.equal(typeof batch.isEmpty, 'function')
-
-    assert.ok(batch.isEmpty())
-
-    batch.addSubCommand(new MockCommand('a'))
-    assert.ok(!batch.isEmpty())
-    batch.addSubCommand(new MockCommand('b'))
-    batch.addSubCommand(new MockCommand('c'))
-
-    assert.ok(!concatResult)
-    batch.apply()
-    assert.equal(concatResult, 'abc')
-
-    MockCommand.prototype.apply = function () { /* empty fn */ }
-    MockCommand.prototype.unapply = function () { concatResult += this.text }
-    concatResult = ''
-    assert.ok(!concatResult)
-    batch.unapply()
-    assert.equal(concatResult, 'cba')
-
-    MockCommand.prototype.unapply = function () { /* empty fn */ }
-  })
-
-  it('Test BatchCommand with elements() method', function () {
-    const batch = new history.BatchCommand('test batch with elements')
-
-    // Create some mock commands that reference elements
-    class MockElementCommand {
-      constructor (elem) { this.elem = elem }
-      elements () { return [this.elem] }
-      apply () { /* empty fn */ }
-      unapply () { /* empty fn */ }
-      getText () { return 'mock' }
-    }
-
-    const elem1 = document.createElementNS(NS.SVG, 'rect')
-    const cmd1 = new MockElementCommand(elem1)
-    batch.addSubCommand(cmd1)
-
-    const elems = batch.elements()
-    assert.ok(Array.isArray(elems))
-  })
-
-  it('Test BatchCommand getText()', function () {
-    const batch = new history.BatchCommand('my test batch')
-    assert.equal(batch.getText(), 'my test batch')
   })
 })
 

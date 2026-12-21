@@ -96,7 +96,6 @@
 | `guides.ts` | Ruler guides: horizontal and vertical lines the user drags out of the rulers to align things by |
 | `history-entry.ts` | One undo step, and the rules that decide how many are kept |
 | `history.js` | The undo stack and the entries on it |
-| `historyrecording.js` | HistoryRecordingService component of history |
 | `hit.ts` | Geometric hit testing: what a rectangle (the marquee, a lasso's box) reaches, by the shapes themselves rather than by their boxes |
 | `hoist-resources.ts` | Takes the resources of an imported document out of the group it became, into the drawing's `<defs>` (a model edit) |
 | `image-crop.ts` | Destructive crop for imported raster `<image>` elements |

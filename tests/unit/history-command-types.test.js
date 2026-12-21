@@ -5,15 +5,13 @@ import * as history from '../../packages/svgcanvas/core/history.js'
 // so the class names are pinned in history.js.
 describe('Command#type()', () => {
   it.each([
-    'MoveElementCommand', 'InsertElementCommand', 'RemoveElementCommand', 'ChangeElementCommand',
-    'BatchCommand', 'StepCommand'
+    'StepCommand'
   ])('%s reports its own name', (name) => {
     expect(history[name].name).toBe(name)
     expect(Object.getOwnPropertyDescriptor(history[name], 'name').value).toBe(name)
   })
 
   it('an instance reports the class name', () => {
-    expect(new history.BatchCommand('x').type()).toBe('BatchCommand')
     expect(new history.StepCommand('x').type()).toBe('StepCommand')
   })
 
@@ -22,7 +20,6 @@ describe('Command#type()', () => {
     const step = new history.StepCommand('Corner radius', () => [el])
     expect(step.getText()).toBe('Corner radius')
     expect(step.elements()).toEqual([el])
-    expect(step.isEmpty()).toBe(false)
     expect(new history.StepCommand('plain').elements()).toEqual([])
   })
 

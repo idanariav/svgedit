@@ -302,6 +302,6 @@ test.describe('SVG core recalculate extra cases', () => {
     // same as the path case above: x (1) + tx (7) = 8, transform cleared.
     expect(result.rect.x).toBe('8')
     expect(result.rect.transform).toBeNull()
-    expect(result.useResult).toBeNull()
+    expect(result.useResult).toBe(false)
   })
 })
