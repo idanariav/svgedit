@@ -126,7 +126,7 @@ export const init = (canvas: SvgCanvas): {
     let group: RotateState['group'] = null
     // multi-selection: each element's start matrix + the union center, so a move turns the whole selection rigidly
     if (elems.length > 1) {
-      const bbox = svgCanvas.getStrokedBBoxDefaultVisible(elems)
+      const bbox = svgCanvas.getStrokedBBoxDefaultVisible(elems) ?? { x: 0, y: 0, width: 0, height: 0 } // detached selection
       group = {
         center: { x: bbox.x + bbox.width / 2, y: bbox.y + bbox.height / 2 },
         bbox,

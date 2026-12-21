@@ -259,7 +259,7 @@ export const init = (canvas: SvgCanvas): {
     const state: ResizeState = { elems, initBox: { x: 0, y: 0, width: 0, height: 0 }, groupStart: null, begun: false, startBox: null, area: null, plan: null, startTransforms: null, dragging: false, snapFrame: null }
     if (elems.length > 1) {
       // multi-selection: per-element start matrices and the union bbox; a move applies one group-scale matrix to each
-      state.initBox = svgCanvas.getStrokedBBoxDefaultVisible(elems)
+      state.initBox = svgCanvas.getStrokedBBoxDefaultVisible(elems) ?? state.initBox // detached selection: an empty box
       state.groupStart = new Map(elems.map((elem) => [elem, transformListToTransform(getTransformList(elem)).matrix]))
       // the shared release body (event-select.ts) bakes from these
       state.startTransforms = new Map(elems.map((elem) => [elem, elem.getAttribute('transform') || '']))

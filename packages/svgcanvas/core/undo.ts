@@ -97,6 +97,7 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
       // Set x,y vals on elements that don't have them
       if ((attr === 'x' || attr === 'y') && noXYElems.includes(elem.tagName)) {
         const bbox = svgCanvas.getStrokedBBoxDefaultVisible([elem])
+        if (!bbox) { continue }
         const diffX = attr === 'x' ? parseFloat(String(newValue)) - bbox.x : 0
         const diffY = attr === 'y' ? parseFloat(String(newValue)) - bbox.y : 0
         svgCanvas.moveSelectedElements(diffX * zoom, diffY * zoom, true)

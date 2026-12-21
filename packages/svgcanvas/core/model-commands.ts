@@ -149,8 +149,9 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
     svgCanvas.setCurBBoxes([])
     // The candidates are boxed in document space; the selected box is in its parent's, so a transformed group (entered) needs mapping.
     const own = svgCanvas.getStrokedBBoxDefaultVisible([selected])
+    if (!own) return
     const toContent = selected.parentNode?.nodeType === 1 ? getMatrixToContent(selected.parentNode as Element) : null
-    const box = own && toContent && !isIdentity(toContent) ? transformBox(own.x, own.y, own.width, own.height, toContent).aabox : own
+    const box = toContent && !isIdentity(toContent) ? transformBox(own.x, own.y, own.width, own.height, toContent).aabox : own
     const list = svgCanvas.getIntersectionList(box) as Element[]
     if (dir === 'Down') list.reverse()
     const here = list.indexOf(selected)

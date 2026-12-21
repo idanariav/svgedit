@@ -34,6 +34,12 @@ describe('getBBox without a layout engine', () => {
 })
 
 describe('getStrokedBBox', () => {
+  it('returns null, never false, for an empty list and for elements that are all detached', () => {
+    const detached = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+    expect(getStrokedBBox([], noop, { resetOrientation: noop }, same)).toBeNull()
+    expect(getStrokedBBox([detached], noop, { resetOrientation: noop }, same)).toBeNull()
+  })
+
   it('grows by half the stroke width when the corners do not spike', () => {
     const rect = make('rect', { x: 0, y: 0, width: 10, height: 10, stroke: '#000', 'stroke-width': 4, 'stroke-linejoin': 'round' })
     expect(round(getStrokedBBox([rect], noop, { resetOrientation: noop }, same))).toEqual({ x: -2, y: -2, width: 14, height: 14 })

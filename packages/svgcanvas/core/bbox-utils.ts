@@ -57,7 +57,7 @@ const visElemsArr = visElems.split(',')
 export interface BBoxUtilsApi {
   getVisibleElements(parentElement?: Element): Element[]
   /** The stroked, transformed bounding box of the elements (all visible ones when omitted). */
-  getStrokedBBoxDefaultVisible(elems?: Element[]): BBox
+  getStrokedBBoxDefaultVisible(elems?: Element[]): BBox | null
   getStrokedBBox(elems?: Element[]): BBox | null
   getBBox(elem?: Element | undefined): BBoxObject | null
 }
@@ -109,7 +109,7 @@ export const createBBoxUtils = (canvas: SvgCanvas): BBoxUtilsApi => {
    * @param elems - Array with DOM elements to check
    * @returns A single bounding box object
    */
-  const getStrokedBBoxDefaultVisible = (elems?: Element[]): BBoxObject | false | null => {
+  const getStrokedBBoxDefaultVisible = (elems?: Element[]): BBoxObject | null => {
     if (!elems) {
       elems = getVisibleElements()
     }
@@ -121,8 +121,6 @@ export const createBBoxUtils = (canvas: SvgCanvas): BBoxUtilsApi => {
     )
   }
 
-  // The canvas types promise a box (a list of attached elements always has one); `false` / `null` only come back for an
-  // empty or fully detached list (techdebt.md "getStrokedBBox's false / null").
   // Public API alias — external hosts/extensions call svgCanvas.getStrokedBBox()
   // getBBox stays a bare, pure (elem-required) export below — every call site
   // already passes an elem — but the public per-instance API keeps the
@@ -130,8 +128,8 @@ export const createBBoxUtils = (canvas: SvgCanvas): BBoxUtilsApi => {
 
   return {
     getVisibleElements,
-    getStrokedBBoxDefaultVisible: getStrokedBBoxDefaultVisible as SvgCanvas['getStrokedBBoxDefaultVisible'],
-    getStrokedBBox: getStrokedBBoxDefaultVisible as SvgCanvas['getStrokedBBox'],
+    getStrokedBBoxDefaultVisible,
+    getStrokedBBox: getStrokedBBoxDefaultVisible,
     getBBox: (elem?: Element) => getBBox(elem ?? svgCanvas.getSelectedElements()[0])
   }
 }
@@ -593,13 +591,13 @@ const paintedGroupBox = (elem: Element): Bounds | null => {
  * @param addSVGElementsFromJson - Function to add the path element to the current layer. See canvas.addSVGElementsFromJson
  * @param pathActions - If a transform exists, pathActions.resetOrientation() is used. See: canvas.pathActions.
  * @param shortFloat - Rounding function of the owning canvas (`canvas.units.shortFloat`)
- * @returns A single bounding box object; `false` for no elements, `null` when none of them has a box
+ * @returns A single bounding box object; `null` for no elements, or when none of them is attached / has a box
  */
 export const getStrokedBBox = (
   elems: Element[], addSVGElementsFromJson: AddElements, pathActions: ResetOrientation, shortFloat: (n: number) => number
-): BBoxObject | false | null => {
+): BBoxObject | null => {
   if (!elems || !elems.length) {
-    return false
+    return null
   }
 
   let fullBb: BBoxObject | null | undefined
