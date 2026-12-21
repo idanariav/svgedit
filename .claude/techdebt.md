@@ -98,21 +98,10 @@ The compromises left from the Tier 0 port (planned follow-ups are in `roadmap.md
 
 ## Oversized modules
 
-Over ~1,500 lines (counted 2026-12-12): `svgcanvas.ts` (2,004: the canvas class and its API wiring) and
-`core/path-actions.ts` (1,690). Next in size: `seShapeLibrary.ts` 1,430 (one class: store, view and menu not separated),
+Over ~1,500 lines (counted 2026-12-12): `svgcanvas.ts` (2,004: the canvas class and its API wiring). Next in size: `seShapeLibrary.ts` 1,430 (one class: store, view and menu not separated),
 `Editor.ts` 1,265, `svg-exec.ts` 1,209, `EditorStartup.ts` 1,164 (most of it listener wiring in `init()`), `TopPanel.ts` 1,127
-(`init()`), `event.ts` 1,120, `draw.ts` 1,119 (the `Drawing` class). Split one only with a concrete reason; `path-actions.ts`
-gets its rework with the item below.
-
-## `path` in `path-actions.ts` is typed non-null (2026-10-17)
-
-`let path = null as unknown as PathObject` in `path-actions.ts`: it is `null` outside a path-edit session and set by
-`toEditMode()` before any handler reads it, and typing it `PathObject | null` put ~85 guards into the mouse handlers.
-`svgCanvas.getPathObj()` is honest (`PathObject | null`). Make the handlers take the path from a `requirePath()` that
-throws (or pass it in from the session) when `PathActions` is next reworked; the same applies to the `Path` / `Segment`
-fields `cur_pt` and `dragctrl`, which only exist once a node is pressed. The same rework is where R9's follow-up lands:
-`path` is node edit's mode session and should be set on entering `pathedit` and dropped on leaving it
-(`.claude/plans/r9-gesture-lifecycle.md`, step 6).
+(`init()`), `event.ts` 1,120, `draw.ts` 1,119 (the `Drawing` class). Split one only with a concrete reason. (`core/path-actions.ts`, 1,690 then, was reworked on 2026-12-21: 676 lines, the converter and the node commands are
+`path-convert.ts` and `path-node-commands.ts`.)
 
 ## Editor state still on the drawing after R11 (2026-11-25)
 

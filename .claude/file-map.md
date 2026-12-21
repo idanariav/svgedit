@@ -129,11 +129,13 @@
 | `paper-utils.ts` | Shared paper.js helpers for the boolean/geometry tools (boolean-ops, cutter, path-offset, shape-builder, taper-stroke, path-simplify) |
 | `paste-elem.ts` | Paste handler |
 | `path-actions.ts` | Path-drawing and path-editing gestures (the Pen, the node editor's mouse handling, node delete / add / align) and the path-data converters |
+| `path-convert.ts` | Path-data converters: a path rewritten with only absolute or only relative segments (`convertPath`) |
 | `path-cut.ts` | Scissors: cut a path open at a point, or take one segment out of it |
 | `path-edit.ts` | Path-editing operations on the anchor model (`anchor-path.js`): Remove Anchor (keeps the shape by refitting the neighbours' handles), Add Anchor Points, Average and Join |
 | `path-fit.ts` | Corner-keeping path simplification, on the anchor model (`anchor-path.js`) |
 | `path-join.ts` | Join for the select tool: two selected open paths become one (the upper one is merged into the lower one, which keeps its id and style), or one open path is closed |
 | `path-method.ts` | The path node editor's model: the `Segment` and `Path` wrappers over a path's segment list, and the grip helpers they use |
+| `path-node-commands.ts` | The node-edit commands of the path being edited: read a node, clone, open / close, delete, average, align, add anchors and move one |
 | `path-node-guides.ts` | Path-node alignment guides — node-to-node alignment math for pathedit mode |
 | `path-offset.ts` | Path offset / inset and stroke-to-path operations |
 | `path-seg-shim.js` | Replacement for the deprecated `SVGPathSeg`/`SVGPathSegList` DOM API, removed from browsers around 2016 and previously restored here via the `pathseg` npm polyfill |

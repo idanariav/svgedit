@@ -450,7 +450,7 @@ fixes it).
 - **Guards:** `svgCanvas.gestureLeftovers()` after every e2e test, and `tests/e2e/gesture-lifecycle.spec.js` (nine gestures ×
   release, four exits and a repeat).
 - **Left, with reasons in the plan:**
-  - node edit's tracked path (a mode session, with the `requirePath()` rework);
+  - ~~node edit's tracked path~~ (done 2026-12-21: `pathActions` owns one node-edit session, see `architecture.md`);
   - the press prelude's transform merge before any gesture begins (R12);
   - the live readouts the panels read (`dragLiveMoveDelta` / `dragLiveResizeBox`).
 - **The plugin's double teardown on close** was the same pattern at the view level, and is already fixed: plugin 19ffc7c

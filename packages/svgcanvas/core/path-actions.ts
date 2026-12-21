@@ -18,33 +18,18 @@ import {
 import { getBBox, requireBBox } from './bbox-utils.ts'
 import { collectPathNodeTargets, snapPathNodeToTargets } from './path-node-guides.ts'
 import { nodeGuideMarks } from './snap-overlay.ts'
-import { alignType, distributeAxis, planAlign, planDistribute, referenceBox } from './align.ts'
-import type { AlignOptions, RelativeTo, Shifts } from './align.ts'
+import type { AlignOptions, RelativeTo } from './align.ts'
 import { warn as logWarn } from '../common/logger.ts'
-import { deleteNodesD, averageNodesD, addAnchorPointsD } from './path-edit.ts'
 import type SvgCanvas from '../svgcanvas.ts'
+import { createConvertPath } from './path-convert.ts'
+import { createNodeCommands } from './path-node-commands.ts'
+import type { NodePoint } from './path-node-commands.ts'
 import type { PathElement, PathObject, PathSegItem } from './path-types.ts'
+
+export type { NodePoint }
 
 /** What a release handler hands back for the caller to keep or drop. */
 export interface KeepElement { keep: boolean, element?: Element | null }
-
-export interface NodePoint { x: number, y: number, type: number }
-
-/** A segment as `convertPath` reads it: only the fields its command letter has are set. */
-interface ConvertSeg {
-  pathSegTypeAsLetter: string
-  x?: number
-  y?: number
-  x1?: number
-  y1?: number
-  x2?: number
-  y2?: number
-  r1: number
-  r2: number
-  angle: number
-  largeArcFlag?: boolean
-  sweepFlag?: boolean
-}
 
 /** The path-drawing and node-editing gestures of one canvas (`svgCanvas.pathActions`). */
 export interface PathActionsApi {
@@ -95,231 +80,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
   const { shortFloat } = getUnits(canvas)
   /** Screen pixels within which a press counts as on an open path's end. */
   const END_HINT_ID = 'pen_end_hint'
-  /**
- * Convert a path to one with only absolute or relative values.
- * @todo move to pathActions.js
- * @param pth the path to convert
- * @param toRel true of convert to relative
- */
-  const convertPath = (pth: SVGPathElement, toRel: boolean): string => {
-    const { pathSegList } = pth as PathElement
-    const len = pathSegList.numberOfItems
-    // The current point. Written relative, it is the point a reader gets back by adding up the rounded deltas, and each
-    // delta is taken from there to the exact point (`ex`, `ey`): rounding each delta on its own let the error pile up along
-    // the path (fifty segments ended a closed path 0.13 short of its start, and a live effect read that as an edit).
-    let curx = 0; let cury = 0
-    let ex = 0; let ey = 0
-    let d = ''
-    let lastM: number[] | null = null
-    let lastME = [0, 0]
-    const round = (v: number): number => (toRel ? Number(shortFloat(v)) : v)
-
-    for (let i = 0; i < len; ++i) {
-      const seg = pathSegList.getItem(i) as unknown as ConvertSeg
-      // if these properties are not in the segment, set them to zero
-      let x = seg.x || 0
-      let y = seg.y || 0
-      let x1 = seg.x1 || 0
-      let y1 = seg.y1 || 0
-      let x2 = seg.x2 || 0
-      let y2 = seg.y2 || 0
-
-      // const type = seg.pathSegType;
-      // const pathMap = svgCanvas.getPathMap();
-      // let letter = pathMap[type][toRel ? 'toLowerCase' : 'toUpperCase']();
-      let letter = seg.pathSegTypeAsLetter
-      const relIn = letter !== 'z' && letter !== 'Z' && letter === letter.toLowerCase()
-      const upper = letter.toUpperCase()
-      const end = upper === 'Z'
-        ? lastME
-        : [upper === 'V' ? ex : (relIn ? ex : 0) + x, upper === 'H' ? ey : (relIn ? ey : 0) + y]
-      if (toRel && relIn) {
-        // a relative segment is relative to the exact point: make it relative to the reconstructed one
-        const dx = ex - curx; const dy = ey - cury
-        x += dx; y += dy; x1 += dx; y1 += dy; x2 += dx; y2 += dy
-      }
-      if (upper === 'M') lastME = end
-
-      switch (letter) {
-        case 'z': // z,Z closepath (Z/z)
-        case 'Z':
-          d += 'z'
-          if (lastM) {
-            curx = lastM[0]
-            cury = lastM[1]
-          }
-          break
-        case 'H': // absolute horizontal line (H)
-          x -= curx
-          // Fallthrough
-        case 'h': // relative horizontal line (h)
-          if (toRel) {
-            y = ey - cury
-            curx += round(x)
-            cury += round(y)
-            letter = 'l'
-          } else {
-            y = cury
-            x += curx
-            curx = x
-            letter = 'L'
-          }
-          // Convert to "line" for easier editing
-          d += pathDSegment(letter, [[x, y]])
-          break
-        case 'V': // absolute vertical line (V)
-          y -= cury
-          // Fallthrough
-        case 'v': // relative vertical line (v)
-          if (toRel) {
-            x = ex - curx
-            curx += round(x)
-            cury += round(y)
-            letter = 'l'
-          } else {
-            x = curx
-            y += cury
-            cury = y
-            letter = 'L'
-          }
-          // Convert to "line" for easier editing
-          d += pathDSegment(letter, [[x, y]])
-          break
-        case 'M': // absolute move (M)
-        case 'L': // absolute line (L)
-        case 'T': // absolute smooth quad (T)
-          x -= curx
-          y -= cury
-          // Fallthrough
-        case 'l': // relative line (l)
-        case 'm': // relative move (m)
-        case 't': // relative smooth quad (t)
-          if (toRel) {
-            curx += round(x)
-            cury += round(y)
-            letter = letter.toLowerCase()
-          } else {
-            x += curx
-            y += cury
-            curx = x
-            cury = y
-            letter = letter.toUpperCase()
-          }
-          if (letter === 'm' || letter === 'M') { lastM = [curx, cury] }
-
-          d += pathDSegment(letter, [[x, y]])
-          break
-        case 'C': // absolute cubic (C)
-          x -= curx; x1 -= curx; x2 -= curx
-          y -= cury; y1 -= cury; y2 -= cury
-          // Fallthrough
-        case 'c': // relative cubic (c)
-          if (toRel) {
-            curx += round(x)
-            cury += round(y)
-            letter = 'c'
-          } else {
-            x += curx; x1 += curx; x2 += curx
-            y += cury; y1 += cury; y2 += cury
-            curx = x
-            cury = y
-            letter = 'C'
-          }
-          d += pathDSegment(letter, [[x1, y1], [x2, y2], [x, y]])
-          break
-        case 'Q': // absolute quad (Q)
-          x -= curx; x1 -= curx
-          y -= cury; y1 -= cury
-          // Fallthrough
-        case 'q': // relative quad (q)
-          if (toRel) {
-            curx += round(x)
-            cury += round(y)
-            letter = 'q'
-          } else {
-            x += curx; x1 += curx
-            y += cury; y1 += cury
-            curx = x
-            cury = y
-            letter = 'Q'
-          }
-          d += pathDSegment(letter, [[x1, y1], [x, y]])
-          break
-        case 'A':
-          x -= curx
-          y -= cury
-          // fallthrough
-        case 'a': // relative elliptical arc (a)
-          if (toRel) {
-            curx += round(x)
-            cury += round(y)
-            letter = 'a'
-          } else {
-            x += curx
-            y += cury
-            curx = x
-            cury = y
-            letter = 'A'
-          }
-          d += pathDSegment(letter, [[seg.r1, seg.r2]], [
-            seg.angle,
-            (seg.largeArcFlag ? 1 : 0),
-            (seg.sweepFlag ? 1 : 0)
-          ], [x, y])
-          break
-        case 'S': // absolute smooth cubic (S)
-          x -= curx; x2 -= curx
-          y -= cury; y2 -= cury
-          // Fallthrough
-        case 's': // relative smooth cubic (s)
-          if (toRel) {
-            curx += round(x)
-            cury += round(y)
-            letter = 's'
-          } else {
-            x += curx; x2 += curx
-            y += cury; y2 += cury
-            curx = x
-            cury = y
-            letter = 'S'
-          }
-          d += pathDSegment(letter, [[x2, y2], [x, y]])
-          break
-      } // switch on path segment type
-      ex = end[0]; ey = end[1]
-    } // for each segment
-    return d
-  }
-
-  /**
- * TODO: refactor callers in `convertPath` to use `getPathDFromSegments` instead of this function.
- * Legacy code refactored from `svgcanvas.pathActions.convertPath`.
- * @param letter path segment command (letter in potentially either case from {@link module:path.pathMap}; see [SVGPathSeg#pathSegTypeAsLetter]{@link https://www.w3.org/TR/SVG/single-page.html#paths-__svg__SVGPathSeg__pathSegTypeAsLetter})
- * @param points x,y points
- * @param morePoints x,y points
- * @param lastPoint x,y point
- */
-  const pathDSegment = (letter: string, points: number[][], morePoints?: number[], lastPoint?: number[]): string => {
-    const parts = [
-      letter + points.map(pnt => shortFloat(pnt)).join(' '),
-      morePoints ? morePoints.join(' ') : null,
-      lastPoint ? shortFloat(lastPoint) : null
-    ].filter(Boolean)
-    return parts.join(' ')
-  }
-
-  /**
- * Build a new `d` attribute for `path` with every selected node removed and the
- * shape kept: the sub-path stays exactly as continuous/closed as it was
- * (splitting a path open is the cutter tool's job, not delete-node's), and
- * the neighbours keep their handle directions while their facing handles are
- * refitted so one cubic follows the two old segments (two straight segments
- * become one). Several nodes are removed one after another. See
- * `core/path-edit.js` (`removeAnchor`) and `core/bezier-fit.js`.
- * @param pathObj the path being edited
- * @returns the rebuilt `d`, or '' if nothing renderable remains
- */
-  const buildReconnectedPathData = (pathObj: PathObject): string => deleteNodesD(pathObj.segs, pathObj.selected_pts)
+  const convertPath = createConvertPath(shortFloat)
 
   /**
 * Group: Path edit functions.
@@ -328,6 +89,8 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
   class PathActions {
     /** The node-edit session: the path, and whether Add Subpath has the Pen drawing a new loop for it. Null outside node editing. */
     #session: { path: PathObject, subpath: boolean } | null = null
+    /** The node commands (core/path-node-commands.ts), run on this session's path. */
+    #nodes = createNodeCommands(svgCanvas, { current: () => this.current(), require: () => this.#requirePath() })
     #currentPath: (Element | false) | null = null
     #hasMoved = false
     #downOnPath = false
@@ -836,281 +599,18 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       }
     }
 
-    getNodePoint (): NodePoint {
-      const path = this.#requirePath()
-      const selPt = path.selected_pts.length ? path.selected_pts[0] : 1
-
-      const seg = path.segs[selPt]
-      return {
-        x: seg.item.x,
-        y: seg.item.y,
-        type: seg.type
-      }
-    }
+    getNodePoint (): NodePoint { return this.#nodes.getNodePoint() }
+    clonePathNode (): void { this.#nodes.clonePathNode() }
+    opencloseSubPath (): void { this.#nodes.opencloseSubPath() }
+    deletePathNode (): void { this.#nodes.deletePathNode() }
+    averageSelectedNodes (axis: 'h' | 'v' | 'both' = 'both'): void { this.#nodes.averageSelectedNodes(axis) }
+    selectedNodeCount (): number { return this.#nodes.selectedNodeCount() }
+    alignSelectedNodes (type: string, relativeTo: RelativeTo, options: AlignOptions = {}): void { this.#nodes.alignSelectedNodes(type, relativeTo, options) }
+    addAnchorPoints (): void { this.#nodes.addAnchorPoints() }
+    moveNode (attr: string, newValue: number): void { this.#nodes.moveNode(attr, newValue) }
 
     linkControlPoints (linkPoints: boolean): void {
       svgCanvas.setLinkControlPoints(linkPoints)
-    }
-
-    clonePathNode (): void {
-      const path = this.#requirePath()
-      path.storeD()
-
-      const selPts = path.selected_pts
-      // const {segs} = path;
-
-      let i = selPts.length
-      const nums = []
-
-      while (i--) {
-        const pt = selPts[i]
-        path.addSeg(pt)
-
-        nums.push(pt + i)
-        nums.push(pt + i + 1)
-      }
-      path.init().addPtsToSelection(nums)
-
-      path.endChanges('Clone path node(s)', { sourceIndexes: [...selPts], newIndexes: nums })
-    }
-
-    opencloseSubPath (): void {
-      const path = this.#requirePath()
-      const selPts = path.selected_pts
-      // Only allow one selected node for now
-      if (selPts.length !== 1) { return }
-
-      const { elem } = path
-      const list = (elem as PathElement).pathSegList
-      // Like every other pathedit action (move/clone/delete/toggle-seg-type/
-      // smooth), bracket the direct pathSegList mutation below with
-      // storeD()/endChanges() so an open/close toggle gets a real undo-history
-      // entry instead of Ctrl+Z silently undoing whatever came before it.
-      path.storeD()
-      const beforeD = path.last_d
-
-      // const len = list.numberOfItems;
-
-      const index = selPts[0]
-
-      let openPt: number | boolean | null = null as number | false | null
-      let startItem = null as PathSegItem | null
-
-      // Check if subpath is already open
-      path.eachSeg(function (i) {
-        if (this.type === 2 && i <= index) {
-          startItem = this.item
-        }
-        if (i <= index) return true
-        if (this.type === 2) {
-        // Found M first, so open
-          openPt = i
-          return false
-        }
-        if (this.type === 1) {
-        // Found Z first, so closed
-          openPt = false
-          return false
-        }
-        return true
-      })
-
-      if (openPt === null) {
-      // No M or Z found after the selected point: it's in the last
-      // sub-path and that sub-path isn't closed yet. Close its last seg.
-      // (Must check `=== null`, not falsy — `openPt === false` means
-      // "already closed," and treating it the same as "not found" here
-      // re-enters the close branch below and appends a redundant L/Z.)
-        openPt = path.segs.length - 1
-      }
-
-      if (openPt !== false) {
-      // Close this path
-
-        // Create a line going to the previous "M"
-        const newseg = (elem as PathElement).createSVGPathSegLinetoAbs((startItem as PathSegItem).x, (startItem as PathSegItem).y)
-
-        const closer = (elem as PathElement).createSVGPathSegClosePath()
-        if (openPt === path.segs.length - 1) {
-          list.appendItem(newseg)
-          list.appendItem(closer)
-        } else {
-          list.insertItemBefore(closer, openPt)
-          list.insertItemBefore(newseg, openPt)
-        }
-
-        svgCanvas.logDebugEvent?.('path-open-close', {
-          elemId: elem.id, index, action: 'close', before: beforeD, after: elem.getAttribute('d')
-        })
-        path.init().selectPt((openPt as number) + 1)
-        path.endChanges('Close subpath', { index })
-        return
-      }
-
-      // M 1,1 L 2,2 L 3,3 L 1,1 z // open at 2,2
-      // M 2,2 L 3,3 L 1,1
-
-      // M 1,1 L 2,2 L 1,1 z M 4,4 L 5,5 L6,6 L 5,5 z
-      // M 1,1 L 2,2 L 1,1 z [M 4,4] L 5,5 L(M)6,6 L 5,5 z
-
-      const seg = path.segs[index]
-
-      if (seg.mate) {
-        list.removeItem(index) // Removes last "L"
-        list.removeItem(index) // Removes the "Z"
-        svgCanvas.logDebugEvent?.('path-open-close', {
-          elemId: elem.id, index, action: 'open', before: beforeD, after: elem.getAttribute('d')
-        })
-        path.init().selectPt(index - 1)
-        path.endChanges('Open subpath', { index })
-        return
-      }
-
-      let lastM = 0; let zSeg: number | undefined
-
-      // Find this sub-path's closing point and remove
-      for (let i = 0; i < list.numberOfItems; i++) {
-        const item = list.getItem(i)
-
-        if (item.pathSegType === 2) {
-        // Find the preceding M
-          lastM = i
-        } else if (i === index) {
-        // Remove it
-          list.removeItem(lastM)
-        // index--;
-        } else if (item.pathSegType === 1 && index < i) {
-        // Remove the closing seg of this subpath
-          zSeg = i - 1
-          list.removeItem(i)
-          break
-        }
-      }
-
-      let num = (index - lastM) - 1
-
-      while (num--) {
-        list.insertItemBefore(list.getItem(lastM), zSeg as number)
-      }
-
-      const pt = list.getItem(lastM)
-
-      // Make this point the new "M"
-      svgCanvas.replacePathSeg(2, lastM, [pt.x, pt.y], elem)
-
-      // i = index; // i is local here, so has no effect; what was the intent for this?
-
-      svgCanvas.logDebugEvent?.('path-open-close', {
-        elemId: elem.id, index, action: 'open', before: beforeD, after: elem.getAttribute('d')
-      })
-      path.init().selectPt(0)
-      path.endChanges('Open subpath', { index })
-    }
-
-    /**
-  * Removes the selected node(s) and reconnects their neighbors directly,
-  * keeping the path exactly as closed/continuous as it was. Splitting a path
-  * open is the cutter tool's job, not delete-node's.
-  */
-    deletePathNode (): void {
-      if (!svgCanvas.pathActions.canDeleteNodes) { return }
-      const path = this.#requirePath()
-      path.storeD()
-      const deletedIndexes = [...path.selected_pts]
-
-      const newD = buildReconnectedPathData(path)
-
-      // Nothing renderable left (no sub-path with >= 2 points): drop the element
-      if (!newD) {
-        svgCanvas.logDebugEvent?.('path-node-delete', {
-          elemId: path.elem.id, deletedIndexes, elementDropped: true
-        })
-        svgCanvas.pathActions.toSelectMode(path.elem)
-        svgCanvas.deleteSelectedElements()
-        return
-      }
-
-      path.elem.setAttribute('d', newD)
-
-      path.init()
-      path.clearSelection()
-
-      if ((window as unknown as { opera?: unknown }).opera) { // Opera repaints incorrectly
-        path.elem.setAttribute('d', path.elem.getAttribute('d') ?? '')
-      }
-      path.endChanges('Delete path node(s)', { deletedIndexes })
-    }
-
-    /**
-  * Move the selected nodes (with their handles) to their average position:
-  * `'h'` onto a common horizontal line, `'v'` onto a common vertical line,
-  * `'both'` onto one point. One undo step.
-  */
-    averageSelectedNodes (axis: 'h' | 'v' | 'both' = 'both'): void {
-      const path = this.current()
-      if (!path || path.selected_pts.length < 2) { return }
-      const newD = averageNodesD(path.segs, path.selected_pts, axis)
-      if (!newD) { return }
-      path.storeD()
-      path.elem.setAttribute('d', newD)
-      path.init()
-      path.clearSelection()
-      path.endChanges('Average path node(s)', { axis })
-    }
-
-    selectedNodeCount (): number {
-      const path = this.current()
-      return svgCanvas.getCurrentMode() === 'pathedit' && path ? path.selected_pts.length : 0
-    }
-
-    alignSelectedNodes (type: string, relativeTo: RelativeTo, options: AlignOptions = {}): void {
-      const path = this.current()
-      if (!path || path.selected_pts.length < 2) { return }
-      const nodes = [...path.selected_pts].sort((a, b) => a - b)
-        .filter((i) => typeof path.segs[i]?.item?.x === 'number' && typeof path.segs[i]?.item?.y === 'number')
-      if (nodes.length < 2) { return }
-      // a node is a box with no size, in content space (the path's own matrix takes its coordinates there)
-      const m = path.matrix
-      const boxes = nodes.map((i) => {
-        const { x, y } = path.segs[i].item as { x: number, y: number }
-        const p = m ? transformPoint(x, y, m) : { x, y }
-        return { x: p.x, y: p.y, width: 0, height: 0 }
-      })
-      const page = { w: svgCanvas.getContentW(), h: svgCanvas.getContentH() }
-      const axis = distributeAxis(type)
-      let shifts: Shifts
-      if (axis) {
-        shifts = planDistribute(boxes, axis, { mode: options.mode ?? 'start', spacing: options.spacing, page: relativeTo === 'page' && !options.spacing ? page : null })
-      } else {
-        const kind = alignType(type)
-        if (!kind) { return }
-        shifts = planAlign(boxes, kind, referenceBox(boxes, relativeTo, page))
-      }
-      const inv = path.imatrix
-      path.storeD()
-      nodes.forEach((i, k) => {
-        // a shift in content space is a vector: only the linear part of the inverse matrix maps it back
-        const dx = inv ? inv.a * shifts.dx[k] + inv.c * shifts.dy[k] : shifts.dx[k]
-        const dy = inv ? inv.b * shifts.dx[k] + inv.d * shifts.dy[k] : shifts.dy[k]
-        if (dx || dy) path.segs[i].move(dx, dy)
-      })
-      path.endChanges('Align path node(s)', { type })
-    }
-
-    /**
-  * Add an anchor at the middle of every segment of the path being edited,
-  * keeping its shape. One undo step.
-  */
-    addAnchorPoints (): void {
-      const path = this.current()
-      if (!path) { return }
-      const newD = addAnchorPointsD(path.segs)
-      if (!newD) { return }
-      path.storeD()
-      path.elem.setAttribute('d', newD)
-      path.init()
-      path.clearSelection()
-      path.endChanges('Add anchor points')
     }
 
     /* eslint-enable  */
@@ -1132,22 +632,6 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     /** Make the selected node(s) corners (both handles go), without moving any anchor. See {@link module:path.Path#cornerSelectedNodes}. */
     cornerSelectedNodes (): void {
       this.current()?.cornerSelectedNodes()
-    }
-
-    moveNode (attr: string, newValue: number): void {
-      const path = this.#requirePath()
-      const selPts = path.selected_pts
-      if (!selPts.length) { return }
-
-      path.storeD()
-
-      // Get first selected point
-      const seg = path.segs[selPts[0]]
-      const diff: Record<string, number> = { x: 0, y: 0 }
-      diff[attr] = newValue - seg.item[attr]
-
-      seg.move(diff.x, diff.y)
-      path.endChanges('Move path point', { index: selPts[0], attr, newValue })
     }
 
     fixEnd (elem: Element): void {

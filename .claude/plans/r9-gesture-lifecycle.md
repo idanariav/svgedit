@@ -1,6 +1,6 @@
 # R9 plan: a gesture owns its state
 
-Plan for `.claude/roadmap/rearchitecture.md` › R9 (written 2026-11-24). Status: **done** (2026-11-24): steps 0–7. The tracked path of node edit is a separate follow-up (see step 6).
+Plan for `.claude/roadmap/rearchitecture.md` › R9 (written 2026-11-24). Status: **done** (2026-11-24): steps 0–7. The tracked path of node edit followed on 2026-12-21 (see step 6).
 
 ## The problem, measured
 
@@ -300,15 +300,12 @@ lifecycle, not the registration.
 - **Roll-back:** `pathActions.endDrag()` forgets the drag (its private `#hasMoved`, the snap offset, `path.dragging`) and shows
   the grips where the restored path has its nodes.
 - **The lifecycle spec has no expected failures left,** and its `test.fail` machinery is gone.
-- **Not done here, a follow-up: the tracked path (`pathActions`' `path`).** It is node edit's *mode session*, spanning
-  gestures, and it stays set after leaving `pathedit`.
-  - Why it was left: the bugs this plan blamed on it (8364dc73 and the background-click fix) were the double-click arming
-    state (`#currentPath`), which `clear()` resets on every exit. A deleted element's session is already dropped
-    (`isConnected`).
-  - What it would take: clearing `path` on leaving `pathedit` touches every node command in `path-method.ts`, which reads
-    `getPathObj()`.
-  - Do it with the `requirePath()` rework that techdebt.md ("`path` in `path-actions.ts` is typed non-null") asks for, as
-    the mode's activate / deactivate.
+- **The tracked path, done separately (2026-12-21).** `pathActions` owns one node-edit session (`current()`, a private `#requirePath()`):
+  it begins in `toEditMode`, ends at the end of `toSelectMode` and in `clear()`, and `current()` is null once the path's element has
+  left the drawing. `getPathObj()` derives from it; `setPathObj` and the `Path` constructor's self-registration are gone, and a
+  `Segment` / `Path` reads its own owner instead of a canvas-wide current path. `gestureLeftovers` names a session left outside
+  `pathedit` / `path`, which every e2e test asserts. (The bugs this plan first blamed on the tracked path were the double-click
+  arming state, fixed earlier.)
 
 ### 7. Cleanup and docs
 
