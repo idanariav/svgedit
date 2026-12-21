@@ -326,6 +326,8 @@ export class SeColorPicker extends HTMLElement {
       dialog.addEventListener('cancel', revert)
     }
 
+    // a host that hid itself to let the dialog open (the canvas popover) picks up where it left off
+    dialog.addEventListener('dialogclose', () => this.dispatchEvent(new CustomEvent('dialogclose')), { once: true })
     dialog.addEventListener('change', (evt) => {
       revert()
       const paint = new Paint({ copy: (evt as CustomEvent).detail.paint })

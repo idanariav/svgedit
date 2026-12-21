@@ -47,7 +47,14 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
  * @returns whether anything moved; with `undoable` the step is recorded, without it the caller records its own
  */
 
-  const moveSelectedElements = (dx: number | number[], dy: number | number[], undoable = true): boolean => {
+  const moveSelectedElements = (dx: number | number[], dy: number | number[], undoable = true): boolean =>
+    // one move is one undo step, whichever way each shape is written (the model edit below, or the DOM fallback for what the
+    // policy cannot place, text for one): a selection of both used to push two steps, and one Undo left half of it moved
+    undoable && !svgCanvas.inTransaction()
+      ? svgCanvas.transact('position', () => moveElements(dx, dy, true))
+      : moveElements(dx, dy, undoable)
+
+  const moveElements = (dx: number | number[], dy: number | number[], undoable: boolean): boolean => {
     const selectedElements = svgCanvas.getSelectedElements()
     const zoom = svgCanvas.getZoom()
     // if undoable is not sent, default to true

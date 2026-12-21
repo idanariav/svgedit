@@ -61,24 +61,28 @@ host should re-resolve to a fresh href on every load.
 export const insertImageFromHref = (editor: EditorInstance, href: string, opts: { vaultLink?: string, locked?: boolean, external?: boolean } = {}): void => {
   const svgCanvas = editor.svgCanvas
 
+  // The insert and its centring on the page are one undo step (the insert alone was never recorded: Undo took back the
+  // centring and left the image)
   const insertNewImage = (imageWidth: number, imageHeight: number): void => {
-    const newImage = svgCanvas.addSVGElementsFromJson({
-      element: 'image',
-      attr: {
-        x: 0,
-        y: 0,
-        width: imageWidth,
-        height: imageHeight,
-        id: svgCanvas.getNextId()
-      }
+    svgCanvas.transact('Insert image', () => {
+      const newImage = svgCanvas.addSVGElementsFromJson({
+        element: 'image',
+        attr: {
+          x: 0,
+          y: 0,
+          width: imageWidth,
+          height: imageHeight,
+          id: svgCanvas.getNextId()
+        }
+      })
+      svgCanvas.setHref(newImage, href)
+      if (opts.vaultLink) newImage.setAttribute('data-vault-link', opts.vaultLink)
+      if (opts.locked) newImage.setAttribute('data-vault-locked', '1')
+      if (opts.external) newImage.setAttribute('data-vault-external', '1')
+      svgCanvas.selectOnly([newImage])
+      svgCanvas.alignSelectedElements('m', 'page')
+      svgCanvas.alignSelectedElements('c', 'page')
     })
-    svgCanvas.setHref(newImage, href)
-    if (opts.vaultLink) newImage.setAttribute('data-vault-link', opts.vaultLink)
-    if (opts.locked) newImage.setAttribute('data-vault-locked', '1')
-    if (opts.external) newImage.setAttribute('data-vault-external', '1')
-    svgCanvas.selectOnly([newImage])
-    svgCanvas.alignSelectedElements('m', 'page')
-    svgCanvas.alignSelectedElements('c', 'page')
     editor.topPanel.updateContextPanel()
   }
 

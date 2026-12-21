@@ -11,7 +11,8 @@ test('mounting and destroying editors does not accumulate document/window listen
     const remove = EventTarget.prototype.removeEventListener
     const capOf = (o) => (typeof o === 'boolean' ? o : Boolean(o?.capture))
     EventTarget.prototype.addEventListener = function (type, fn, opts) {
-      if ((this === document || this === window) && fn) {
+      // document.fonts too: a font finishing its load reaches every editor that listens (a closed one throws on its missing panels)
+      if ((this === document || this === window || this === document.fonts) && fn) {
         tracked.push({ target: this, type, fn, capture: capOf(opts), signal: opts?.signal, removed: false, stack: new Error().stack })
       }
       return add.call(this, type, fn, opts)

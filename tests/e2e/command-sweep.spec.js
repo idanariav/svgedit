@@ -193,6 +193,8 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
             if (post !== pre) problems.push(`${label}: ${id} changed the drawing without recording an undo step`)
             continue
           }
+          // a command is the unit of undo (VectorCraft: one journal entry per command): two steps leave a half-done drawing after one Undo
+          if (steps > 1) problems.push(`${label}: ${id} recorded ${steps} undo steps, not one`)
           for (let i = 0; i < steps; i++) c.undoMgr.undo()
           if (snap() !== pre) problems.push(`${label}: ${id} undo did not restore the drawing`)
           for (let i = 0; i < steps; i++) c.undoMgr.redo()

@@ -57,9 +57,13 @@ export default defineFeature({
         reader = new FileReader()
         reader.onloadend = (ev) => {
           // imgImport.shiftKey (shift key pressed or not) will determine if import should preserve dimension)
-          const newElement = svgCanvas.importSvgString(String(ev.target?.result), shiftKey)
-          svgCanvas.alignSelectedElements('m', 'page')
-          svgCanvas.alignSelectedElements('c', 'page')
+          // the import and its centring are one undo step
+          const newElement = svgCanvas.transact('Import SVG', () => {
+            const imported = svgCanvas.importSvgString(String(ev.target?.result), shiftKey)
+            svgCanvas.alignSelectedElements('m', 'page')
+            svgCanvas.alignSelectedElements('c', 'page')
+            return imported
+          })
           // highlight imported element, otherwise we get strange empty selectbox
           if (newElement) svgCanvas.selectOnly([newElement])
           $req('se-prompt-dialog').setAttribute('close', 'true')

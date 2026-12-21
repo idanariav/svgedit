@@ -119,6 +119,34 @@ describe('se-canvas-settings', () => {
     })
   })
 
+  describe('the colour dialog', () => {
+    const stageSize = (el, w, h) => {
+      el.open()
+      el.$w.value = w
+      el.$h.value = h
+    }
+
+    it('keeps the size typed so far and comes back when the dialog is done', () => {
+      const el = mountElement('se-canvas-settings')
+      stageSize(el, 1100, 800)
+      el.$bg.dispatchEvent(new MouseEvent('click'))
+      expect(el.isOpen).toBe(false)
+
+      el.$bg.dispatchEvent(new CustomEvent('dialogclose'))
+      expect(el.isOpen).toBe(true)
+      expect([el.$w.value, el.$h.value]).toEqual(['1100', '800'])
+    })
+
+    it('a popover opened later starts from the canvas again, and Apply forgets what was staged', () => {
+      const el = mountElement('se-canvas-settings')
+      stageSize(el, 1100, 800)
+      el.$bg.dispatchEvent(new MouseEvent('click'))
+      el.apply()
+      el.open()
+      expect([el.$w.value, el.$h.value]).toEqual(['800', '600'])
+    })
+  })
+
   describe('toggle() / close()', () => {
     it('toggle() opens when closed and closes when open', () => {
       const el = mountElement('se-canvas-settings')

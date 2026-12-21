@@ -100,6 +100,16 @@ describe('se-colorpicker', () => {
     expect(dialog.type).toBe('fill')
   })
 
+  it('tells a host when its dialog is gone, however it went', () => {
+    const el = mountElement('se-colorpicker')
+    const closed = vi.fn()
+    el.addEventListener('dialogclose', closed)
+    el.openColorDialog()
+    expect(closed).not.toHaveBeenCalled()
+    document.querySelector('se-color-dialog').remove()
+    expect(closed).toHaveBeenCalledTimes(1)
+  })
+
   it('openColorDialog removes a pre-existing dialog before creating a new one', () => {
     const el = mountElement('se-colorpicker')
     el.openColorDialog()

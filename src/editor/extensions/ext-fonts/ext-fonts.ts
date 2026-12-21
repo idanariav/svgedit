@@ -136,7 +136,7 @@ export default defineFeature({
         })
 
         // A font that finishes loading may be the one a selected text was missing: look at the panel again
-        document.fonts?.addEventListener?.('loadingdone', () => svgEditor.topPanel?.updateContextPanel())
+        document.fonts?.addEventListener?.('loadingdone', () => svgEditor.topPanel?.updateContextPanel(), { signal: svgEditor.listenerAbort.signal })
 
         // Re-register cached fonts (offline) and list them in the dropdown
         fontLib.restoreCachedFonts().then((families) => {

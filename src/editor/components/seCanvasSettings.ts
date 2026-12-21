@@ -522,6 +522,8 @@ class SeCanvasSettings extends SeSettingsPopover {
   presets: Array<{ ratio: string, w: number, h: number }>
   layouts: CanvasLayout[]
   _original: { w: number; h: number; } | undefined
+  /** The W/H typed when the popover stepped aside for the colour dialog; `open()` puts them back. */
+  _staged: { w: string; h: string; } | null = null
 
   constructor () {
     super(TEMPLATE_HTML)
@@ -556,7 +558,12 @@ class SeCanvasSettings extends SeSettingsPopover {
 
     this.$bg.addEventListener('change', (evt) => this.onBackgroundChange(evt))
     // The colour dialog would open half under this popover: close it first (the hidden swatch makes the dialog a centred modal).
-    this.$bg.addEventListener('click', () => this.close(), true)
+    // The size typed so far is kept, and the popover comes back when the dialog is done, so picking a colour costs nothing.
+    this.$bg.addEventListener('click', () => {
+      this._staged = { w: this.$w.value, h: this.$h.value }
+      this.close()
+    }, true)
+    this.$bg.addEventListener('dialogclose', () => { if (this._staged) this.open() })
     this.$apply.addEventListener('click', () => this.apply())
     this.$reset.addEventListener('click', () => this.reset())
     this.$manageToggle.addEventListener('click', () => this.enterManageMode())
@@ -597,6 +604,11 @@ class SeCanvasSettings extends SeSettingsPopover {
     this._original = { w: Math.round(res.w), h: Math.round(res.h) }
     this.$w.value = this._original.w
     this.$h.value = this._original.h
+    if (this._staged) {
+      this.$w.value = this._staged.w
+      this.$h.value = this._staged.h
+      this._staged = null
+    }
     this.syncBackground()
     // (Re)load presets each open so host/plugin edits are reflected.
     this.presets = loadPresets()
@@ -940,6 +952,7 @@ class SeCanvasSettings extends SeSettingsPopover {
       return
     }
     requireOwnerEditor(this).commands.tryRun('canvas_set_size', { width: w, height: h }, 'popover')
+    this._staged = null
     this.close()
   }
 

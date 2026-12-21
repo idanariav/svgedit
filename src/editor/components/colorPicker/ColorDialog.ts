@@ -78,6 +78,8 @@ export class SeColorDialog extends HTMLElement {
   }
 
   disconnectedCallback () {
+    // however it went (applied, cancelled, replaced, removed): the swatch that opened it may be waiting to resume
+    this.dispatchEvent(new CustomEvent('dialogclose'))
     this._themeObserver?.disconnect()
     if (this._keyHandler) {
       document.removeEventListener('keydown', this._keyHandler)

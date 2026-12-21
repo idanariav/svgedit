@@ -117,6 +117,61 @@ test.describe('Shapes and images', () => {
     expect(box.height).toBeCloseTo(150, 0)
   })
 
+  test('saving over an existing shape asks in the dialog, never with a native confirm, and overwrites on the second Save', async ({ page }) => {
+    const native = []
+    await page.evaluate(() => {
+      window.__saveLog = []
+      window.svgEditor.setDebugLogger((event, detail) => { if (event === 'shape-library-save') window.__saveLog.push(detail) })
+    })
+    page.on('dialog', async (d) => { native.push(d.type()); await d.dismiss() })
+    await page.evaluate(() => localStorage.setItem('svg-edit-user-shapes', JSON.stringify({
+      categories: ['object'],
+      shapes: { object: { Candle: { svgContent: '<rect id="old" width="5" height="5"/>', bbox: { x: 0, y: 0, width: 5, height: 5 } } } },
+      categoryLabels: {},
+      hidden: []
+    })))
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer"><title>Layer 1</title>
+        <rect id="svg_1" x="50" y="50" width="80" height="80" fill="#888888" />
+      </g>
+    </svg>`)
+    const savedSvg = () => page.evaluate(() => JSON.parse(localStorage.getItem('svg-edit-user-shapes')).shapes.object.Candle.svgContent)
+    const save = async () => {
+      await page.evaluate(() => {
+        const canv = window.svgEditor.svgCanvas
+        canv.selectOnly([canv.getElement('svg_1')])
+        window.svgEditor.commands.run('add_to_shape_library')
+      })
+      const dialog = page.locator('dialog:has(#_asl_label)')
+      await dialog.locator('#_asl_label').fill('Candle')
+      await dialog.locator('#_asl_cat_select').selectOption('object')
+      return dialog
+    }
+
+    // first Save only asks; Cancel leaves the old shape
+    let dialog = await save()
+    await dialog.locator('#_asl_ok').click()
+    await expect(dialog.locator('#_asl_overwrite')).toContainText('already exists')
+    await expect(dialog.locator('#_asl_ok')).toHaveText('Overwrite')
+    expect(await savedSvg()).toContain('id="old"')
+    await dialog.locator('#_asl_cancel').click()
+    await expect(dialog).toHaveCount(0)
+    expect(await savedSvg()).toContain('id="old"')
+
+    // changing the label takes the question back; the second Save on the same name overwrites
+    dialog = await save()
+    await dialog.locator('#_asl_ok').click()
+    await dialog.locator('#_asl_label').fill('Candle 2')
+    await expect(dialog.locator('#_asl_ok')).toHaveText('Save')
+    await dialog.locator('#_asl_label').fill('Candle')
+    await dialog.locator('#_asl_ok').click()
+    await dialog.locator('#_asl_ok').click()
+    await expect(dialog).toHaveCount(0)
+    expect(await savedSvg()).toContain('id="svg_1"')
+    expect(native).toEqual([])
+    expect(await page.evaluate(() => window.__saveLog)).toEqual([expect.objectContaining({ label: 'Candle', category: 'object', overwrote: true, stored: true })])
+  })
+
   test('a shape saved with aliases is found in the library by an alias', async ({ page }) => {
     await page.evaluate(() => localStorage.removeItem('svg-edit-user-shapes'))
     await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">

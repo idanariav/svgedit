@@ -387,6 +387,23 @@ describe('model-first commands', () => {
     })
   })
 
+  describe('moving shapes the model places together with ones the DOM moves', () => {
+    it('is one undo step: one Undo gives every one of them back', () => {
+      const text = canvas.addSVGElementsFromJson({ element: 'text', attr: { id: 'mixed-text', x: 30, y: 40, 'font-size': 20 } })
+      text.textContent = 'Hello'
+      canvas.undoMgr.snapshots.baseline()
+      canvas.selectOnly([els[0], text])
+      const x = Number(els[0].getAttribute('x'))
+      const before = canvas.undoMgr.getUndoStackSize()
+      canvas.moveSelectedElements(5, 7)
+      expect(canvas.undoMgr.getUndoStackSize()).toBe(before + 1)
+      canvas.undoMgr.undo()
+      expect(Number(els[0].getAttribute('x'))).toBe(x)
+      expect(text.getAttribute('x')).toBe('30')
+      expect(text.hasAttribute('transform')).toBe(false)
+    })
+  })
+
   describe('moving a shape that only carries a translation', () => {
     it('folds it into the coordinates and drops the transform', () => {
       els[1].setAttribute('transform', 'translate(10 20)')

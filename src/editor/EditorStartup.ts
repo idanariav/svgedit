@@ -671,17 +671,21 @@ class EditorStartup {
         return true
       }
       // external-svg
-      const el = this.svgCanvas.importSvgString(text)
-      if (!el) return true
-      // importSvgString places the document as a single non-editable <use>
-      // referencing a <symbol> in <defs> — which looks like one opaque image
-      // object on the canvas. Select it, then ungroup so the real shapes
-      // (paths, text, …) become an editable group.
-      this.svgCanvas.selectOnly([el])
-      this.svgCanvas.ungroupSelectedElement()
-      this.svgCanvas.alignSelectedElements('m', 'page')
-      this.svgCanvas.alignSelectedElements('c', 'page')
-      this.topPanel.updateContextPanel()
+      // the paste (import, ungroup, centring) is one undo step
+      const pasted = this.svgCanvas.transact('Paste SVG', () => {
+        const el = this.svgCanvas.importSvgString(text)
+        if (!el) return false
+        // importSvgString places the document as a single non-editable <use>
+        // referencing a <symbol> in <defs> — which looks like one opaque image
+        // object on the canvas. Select it, then ungroup so the real shapes
+        // (paths, text, …) become an editable group.
+        this.svgCanvas.selectOnly([el])
+        this.svgCanvas.ungroupSelectedElement()
+        this.svgCanvas.alignSelectedElements('m', 'page')
+        this.svgCanvas.alignSelectedElements('c', 'page')
+        return true
+      })
+      if (pasted) this.topPanel.updateContextPanel()
       return true
     }
     if (this.pasteHandler) {

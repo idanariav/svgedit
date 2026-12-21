@@ -61,6 +61,7 @@ export const addSelectedToShapeLibrary = async (editor: EditorInstance): Promise
     : ''
   const svgContent = defsMarkup + serializer.serializeToString(targetElem)
 
+  const overwrote = label in getUserShapesForCategory(category.trim().toLowerCase())
   addUserShape({
     category,
     label,
@@ -69,6 +70,7 @@ export const addSelectedToShapeLibrary = async (editor: EditorInstance): Promise
     linkedFile,
     aliases
   })
+  editor.svgCanvas.logDebugEvent?.('shape-library-save', { label, category, overwrote, bytes: svgContent.length, stored: label in getUserShapesForCategory(category.trim().toLowerCase()) })
 
   // Notify the shape library component to refresh
   const shapeLib = editor.$id('tool_shapelib') // container-scoped (see constructor)
@@ -227,6 +229,8 @@ const showAddToLibraryDialog = async (editor: EditorInstance): Promise<AddToLibr
                style="${inputStyle};margin-top:6px;display:${noExisting ? 'block' : 'none'}"/>
       </label>
       ${vaultControl}
+      <p id="_asl_overwrite" role="alert"
+         style="display:none;margin:0 0 16px;font-size:13px;color:var(--accent,#2962FF)"></p>
       <div style="display:flex;justify-content:flex-end;gap:8px">
         <button id="_asl_cancel"
                 style="padding:7px 18px;border-radius:7px;border:1px solid var(--chrome-border,#DDE1E7);
@@ -428,12 +432,33 @@ const showAddToLibraryDialog = async (editor: EditorInstance): Promise<AddToLibr
 
     dlg.querySelector('#_asl_cancel')?.addEventListener('click', () => cleanup(null))
 
-    dlg.querySelector('#_asl_ok')?.addEventListener('click', () => {
+    // Overwriting asks in the dialog itself (a native confirm() is a second modal over this top-layer <dialog>: Electron
+    // and embedded webviews drop its focus or answer it for you). The first Save names what it would replace and turns
+    // into "Overwrite"; changing the label or category takes the question back.
+    const okBtn = dlg.querySelector('#_asl_ok') as HTMLButtonElement
+    const overwriteNote = dlg.querySelector('#_asl_overwrite') as HTMLElement
+    let confirmedKey = ''
+    const keyOf = () => `${(dlg.querySelector('#_asl_label') as HTMLInputElement).value.trim()}\n${getCategory().toLowerCase()}`
+    const resetOverwrite = () => {
+      confirmedKey = ''
+      overwriteNote.style.display = 'none'
+      okBtn.textContent = 'Save'
+    }
+    ;['#_asl_label', '#_asl_cat_select', '#_asl_cat_new'].forEach(sel => {
+      dlg.querySelector(sel)?.addEventListener('input', resetOverwrite)
+      dlg.querySelector(sel)?.addEventListener('change', resetOverwrite)
+    })
+
+    okBtn.addEventListener('click', () => {
       const label = (dlg.querySelector('#_asl_label') as HTMLInputElement).value.trim()
       const category = getCategory()
       if (!label || !category) return
       const existing = getUserShapesForCategory(category.trim().toLowerCase())
-      if (label in existing && !window.confirm(`A shape named "${label}" already exists in "${category}". Overwrite it?`)) {
+      if (label in existing && confirmedKey !== keyOf()) {
+        confirmedKey = keyOf()
+        overwriteNote.textContent = `A shape named "${label}" already exists in "${category}". Save again to overwrite it.`
+        overwriteNote.style.display = 'block'
+        okBtn.textContent = 'Overwrite'
         return
       }
       cleanup({ label, category, linkedFile: getLinkedFile(), aliases: aliasInput.value.split(',') })

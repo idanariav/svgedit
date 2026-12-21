@@ -10,6 +10,7 @@ interface ElementIdMap {
   _asl_label: HTMLInputElement
   _asl_label_menu: HTMLUListElement
   _asl_ok: HTMLButtonElement
+  _asl_overwrite: HTMLParagraphElement
   _asl_vault_link: HTMLInputElement
   _asl_vault_menu: HTMLUListElement
   align_bottom_btn: HTMLElementTagNameMap['se-button']
