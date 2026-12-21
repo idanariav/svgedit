@@ -5,7 +5,7 @@ import { parseBrush, formatBrush, sanitizeOptions } from '../../packages/svgcanv
 describe('brush attribute', () => {
   it('parses and formats, filling defaults and clamping', () => {
     expect(parseBrush('art(scale=proportional,width=150,flipAlong=1,dir=ttb)')).toEqual({
-      type: 'art', opts: { scale: 'proportional', width: 150, flipAlong: true, flipAcross: false, dir: 'ttb', colorize: 'none', colorKey: '' }
+      type: 'art', opts: { scale: 'proportional', width: 150, flipAlong: true, flipAcross: false, dir: 'ttb', guideStart: 20, guideEnd: 80, overlap: false, colorize: 'none', colorKey: '' }
     })
     expect(parseBrush('pattern(fit=addSpace,spacing=20)').opts).toMatchObject({ fit: 'addSpace', spacing: 20, scale: 100 })
     expect(parseBrush('art()').opts).toMatchObject({ scale: 'stretch', width: 100, dir: 'ltr' })

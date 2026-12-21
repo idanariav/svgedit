@@ -79,10 +79,12 @@ describe('art brush', () => {
   it('a straight art edge is subdivided so it bends with a curved path', () => {
     const out = artAlongPath('M0,0 C0,60 100,60 100,0', BOX)
     const top = nums(out[0].d)
-    expect(top.length).toBeGreaterThan(100)
-    // the long edge follows the curve: not all points on one line
-    const ysTop = top.slice(0, 50).map((p) => p.y)
+    // the long edge follows the curve (fitted cubics, not a chord): not all points on one line
+    expect(out[0].d).toMatch(/C/)
+    const ysTop = top.map((p) => p.y)
     expect(Math.max(...ysTop) - Math.min(...ysTop)).toBeGreaterThan(5)
+    // and a point of the curve is where the bent edge is: the path's apex at x = 50 is 45 down
+    expect(Math.max(...ysTop)).toBeGreaterThan(30)
   })
 
   it('a vertical path turns the art', () => {
@@ -264,5 +266,53 @@ describe('pattern brush corners and ends', () => {
   it('a closed path has no ends', () => {
     const END = [{ d: 'M0,0 L6,0 L6,4 L0,4 Z', attrs: { fill: '#00f' } }]
     expect(patternAlongPath(SQUARE, BOX, {}, { start: END, end: END }).some((o) => o.attrs?.fill === '#00f')).toBe(false)
+  })
+})
+
+describe('art brush between guides, overlap and curves', () => {
+  const END = (extra = {}) => [{ d: 'M0,0 L30,0 L30,10 L0,10 Z', attrs: { fill: '#f00', ...extra } }]
+
+  it('the art is written as fitted cubics where it is smooth, much smaller than a chord polygon, and stays on the path', () => {
+    const circle = [{ d: 'M10,0 C10,5.5 5.5,10 0,10 C-5.5,10 -10,5.5 -10,0 C-10,-5.5 -5.5,-10 0,-10 C5.5,-10 10,-5.5 10,0 Z', attrs: {} }]
+    const out = artAlongPath('M0,0 C100,100 200,-100 300,0', circle)
+    expect(out[0].d).toMatch(/C/)
+    expect(out[0].d.length).toBeLessThan(2500)
+  })
+
+  it('between guides keeps the ends outside them at their size and stretches the middle', () => {
+    // 30 long art: guides at 20 % (6) and 80 % (24); on 100 of path the end pieces stay 6 long and the middle takes 88
+    const out = artAlongPath('M0,0 L100,0', END(), { scale: 'guides', guideStart: 20, guideEnd: 80 })
+    const xsOf = nums(out[0].d).map((p) => p.x)
+    expect(Math.min(...xsOf)).toBeCloseTo(0, 1)
+    expect(Math.max(...xsOf)).toBeCloseTo(100, 1)
+    const stretch = artAlongPath('M0,0 L100,0', END(), { scale: 'stretch' })
+    expect(JSON.stringify(out)).toEqual(JSON.stringify(stretch)) // a plain rectangle looks the same either way...
+    // ...but the corners of art with a feature near the ends do not move: a notch at x = 3 stays 3 from the start
+    const notched = [{ d: 'M0,0 L30,0 L30,10 L3,10 L3,5 L0,5 Z', attrs: {} }]
+    const g = artAlongPath('M0,0 L100,0', notched, { scale: 'guides', guideStart: 20, guideEnd: 80 })
+    expect(nums(g[0].d).some((p) => Math.abs(p.x - 3) < 0.05)).toBe(true)
+    const s = artAlongPath('M0,0 L100,0', notched, { scale: 'stretch' })
+    expect(nums(s[0].d).some((p) => Math.abs(p.x - 3) < 0.05)).toBe(false) // stretched to 10
+  })
+
+  it('guides wider than the path fall back to a plain stretch; reversed guides are sorted', () => {
+    const plain = artAlongPath('M0,0 L20,0', END(), { scale: 'stretch' })
+    expect(artAlongPath('M0,0 L20,0', END(), { scale: 'guides', guideStart: 0, guideEnd: 100 })).toEqual(plain)
+    const a = artAlongPath('M0,0 L100,0', [{ d: 'M0,0 L30,0 L30,10 L3,10 L3,5 L0,5 Z' }], { scale: 'guides', guideStart: 80, guideEnd: 20 })
+    const b = artAlongPath('M0,0 L100,0', [{ d: 'M0,0 L30,0 L30,10 L3,10 L3,5 L0,5 Z' }], { scale: 'guides', guideStart: 20, guideEnd: 80 })
+    expect(a).toEqual(b)
+  })
+
+  it('overlap puts a copy of the art on each run between sharp corners, so a fold does not stack', () => {
+    const single = artAlongPath('M0,0 L50,0 L50,50', END(), {})
+    const overlap = artAlongPath('M0,0 L50,0 L50,50', END(), { overlap: true })
+    expect(single).toHaveLength(1)
+    expect(overlap).toHaveLength(2)
+    expect(Math.max(...xs([overlap[0]]))).toBeCloseTo(50, 1)
+    expect(Math.min(...ys([overlap[1]]))).toBeGreaterThan(-6)
+    // a path without corners is one run either way
+    expect(artAlongPath('M0,0 L100,0', END(), { overlap: true })).toEqual(artAlongPath('M0,0 L100,0', END(), {}))
+    // a closed square: one copy per side
+    expect(artAlongPath('M0,0 L40,0 L40,40 L0,40 Z', END(), { overlap: true })).toHaveLength(4)
   })
 })

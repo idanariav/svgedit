@@ -151,6 +151,7 @@
 | `placement.ts` | The placement policy (roadmap R12): where an element's position, size and turn are written, and what a move writes |
 | `planar-map.ts` | Planar map: the faces of an arrangement of shapes, the one geometry kernel behind the Pathfinder operations (`pathfinder.ts`) and the Shape Builder (`shape-builder.ts`) |
 | `pointer-intent.ts` | What a press means, decided in one place (roadmap R10): a press that moves less than `DRAG_PX` screen pixels from where it went down is a click; one that gets that far is a drag, and stays one |
+| `polyline-fit.ts` | Polylines written as fitted curves: a dense polyline (the flattened outline of a width profile, the art of a brush bent along a path) as path data whose smooth runs are cubics |
 | `press-target.ts` | What a select-mode press is on, decided by one ranked list of rules (roadmap R10) |
 | `proportions.ts` | Shared definitions for wireframe-mode proportion markers + snapping |
 | `recalculate.ts` | Recalculate dimensions and transformations of SVG elements |

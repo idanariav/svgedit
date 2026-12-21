@@ -85,10 +85,15 @@ export default defineFeature({
       field('colorize').value = colour.colorize
       field('colorKey').value = colour.colorKey || '#000000'
       $req(`${P}-row-colorKey`).style.display = colour.colorize === 'hueShift' ? '' : 'none'
-      const o = brush.opts as { scale: number | string, width: number | string, dir: string, flipAlong: boolean, flipAcross: boolean, spacing: number | string, fit: string, outerSource: string, innerSource: string }
+      const o = brush.opts as { scale: number | string, width: number | string, dir: string, flipAlong: boolean, flipAcross: boolean, spacing: number | string, fit: string, outerSource: string, innerSource: string, guideStart: number, guideEnd: number, overlap: boolean }
       if (brush.type === 'art') {
         field('scale').value = String(o.scale)
         field('width').value = String(o.width)
+        field('guideStart').value = String(o.guideStart)
+        field('guideEnd').value = String(o.guideEnd)
+        field('overlap').checked = o.overlap
+        $req(`${P}-row-guideStart`).style.display = o.scale === 'guides' ? '' : 'none'
+        $req(`${P}-row-guideEnd`).style.display = o.scale === 'guides' ? '' : 'none'
         field('dir').value = o.dir
         field('flipAlong').checked = o.flipAlong
         field('flipAcross').checked = o.flipAcross
@@ -159,10 +164,13 @@ export default defineFeature({
             <div id="${P}-brushed" style="display:none">
               <div id="${P}-art-opts" style="display:none">
                 ${optionRow('scale', tr('scale'), select('scale'))}
+                ${optionRow('guideStart', tr('guideStart'), spin('guideStart', 0, 100, 5, 20))}
+                ${optionRow('guideEnd', tr('guideEnd'), spin('guideEnd', 0, 100, 5, 80))}
                 ${optionRow('width', tr('width'), spin('width', 1, 1000, 5))}
                 ${optionRow('dir', tr('direction'), select('dir'))}
                 ${optionRow('flipAlong', tr('flipAlong'), check('flipAlong'))}
                 ${optionRow('flipAcross', tr('flipAcross'), check('flipAcross'))}
+                ${optionRow('overlap', tr('overlap'), check('overlap'))}
               </div>
               <div id="${P}-pattern-opts" style="display:none">
                 ${optionRow('tileScale', tr('tileScale'), spin('tileScale', 5, 1000, 5))}
@@ -190,7 +198,7 @@ export default defineFeature({
 
         // se-select options go in after the elements are in the document (they are upgraded on insertion).
         const fill = (id: string, pairs: string[][]) => pairs.forEach(([v, key]) => (($req(`${P}-${id}`) as unknown) as import('../../components/seSelect.ts').SeSelect).addOption(v, tr(key)))
-        fill('scale', [['stretch', 'scaleStretch'], ['proportional', 'scaleProportional']])
+        fill('scale', [['stretch', 'scaleStretch'], ['proportional', 'scaleProportional'], ['guides', 'scaleGuides']])
         fill('dir', [['ltr', 'dirLtr'], ['rtl', 'dirRtl'], ['ttb', 'dirTtb'], ['btt', 'dirBtt']])
         fill('fit', [['stretch', 'fitStretch'], ['addSpace', 'fitAddSpace'], ['approximate', 'fitApproximate']])
         const corners = [['none', 'cornerNone'], ['autoCentered', 'cornerCentered'], ['autoBetween', 'cornerBetween'], ['autoSliced', 'cornerSliced'], ['autoOverlap', 'cornerOverlap']]
@@ -202,6 +210,9 @@ export default defineFeature({
 
         const onChange = (id: string, read: (t: HTMLInputElement) => Record<string, unknown>) => $req(`${P}-${id}`).addEventListener('change', (e) => set(read((e.target as HTMLInputElement))))
         onChange('scale', (t) => ({ scale: t.value }))
+        onChange('guideStart', (t) => ({ guideStart: parseFloat(t.value) || 0 }))
+        onChange('guideEnd', (t) => ({ guideEnd: parseFloat(t.value) || 0 }))
+        onChange('overlap', (t) => ({ overlap: t.checked }))
         onChange('width', (t) => ({ width: parseFloat(t.value) || 100 }))
         onChange('dir', (t) => ({ dir: t.value }))
         onChange('flipAlong', (t) => ({ flipAlong: t.checked }))

@@ -6,6 +6,8 @@
  * instead of cutting chords. An **art brush** stretches one copy of the art over the whole path; a **pattern
  * brush** tiles it along each straight run of the path (a corner starts a new run, so tiles never straddle one).
  *
+ * The bent art is written as fitted cubics where it is smooth (`polyline-fit.ts`) and as lines where it has corners.
+ *
  * This module is pure geometry (path data in, path data out); `art-brush-canvas.js` owns the elements.
  * A pattern brush also has the corners and the ends of the path (`CornerSource`, `PatternParts`): at each corner a tile of its
  * own (outer: the path turns away from the tile's +y side, inner: towards it) or one of four **automatic** corners made from
@@ -21,6 +23,7 @@
 
 import { parseAnchors, anchorBBox, CLOSE_TOL } from './anchor-path.ts'
 import { flatten } from './width-outline.ts'
+import { fitPolyline } from './polyline-fit.ts'
 import type { Pt } from './anchor-path.ts'
 
 interface Poly { pts: Pt[], closed: boolean }
@@ -290,7 +293,7 @@ const bendWith = (art: OrientedArt, f: (p: Pt) => Pt, maxDu: number, cross: numb
         }
       }
       const mapped = thin(dense.map(f), closed)
-      parts.push(mapped.map((p, i) => `${i === 0 ? 'M' : 'L'}${num(p.x)},${num(p.y)}`).join(' ') + (closed ? ' Z' : ''))
+      parts.push(fitPolyline(mapped, closed, num))
     }
     if (parts.length) out.push({ d: parts.join(' '), attrs: scaleStroke(piece.attrs, Math.abs(cross)) })
   }
@@ -349,8 +352,13 @@ const scaleStroke = (attrs: Record<string, string> | undefined, k: number): Reco
 // ---------------------------------------------------------------------------
 
 export interface ArtOptions {
-  /** stretch: the art spans the path; proportional: it keeps its proportions */
-  scale: 'stretch' | 'proportional'
+  /** stretch: the art spans the path; proportional: it keeps its proportions; guides: the ends of the art outside the two guides keep their size and the middle stretches */
+  scale: 'stretch' | 'proportional' | 'guides'
+  /** the guides of `scale: 'guides'`, in percent of the art's length */
+  guideStart: number
+  guideEnd: number
+  /** put the art on each run between sharp corners instead of folding one copy round them */
+  overlap: boolean
   /** percent of the art's own height across the path */
   width: number
   flipAlong: boolean
@@ -359,10 +367,19 @@ export interface ArtOptions {
   dir: 'ltr' | 'rtl' | 'ttb' | 'btt'
 }
 
-export const ART_DEFAULTS: ArtOptions = { scale: 'stretch', width: 100, flipAlong: false, flipAcross: false, dir: 'ltr' }
+export const ART_DEFAULTS: ArtOptions = { scale: 'stretch', guideStart: 20, guideEnd: 80, overlap: false, width: 100, flipAlong: false, flipAcross: false, dir: 'ltr' }
+
+/** The arc-length spans an art brush puts a copy of its art on: one run between each sharp corner (the whole track when it has none or `overlap` is off). */
+const artRuns = (t: Track, overlap: boolean): Array<[number, number]> => {
+  const l = t.length
+  const corners = overlap ? cornersOf(t).map((c) => c.s) : []
+  if (!corners.length) return [[0, l]]
+  const bounds = t.closed ? [...corners, corners[0] + l] : [0, ...corners, l]
+  return bounds.slice(0, -1).map((c, i) => [c, bounds[i + 1]])
+}
 
 /**
- * One copy of the art stretched along each subpath of `d`.
+ * One copy of the art stretched along each subpath of `d` (or each run between its sharp corners with `overlap`).
  * @param d the path the art follows
  */
 export const artAlongPath = (d: string, art: ArtPath[], options: Partial<ArtOptions> = {}): ArtPath[] => {
@@ -370,12 +387,27 @@ export const artAlongPath = (d: string, art: ArtPath[], options: Partial<ArtOpti
   const oriented = orientArt(art, o.dir, o.flipAlong, o.flipAcross)
   if (!oriented) return []
   const out: ArtPath[] = []
+  const cross = Math.max(0.01, o.width) / 100
   for (const t of tracksOf(d)) {
     if (t.length <= EPS) continue
-    const cross = Math.max(0.01, o.width) / 100
-    const along = linearAlong(oriented.width, 0, t.length)
-    const k = o.scale === 'proportional' ? (t.length / oriented.width) * cross : cross
-    out.push(...bend(t, oriented, along, k))
+    for (const [s0, e1] of artRuns(t, o.overlap)) {
+      // a run ends just short of its corner, so its end is cut square to the side it runs along, not turned onto the next one
+      const s1 = o.overlap ? e1 - 1e-6 : e1
+      const run = s1 - s0
+      if (run <= EPS) continue
+      let along = linearAlong(oriented.width, s0, s1)
+      let k = cross
+      if (o.scale === 'proportional') {
+        k = (run / oriented.width) * cross
+      } else if (o.scale === 'guides') {
+        // the ends outside the guides keep the proportions they have at this width; the middle takes the rest of the run
+        const w = oriented.width
+        const [g0, g1] = [o.guideStart, o.guideEnd].map((g) => Math.min(1, Math.max(0, g / 100)) * w).sort((a, b) => a - b)
+        const fixed = g0 * cross + (w - g1) * cross
+        if (fixed < run && g1 - g0 > 1e-9) along = { xs: [0, g0, g1, w], ss: [s0, s0 + g0 * cross, s1 - (w - g1) * cross, s1] }
+      }
+      out.push(...bend(t, oriented, along, k))
+    }
   }
   return out
 }

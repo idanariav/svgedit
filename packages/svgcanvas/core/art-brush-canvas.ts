@@ -27,7 +27,7 @@
 import { NS } from './namespaces.ts'
 import { getPathDFromElement } from './path-utils.ts'
 import { getTransformList, transformListToTransform, matrixMultiply } from './math.ts'
-import { parseAnchors, anchorsToD, sameAnchorGeometry, CLOSE_TOL } from './anchor-path.ts'
+import { parseAnchors, anchorsToD, sameAnchorGeometry, sameInk, CLOSE_TOL } from './anchor-path.ts'
 import { registerAttrValidator } from './drawing-invariants.ts'
 import { LIVE_ATTRS } from './path-join.ts'
 import { ART_DEFAULTS, PATTERN_DEFAULTS, CORNER_SOURCES, artAlongPath, patternAlongPath } from './art-brush.ts'
@@ -101,7 +101,10 @@ export const sanitizeOptions = (type: BrushType, raw: BrushOptions = {}): BrushO
   if (type === 'art') {
     const d = ART_DEFAULTS
     return {
-      scale: raw.scale === 'proportional' ? 'proportional' : 'stretch',
+      scale: pick(['stretch', 'proportional', 'guides'] as const, raw.scale, 'stretch'),
+      guideStart: num(raw.guideStart, d.guideStart, 0, 100),
+      guideEnd: num(raw.guideEnd, d.guideEnd, 0, 100),
+      overlap: flag(raw.overlap),
       width: num(raw.width, d.width, 1, 1000),
       flipAlong: flag(raw.flipAlong),
       flipAcross: flag(raw.flipAcross),
@@ -248,7 +251,8 @@ const sameArt = (container: Element, paths: ArtPath[]): boolean => {
     const have = parseAnchors(el.getAttribute('d') ?? '', CLOSE_TOL)
     const want = parseAnchors(paths[i].d, CLOSE_TOL)
     const count = want.reduce((n, sp) => n + sp.anchors.length, 0)
-    return sameAnchorGeometry(have, want, 0.1 + 0.01 * Math.sqrt(count))
+    // an outline saved as a polygon by an earlier version is the same ink as the curves fitted to it now
+    return sameAnchorGeometry(have, want, 0.1 + 0.01 * Math.sqrt(count)) || sameInk(have, want, 0.15 + 0.01 * Math.sqrt(have.reduce((n, sp) => n + sp.anchors.length, 0)))
   })
 }
 

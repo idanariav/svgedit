@@ -172,7 +172,7 @@ const sameShape = (a: string, b: string): boolean => {
   const tol = TOL + 0.01 * Math.sqrt(count)
   const pb = parseAnchors(b, CLOSE_TOL)
   // an outline saved as a polygon by an earlier version is the same shape as the curves fitted to it now
-  return sameAnchorGeometry(pa, pb, tol) || sameInk(pa, pb)
+  return sameAnchorGeometry(pa, pb, tol) || sameInk(pa, pb, 0.15 + 0.01 * Math.sqrt(count))
 }
 
 /**

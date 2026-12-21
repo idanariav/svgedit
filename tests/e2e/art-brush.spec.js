@@ -246,4 +246,41 @@ test.describe('Art and pattern brushes', () => {
     expect(await outFill()).toBe('#2b6cb0')
     expect(await page.evaluate(() => document.getElementById('wave').getAttribute('se:art-brush'))).toMatch(/colorize=tints/)
   })
+
+  test('art between guides and on each side of a corner: set from the panel, saved as fitted curves and loaded without a rewrite', async ({ page }) => {
+    await page.evaluate(() => {
+      window.svgEditor.svgCanvas.addSVGElementsFromJson({ element: 'path', attr: { id: 'bend', d: 'M60,300 L260,300 L260,420', stroke: '#2b6cb0', 'stroke-width': 3, fill: 'none' } })
+    })
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await apply(page, brush, 'bend')
+    await select(page, 'bend')
+    const outCountOf = () => page.evaluate(() => [...document.getElementById('bend').children].find((c) => c.hasAttribute('se:art-out')).children.length)
+    const outDs = () => page.evaluate(() => [...[...document.getElementById('bend').children].find((c) => c.hasAttribute('se:art-out')).children].map((c) => c.getAttribute('d')))
+    expect(await outCountOf()).toBe(1)
+    await page.evaluate(() => {
+      const el = document.getElementById('ext-art-brush-scale')
+      el.value = 'guides'
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(await page.evaluate(() => document.getElementById('bend').getAttribute('se:art-brush'))).toMatch(/scale=guides,guideStart=20,guideEnd=80/)
+    expect(await page.evaluate(() => getComputedStyle(document.getElementById('ext-art-brush-row-guideStart')).display)).not.toBe('none')
+    await page.evaluate(() => {
+      const el = document.getElementById('ext-art-brush-overlap')
+      el.checked = true
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(await outCountOf()).toBe(2) // one copy on each side of the corner
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
+    const before = await outDs()
+    const svg = await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())
+    if (process.env.WRITE_FIXTURES) {
+      fs.writeFileSync(path.join(process.cwd(), 'tests/e2e/fixtures/roundtrip/art-guides.svg'), svg)
+    }
+    await setSvgSource(page, svg)
+    const steps = await undoSize(page)
+    await select(page, 'bend')
+    expect(await outDs()).toHaveLength(2)
+    expect((await outDs()).map((d) => d.replace(/\s/g, '').length)).toEqual(before.map((d) => d.replace(/\s/g, '').length))
+    expect(await undoSize(page)).toBe(steps) // selecting it rewrote nothing
+  })
 })

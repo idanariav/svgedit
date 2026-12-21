@@ -1,0 +1,24 @@
+<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com">
+ <g class="layer" id="layer_1">
+  <title>Layer 1</title>
+  <path d="m20,420l40,-20l40,20l-40,20l-40,-20z" fill="#2f855a" id="leaf" stroke="#1c4532" stroke-width="2"/>
+  <rect fill="#c05621" height="10" id="tile" stroke="#7b341e" width="20" x="20" y="460"/>
+  <path d="m60,100c100,-80 200,80 300,0" fill="none" id="wave" stroke="#2b6cb0" stroke-width="3"/>
+  <path d="m60,240l360,0" fill="none" id="line" stroke="#2b6cb0" stroke-width="3"/>
+  <g id="bend" se:art-brush="art(scale=guides,guideStart=20,guideEnd=80,overlap=1,width=100,flipAlong=0,flipAcross=0,dir=ltr,colorize=none,colorKey=)" se:brush-from="svg_2">
+   <g display="none" se:art-src="1">
+    <path d="m20,420l40,-20l40,20l-40,20l-40,-20z" fill="#2f855a" stroke="#1c4532" stroke-width="2"/>
+   </g>
+   <g se:art-out="1">
+    <path d="m60,300c5.25,-2.62 10.47,-5.3 15.74,-7.87c0.27,-0.13 0.57,-0.17 0.86,-0.22c110.37,-15.88 56.43,-15.88 166.8,0c0.29,0.05 0.59,0.09 0.86,0.22c5.27,2.57 10.49,5.25 15.74,7.87c-5.25,2.62 -10.47,5.3 -15.74,7.87c-0.27,0.13 -0.57,0.17 -0.86,0.22c-110.37,15.88 -56.43,15.88 -166.8,0c-0.29,-0.05 -0.59,-0.09 -0.86,-0.22c-5.27,-2.57 -10.49,-5.25 -15.74,-7.87z" fill="#2f855a" id="svg_4" stroke="#1c4532" stroke-width="2"/>
+    <path d="m260,300c14.5,29.01 6.91,12.01 20,60c-13.09,47.99 -5.5,30.99 -20,60c-14.5,-29.01 -6.91,-12.01 -20,-60c13.09,-47.99 5.5,-30.99 20,-60z" fill="#2f855a" id="svg_5" stroke="#1c4532" stroke-width="2"/>
+   </g>
+   <path d="m60,300l200,0l0,120" fill="none" id="svg_3" opacity="0" se:art-spine="1" stroke="#2b6cb0" stroke-width="3"/>
+  </g>
+ </g>
+ <defs>
+  <g id="svg_2" se:brush="art" se:brush-name="Art brush 1">
+   <path d="m20,420l40,-20l40,20l-40,20l-40,-20z" fill="#2f855a" stroke="#1c4532" stroke-width="2"/>
+  </g>
+ </defs>
+</svg>
