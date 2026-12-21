@@ -1,5 +1,14 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.44
+- Feat: an icon rail of panels replaces the scrolling right panel.
+- Feat: a shared colour module with a contrast row, palette import/export, palette recolour tools and a colour-vision preview.
+- Fix: moving objects to a layer, grouping across parents, Release to Layers (Build), Combine shapes (pathfinder) and baking a distorted group member all keep objects where they are drawn, even under transformed parents. Every reparenting write now goes through one frame primitive (`reparentEdit`).
+- Fix: ungroup gives id-less groups and children ids, so it always goes through the model.
+- Fix: snapping prefers an anchor within tolerance over a nearer corner or midpoint.
+- Fix: the dragged control handle of a path stays visible while it is dragged.
+- Fix: Blur is a single transaction (one clean undo step).
+
 ## 7.4.1-fork.43
 - UI: the canvas background colour moved from the bottom bar to **View ▾ → Canvas settings**, which frees room in the bottom bar. Its colour dialog opens as a centred modal.
 - Feature: palette colours link objects like swatches (recolouring a palette slot recolours the linked objects); the per-drawing swatches are gone.
