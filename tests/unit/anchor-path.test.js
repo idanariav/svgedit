@@ -1,6 +1,6 @@
 import {
   parseAnchors, anchorsToD, segCubic, evalCubic, splitCubic, normalAt,
-  mapNonlinear, catmullRom, seededNoise, anchorBBox, sameAnchorGeometry
+  mapNonlinear, catmullRom, seededNoise, anchorBBox, sameAnchorGeometry, sameInk
 } from '../../packages/svgcanvas/core/anchor-path.ts'
 
 const close = (a, b, eps = 1e-9) => assert.isBelow(Math.abs(a - b), eps, `${a} vs ${b}`)
@@ -226,5 +226,22 @@ describe('anchor-path', function () {
     it('tracks handle moves', function () {
       assert.ok(!sameAnchorGeometry(a, parseAnchors('M0,0 C0,12 10,10 10,0 L10,-10 Z')))
     })
+  })
+})
+
+describe('sameInk', function () {
+  const sq = (r) => parseAnchors(`M0,0 L${r},0 L${r},${r} L0,${r} Z`)
+
+  it('is the same drawing however its anchors are laid out: a line cut in two, a curve as its flattening', function () {
+    assert.ok(sameInk(parseAnchors('M0,0 L10,0'), parseAnchors('M0,0 L5,0 L10,0')))
+    const arc = parseAnchors('M0,0 C0,10 10,10 10,0')
+    const flat = parseAnchors('M0,0 L0.2,2.4 L0.8,4.4 L1.9,6 L3.5,7.1 L5,7.5 L6.5,7.1 L8.1,6 L9.2,4.4 L9.8,2.4 L10,0')
+    assert.ok(sameInk(arc, flat, 0.3))
+  })
+
+  it('tells a moved, resized, reopened or differently counted shape apart', function () {
+    assert.ok(!sameInk(sq(10), sq(10.5)))
+    assert.ok(!sameInk(sq(10), parseAnchors('M0,0 L10,0 L10,10 L0,10')))
+    assert.ok(!sameInk(sq(10), [...sq(10), ...sq(10)]))
   })
 })

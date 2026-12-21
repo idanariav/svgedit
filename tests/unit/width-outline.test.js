@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { widthOutline, outlineArea } from '../../packages/svgcanvas/core/width-outline.ts'
+import { parseAnchors, sameInk, CLOSE_TOL } from '../../packages/svgcanvas/core/anchor-path.ts'
 import { presetPoints } from '../../packages/svgcanvas/core/width-profile.ts'
 
 const UNIFORM = [[0, 1, 1], [1, 1, 1]]
@@ -211,5 +212,148 @@ describe('widthOutline with dashes', () => {
     expect(widthOutline(solid, 10, UNIFORM, { dashes: dash([10, 10], Number.NaN) })).toBe(plain)
     expect(widthOutline('M0,0 L1000,0', 10, UNIFORM, { dashes: dash([0.0001, 0.0001]) })).toBe(widthOutline('M0,0 L1000,0', 10, UNIFORM))
     expect(widthOutline(solid, 10, UNIFORM, { dashes: null })).toBe(plain)
+  })
+})
+
+// ── fitted curves and the properties every outline keeps ──────────────────────────────────────────────────────────────────
+
+/** Points of outline path data (M L C Z, absolute), curves sampled; one array per ring. */
+const sampleRings = (d) => {
+  const rings = []
+  let cur = null
+  let at = null
+  for (const m of d.matchAll(/([MLCZ])([^MLCZ]*)/g)) {
+    const n = m[2].trim() ? m[2].trim().split(/[\s,]+/).map(Number) : []
+    if (m[1] === 'M') { cur = []; rings.push(cur); at = { x: n[0], y: n[1] }; cur.push(at) } else if (m[1] === 'L') { at = { x: n[0], y: n[1] }; cur.push(at) } else if (m[1] === 'C') {
+      const [a, b, c] = [{ x: n[0], y: n[1] }, { x: n[2], y: n[3] }, { x: n[4], y: n[5] }]
+      for (let i = 1; i <= 80; i++) {
+        const t = i / 80; const u = 1 - t
+        cur.push({ x: u ** 3 * at.x + 3 * u * u * t * a.x + 3 * u * t * t * b.x + t ** 3 * c.x, y: u ** 3 * at.y + 3 * u * u * t * a.y + 3 * u * t * t * b.y + t ** 3 * c.y })
+      }
+      at = c
+    }
+  }
+  return rings
+}
+const segDist = (p, a, b) => {
+  const dx = b.x - a.x; const dy = b.y - a.y
+  const l2 = dx * dx + dy * dy
+  const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
+}
+const distToRings = (p, rings) => Math.min(...rings.flatMap((r) => r.map((a, i) => segDist(p, a, r[(i + 1) % r.length]))))
+// a deterministic generator, so a failure names its seed
+const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
+const randomPath = (r) => {
+  const n = 2 + Math.floor(r() * 4)
+  let d = `M${Math.round(r() * 100)},${Math.round(r() * 100)}`
+  for (let i = 0; i < n; i++) {
+    d += r() < 0.5 ? ` L${Math.round(r() * 200)},${Math.round(r() * 200)}` : ` C${Math.round(r() * 200)},${Math.round(r() * 200)} ${Math.round(r() * 200)},${Math.round(r() * 200)} ${Math.round(r() * 200)},${Math.round(r() * 200)}`
+  }
+  return r() < 0.3 ? `${d} Z` : d
+}
+
+describe('widthOutline with curves', () => {
+  const lens = [[0, 0.1, 0.1], [0.5, 1, 1], [1, 0.1, 0.1]]
+  const long = 'M0,0 C100,200 200,-100 300,100 S500,0 600,150'
+
+  it('writes the smooth runs as cubics and is much smaller than the polygon', () => {
+    const poly = widthOutline(long, 20, lens, { cap: 'round', join: 'round' })
+    const fitted = widthOutline(long, 20, lens, { cap: 'round', join: 'round', curves: true })
+    expect(fitted).toMatch(/C/)
+    expect(poly).not.toMatch(/C/)
+    expect(fitted.length).toBeLessThan(poly.length / 2)
+  })
+
+  it('keeps every point of the polygon it replaces within a tenth of a unit, with the same area', () => {
+    for (const [cap, join] of [['butt', 'miter'], ['round', 'round'], ['square', 'bevel']]) {
+      const o = { cap, join }
+      const poly = sampleRings(widthOutline(long, 20, lens, o))
+      const fitted = widthOutline(long, 20, lens, { ...o, curves: true })
+      // every point the polygon has is on the fitted curve (to the fit's tolerance and the sampling of it)
+      const curve = sampleRings(fitted)
+      let worst = 0
+      for (const ring of poly) for (const p of ring) worst = Math.max(worst, distToRings(p, curve))
+      expect(worst).toBeLessThan(0.1)
+      const shoelace = (rings) => rings.reduce((t, r) => t + r.reduce((a, p, i) => a + (p.x * r[(i + 1) % r.length].y - r[(i + 1) % r.length].x * p.y) / 2, 0), 0)
+      expect(Math.abs(shoelace(sampleRings(fitted)) - outlineArea(widthOutline(long, 20, lens, o))) / Math.abs(outlineArea(widthOutline(long, 20, lens, o)))).toBeLessThan(0.001)
+    }
+  })
+
+  it('keeps the corners of a polyline sharp: a mitred corner is still a point of the outline', () => {
+    const fitted = widthOutline('M0,0 L100,0 L100,100', 10, [[0, 1, 1], [1, 1, 1]], { curves: true })
+    expect(sampleRings(fitted).flat().some((p) => Math.abs(p.x - 105) < 0.01 && Math.abs(p.y + 5) < 0.01)).toBe(true)
+  })
+
+  it('a stroke too short or too simple to fit is the polygon', () => {
+    expect(widthOutline('M0,0 L10,0', 4, [[0, 1, 1], [1, 1, 1]], { curves: true })).toBe(widthOutline('M0,0 L10,0', 4, [[0, 1, 1], [1, 1, 1]]))
+  })
+})
+
+describe('properties every width outline keeps', () => {
+  const profiles = [[[0, 1, 1], [1, 1, 1]], [[0, 0, 0], [0.5, 1, 1], [1, 0, 0]], [[0, 0.3, 1], [0.4, 1, 0.2], [1, 0.5, 0.5]]]
+  const cases = []
+  for (let seed = 1; seed <= 40; seed++) cases.push(seed)
+
+  it.each(cases)('seed %i: every outline point lies within reach of the centerline, never beyond the half width times the miter limit', (seed) => {
+    const r = rng(seed)
+    const d = randomPath(r)
+    const profile = profiles[seed % profiles.length]
+    const width = 4 + Math.floor(r() * 30)
+    const o = { cap: ['butt', 'round', 'square'][seed % 3], join: ['miter', 'round', 'bevel'][seed % 3], miterLimit: 4 }
+    const centre = sampleRings(widthOutline(d, 0.001, [[0, 1, 1], [1, 1, 1]], { ...o, cap: 'butt' }) ?? '')
+    const out = widthOutline(d, width, profile, o)
+    expect(out).not.toBeNull()
+    const maxFactor = Math.max(...profile.flatMap((p) => [p[1], p[2]]))
+    const reach = (width / 2) * maxFactor * Math.max(o.miterLimit, Math.SQRT2) + 0.5
+    for (const curves of [false, true]) {
+      const rings = sampleRings(widthOutline(d, width, profile, { ...o, curves }))
+      for (const ring of rings) {
+        for (const p of ring) {
+          expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true)
+          if (centre.length) expect(distToRings(p, centre)).toBeLessThanOrEqual(reach)
+        }
+      }
+    }
+  })
+
+  it.each(cases)('seed %i: drawing it again gives the same outline', (seed) => {
+    const r = rng(seed + 1000)
+    const d = randomPath(r)
+    const a = widthOutline(d, 12, profiles[1], { curves: true })
+    expect(widthOutline(d, 12, profiles[1], { curves: true })).toBe(a)
+  })
+
+  it('a closed path is two loops of opposite orientation: the area is the ring between them', () => {
+    const sq = 'M0,0 L100,0 L100,100 L0,100 Z'
+    const out = widthOutline(sq, 10, [[0, 1, 1], [1, 1, 1]], { join: 'miter' })
+    expect(out.match(/Z/g)).toHaveLength(2)
+    expect(Math.abs(outlineArea(out))).toBeCloseTo(110 * 110 - 90 * 90, 0)
+  })
+
+  it('a profile corner takes the stroke join (a mitred right angle reaches half the width past the vertex)', () => {
+    const out = widthOutline('M0,0 L100,0 L100,100', 20, [[0, 1, 1], [1, 1, 1]], { join: 'miter' })
+    const xs = sampleRings(out).flat().map((p) => p.x)
+    expect(Math.max(...xs)).toBeCloseTo(110, 3)
+  })
+})
+
+describe('an outline saved as a polygon is the same ink as the curves fitted to it', () => {
+  const lens = [[0, 0.1, 0.1], [0.5, 1, 1], [1, 0.1, 0.1]]
+  const d = 'M0,0 C100,200 200,-100 300,100 S500,0 600,150'
+  const polygon = parseAnchors(widthOutline(d, 20, lens, { cap: 'round', join: 'round' }), CLOSE_TOL)
+  const fitted = parseAnchors(widthOutline(d, 20, lens, { cap: 'round', join: 'round', curves: true }), CLOSE_TOL)
+
+  it('sameInk accepts the pair, whichever way round', () => {
+    expect(sameInk(polygon, fitted)).toBe(true)
+    expect(sameInk(fitted, polygon)).toBe(true)
+  })
+
+  it('and refuses an outline of another width, another path, or another number of pieces', () => {
+    const wider = parseAnchors(widthOutline(d, 24, lens, { cap: 'round', join: 'round', curves: true }), CLOSE_TOL)
+    const other = parseAnchors(widthOutline('M0,0 L600,150', 20, lens, { cap: 'round', join: 'round', curves: true }), CLOSE_TOL)
+    expect(sameInk(polygon, wider)).toBe(false)
+    expect(sameInk(polygon, other)).toBe(false)
+    expect(sameInk(polygon, [...fitted, ...fitted])).toBe(false)
   })
 })

@@ -23,6 +23,7 @@
 
 import { parseAnchors, segCubic, segmentCount, isLineSegment, CLOSE_TOL } from './anchor-path.ts'
 import type { Cubic, Pt, SubPath } from './anchor-path.ts'
+import { fitCubics, isStraight } from './bezier-fit.ts'
 import { profileAround } from './width-profile.ts'
 import type { DashSpec, WidthPoint } from './width-profile.ts'
 
@@ -163,6 +164,8 @@ export interface OutlineOptions {
   tol?: number
   /** cut the stroke into dashes (null or absent: solid) */
   dashes?: DashSpec | null
+  /** write the smooth runs of each ring as fitted cubics instead of a polygon of short lines (default: a polygon) */
+  curves?: boolean
 }
 
 /**
@@ -173,7 +176,8 @@ export const outlineOptionsOf = (get: (name: string) => string | null, dashes: D
   cap: (['round', 'square'].includes(get('stroke-linecap') ?? '') ? get('stroke-linecap') : 'butt') as 'round' | 'square' | 'butt',
   join: (['round', 'bevel'].includes(get('stroke-linejoin') ?? '') ? get('stroke-linejoin') : 'miter') as 'round' | 'bevel' | 'miter',
   miterLimit: parseFloat(get('stroke-miterlimit') ?? '') || 4,
-  dashes
+  dashes,
+  curves: true
 })
 
 /**
@@ -409,6 +413,54 @@ const outlineSubpath = (sp: SubPath, width: number, profile: ReadonlyArray<Width
 
 const f = (n: number): string => String(Math.round(n * 1000) / 1000)
 
+/** Fit error of the curves written for a ring: well under a device pixel at 800% zoom. */
+const FIT_TOL = 0.05
+/** A turn sharper than this (cosine of the angle between the two edges) is a corner of the outline, where a fitted run ends. */
+const CORNER_COS = Math.cos(Math.PI / 6)
+
+/**
+ * A ring as path data: split at its corners (caps, mitres, the ends of dashes), each smooth run between two of them fitted with
+ * cubics (`fitCubics`). Lines stay lines. A ring with no corner at all is one smooth loop, cut at its first point. A ring too short to be worth fitting is the polygon.
+ */
+const ringPath = (ring: Pt[], curves: boolean): string => {
+  const poly = (): string => `M${ring.map((p) => `${f(p.x)},${f(p.y)}`).join(' L')} Z`
+  const n = ring.length
+  if (!curves || n < 8) return poly()
+  const edge = (i: number): Pt => unit(sub(ring[(i + 1) % n], ring[i]))
+  const corners: number[] = []
+  for (let i = 0; i < n; i++) {
+    if (dot(edge((i + n - 1) % n), edge(i)) < CORNER_COS) corners.push(i)
+  }
+  // a ring with no corner is smooth all round: it is cut anywhere, and the cut is not a corner (the tangent runs through it)
+  const smooth = !corners.length
+  if (smooth) corners.push(0)
+  const through = (i: number): Pt => unit(sub(ring[(i + 1) % n], ring[(i + n - 1) % n]))
+  let d = `M${f(ring[corners[0]].x)},${f(ring[corners[0]].y)}`
+  for (let k = 0; k < corners.length; k++) {
+    const from = corners[k]
+    const to = corners[(k + 1) % corners.length]
+    const run: Pt[] = []
+    for (let i = from; ; i = (i + 1) % n) {
+      run.push(ring[i])
+      if (i === to && run.length > 1) break
+      if (run.length > n + 1) break
+    }
+    if (run.length < 4) {
+      for (const p of run.slice(1)) d += ` L${f(p.x)},${f(p.y)}`
+      continue
+    }
+    const cubics = fitCubics(run, smooth ? through(from) : edge(from), smooth ? through(to) : edge((to + n - 1) % n), FIT_TOL)
+    if (!cubics.length) {
+      for (const p of run.slice(1)) d += ` L${f(p.x)},${f(p.y)}`
+      continue
+    }
+    for (const c of cubics) {
+      d += isStraight(c, FIT_TOL) ? ` L${f(c.p3.x)},${f(c.p3.y)}` : ` C${f(c.p1.x)},${f(c.p1.y)} ${f(c.p2.x)},${f(c.p2.y)} ${f(c.p3.x)},${f(c.p3.y)}`
+    }
+  }
+  return `${d} Z`
+}
+
 /**
  * The outline of a path stroked with `width` scaled by `profile`, as absolute `M/L/Z` path data to fill
  * with the non-zero rule.
@@ -418,9 +470,9 @@ const f = (n: number): string => String(Math.round(n * 1000) / 1000)
  */
 export const widthOutline = (d: string, width: number, profile: ReadonlyArray<WidthPoint>, options: OutlineOptions = {}): string | null => {
   if (!(width > 0) || !profile?.length) return null
-  const o: Required<OutlineOptions> = { cap: 'butt', join: 'miter', miterLimit: 4, tol: 0.1, dashes: null, ...options }
+  const o: Required<OutlineOptions> = { cap: 'butt', join: 'miter', miterLimit: 4, tol: 0.1, dashes: null, curves: false, ...options }
   const rings = parseAnchors(d || '', CLOSE_TOL).flatMap((sp) => (sp.anchors.length > 1 ? outlineSubpath(sp, width, profile, o) : []))
-  const out = rings.filter((r) => r.length > 2).map((r) => `M${r.map((p) => `${f(p.x)},${f(p.y)}`).join(' L')} Z`)
+  const out = rings.filter((r) => r.length > 2).map((r) => ringPath(r, o.curves))
   return out.length ? out.join(' ') : null
 }
 

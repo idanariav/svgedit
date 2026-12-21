@@ -411,6 +411,49 @@ export const anchorBBox = (subpaths: SubPath[]): { x: number, y: number, width: 
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
 }
 
+/** A subpath as a polyline: every segment sampled `per` times (a line is its two ends). */
+const sampleSubPath = (sp: SubPath, per: number): Pt[] => {
+  const pts: Pt[] = sp.anchors.length ? [sp.anchors[0].p] : []
+  for (let i = 0; i < segmentCount(sp); i++) {
+    const c = segCubic(sp, i)
+    const line = isLineSegment(sp.anchors[i % sp.anchors.length], sp.anchors[(i + 1) % sp.anchors.length])
+    for (let k = 1; k <= (line ? 1 : per); k++) pts.push(k === (line ? 1 : per) ? c.p3 : evalCubic(c, k / per))
+  }
+  return pts
+}
+
+/** The distance from `p` to the nearest edge of the polyline `poly` (closed: its last point joins its first). */
+const distToPolyline = (p: Pt, poly: Pt[], closed: boolean): number => {
+  let best = Infinity
+  const last = closed ? poly.length : poly.length - 1
+  for (let i = 0; i < last; i++) {
+    const a = poly[i]
+    const b = poly[(i + 1) % poly.length]
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const l2 = dx * dx + dy * dy
+    const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0
+    best = Math.min(best, Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy))
+  }
+  return best
+}
+
+/**
+ * Whether two anchor models draw the same outline, however they are built: the same number of subpaths, open or closed alike,
+ * and every point of one within `tol` of the other's curve and the other way round. This is what tells a polygon outline saved
+ * by an earlier version from the same outline written as fitted curves, which `sameAnchorGeometry` (anchor by anchor) cannot.
+ */
+export const sameInk = (a: SubPath[], b: SubPath[], tol = 0.15): boolean => {
+  if (a.length !== b.length) return false
+  return a.every((sp, i) => {
+    const other = b[i]
+    if (sp.closed !== other.closed) return false
+    const pa = sampleSubPath(sp, 32)
+    const pb = sampleSubPath(other, 32)
+    return pa.every((p) => distToPolyline(p, pb, other.closed) <= tol) && pb.every((p) => distToPolyline(p, pa, sp.closed) <= tol)
+  })
+}
+
 /**
  * Whether two anchor models describe the same geometry: same subpath/anchor
  * structure and every anchor and handle within `tol` of its counterpart. Used
