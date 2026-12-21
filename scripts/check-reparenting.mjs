@@ -7,7 +7,8 @@
 //
 // Extensions (src/editor/extensions) are checked for the raw-DOM version: `layer.appendChild(x)`, `el.parentNode.append(x)`,
 // `getCurrentGroup().insertBefore(...)`, `svgcontent.append(...)`. A drawn object moved that way keeps its own transform in a new
-// frame and is displaced under a transformed group or layer; it has to go through a canvas command or `keepingPlace`. A file that
+// frame and is displaced under a transformed group or layer; it has to go through a canvas command or `keepingPlace`. A name assigned from
+// such a parent (`const host = layer`) counts as one. A file that
 // only *inserts new* objects (or touches UI) is listed in EXTENSION_ALLOWLIST with the reason.
 // Same grep-based convention as check-layers.mjs.
 
@@ -32,7 +33,13 @@ export const EXTENSION_ALLOWLIST = new Map([
   ['src/editor/extensions/ext-panning/ext-panning.ts', 'inserts a toolbar button']
 ])
 
-const RAW_DOM_REPARENT = /(?:\blayer|\bparent|\bparentNode|getCurrentGroup\(\)|getCurrentLayer\(\)|getSvgContent\(\)|\bsvgcontent)\)?\??\.(?:insertBefore|appendChild|append|prepend|before|after|replaceWith|replaceChildren)\(/
+const INSERTERS = '(?:insertBefore|appendChild|append|prepend|before|after|replaceWith|replaceChildren)'
+const DRAWING_PARENT = '\\blayer|\\bparent|\\bparentNode|\\bparentElement|getCurrentGroup\\(\\)|getCurrentLayer\\(\\)|getSvgContent\\(\\)|\\bsvgcontent'
+const RAW_DOM_REPARENT = new RegExp(`(?:${DRAWING_PARENT})\\)?\\??\\.${INSERTERS}\\(`)
+const UI_LOOKUP = /\$id\(|\$qq?\(|document\.|querySelector|shadowRoot|\bthis\./
+// `const host = layer`, `const p = el.parentNode as Element`, `let g = canvas.getCurrentGroup() || …`: a name that holds a drawing parent
+// is one too, so a move through it is seen (a receiver-name grep alone is dodged by a rename).
+const ALIAS_DECL = new RegExp(`\\b(?:const|let)\\s+(\\w+)\\s*(?::[^=]+)?=\\s*[^;]*?(?:${DRAWING_PARENT})(?:\\s+as\\s+[\\w<>.]+)?(?:\\s*(?:\\|\\||\\?\\?)[^;]*)?$`)
 
 const REPARENTING_EDIT = /\b(?:appendIdsTo|mergeInto|wrapIds)\s*\(/
 
@@ -63,15 +70,22 @@ export function findReparentingViolations (relPath, source) {
  */
 export function findRawReparentingViolations (relPath, source) {
   let inBlock = false
-  const out = []
+  const code = []
   source.split('\n').forEach((line, i) => {
     const t = line.trim()
     if (inBlock) { if (t.includes('*/')) inBlock = false; return }
     if (t.startsWith('/*')) { if (!t.includes('*/')) inBlock = true; return }
     if (t.startsWith('//') || t.startsWith('*') || t.startsWith('import ')) return
-    if (RAW_DOM_REPARENT.test(line)) out.push(`${relPath}:${i + 1}: ${t}`)
+    code.push([i + 1, line, t])
   })
-  return out
+  const aliases = new Set()
+  for (const [, line] of code) {
+    const m = ALIAS_DECL.exec(line.replace(/\s+\/\/.*$/, ''))
+    // a container found through the toolbar / dialog DOM is UI, not a drawing parent
+    if (m && !UI_LOOKUP.test(line)) aliases.add(m[1])
+  }
+  const viaAlias = aliases.size ? new RegExp(`\\b(?:${[...aliases].join('|')})\\)?\\??\\.${INSERTERS}\\(`) : null
+  return code.filter(([, line]) => RAW_DOM_REPARENT.test(line) || viaAlias?.test(line)).map(([n, , t]) => `${relPath}:${n}: ${t}`)
 }
 
 function * walk (dir) {

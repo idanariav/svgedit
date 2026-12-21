@@ -20,4 +20,19 @@ describe('check-reparenting', () => {
   it('ignores UI appends and comments in an extension', () => {
     expect(findRawReparentingViolations('e.ts', "host.appendChild(menu)\n// layer.append(x)\n$id('tab').append(node)")).toEqual([])
   })
+  it('follows a name that holds a drawing parent (a rename does not dodge it)', () => {
+    const src = [
+      'const host = layer',
+      'host.append(obj)',
+      'const p = el.parentNode as Element',
+      'p.insertBefore(obj, ref)',
+      'const g = canvas.getCurrentGroup() || canvas.getCurrentDrawing().getCurrentLayer()',
+      'g.appendChild(obj)'
+    ].join('\n')
+    expect(findRawReparentingViolations('e.ts', src).map((v) => v.split(':')[1])).toEqual(['2', '4', '6'])
+  })
+  it('does not treat a container found through the toolbar DOM as a drawing parent', () => {
+    const src = "const combine = $id('tool_clip_set')?.parentElement\ncombine.append(btn)\nconst row = document.querySelector('.x').parentNode\nrow.append(b)\nconst box = other\nbox.append(x)"
+    expect(findRawReparentingViolations('e.ts', src)).toEqual([])
+  })
 })

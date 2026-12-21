@@ -133,8 +133,10 @@ Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; 
 ## Reparenting guards: extension tools are checked by grep only (2026-12-20)
 
 `check-reparenting` fails an extension that inserts into a drawing parent with a raw DOM call (`layer.append`, `parentNode.append`,
-`getCurrentGroup().insertBefore`, …) unless its file is in `EXTENSION_ALLOWLIST` with a reason. It is receiver-name grep: a move through
-another variable name (`const host = layer; host.append(obj)`) is not seen. A sweep fixture that runs the extension tools (position oracle) would
+`getCurrentGroup().insertBefore`, …) unless its file is in `EXTENSION_ALLOWLIST` with a reason. Since 2026-12-21 it also follows a name
+assigned from a drawing parent (`const host = layer; host.append(obj)`; not one found through the toolbar DOM: `$id(` / `document.` /
+`querySelector`). Still grep: a parent passed into a helper function, held in an object field or returned from a call other than
+`getCurrentGroup()` / `getCurrentLayer()` / `getSvgContent()` is not seen. A sweep fixture that runs the extension tools (position oracle) would
 close it. Small.
 
 ## Snapping engine (2026-12)
