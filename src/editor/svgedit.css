@@ -733,7 +733,8 @@ se-command-search-dialog.theme-dark {
   cursor: pointer;
   transition: color 0.12s, background 0.12s, border-color 0.12s;
 }
-.svg_editor #sidepanel_rail .rail_btn svg { width: 22px; height: 22px; }
+/* !important: svgIconLoader gives every icon an inline `width:100%;height:100%`, which would fill the 38px content box */
+.svg_editor #sidepanel_rail .rail_btn svg { width: 22px !important; height: 22px !important; }
 .svg_editor #sidepanel_rail .rail_btn:hover:not(:disabled) { color: var(--icon-hover); background: var(--icon-hover-bg); }
 .svg_editor #sidepanel_rail .rail_btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .svg_editor #sidepanel_rail .rail_btn.active { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }

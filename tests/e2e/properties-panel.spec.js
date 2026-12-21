@@ -38,6 +38,14 @@ test.describe('Side panels', () => {
     expect(state.combine.title).toContain('two or more')
   })
 
+  test('rail icons are drawn at the left panel icon size on a transparent button', async ({ page }) => {
+    const sizes = await page.evaluate(() => [...document.querySelectorAll('#sidepanel_rail .rail_btn')].map((b) => {
+      const svg = b.querySelector('svg')
+      return { w: svg?.getBoundingClientRect().width, h: svg?.getBoundingClientRect().height, bg: getComputedStyle(b).backgroundColor }
+    }))
+    for (const s of sizes) expect(s).toEqual({ w: 22, h: 22, bg: 'rgba(0, 0, 0, 0)' })
+  })
+
   test('nothing selected shows the document, whose size field resizes the canvas', async ({ page }) => {
     await openPanel(page)
     expect(await page.textContent('#props_kind')).toBe('Document')
