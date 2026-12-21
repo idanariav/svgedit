@@ -128,6 +128,48 @@ test.describe('Arrowhead alignment', () => {
     expect(undone.d).toBe(before.d)
   })
 
+  const setSize = (page, pos, value) => page.evaluate(([p, v]) => {
+    const input = document.getElementById(`${p}_marker_size`)
+    input.value = v
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }, [pos, value])
+  const markerWidth = (page, id, pos) => page.evaluate(([i, p]) => {
+    const url = document.getElementById(i).getAttribute(`marker-${p}`)
+    return document.getElementById(url.slice(5, -1)).getAttribute('markerWidth')
+  }, [id, pos])
+
+  test('the Size field sizes one end head: the head, the trim, one undo step, and the saved drawing keeps it', async ({ page }) => {
+    await select(page, 'a')
+    await setHead(page, 'end', 'rightarrow')
+    expect(await page.evaluate(() => document.getElementById('end_marker_size').value)).toBe('100')
+    const undo0 = await undoSize(page)
+    await setSize(page, 'end', '200')
+    expect(await markerWidth(page, 'a', 'end')).toBe('10')
+    expect(Number((await attrs(page, 'a')).x2)).toBeCloseTo(240, 3) // twice the inset: 5 stroke widths
+    expect(await undoSize(page)).toBe(undo0 + 1)
+    const svg = await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await markerWidth(page, 'a', 'end')).toBe('5')
+    expect(Number((await attrs(page, 'a')).x2)).toBeCloseTo(245, 3)
+    await setSvgSource(page, svg)
+    expect(await markerWidth(page, 'a', 'end')).toBe('10')
+    expect(Number((await attrs(page, 'a')).x2)).toBeCloseTo(240, 2)
+    await select(page, 'a')
+    expect(await page.evaluate(() => document.getElementById('end_marker_size').value)).toBe('200')
+  })
+
+  test('the new head kinds can be picked, are tipped and take their size', async ({ page }) => {
+    await select(page, 'a')
+    for (const kind of ['halfarrowtop', 'halfarrowbottom', 'doublearrow', 'barbed', 'doublechevron']) {
+      await setHead(page, 'end', kind)
+      const a = await attrs(page, 'a')
+      expect(a['se:arrow-align']).toBe('tip')
+      expect(Number(a.x2)).toBeLessThan(250)
+      expect(await refX(page, 'a', 'end')).toBe('100')
+    }
+    expect((await attrs(page, 'a'))['marker-end']).toBeTruthy()
+  })
+
   test('survives save and load', async ({ page }) => {
     await select(page, 'a')
     await setHead(page, 'end', 'rightarrow')

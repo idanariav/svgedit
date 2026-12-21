@@ -33,6 +33,8 @@ import { placeSection } from '../../panels/panelSections.ts'
 */
 
 const name = 'markers'
+/** A head's `markerWidth` / `markerHeight` at 100 %, in stroke widths. */
+const DEFAULT_SIZE = 5
 
 export default defineFeature({
   name,
@@ -72,7 +74,18 @@ export default defineFeature({
       reverseslash:
         { element: 'path', attr: { d: 'M20,20 L80,80' } },
       verticalslash:
-        { element: 'path', attr: { d: 'M50,10 L50,90' } }
+        { element: 'path', attr: { d: 'M50,10 L50,90' } },
+      // half arrows (one barb), a double head, a head with a stub for its shaft and an open double V (drawn here, 100x100, tip at +x)
+      halfarrowtop:
+        { element: 'path', attr: { d: 'M0,10 L100,50 L0,50 Z' } },
+      halfarrowbottom:
+        { element: 'path', attr: { d: 'M0,90 L100,50 L0,50 Z' } },
+      doublearrow:
+        { element: 'path', attr: { d: 'M0,15 L45,50 L0,85 Z M50,15 L100,50 L50,85 Z' } },
+      barbed:
+        { element: 'path', attr: { d: 'M100,50 L15,92 L15,60 L0,60 L0,40 L15,40 L15,8 Z' } },
+      doublechevron:
+        { element: 'path', attr: { d: 'M0,10 L45,50 L0,90 M50,10 L100,50 L50,90' } }
     };
 
     // duplicate shapes to support unfilled (open) marker types with an _o suffix
@@ -82,7 +95,7 @@ export default defineFeature({
 
     // markers that are open strokes (lines / chevron) - never filled, even
     // without the _o suffix, otherwise SVG auto-closes them for the fill
-    const strokeOnly = ['openarrow', 'forwardslash', 'reverseslash', 'verticalslash', 'xmark']
+    const strokeOnly = ['openarrow', 'doublechevron', 'forwardslash', 'reverseslash', 'verticalslash', 'xmark']
 
     /**
  * @param elem - A graphic element will have an attribute like marker-start
@@ -99,6 +112,9 @@ export default defineFeature({
       return svgCanvas.getElement(m[1]) ?? null
     }
 
+    /** A head's size as a percent of the default (`markerWidth` 5 stroke widths): what the Size fields show. */
+    const sizeOf = (marker: Element | null): number => Math.round((parseFloat(marker?.getAttribute('markerWidth') ?? '') || DEFAULT_SIZE) / DEFAULT_SIZE * 100)
+
     /** Toggles context tool panel off/on. */
     const showPanel = (on: boolean, elem: Element | null | undefined = null): void => {
       $req('marker_panel').style.display = (on) ? 'block' : 'none'
@@ -113,6 +129,9 @@ export default defineFeature({
           } else {
             $req(`${pos}_marker_list_opts`).setAttribute('value', 'nomarker')
           }
+          const size = $req(`${pos}_marker_size`) as HTMLInputElement
+          size.value = String(sizeOf(marker?.hasAttribute('se_type') ? marker : null))
+          size.toggleAttribute('disabled', !marker?.hasAttribute('se_type'))
         })
       }
     }
@@ -126,8 +145,8 @@ export default defineFeature({
       const refX = 50
       const refY = 50
       const viewBox = '0 0 100 100'
-      const markerWidth = 5
-      const markerHeight = 5
+      const markerWidth = DEFAULT_SIZE
+      const markerHeight = DEFAULT_SIZE
 
       if (!markerTypes[seType]) {
         logError(`unknown marker type: ${seType}`, undefined, 'ext-markers')
@@ -170,6 +189,21 @@ export default defineFeature({
       svgCanvas.findDefs().append(marker)
 
       return (marker as SVGMarkerElement)
+    }
+
+    /** Size one head as a percent of the default, as one undo step; an aligned element is trimmed again for the new size. */
+    const setMarkerSize = (pos: 'start' | 'mid' | 'end', percent: number): void => {
+      const el = svgCanvas.getSelectedElements()[0]
+      const marker = el && getLinked(el, `marker-${pos}`)
+      if (!marker?.hasAttribute('se_type') || !(percent > 0)) return
+      const size = String(Math.round(DEFAULT_SIZE * percent) / 100)
+      if (marker.getAttribute('markerWidth') === size) return
+      svgCanvas.transact('Marker size', () => {
+        marker.setAttribute('markerWidth', size)
+        marker.setAttribute('markerHeight', size)
+        svgCanvas.syncArrowAlign(el)
+      })
+      svgCanvas.selectorManager.requestSelector(el).resize()
     }
 
     const convertline = (elem: Element): SVGPolylineElement => {
@@ -350,6 +384,11 @@ export default defineFeature({
           innerHTML += '</se-list></div>'
         })
         innerHTML += '</div>'
+        innerHTML += '<div class="sidepanel_btn_row">'
+        mtypes.forEach((pos) => {
+          innerHTML += `<se-spin-input id="${pos}_marker_size" label="${posLabels[pos]} size %" title="Size of the ${pos} head, in percent of the default" min="10" max="1000" step="10" value="100"></se-spin-input>`
+        })
+        innerHTML += '</div>'
         innerHTML += '<se-select id="marker_align" label="Head position" title="Where the head sits on the end of the line"></se-select>'
         innerHTML += '</div>'
         panelTemplate.innerHTML = innerHTML
@@ -372,6 +411,9 @@ export default defineFeature({
         mtypes.forEach((pos) => {
           $req(`${pos}_marker_list_opts`).addEventListener('change', (evt) => {
             setMarker(pos, (evt as CustomEvent).detail.value)
+          })
+          $req(`${pos}_marker_size`).addEventListener('change', (evt) => {
+            setMarkerSize(pos, Number((evt.target as HTMLInputElement).value))
           })
         })
       },

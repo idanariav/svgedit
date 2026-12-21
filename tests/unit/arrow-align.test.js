@@ -12,6 +12,15 @@ describe('headPlacement', () => {
     expect(headPlacement('openarrow', 'end', 'tip')).toEqual({ refX: 100, inset: 13.5 })
   })
 
+  it('the half, double, barbed and feathered heads have a tip and an inset', () => {
+    for (const kind of ['halfarrowtop', 'halfarrowbottom', 'doublearrow', 'barbed']) {
+      expect(headPlacement(kind, 'end', 'tip')).toEqual({ refX: 100, inset: 50 })
+      expect(headPlacement(kind, 'end', 'extend')).toEqual({ refX: 50, inset: 50 })
+      expect(headPlacement(kind, 'start', 'tip')).toEqual({ refX: 100, inset: 0 }) // forward is +x, like the triangle
+    }
+    expect(headPlacement('doublechevron', 'end', 'tip')).toEqual({ refX: 100, inset: 8 })
+  })
+
   it('a head that is the same both ways points outward at either end', () => {
     expect(headPlacement('diamond', 'end', 'tip')).toEqual({ refX: 100, inset: 50 })
     expect(headPlacement('diamond', 'start', 'tip')).toEqual({ refX: 0, inset: 50 })
@@ -157,6 +166,22 @@ describe('on the canvas', () => {
     expect(el.getAttribute(ARROW_PTS_ATTR)).toBe('0,0 100,0')
     expect(el.getAttribute(ARROW_TRIM_ATTR)).toBe('0,5')
     expect(svgCanvas.getArrowSourcePoints(el)).toEqual([{ x: 0, y: 0 }, { x: 100, y: 0 }])
+  })
+
+  it('a head sized to 200% trims twice as much, and a smaller one less', () => {
+    const { el, m } = aLine()
+    svgCanvas.setArrowAlign(el, 'tip')
+    expect(Number(el.getAttribute('x2'))).toBeCloseTo(95, 4)
+    svgCanvas.transact('Marker size', () => {
+      m.setAttribute('markerWidth', '10')
+      m.setAttribute('markerHeight', '10')
+      svgCanvas.syncArrowAlign(el)
+    })
+    expect(Number(el.getAttribute('x2'))).toBeCloseTo(90, 4)
+    expect(el.getAttribute(ARROW_TRIM_ATTR)).toBe('0,10')
+    svgCanvas.undoMgr.undo()
+    expect(m.getAttribute('markerWidth')).toBe('5')
+    expect(Number(el.getAttribute('x2'))).toBeCloseTo(95, 4)
   })
 
   it('trims the start of a line for a head there, and both for two', () => {

@@ -64,7 +64,12 @@ const HEADS: Record<string, { tip: number | null, solid: number, hollow: number 
   rightarrow: { tip: 100, solid: 50, hollow: 70 },
   triangle: { tip: 100, solid: 50, hollow: 97.5 }, // hollow: into the base wall
   diamond: { tip: null, solid: 50, hollow: 97.5 },
-  openarrow: { tip: 100, solid: 13.5, hollow: 13.5 } // the chevron's inner corner
+  openarrow: { tip: 100, solid: 13.5, hollow: 13.5 }, // the chevron's inner corner
+  halfarrowtop: { tip: 100, solid: 50, hollow: 50 },
+  halfarrowbottom: { tip: 100, solid: 50, hollow: 50 },
+  doublearrow: { tip: 100, solid: 50, hollow: 50 }, // the front head's base wall
+  barbed: { tip: 100, solid: 50, hollow: 50 },
+  doublechevron: { tip: 100, solid: 8, hollow: 8 } // the front chevron's inner corner (a steeper V than the open arrow's)
 }
 
 /**

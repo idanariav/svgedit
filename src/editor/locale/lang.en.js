@@ -704,6 +704,7 @@ export default {
       live_effects: 'Live effects',
       lock_layer: 'Lock Layer',
       make_mask: 'Make mask',
+      marker_size: 'Marker size',
       match_strokes: 'Match strokes',
       merge_all_layers: 'Merge all Layers',
       merge_layer: 'Merge Layer',

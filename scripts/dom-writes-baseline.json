@@ -79,7 +79,7 @@
   "src/editor/extensions/ext-grid/ext-grid.ts": 10,
   "src/editor/extensions/ext-layer_view/ext-layer_view.ts": 2,
   "src/editor/extensions/ext-live-effects/ext-live-effects.ts": 1,
-  "src/editor/extensions/ext-markers/ext-markers.ts": 21,
+  "src/editor/extensions/ext-markers/ext-markers.ts": 23,
   "src/editor/extensions/ext-measure/ext-measure.ts": 3,
   "src/editor/extensions/ext-mirror/ext-mirror.ts": 19,
   "src/editor/extensions/ext-outline/ext-outline.ts": 1,
