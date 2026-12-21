@@ -135,3 +135,81 @@ describe('centerline', () => {
     expect(centerline('M5,5 L5,5')).toBeNull()
   })
 })
+
+describe('widthOutline with dashes', () => {
+  const rings = (d) => (d.match(/M/g) ?? []).length
+  const dash = (array, offset = 0) => ({ array, offset })
+  const solid = 'M0,0 L100,0'
+
+  it('cuts a plain stroke into its dashes: as much area as the dashes cover', () => {
+    const d = widthOutline(solid, 10, UNIFORM, { dashes: dash([10, 10]) })
+    expect(rings(d)).toBe(5)
+    expect(area(d)).toBeCloseTo(5 * 10 * 10, 3)
+  })
+
+  it('an odd pattern repeats, and the offset starts that far into it', () => {
+    expect(rings(widthOutline(solid, 10, UNIFORM, { dashes: dash([10]) }))).toBe(5)
+    const shifted = widthOutline(solid, 10, UNIFORM, { dashes: dash([10, 10], 5) })
+    expect(rings(shifted)).toBe(6) // a half dash first and last
+    expect(area(shifted)).toBeCloseTo(5 * 100 + 0, 3)
+    expect(box(shifted).x0).toBeCloseTo(0, 6)
+    // a negative offset is the same as the matching positive one
+    expect(widthOutline(solid, 10, UNIFORM, { dashes: dash([10, 10], -15) })).toBe(widthOutline(solid, 10, UNIFORM, { dashes: dash([10, 10], 5) }))
+  })
+
+  it('each dash is as wide as the stroke is where it sits (the profile is read along the whole path)', () => {
+    // a lens: width 10 in the middle, nothing at the ends; dashes of 20 with 0 gap would be the lens itself in pieces
+    const whole = widthOutline(solid, 10, presetPoints('lens'))
+    const dashed = widthOutline(solid, 10, presetPoints('lens'), { dashes: dash([20, 0.0001]) })
+    expect(area(dashed)).toBeCloseTo(area(whole), 0)
+    // the dash around the middle is the widest, the ones at the ends narrow
+    const pieces = dashed.split('Z').filter((r) => r.includes('M')).map((r) => box(r + 'Z'))
+    const widths = pieces.map((b) => b.y1 - b.y0)
+    expect(Math.max(...widths)).toBeCloseTo(10, 1)
+    expect(widths[0]).toBeLessThan(widths[Math.floor(widths.length / 2)])
+    expect(widths[widths.length - 1]).toBeLessThan(widths[Math.floor(widths.length / 2)])
+  })
+
+  it('a dash keeps the sides of the profile: a one-sided profile stays on its side', () => {
+    const d = widthOutline(solid, 10, [[0, 1, 0], [1, 1, 0]], { dashes: dash([10, 10]) })
+    expect(box(d).y1).toBeLessThanOrEqual(1e-9)
+    expect(area(d)).toBeCloseTo(5 * 10 * 5, 3)
+  })
+
+  it('round caps put a cap on every dash', () => {
+    const butt = area(widthOutline(solid, 10, UNIFORM, { dashes: dash([10, 20]) }))
+    const round = area(widthOutline(solid, 10, UNIFORM, { dashes: dash([10, 20]), cap: 'round' }))
+    expect(round).toBeGreaterThan(butt + 3 * Math.PI * 25 * 0.95)
+  })
+
+  it('a dot is a disc with a round cap, a square with a square cap, nothing with a butt cap', () => {
+    const dots = (cap) => widthOutline(solid, 10, UNIFORM, { dashes: dash([0, 25]), cap })
+    expect(dots('butt')).toBeNull()
+    expect(rings(dots('round'))).toBe(4)
+    expect(area(dots('round'))).toBeCloseTo(4 * Math.PI * 25, -1)
+    expect(area(dots('square'))).toBeCloseTo(4 * 100, 3)
+  })
+
+  it('a corner stays inside its dash with the stroke\'s join', () => {
+    const d = widthOutline('M0,0 L50,0 L50,50', 10, UNIFORM, { dashes: dash([60, 10]), join: 'miter' })
+    // one dash of 60 round the corner: 50 along, 10 down; the miter tip is on its outer side
+    const b = box(d)
+    expect(b.x1).toBeCloseTo(55, 3)
+    expect(b.y0).toBeCloseTo(-5, 3)
+  })
+
+  it('a closed path is cut at its start and its dashes cover the pattern', () => {
+    const d = widthOutline('M0,0 L40,0 L40,40 L0,40 Z', 4, UNIFORM, { dashes: dash([10, 10]) })
+    expect(rings(d)).toBeGreaterThanOrEqual(8)
+    expect(area(d)).toBeGreaterThan(0)
+  })
+
+  it('a pattern with nothing to cut, or finer than the path is long, is drawn solid', () => {
+    const plain = widthOutline(solid, 10, UNIFORM)
+    expect(widthOutline(solid, 10, UNIFORM, { dashes: dash([0, 0]) })).toBe(plain)
+    expect(widthOutline(solid, 10, UNIFORM, { dashes: dash([-1, 5]) })).toBe(plain)
+    expect(widthOutline(solid, 10, UNIFORM, { dashes: dash([10, 10], Number.NaN) })).toBe(plain)
+    expect(widthOutline('M0,0 L1000,0', 10, UNIFORM, { dashes: dash([0.0001, 0.0001]) })).toBe(widthOutline('M0,0 L1000,0', 10, UNIFORM))
+    expect(widthOutline(solid, 10, UNIFORM, { dashes: null })).toBe(plain)
+  })
+})

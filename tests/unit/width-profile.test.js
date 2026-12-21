@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   parseProfile, formatProfile, validateProfile, isProfile, profileAt, profileAround, presetId, presetPoints, PRESETS,
-  withPoint, withoutPoint, movedPoint, endPercents
+  withPoint, withoutPoint, movedPoint, endPercents, editPoint, adjustAdjoining, parseTaperDash, formatTaperDash, validateTaperDash
 } from '../../packages/svgcanvas/core/width-profile.ts'
 
 describe('profile text', () => {
@@ -90,5 +90,83 @@ describe('editing a profile', () => {
     expect(movedPoint(three, 1, 5)[1][0]).toBeLessThan(1)
     expect(movedPoint(three, 1, -5)[1][0]).toBeGreaterThan(0)
     expect(movedPoint(three, 0, 0.7)[0][0]).toBeLessThan(0.5)
+  })
+})
+
+describe('editing a width point numerically', () => {
+  const three = () => [[0, 1, 1], [0.5, 1, 1], [1, 1, 1]]
+
+  it('a side replaces that side; linked, both', () => {
+    expect(editPoint(three(), 1, { left: 3 })).toEqual([[0, 1, 1], [0.5, 3, 1], [1, 1, 1]])
+    expect(editPoint(three(), 1, { right: 2 }, { linked: true })).toEqual([[0, 1, 1], [0.5, 2, 2], [1, 1, 1]])
+  })
+
+  it('a total scales the sides in proportion, or splits it from nothing', () => {
+    expect(editPoint([[0, 1, 1], [0.5, 1, 3], [1, 1, 1]], 1, { total: 8 })).toEqual([[0, 1, 1], [0.5, 2, 6], [1, 1, 1]])
+    expect(editPoint([[0, 1, 1], [0.5, 0, 0], [1, 1, 1]], 1, { total: 2 })[1]).toEqual([0.5, 1, 1])
+  })
+
+  it('a place moves the point but keeps it between its neighbours', () => {
+    expect(editPoint(three(), 1, { t: 0.25 })[1][0]).toBe(0.25)
+    const far = editPoint(three(), 1, { t: 5 })
+    expect(far[1][0]).toBeLessThan(1)
+    expect(far[1][0]).toBeGreaterThan(0.99)
+    expect(editPoint(three(), 1, { t: -2 })[1][0]).toBeGreaterThan(0)
+  })
+
+  it('widths never go below nothing, and a bad index or number changes nothing', () => {
+    expect(editPoint(three(), 1, { left: -4 })[1]).toEqual([0.5, 0, 1])
+    expect(editPoint(three(), 9, { left: 4 })).toEqual(three())
+    expect(editPoint(three(), 1, { left: Number.NaN })).toEqual(three())
+  })
+
+  it('the original is not touched', () => {
+    const p = three()
+    editPoint(p, 1, { left: 4 }, { adjoining: true })
+    expect(p).toEqual(three())
+  })
+
+  it('adjusting adjoining scales the nearest points once each, in proportion', () => {
+    // doubling the middle point's left side doubles the end points' left sides (VectorCraft: adjust_adjoining_scales_the_neighbours)
+    expect(editPoint(three(), 1, { left: 2 }, { adjoining: true })).toEqual([[0, 2, 1], [0.5, 2, 1], [1, 2, 1]])
+    // not the points beyond the nearest
+    const five = [[0, 1, 1], [0.25, 1, 1], [0.5, 1, 1], [0.75, 1, 1], [1, 1, 1]]
+    expect(editPoint(five, 2, { left: 3, right: 3 }, { adjoining: true }).map((p) => p[1])).toEqual([1, 3, 3, 3, 1])
+  })
+
+  it('a point that was at nothing cannot give a proportion: its neighbours grow by the same amount', () => {
+    expect(editPoint([[0, 1, 1], [0.5, 0, 1], [1, 1, 1]], 1, { left: 2 }, { adjoining: true })).toEqual([[0, 3, 1], [0.5, 2, 1], [1, 3, 1]])
+  })
+
+  it('a neighbour at nothing stays there when the point changes in proportion', () => {
+    expect(editPoint([[0, 0, 0], [0.5, 1, 1], [1, 1, 1]], 1, { left: 3 }, { adjoining: true })[0]).toEqual([0, 0, 0])
+  })
+
+  it('the other half of a discontinuous point is not a neighbour', () => {
+    const step = [[0, 1, 1], [0.5, 1, 1], [0.5, 2, 2], [1, 1, 1]]
+    const out = editPoint(step, 1, { left: 4 }, { adjoining: true })
+    expect(out[0][1]).toBe(4) // the point before
+    expect(out[2]).toEqual([0.5, 2, 2]) // its other half stays
+    expect(out[3]).toEqual([1, 4, 1]) // the nearest point past the pair, not the pair's other half
+  })
+})
+
+describe('adjustAdjoining', () => {
+  it('does nothing for an index that is not a point', () => {
+    expect(adjustAdjoining([[0, 1, 1], [1, 1, 1]], 5, [0, 1, 1], [0, 2, 2])).toEqual([[0, 1, 1], [1, 1, 1]])
+  })
+})
+
+describe('se:taper-dash', () => {
+  it('round-trips a dash list and its offset', () => {
+    expect(formatTaperDash({ array: [5, 5], offset: 0 })).toBe('5,5|0')
+    expect(parseTaperDash('5,5|2.5')).toEqual({ array: [5, 5], offset: 2.5 })
+    expect(parseTaperDash(formatTaperDash({ array: [3, 1.123456789], offset: -2 }))).toEqual({ array: [3, 1.12346], offset: -2 })
+  })
+
+  it('refuses what is not a dash list: nothing, no length, a negative or missing part', () => {
+    for (const bad of [null, undefined, '', '5,5', '|1', '5,5|', '0,0|0', '-1,2|0', 'a,2|0', '5,,5|0', '5,5|x']) expect(parseTaperDash(bad)).toBeNull()
+    expect(validateTaperDash('5,5|0')).toBe(true)
+    expect(validateTaperDash('oops')).toMatch(/is not/)
   })
 })

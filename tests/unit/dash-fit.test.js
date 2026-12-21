@@ -95,7 +95,7 @@ describe('dashFitIssue', () => {
     expect(dashFitIssue(el('path', { d: 'M0,0 L100000,0 L100000,100', 'stroke-dasharray': '1,1' }))).toMatch(/Too many dashes/)
     expect(dashFitIssue(el('path', { d: 'M0,0 C0,30 50,30 50,0', 'stroke-dasharray': 'none' }))).toMatch(/dash pattern/)
     expect(dashFitIssue(el('circle'))).toMatch(/dash pattern/)
-    expect(dashFitIssue(el('path', { d: 'M0,0 C0,30 50,30 50,0', 'stroke-dasharray': '5,5', 'se:taper': '1' }))).toMatch(/tapered/)
+    expect(dashFitIssue(el('path', { d: 'M0,0 C0,30 50,30 50,0', 'stroke-dasharray': '5,5', 'se:taper': '1' }))).toMatch(/three-point taper/)
   })
 
   it('a closed smooth path (no corner anywhere) is fine', () => {
@@ -218,6 +218,68 @@ describe('on the canvas', () => {
     expect(a.getAttribute('stroke-dasharray')).toBe('none')
     expect(a.hasAttribute(DASH_FIT_ATTR)).toBe(false)
     expect(a.hasAttribute('stroke-dashoffset')).toBe(false)
+  })
+
+  it('keeps the offset the element had and puts it back when the fit goes', () => {
+    const a = line(103, { 'stroke-dashoffset': '3' })
+    select(a)
+    svgCanvas.setDashFit(true)
+    expect(a.getAttribute('stroke-dashoffset')).toBe('2.575')
+    expect(a.getAttribute('se:dash-fit-offset')).toBe('3')
+    svgCanvas.setDashFit(false)
+    expect(a.getAttribute('stroke-dashoffset')).toBe('3')
+    expect(a.hasAttribute('se:dash-fit-offset')).toBe(false)
+  })
+
+  describe('follows the shape', () => {
+    const polyline = (points) => svgCanvas.addSVGElementsFromJson({
+      element: 'polyline',
+      attr: { id: svgCanvas.getNextId(), points, fill: 'none', stroke: '#000', 'stroke-width': 2, 'stroke-dasharray': '10,5' }
+    })
+    const total = (el) => sum(el.getAttribute('stroke-dasharray').split(',').map(Number))
+    const edit = (el, name, value) => svgCanvas.transact('Edit', () => el.setAttribute(name, value))
+
+    it('an edit of the geometry refits in the same undo step, and an undo brings the old fit back with the old shape', () => {
+      const a = polyline('0,0 100,0 100,50')
+      select(a)
+      svgCanvas.setDashFit(true)
+      const first = a.getAttribute('stroke-dasharray')
+      expect(total(a)).toBeCloseTo(150, 3)
+      const steps = svgCanvas.undoMgr.getUndoStackSize()
+      edit(a, 'points', '0,0 200,0 200,100')
+      expect(total(a)).toBeCloseTo(300, 3)
+      expect(a.getAttribute('se:dash-fit')).toBe('10,5')
+      expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(steps + 1)
+      svgCanvas.undoMgr.undo()
+      expect(a.getAttribute('points')).toBe('0,0 100,0 100,50')
+      expect(a.getAttribute('stroke-dasharray')).toBe(first)
+      svgCanvas.undoMgr.redo()
+      expect(total(a)).toBeCloseTo(300, 3)
+    })
+
+    it('an element that was not fitted is left alone, and so is one whose shape did not change', () => {
+      const plain = polyline('0,0 100,0 100,50')
+      select(plain)
+      edit(plain, 'points', '0,0 200,0 200,100')
+      expect(plain.getAttribute('stroke-dasharray')).toBe('10,5')
+      const a = polyline('0,0 100,0 100,50')
+      select(a)
+      svgCanvas.setDashFit(true)
+      const steps = svgCanvas.undoMgr.getUndoStackSize()
+      edit(a, 'stroke', '#ff0000')
+      expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(steps + 1)
+      expect(total(a)).toBeCloseTo(150, 3)
+    })
+
+    it('a stroke that stops being fittable keeps what it has', () => {
+      const a = polyline('0,0 100,0 100,50')
+      select(a)
+      svgCanvas.setDashFit(true)
+      const was = a.getAttribute('stroke-dasharray')
+      a.setAttribute(DASH_FIT_ATTR, 'oops')
+      edit(a, 'points', '0,0 200,0 200,100')
+      expect(a.getAttribute('stroke-dasharray')).toBe(was)
+    })
   })
 
   it('checkDrawing flags a malformed marker', () => {

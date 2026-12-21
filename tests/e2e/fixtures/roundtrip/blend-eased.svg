@@ -1,0 +1,18 @@
+<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com">
+ <g class="layer" id="layer_1">
+  <title>Layer 1</title>
+  <g id="svg_2" se:blend="blend(mode=steps,steps=5,distance=20,ease=inOut,ramp=80,colorShift=40)">
+   <rect fill="#e53e3e" height="40" id="ra" se:blend-key="1" stroke="#742a2a" stroke-width="2" width="40" x="60" y="100"/>
+   <g id="svg_3" se:blend-steps="1">
+    <path d="m81.3,101.85c0,-1.53 37.54,-2.78 39.07,-2.78c1.54,0 2.78,37.54 2.78,39.08c0,1.53 -37.54,2.78 -39.08,2.78c-1.53,0 -2.77,-37.54 -2.77,-39.08z" fill="#b5677a" id="svg_4" stroke="#5e3841" stroke-width="2.56"/>
+    <path d="m123.04,105.48c0,-4.54 32.71,-8.22 37.26,-8.22c4.54,0 8.22,32.72 8.22,37.26c0,4.54 -32.72,8.22 -37.26,8.22c-4.54,0 -8.22,-32.72 -8.22,-37.26z" fill="#9b7292" id="svg_5" stroke="#523c4b" stroke-width="3.64"/>
+    <path d="m175,110c0,-8.29 26.71,-15 35,-15c8.29,0 15,26.71 15,35c0,8.29 -26.71,15 -35,15c-8.29,0 -15,-26.71 -15,-35z" fill="#8379a4" id="svg_6" stroke="#483f53" stroke-width="5"/>
+    <path d="m226.96,114.52c0,-12.03 20.71,-21.78 32.74,-21.78c12.04,0 21.78,20.71 21.78,32.74c0,12.03 -20.71,21.78 -32.74,21.78c-12.03,0 -21.78,-20.71 -21.78,-32.74z" fill="#6c7db4" id="svg_7" stroke="#3e415a" stroke-width="6.36"/>
+    <path d="m268.7,118.15c0,-15.04 15.89,-27.22 30.93,-27.22c15.04,0 27.22,15.88 27.22,30.92c0,15.04 -15.88,27.22 -30.92,27.22c-15.04,0 -27.23,-15.88 -27.23,-30.92z" fill="#5380c1" id="svg_8" stroke="#344260" stroke-width="7.44"/>
+   </g>
+   <circle cx="320" cy="120" fill="#3182ce" id="cb" r="30" se:blend-key="1" stroke="#2a4365" stroke-width="8"/>
+  </g>
+  <rect fill="#38a169" height="30" id="rc" stroke="#22543d" stroke-width="2" width="50" x="520" y="300"/>
+ </g>
+
+</svg>

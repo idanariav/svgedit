@@ -14,11 +14,11 @@
  * @license MIT
  */
 import { CORNER_RADIUS_ATTR, CORNER_SOURCE_ATTR, parseCornerSpec } from '../corner-radius.ts'
-import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, WIDTH_PROFILE_ATTR, parseProfile, parseTaper, parseTaperStyle } from '../width-profile.ts'
+import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR, WIDTH_PROFILE_ATTR, parseProfile, parseTaper, parseTaperDash, parseTaperStyle } from '../width-profile.ts'
 import { DASH_FIT_ATTR, parseDashes } from '../dash-fit.ts'
 import { BRUSH_ATTR, LIB_ATTR, parseBrush } from '../art-brush-canvas.ts'
 import { BLEND_ATTR, parseBlend } from '../blend-canvas.ts'
-import type { WidthPoint } from '../width-profile.ts'
+import type { DashSpec, WidthPoint } from '../width-profile.ts'
 
 export interface Features {
   /** `se:corner-radius`: one radius for every corner, or per-corner radii and kinds */
@@ -33,6 +33,8 @@ export interface Features {
   taperStyle?: { width: number, paint: string }
   /** `se:taper-d`: the centerline of a tapered or width-profiled outline */
   taperSource?: string
+  /** `se:taper-dash`: the dashes of a width-profiled outline */
+  taperDash?: DashSpec
   /** `se:dash-fit`: the dash pattern the fitted `stroke-dasharray` was made from */
   dashFit?: number[]
   /** `se:art-brush` on a brushed group */
@@ -65,6 +67,7 @@ export const readFeatures = (se: Readonly<Record<string, string>>): Features => 
     taper: read(TAPER_ATTR, parseTaper),
     taperStyle: read(TAPER_STYLE_ATTR, parseTaperStyle),
     taperSource: read(TAPER_SOURCE_ATTR, (v) => v),
+    taperDash: read(TAPER_DASH_ATTR, parseTaperDash),
     dashFit: read(DASH_FIT_ATTR, parseDashes),
     artBrush: read(BRUSH_ATTR, parseBrush),
     brushLibrary: read(LIB_ATTR, (v) => (v === 'art' || v === 'pattern' ? v : null)),

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseAnchors, anchorsToD, anchorBBox, segCubic, cubicLength } from '../../packages/svgcanvas/core/anchor-path.ts'
-import { pairPaths, pathAt, lerpPaint, lerpStyle, stepCount, rgbOf, reverseSubpath, spineStops, centreOn, rotateSubpaths, splitAtLength, pinSpine, reversePins } from '../../packages/svgcanvas/core/blend.ts'
+import { easeParam, colourParam, EASE_KINDS, pairPaths, pathAt, lerpPaint, lerpStyle, stepCount, rgbOf, reverseSubpath, spineStops, centreOn, rotateSubpaths, splitAtLength, pinSpine, reversePins } from '../../packages/svgcanvas/core/blend.ts'
 
 const subs = (d) => parseAnchors(d)
 const rect = (x, y, w, h) => `M${x},${y} L${x + w},${y} L${x + w},${y + h} L${x},${y + h} Z`
@@ -110,6 +110,56 @@ describe('blend: paint', () => {
     expect(rgbOf('none')).toBeNull()
     expect(rgbOf('url(#x)')).toBeNull()
     expect(rgbOf(null)).toBeNull()
+  })
+})
+
+describe('blend: easing', () => {
+  it('every kind keeps the ends, never goes backwards and stays inside 0..1', () => {
+    for (const kind of EASE_KINDS) {
+      for (const ramp of [0, 35, 100]) {
+        expect(easeParam(kind, ramp, 0)).toBe(0)
+        expect(easeParam(kind, ramp, 1)).toBeCloseTo(1, 12)
+        let last = -1
+        for (let i = 0; i <= 100; i++) {
+          const v = easeParam(kind, ramp, i / 100)
+          expect(v).toBeGreaterThanOrEqual(last - 1e-12)
+          expect(v).toBeGreaterThanOrEqual(0)
+          expect(v).toBeLessThanOrEqual(1 + 1e-12)
+          last = v
+        }
+      }
+    }
+  })
+
+  it('a ramp of 0 is even spacing, a ramp of 100 is the whole curve', () => {
+    for (const kind of EASE_KINDS) expect(easeParam(kind, 0, 0.3)).toBeCloseTo(0.3, 12)
+    expect(easeParam('in', 100, 0.5)).toBeCloseTo(0.25, 12) // slow start
+    expect(easeParam('out', 100, 0.5)).toBeCloseTo(0.75, 12) // fast start
+    expect(easeParam('inOut', 100, 0.25)).toBeCloseTo(0.15625, 12)
+    expect(easeParam('outIn', 100, 0.25)).toBeCloseTo(0.375, 12)
+    expect(easeParam('in', 50, 0.5)).toBeCloseTo(0.375, 12) // halfway between even and the curve
+  })
+
+  it('a bad number is the start, not NaN', () => {
+    expect(easeParam('in', 100, NaN)).toBe(0)
+    expect(easeParam('in', NaN, 0.5)).toBe(0.5)
+  })
+
+  it('the colour shift leaves 0 alone and moves the colours one way or the other', () => {
+    expect(colourParam(0, 0.4)).toBe(0.4)
+    expect(colourParam(50, 0)).toBe(0)
+    expect(colourParam(50, 1)).toBe(1)
+    expect(colourParam(50, 0.5)).toBeGreaterThan(0.5)
+    expect(colourParam(-50, 0.5)).toBeLessThan(0.5)
+    expect(colourParam(500, 0.5)).toBe(colourParam(100, 0.5))
+  })
+
+  it('the paints can be somewhere other than the numbers', () => {
+    const a = { fill: '#000000', 'stroke-width': '2' }
+    const b = { fill: '#ffffff', 'stroke-width': '10' }
+    const s = lerpStyle(a, b, 0.5, 1)
+    expect(s.fill).toBe('#ffffff')
+    expect(s['stroke-width']).toBe('6')
   })
 })
 

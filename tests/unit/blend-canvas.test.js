@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import SvgCanvas from '../../packages/svgcanvas/svgcanvas.ts'
-import { parseBlend, formatBlend, sanitizeBlendOptions, blendParts } from '../../packages/svgcanvas/core/blend-canvas.ts'
+import { parseBlend, formatBlend, sanitizeBlendOptions, blendParts, sameStepValue } from '../../packages/svgcanvas/core/blend-canvas.ts'
 import { parseAnchors, anchorBBox } from '../../packages/svgcanvas/core/anchor-path.ts'
 import { getPathDFromElement } from '../../packages/svgcanvas/core/path-utils.ts'
 import { localMatrix, applyMatrix } from '../../packages/svgcanvas/core/art-brush-canvas.ts'
@@ -8,12 +8,49 @@ import { getTransformList } from '../../packages/svgcanvas/core/math.ts'
 
 describe('blend attribute', () => {
   it('parses and formats, filling defaults and clamping', () => {
-    expect(parseBlend('blend(mode=distance,steps=8,distance=12)')).toEqual({ mode: 'distance', steps: 8, distance: 12 })
-    expect(parseBlend('blend()')).toEqual({ mode: 'steps', steps: 5, distance: 20 })
+    expect(parseBlend('blend(mode=distance,steps=8,distance=12)')).toEqual({ mode: 'distance', steps: 8, distance: 12, ease: 'in', ramp: 0, colorShift: 0 })
+    expect(parseBlend('blend()')).toEqual({ mode: 'steps', steps: 5, distance: 20, ease: 'in', ramp: 0, colorShift: 0 })
     expect(parseBlend('art(x=1)')).toBeNull()
     expect(parseBlend(null)).toBeNull()
-    expect(sanitizeBlendOptions({ mode: 'wild', steps: 9999, distance: -4 })).toEqual({ mode: 'steps', steps: 200, distance: 0.1 })
-    expect(parseBlend(formatBlend({ mode: 'smooth', steps: 3.6 }))).toEqual({ mode: 'smooth', steps: 4, distance: 20 })
+    expect(sanitizeBlendOptions({ mode: 'wild', steps: 9999, distance: -4 })).toEqual({ mode: 'steps', steps: 200, distance: 0.1, ease: 'in', ramp: 0, colorShift: 0 })
+    expect(parseBlend(formatBlend({ mode: 'smooth', steps: 3.6 }))).toEqual({ mode: 'smooth', steps: 4, distance: 20, ease: 'in', ramp: 0, colorShift: 0 })
+  })
+})
+
+describe('blend attribute: easing and colour shift', () => {
+  it('an even blend is written as before, with nothing about easing', () => {
+    expect(formatBlend({})).toBe('blend(mode=steps,steps=5,distance=20)')
+    expect(formatBlend({ ease: 'out', ramp: 0 })).toBe('blend(mode=steps,steps=5,distance=20)')
+  })
+
+  it('writes and reads the easing and the colour shift', () => {
+    const str = formatBlend({ ease: 'inOut', ramp: 60, colorShift: -25 })
+    expect(str).toBe('blend(mode=steps,steps=5,distance=20,ease=inOut,ramp=60,colorShift=-25)')
+    expect(parseBlend(str)).toMatchObject({ ease: 'inOut', ramp: 60, colorShift: -25 })
+  })
+
+  it('checks them against their ranges', () => {
+    expect(sanitizeBlendOptions({ ease: 'wild', ramp: 900, colorShift: -900 })).toMatchObject({ ease: 'in', ramp: 100, colorShift: -100 })
+    expect(sanitizeBlendOptions({ ramp: -5, colorShift: 'x' })).toMatchObject({ ramp: 0, colorShift: 0 })
+  })
+})
+
+describe('what counts as the steps the keys give', () => {
+  it('the same text, or the same numbers to the saver\'s two decimals', () => {
+    expect(sameStepValue('2.86', '2.8571')).toBe(true)
+    expect(sameStepValue('0.33', '0.3333')).toBe(true)
+    expect(sameStepValue('4.76,4.76', '4.7619,4.7619')).toBe(true)
+    expect(sameStepValue('#ff0000', '#ff0000')).toBe(true)
+    expect(sameStepValue(null, null)).toBe(true)
+  })
+
+  it('a different number, count, colour or a missing value is a different step', () => {
+    expect(sameStepValue('3.5', '2.8571')).toBe(false)
+    expect(sameStepValue('1,2', '1,2,3')).toBe(false)
+    expect(sameStepValue('#ff0000', '#ff0001')).toBe(false)
+    expect(sameStepValue(null, '1')).toBe(false)
+    expect(sameStepValue('1', null)).toBe(false)
+    expect(sameStepValue('none', '1')).toBe(false)
   })
 })
 
@@ -65,7 +102,7 @@ describe('blends on the canvas', () => {
     const g = svgCanvas.makeBlend([b, a]) // order of the argument does not matter: stacking order does
     expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(before + 1)
     expect(g.tagName).toBe('g')
-    expect(parseBlend(g.getAttribute('se:blend'))).toEqual({ mode: 'steps', steps: 5, distance: 20 })
+    expect(parseBlend(g.getAttribute('se:blend'))).toEqual({ mode: 'steps', steps: 5, distance: 20, ease: 'in', ramp: 0, colorShift: 0 })
     const p = blendParts(g)
     expect(p.keys.map((k) => k.id)).toEqual([a.id, b.id])
     expect(p.keys.every((k) => k.getAttribute('se:blend-key') === '1')).toBe(true)
@@ -94,6 +131,26 @@ describe('blends on the canvas', () => {
     const xs = nums.filter((_, i) => i % 2 === 0)
     expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeGreaterThan(90)
     expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeLessThan(120)
+  })
+
+  it('easing moves the steps along the way; the colour shift moves the colours apart from them', () => {
+    const left = (el) => Math.min(...[...el.getAttribute('d').matchAll(/-?\d+(\.\d+)?/g)].map((m) => parseFloat(m[0])).filter((_, i) => i % 2 === 0))
+    const a = square(0)
+    const b = square(0, { transform: 'translate(300,0)', fill: '#0000ff' })
+    const g = svgCanvas.makeBlend([a, b], { steps: 3, ease: 'in', ramp: 100 })
+    const eased = steps(g)[0]
+    // x = 0 + 300·t at t = u², u = 1/4, 1/2, 3/4
+    expect(eased.map(left)).toEqual([expect.closeTo(18.75, 2), expect.closeTo(75, 2), expect.closeTo(168.75, 2)])
+    const even = eased.map((el) => el.getAttribute('fill'))
+    svgCanvas.setBlendOptions({ ramp: 0 })
+    expect(steps(g)[0].map(left)).toEqual([expect.closeTo(75, 2), expect.closeTo(150, 2), expect.closeTo(225, 2)])
+    // the colours stay on their even ramp whatever the easing does to the shapes
+    expect(steps(g)[0].map((el) => el.getAttribute('fill'))).toEqual(even)
+    svgCanvas.setBlendOptions({ colorShift: 60 })
+    const shifted = steps(g)[0].map((el) => el.getAttribute('fill'))
+    expect(shifted[0]).not.toBe(even[0])
+    expect(steps(g)[0].map(left)).toEqual([expect.closeTo(75, 2), expect.closeTo(150, 2), expect.closeTo(225, 2)])
+    expect(checks()).toEqual([])
   })
 
   it('a key\'s transform is baked into the steps', () => {

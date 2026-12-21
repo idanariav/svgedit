@@ -137,7 +137,11 @@ class TopPanel {
 
             $req('stroke_width').value =
               this.selectedElement.getAttribute('stroke-width') || 1
+            // A fitted stroke shows the pattern it was fitted from (its own list is stretched to the shape); a width-profiled
+            // stroke keeps its dashes in `se:taper-dash`, not on a stroke it does not have.
             $req('stroke_style').value =
+              this.selectedElement.getAttribute('se:dash-fit') ||
+              (this.selectedElement.getAttribute('se:taper-dash') ?? '').split('|')[0] ||
               this.selectedElement.getAttribute('stroke-dasharray') || 'none'
             $req('stroke_style').setAttribute('value', $req('stroke_style').value)
             this.updateDashFitButton()

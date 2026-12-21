@@ -48,12 +48,13 @@ import type { RemapPoint, RemapScale } from './geometry-remap-registry.ts'
 import { registerLiveStage, canAddStage } from './live-stack.ts'
 import type { AttrView } from './live-stack.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
-import { widthOutline } from './width-outline.ts'
+import { widthOutline, outlineOptionsOf } from './width-outline.ts'
 import type { OutlineOptions } from './width-outline.ts'
-import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, WIDTH_PROFILE_ATTR, parseProfile, parseTaperStyle, formatProfile, validateProfile, endPercents, isProfile } from './width-profile.ts'
+import { parseDashes } from './dash-fit.ts'
+import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR, WIDTH_PROFILE_ATTR, parseProfile, parseTaperStyle, parseTaperDash, formatTaperDash, validateTaperDash, formatProfile, validateProfile, endPercents, isProfile } from './width-profile.ts'
 import type { WidthPoint } from './width-profile.ts'
 
-export { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR } from './width-profile.ts'
+export { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR } from './width-profile.ts'
 
 /**
  * Quadratic-Bézier width profile through (0,s), (0.5,1), (1,e): full width
@@ -157,12 +158,8 @@ export const brushStrokeAttrs = (
   return attrs
 }
 
-/** The caps and joins a width outline takes from the element's stroke attributes. */
-const outlineOptions = (elem: AttrView): OutlineOptions => ({
-  cap: (['round', 'square'].includes(elem.getAttribute('stroke-linecap') ?? '') ? elem.getAttribute('stroke-linecap') : 'butt') as 'round' | 'square' | 'butt',
-  join: (['round', 'bevel'].includes(elem.getAttribute('stroke-linejoin') ?? '') ? elem.getAttribute('stroke-linejoin') : 'miter') as 'round' | 'bevel' | 'miter',
-  miterLimit: parseFloat(elem.getAttribute('stroke-miterlimit') ?? '') || 4
-})
+/** The caps, joins and dashes a width outline takes from the element's attributes. */
+const outlineOptions = (elem: AttrView): OutlineOptions => outlineOptionsOf((name) => elem.getAttribute(name), parseTaperDash(elem.getAttribute(TAPER_DASH_ATTR)))
 
 /**
  * The outline of `elem`'s stored centerline: from its brush when it is a brush stroke, else from its width profile when it has one, else from its taper.
@@ -212,6 +209,14 @@ export const remapTaperSource = (
   const absSrc = toAbsolutePathData(newSrc, svgCanvas)
   elem.setAttribute(TAPER_SOURCE_ATTR, absSrc)
   elem.setAttribute(TAPER_STYLE_ATTR, `${Math.round(width * 1e4) / 1e4}|${paint}`)
+  // the dashes keep their proportion to the width they were made for
+  const factor = width / (parseFloat(style.slice(0, sep)) || 1)
+  const dash = parseTaperDash(elem.getAttribute(TAPER_DASH_ATTR))
+  if (dash && Number.isFinite(factor) && factor > 0) {
+    elem.setAttribute(TAPER_DASH_ATTR, formatTaperDash({ array: dash.array.map((v) => v * factor), offset: dash.offset * factor }))
+    const nominal = parseDashes(elem.getAttribute('se:dash-fit'))
+    if (nominal) elem.setAttribute('se:dash-fit', nominal.map((v) => Math.round(v * factor * 1e5) / 1e5).join(','))
+  }
   // a brush stroke's size is its own: it follows the width the remap scaled
   const brush = parseBrushSpec(elem.getAttribute(BRUSH_ATTR))
   if (brush) elem.setAttribute(BRUSH_ATTR, formatBrushSpec({ ...brush, size: Math.round(width * 1e4) / 1e4 }))
@@ -227,7 +232,7 @@ registerLiveStage({
   id: 'width',
   order: 30,
   srcAttr: TAPER_SOURCE_ATTR,
-  attrs: [TAPER_SOURCE_ATTR, TAPER_ATTR, TAPER_STYLE_ATTR, WIDTH_PROFILE_ATTR, BRUSH_ATTR, BRUSH_CONTROLS_ATTR],
+  attrs: [TAPER_SOURCE_ATTR, TAPER_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR, WIDTH_PROFILE_ATTR, BRUSH_ATTR, BRUSH_CONTROLS_ATTR],
   run: (view, inputD, canvas) => {
     const style = view.getAttribute(TAPER_STYLE_ATTR)
     if (!style) return null
@@ -269,6 +274,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     return parts.length === 2 && parts.every(Number.isFinite) ? true : 'is not "start,end"'
   })
   registerAttrValidator(WIDTH_PROFILE_ATTR, validateProfile)
+  registerAttrValidator(TAPER_DASH_ATTR, validateTaperDash)
   registerAttrValidator(BRUSH_ATTR, validateBrushSpec)
   registerAttrValidator(BRUSH_CONTROLS_ATTR, validateControls)
   registerAttrValidator(TAPER_STYLE_ATTR, (value) => (/^[\d.]+\|.+$/.test(value) ? true : 'is not "width|paint"'))
@@ -363,6 +369,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
 
     const tapered = {
       [WIDTH_PROFILE_ATTR]: null, // the sliders replace a width profile
+      [TAPER_DASH_ATTR]: null, // and the three-point taper has no dashes
       d: toAbsolutePathData(outline, svgCanvas),
       fill: paint as string,
       stroke: 'none',
@@ -396,7 +403,10 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     const width = parseFloat(style.slice(0, sep)) || 1
     const paint = style.slice(sep + 1)
 
-    const restored = {
+    const dash = parseTaperDash(elem.getAttribute(TAPER_DASH_ATTR))
+    const restored: Record<string, string | null> = {
+      [TAPER_DASH_ATTR]: null,
+      ...(dash ? { 'stroke-dasharray': dash.array.join(','), 'stroke-dashoffset': dash.offset ? String(dash.offset) : null } : {}),
       [WIDTH_PROFILE_ATTR]: null,
       [BRUSH_ATTR]: null,
       [BRUSH_CONTROLS_ATTR]: null,
@@ -486,6 +496,13 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       paint = elem.getAttribute('stroke')
     }
     const srcD = (elem.getAttribute(TAPER_SOURCE_ATTR) || elem.getAttribute('d')) as string
+    // A stroke that was dashed keeps its dashes: they move into the outline's source, as the stroke's width and paint do.
+    const dashed = !elem.hasAttribute(TAPER_SOURCE_ATTR) ? parseDashes(elem.getAttribute('stroke-dasharray')) : null
+    if (dashed?.some((v) => v > 0)) {
+      elem.setAttribute(TAPER_DASH_ATTR, formatTaperDash({ array: dashed, offset: parseFloat(elem.getAttribute('stroke-dashoffset') ?? '') || 0 }))
+      elem.removeAttribute('stroke-dasharray')
+      elem.removeAttribute('stroke-dashoffset')
+    }
     const outline = widthOutline(srcD, width, points, outlineOptions(elem))
     if (!outline) return false
     elem.setAttribute('d', outline)

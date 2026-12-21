@@ -54,6 +54,13 @@ export default defineFeature({
       { value: 'smooth', label: tr('modeSmooth') }
     ]
 
+    const easeChoices = () => [
+      { value: 'in', label: tr('easeIn') },
+      { value: 'out', label: tr('easeOut') },
+      { value: 'inOut', label: tr('easeInOut') },
+      { value: 'outIn', label: tr('easeOutIn') }
+    ]
+
     /** A change of the spacing: remembered for new blends, and applied to the selected blend. */
     const setSpacing = (changes: Record<string, unknown>) => {
       svgCanvas.setBlendDefaults(changes)
@@ -170,7 +177,10 @@ export default defineFeature({
         return [
           { id: 'mode', type: 'select', label: tr('spacing'), value: cur.mode, choices: modeChoices() },
           { id: 'steps', type: 'number', label: tr('steps'), value: cur.steps, min: 1, max: 200, step: 1, hidden: cur.mode !== 'steps' },
-          { id: 'distance', type: 'number', label: tr('distance'), value: cur.distance, min: 1, max: 10000, step: 5, hidden: cur.mode !== 'distance' }
+          { id: 'distance', type: 'number', label: tr('distance'), value: cur.distance, min: 1, max: 10000, step: 5, hidden: cur.mode !== 'distance' },
+          { id: 'ease', type: 'select', label: tr('ease'), value: cur.ease, choices: easeChoices() },
+          { id: 'ramp', type: 'number', label: tr('ramp'), value: cur.ramp, min: 0, max: 100, step: 5 },
+          { id: 'colorShift', type: 'number', label: tr('colorShift'), value: cur.colorShift, min: -100, max: 100, step: 5 }
         ]
       },
       setOption: (id, value) => setSpacing({ [id]: value })
@@ -197,6 +207,9 @@ export default defineFeature({
       $req(`${P}-mode`).value = o.mode
       $req(`${P}-steps`).value = o.steps
       $req(`${P}-distance`).value = o.distance
+      $req(`${P}-ease`).value = o.ease
+      $req(`${P}-ramp`).value = o.ramp
+      $req(`${P}-color-shift`).value = o.colorShift
       $req(`${P}-row-steps`).style.display = o.mode === 'steps' ? '' : 'none'
       $req(`${P}-row-distance`).style.display = o.mode === 'distance' ? '' : 'none'
     }
@@ -256,6 +269,9 @@ export default defineFeature({
               <div class="sidepanel_btn_row"><se-select id="${P}-mode" label="${tr('spacing')}"></se-select></div>
               <div class="sidepanel_btn_row" id="${P}-row-steps"><se-spin-input id="${P}-steps" label="${tr('steps')}" min="1" max="200" step="1" value="5"></se-spin-input></div>
               <div class="sidepanel_btn_row" id="${P}-row-distance"><se-spin-input id="${P}-distance" label="${tr('distance')}" min="1" max="10000" step="5" value="20"></se-spin-input></div>
+              <div class="sidepanel_btn_row"><se-select id="${P}-ease" label="${tr('ease')}"></se-select></div>
+              <div class="sidepanel_btn_row" title="${tr('rampTitle')}"><se-spin-input id="${P}-ramp" label="${tr('ramp')}" min="0" max="100" step="5" value="0"></se-spin-input></div>
+              <div class="sidepanel_btn_row" title="${tr('colorShiftTitle')}"><se-spin-input id="${P}-color-shift" label="${tr('colorShift')}" min="-100" max="100" step="5" value="0"></se-spin-input></div>
             </div>
           </div>
         `
@@ -263,6 +279,7 @@ export default defineFeature({
         if (!placeSection($id('tab_properties'), template.content, 'shape', 70)) $req('tools_top').appendChild(template.content)
 
         for (const c of modeChoices()) $req(`${P}-mode`).addOption(c.value, c.label)
+        for (const c of easeChoices()) $req(`${P}-ease`).addOption(c.value, c.label)
         const onChange = (id: string, read: (field: HTMLInputElement) => Record<string, unknown>) => $req(`${P}-${id}`).addEventListener('change', (e) => {
           setSpacing(read((e.target as HTMLInputElement)))
           refresh()
@@ -270,6 +287,9 @@ export default defineFeature({
         onChange('mode', (t) => ({ mode: t.value }))
         onChange('steps', (t) => ({ steps: parseFloat(t.value) || 1 }))
         onChange('distance', (t) => ({ distance: parseFloat(t.value) || 1 }))
+        onChange('ease', (t) => ({ ease: t.value }))
+        onChange('ramp', (t) => ({ ramp: parseFloat(t.value) || 0 }))
+        onChange('color-shift', (t) => ({ colorShift: parseFloat(t.value) || 0 }))
 
         const run = (id: string) => svgEditor.commands.run(id)
         $req(`${P}-make`).addEventListener('click', () => run('blend_make'))

@@ -142,6 +142,23 @@ test.describe('Blend', () => {
     expect(await healthy(page)).toEqual([])
   })
 
+  test('the easing and the colour shift save and load with nothing rewritten', async ({ page }) => {
+    await select(page, ['ra', 'cb'])
+    await run(page, 'blend_make')
+    await page.evaluate(() => window.svgEditor.svgCanvas.setBlendOptions({ steps: 5, ease: 'inOut', ramp: 80, colorShift: 40 }))
+    const svg = await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())
+    expect(svg).toContain('ease=inOut,ramp=80,colorShift=40')
+    if (process.env.WRITE_FIXTURES) {
+      fs.writeFileSync(path.join(process.cwd(), 'tests/e2e/fixtures/roundtrip/blend-eased.svg'), svg)
+    }
+    await setSvgSource(page, svg)
+    expect(await page.evaluate(() => {
+      const g = [...document.querySelectorAll('g')].find((e) => e.hasAttribute('se:blend'))
+      return { options: window.svgEditor.svgCanvas.getBlend(g), rewritten: window.svgEditor.svgCanvas.refreshBlend(g) }
+    })).toMatchObject({ options: { ease: 'inOut', ramp: 80, colorShift: 40 }, rewritten: false })
+    expect(await healthy(page)).toEqual([])
+  })
+
   test('save → load keeps the blend as it was', async ({ page }) => {
     await select(page, ['ra', 'cb', 'rc'])
     await run(page, 'blend_make')

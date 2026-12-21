@@ -50,7 +50,7 @@ import type { Track } from './art-brush.ts'
 import type { Pt, SubPath } from './anchor-path.ts'
 import type { BlendSpacing } from './blend.ts'
 import type SvgCanvas from '../svgcanvas.ts'
-import { BLEND_STYLE_ATTRS, MAX_STEPS, pairPaths, pathAt, lerpStyle, stepCount, reverseSubpath, spineStops, centreOn, rotateSubpaths, pinSpine, reversePins } from './blend.ts'
+import { BLEND_STYLE_ATTRS, EASE_KINDS, MAX_STEPS, colourParam, easeParam, pairPaths, pathAt, lerpStyle, stepCount, reverseSubpath, spineStops, centreOn, rotateSubpaths, pinSpine, reversePins } from './blend.ts'
 
 export const BLEND_ATTR = 'se:blend'
 export const KEY_ATTR = 'se:blend-key'
@@ -86,7 +86,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 // The `se:blend` attribute: `blend(key=value,…)`
 // ---------------------------------------------------------------------------
 
-export const BLEND_DEFAULTS: Readonly<BlendSpacing> = Object.freeze({ mode: 'steps', steps: 5, distance: 20 })
+export const BLEND_DEFAULTS: Readonly<BlendSpacing> = Object.freeze({ mode: 'steps', steps: 5, distance: 20, ease: 'in', ramp: 0, colorShift: 0 })
 
 /** Options checked against their ranges and defaults. */
 export const sanitizeBlendOptions = (raw: Record<string, unknown> = {}): BlendSpacing => {
@@ -94,7 +94,10 @@ export const sanitizeBlendOptions = (raw: Record<string, unknown> = {}): BlendSp
   return {
     mode: MODES.includes(raw.mode as BlendSpacing['mode']) ? raw.mode as BlendSpacing['mode'] : BLEND_DEFAULTS.mode,
     steps: Math.round(num(raw.steps, BLEND_DEFAULTS.steps, 1, MAX_STEPS)),
-    distance: num(raw.distance, BLEND_DEFAULTS.distance, 0.1, 100000)
+    distance: num(raw.distance, BLEND_DEFAULTS.distance, 0.1, 100000),
+    ease: EASE_KINDS.includes(raw.ease as BlendSpacing['ease']) ? raw.ease as BlendSpacing['ease'] : BLEND_DEFAULTS.ease,
+    ramp: Math.round(num(raw.ramp, BLEND_DEFAULTS.ramp, 0, 100)),
+    colorShift: Math.round(num(raw.colorShift, BLEND_DEFAULTS.colorShift, -100, 100))
   }
 }
 
@@ -112,7 +115,10 @@ export const parseBlend = (str: string | null): BlendSpacing | null => {
 
 export const formatBlend = (opts: Record<string, unknown> = {}): string => {
   const o = sanitizeBlendOptions(opts)
-  return `blend(mode=${o.mode},steps=${o.steps},distance=${o.distance})`
+  // The easing is written only when it does something: a blend made before it existed is saved as it was.
+  const eased = o.ramp > 0 ? `,ease=${o.ease},ramp=${o.ramp}` : ''
+  const shifted = o.colorShift !== 0 ? `,colorShift=${o.colorShift}` : ''
+  return `blend(mode=${o.mode},steps=${o.steps},distance=${o.distance}${eased}${shifted})`
 }
 
 // ---------------------------------------------------------------------------
@@ -250,7 +256,8 @@ const stepsBetween = (a: Element, b: Element, spacing: BlendSpacing, rail: Rail 
   )
   const pair = pairPaths(ga, gb)
   return Array.from({ length: n }, (_, i) => {
-    const t = (i + 1) / (n + 1)
+    const u = (i + 1) / (n + 1)
+    const t = easeParam(spacing.ease, spacing.ramp, u)
     let shape = pathAt(pair, t)
     // On a spine each step is centred on its point of it.
     if (rail) {
@@ -258,7 +265,7 @@ const stepsBetween = (a: Element, b: Element, spacing: BlendSpacing, rail: Rail 
       if (rail.align) shape = rotateSubpaths(shape, angleAt(rail.track, at) - base)
       shape = centreOn(shape, frameAt(rail.track, at).p)
     }
-    return { d: anchorsToD(shape), attrs: lerpStyle(sa, sb, t) }
+    return { d: anchorsToD(shape), attrs: lerpStyle(sa, sb, t, colourParam(spacing.colorShift, u)) }
   })
 }
 
@@ -275,15 +282,27 @@ const sameSteps = (container: Element, steps: Step[]): boolean => {
     const count = wanted.reduce((n, sp) => n + sp.anchors.length, 0)
     if (!sameAnchorGeometry(have, wanted, 0.1 + 0.01 * Math.sqrt(count))) return false
     // Only the interpolated attributes count: a step may carry others.
-    return BLEND_STYLE_ATTRS.every((n) => (el.getAttribute(n) ?? null) === (want.attrs[n] ?? null))
+    return BLEND_STYLE_ATTRS.every((n) => sameStepValue(el.getAttribute(n), want.attrs[n] ?? null))
   })
+}
+
+/** The saver writes numbers to two decimals, so a saved step's width or opacity is within this of what the keys give. */
+const SAVED_ROUNDING = 0.011
+
+/** Whether a step's attribute is what the keys give: the same text, or the same numbers to the saver's rounding. */
+export const sameStepValue = (have: string | null, want: string | null): boolean => {
+  if (have === want) return true
+  if (have === null || want === null) return false
+  const a = have.trim().split(/[\s,]+/).map(Number)
+  const b = want.trim().split(/[\s,]+/).map(Number)
+  return a.length === b.length && a.every((v, i) => Number.isFinite(v) && Number.isFinite(b[i]) && Math.abs(v - b[i]) <= SAVED_ROUNDING)
 }
 
 /** What the steps of a gap are made from: both keys (shape, transform, paint), the spacing and the spine stretch. */
 const signature = (a: Element, b: Element, spacing: BlendSpacing, spine: string | null, rail: Rail | null): string => {
   const key = (el: Element): string => `${getPathDFromElement(el)}~${el.getAttribute('transform') ?? ''}~${JSON.stringify(keyStyle(el))}`
   const along = rail ? `${spine}@${rail.from.toFixed(3)},${rail.to.toFixed(3)}${rail.align ? 'a' : ''}` : ''
-  return `${key(a)}|${key(b)}|${spacing.mode},${spacing.steps},${spacing.distance}|${along}`
+  return `${key(a)}|${key(b)}|${spacing.mode},${spacing.steps},${spacing.distance},${spacing.ease},${spacing.ramp},${spacing.colorShift}|${along}`
 }
 
 /**
@@ -312,7 +331,7 @@ export interface BlendApi {
   /** Blends (`core/blend-canvas.js`). */
   canBlend(elems?: Element[]): boolean
   makeBlend(elems?: Element[], options?: Record<string, unknown>): Element | null
-  getBlend(elem?: Element): { mode: 'steps' | 'distance' | 'smooth', steps: number, distance: number } | null
+  getBlend(elem?: Element): BlendSpacing | null
   setBlendOptions(changes: Record<string, unknown>, elems?: Element[]): Element[]
   expandBlend(): Element[]
   releaseBlend(): Element[]
@@ -333,8 +352,8 @@ export interface BlendApi {
   refreshBlend(elem: Element | null): boolean
   getBlendGroup(elem: Element | null): Element | null
   isBlendKeyCandidate(elem: Element | null): boolean
-  getBlendDefaults(): { mode: 'steps' | 'distance' | 'smooth', steps: number, distance: number }
-  setBlendDefaults(changes: Record<string, unknown>): { mode: 'steps' | 'distance' | 'smooth', steps: number, distance: number }
+  getBlendDefaults(): BlendSpacing
+  setBlendDefaults(changes: Record<string, unknown>): BlendSpacing
 }
 
 export const createBlend = (canvas: SvgCanvas): BlendApi => {

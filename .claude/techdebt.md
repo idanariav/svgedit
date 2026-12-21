@@ -156,6 +156,7 @@ close it. Small.
 
 `.claude/plans/vectorcraft-compare/text.md` is the status board. Compromises of the first pass:
 
+- **Dash fit and the width-profile dashes write the DOM** (`dash-fit.ts` 14→16, `taper-stroke.ts` 29→34 in `dom-writes-baseline.json`): `setDashes`/`clearFit` and the `se:taper-dash` moves in `drawWidthProfile`/`remapTaperSource` set attributes inside `transact`, like the code around them. Move the fit onto `snapshotHistory.edit` with the rest of dash-fit (R1).
 - **`text-frame.ts`, `text-runs.ts` write the DOM directly** (baseline entries 5 and 6 in `dom-writes-baseline.json`), like `text-rows.ts`: a text's rows and runs are rebuilt as a unit, not edited as model nodes. Move them onto the model with the rest of the text pipeline (R1).
 - **Whole-text removal of an underline cannot be undone per range**: CSS decorations propagate to descendants, so a run cannot cancel one.
 - **`contentHeightOf` is approximate** when the last row's size differs from the base size (Fit box can leave a few px).
@@ -171,17 +172,13 @@ close it. Small.
 ## Areas never compared with VectorCraft in depth (2026-12-20)
 
 Built from the tier-0..3 port plans (a plan per feature, no side-by-side of the two implementations). Pen, selection and groups, history, layers,
-pathfinder, pencil / brush, snapping, text, appearance, the side panel (all in `plans/vectorcraft-compare/`) and colours
+pathfinder, pencil / brush, stroke features (`stroke-features.md`), snapping, text, appearance, the side panel (all in `plans/vectorcraft-compare/`) and colours
 (`plans/vectorcraft-compare/colors.md`) have had one. Run `/comparing-to-vectorcraft <area>` on these, most valuable first; each line says what is
 already known to be thin, so the comparison starts from it. Delete a line when its comparison file exists.
 
-- **Stroke features: width profiles, dashes, arrowheads, art and pattern brushes, blend** (`core/width-profile.ts`, dash fit, `arrow-align.ts`,
-  `art-brush*.ts`, `blend*.ts`; VectorCraft `crates/effects/src/stroke`, `crates/doc/src/arrow.rs`, `crates/brush`). Known limits: the Width tool edits one
-  point at a time with no numeric editor; dashes fit a single run (no corners); art and pattern brushes have no corner / start / end tiles, no
-  colorization, no linked brushes; blend keys are shapes only (no groups, text, gradient resampling). `roadmap/appearance.md` lists them one by one.
 - **Export and file-format round-tripping** (`core/svg-exec.ts`, the export dialog, `tests/e2e/fixtures/roundtrip/`, `scripts/repair-drawings.mjs`; VectorCraft
   `crates/svg`, `crates/format`, `crates/pdf`, `docs/file-format-parity.md`). For the Obsidian host this is where drawing safety is decided: `se:*` survival,
-  fidelity of the saved SVG / PNG in other viewers, PDF export, paste and clipboard. Nothing here has been checked against VectorCraft's fidelity tests.
+  fidelity of the saved SVG / PNG in other viewers, PDF export, paste and clipboard. Nothing here has been checked against VectorCraft's fidelity tests. The stroke-features comparison (`plans/vectorcraft-compare/stroke-features.md`) found that VectorCraft decides in one place, `outline::is_plain` / `for_writer`, whether a stroke is plain SVG or needs filled outlines, where svgedit decides per module; look at that here.
 - **Live effects, warp and distort** (`core/live-effects.ts`, warp, free / perspective distort; VectorCraft `crates/effects`). The biggest ported area and
   never compared as a whole: which effects are missing (lighting, stylize, revolve and solids, trap), live-stack ordering, performance on big drawings.
 - **Shape and transform tools** (spiral, arc, grids, polar grid, star / polygon, Transform Each, Split Into Grid, 3D Rotate; VectorCraft `crates/tools`).

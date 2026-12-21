@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { test, expect } from './fixtures.js'
 import { setSvgSource, visitAndApproveStorage, openPanel } from './helpers.js'
 
@@ -131,6 +133,125 @@ test.describe('Fitted dashes', () => {
     })
     expect(painted.fit).toEqual([true, true, true, true])
     expect(painted.plain).toContain(false)
+  })
+
+  test('a fitted stroke follows its shape: a resize, a node edit and an undo of either', async ({ page }) => {
+    await select(page, 'box')
+    await fitButton(page).click()
+    const total = (id) => page.evaluate((i) => {
+      const el = document.getElementById(i)
+      return (el.getAttribute('stroke-dasharray') || '').split(/[\s,]+/).map(Number).reduce((a, b) => a + b, 0)
+    }, id)
+    const outline = (id) => page.evaluate((i) => {
+      const el = document.getElementById(i)
+      return el.getTotalLength()
+    }, id)
+    expect(await total('box')).toBeCloseTo(await outline('box'), 1)
+    const first = (await attrs(page, 'box')).array
+    const undo0 = await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())
+    // the same edit as the Width / Height fields make
+    await page.evaluate(() => window.svgEditor.svgCanvas.transact('Edit', () => document.getElementById('box').setAttribute('width', '200')))
+    expect(await total('box')).toBeCloseTo(await outline('box'), 1)
+    expect(await outline('box')).toBeCloseTo(560, 1)
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())).toBe(undo0 + 1) // the refit is not a step of its own
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect((await attrs(page, 'box')).array).toEqual(first)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.redo())
+    expect(await total('box')).toBeCloseTo(560, 1)
+  })
+
+  test('a fitted stroke shows the pattern it was fitted from in the Dash list', async ({ page }) => {
+    await select(page, 'curve')
+    await fitButton(page).click()
+    expect(await page.evaluate(() => document.getElementById('stroke_style').value)).toBe('5,5')
+  })
+
+  test.describe('on a width-profiled stroke', () => {
+    const profiled = (page) => page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([document.getElementById('curve')], true)
+      return c.applyWidthProfile([[0, 0.2, 0.2], [0.5, 1, 1], [1, 0.2, 0.2]])[0].id
+    })
+    const state = (page, id) => page.evaluate((i) => {
+      const el = document.getElementById(i)
+      return {
+        dash: el.getAttribute('se:taper-dash'),
+        fit: el.getAttribute('se:dash-fit'),
+        stroke: el.getAttribute('stroke-dasharray'),
+        rings: (el.getAttribute('d').match(/[zZ]/g) || []).length,
+        listed: document.getElementById('stroke_style').value
+      }
+    }, id)
+
+    test('the dashes carry over, show in the Dash list and are fitted by the Fit button', async ({ page }) => {
+      const id = await profiled(page)
+      await openPanel(page, 'appearance')
+      let st = await state(page, id)
+      expect(st.dash).toBe('5,5|0')
+      expect(st.stroke).toBeNull()
+      expect(st.rings).toBeGreaterThan(20) // a dash is a piece of the outline
+      expect(st.listed).toBe('5,5')
+      await expect(fitButton(page)).not.toHaveAttribute('disabled', /.*/)
+      const undo0 = await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())
+      await fitButton(page).click()
+      st = await state(page, id)
+      expect(st.fit).toBe('5,5')
+      expect(st.dash).not.toBe('5,5|0')
+      expect(await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())).toBe(undo0 + 1)
+      await expect(fitButton(page)).toHaveAttribute('pressed', /.*/)
+      // the dashes add up to the centerline: whole periods
+      const fitted = await page.evaluate((i) => {
+        const el = document.getElementById(i)
+        const [array] = el.getAttribute('se:taper-dash').split('|')
+        const centre = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        centre.setAttribute('d', el.getAttribute('se:taper-d'))
+        return { array: array.split(',').map(Number), length: centre.getTotalLength() }
+      }, id)
+      const period = fitted.array[0] + fitted.array[1]
+      expect(Math.abs(fitted.length / period - Math.round(fitted.length / period))).toBeLessThan(0.01)
+    })
+
+    test('another dash pattern from the list and Solid change the outline in one step each', async ({ page }) => {
+      const id = await profiled(page)
+      await openPanel(page, 'appearance')
+      const rings0 = (await state(page, id)).rings
+      await page.evaluate(() => window.svgEditor.svgCanvas.setDashPattern('20,20'))
+      expect((await state(page, id)).rings).toBeLessThan(rings0)
+      await page.evaluate(() => window.svgEditor.svgCanvas.setDashPattern('none'))
+      expect(await state(page, id)).toMatchObject({ dash: null, rings: 1 })
+      await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+      expect((await state(page, id)).dash).toBe('20,20|0')
+    })
+
+    test('dashes follow a resize', async ({ page }) => {
+      const id = await profiled(page)
+      await openPanel(page, 'appearance')
+      await fitButton(page).click()
+      const before = await state(page, id)
+      await page.evaluate(() => window.svgEditor.svgCanvas.setBBoxValue?.('width', 706))
+      const after = await state(page, id)
+      expect(after.fit).toBe('5,5')
+      expect(after.rings).toBeGreaterThanOrEqual(before.rings)
+    })
+
+    test('save and reload keep the dashes and rewrite nothing', async ({ page }) => {
+      const id = await profiled(page)
+      await openPanel(page, 'appearance')
+      await fitButton(page).click()
+      const before = await state(page, id)
+      const svg = await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())
+      if (process.env.WRITE_FIXTURES) {
+        fs.writeFileSync(path.join(process.cwd(), 'tests/e2e/fixtures/roundtrip/width-dash.svg'), svg)
+      }
+      await setSvgSource(page, svg)
+      const after = await state(page, id)
+      expect(after.dash).toBe(before.dash)
+      expect(after.fit).toBe('5,5')
+      expect(after.rings).toBe(before.rings)
+      const steps = await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())
+      await page.evaluate((i) => window.svgEditor.svgCanvas.selectOnly([document.getElementById(i)], true), id)
+      expect(await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())).toBe(steps)
+    })
   })
 
   test('the fit survives save and reload of the drawing', async ({ page }) => {

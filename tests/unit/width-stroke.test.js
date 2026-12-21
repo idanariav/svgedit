@@ -140,4 +140,118 @@ describe('width profiles on the canvas', () => {
     path.setAttribute('se:width-profile', 'nonsense')
     expect(svgCanvas.checkDrawing().some((f) => f.code === 'se-attr-parse')).toBe(true)
   })
+
+  describe('dashes', () => {
+    const rings = (el) => (el.getAttribute('d').match(/Z/g) ?? []).length
+    const dashed = (extra = {}) => {
+      const line = make('line', { x1: 0, y1: 0, x2: 100, y2: 0, 'stroke-dasharray': '10,10', ...extra })
+      svgCanvas.selectOnly([line], true)
+      return svgCanvas.applyWidthProfile(presetPoints('lens'))[0]
+    }
+
+    it('the dashes of a stroke move into the outline\'s source when it gets a profile, and the outline is dashed', () => {
+      const path = dashed({ 'stroke-dashoffset': '5' })
+      expect(path.getAttribute('se:taper-dash')).toBe('10,10|5')
+      expect(path.hasAttribute('stroke-dasharray')).toBe(false)
+      expect(path.hasAttribute('stroke-dashoffset')).toBe(false)
+      expect(rings(path)).toBe(6) // a half dash first and last
+    })
+
+    it('a stroke with no dashes gets none', () => {
+      const line = make('line', { x1: 0, y1: 0, x2: 100, y2: 0 })
+      svgCanvas.selectOnly([line], true)
+      const [path] = svgCanvas.applyWidthProfile(presetPoints('lens'))
+      expect(path.hasAttribute('se:taper-dash')).toBe(false)
+      expect(rings(path)).toBe(1)
+    })
+
+    it('a new profile keeps the dashes; the outline is made again from the centerline', () => {
+      const path = dashed()
+      svgCanvas.selectOnly([path], true)
+      svgCanvas.transact('Profile', () => svgCanvas.drawWidthProfile(path, [[0, 1, 1], [1, 1, 1]]))
+      expect(path.getAttribute('se:taper-dash')).toBe('10,10|0')
+      expect(rings(path)).toBe(5)
+    })
+
+    it('the Dash list changes them, one undo step: a pattern, then solid', () => {
+      const path = dashed()
+      svgCanvas.selectOnly([path], true)
+      const steps = svgCanvas.undoMgr.getUndoStackSize()
+      expect(svgCanvas.setDashPattern('5,5')).toBe(true)
+      expect(path.getAttribute('se:taper-dash')).toBe('5,5|0')
+      expect(rings(path)).toBe(10)
+      expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(steps + 1)
+      expect(svgCanvas.setDashPattern('none')).toBe(true)
+      expect(path.hasAttribute('se:taper-dash')).toBe(false)
+      expect(rings(path)).toBe(1)
+      svgCanvas.undoMgr.undo()
+      expect(path.getAttribute('se:taper-dash')).toBe('5,5|0')
+      expect(rings(path)).toBe(10)
+    })
+
+    it('can be fitted, and the fit is written to the outline\'s source, in one undo step', () => {
+      const path = dashed()
+      svgCanvas.selectOnly([path], true)
+      expect(svgCanvas.dashFitIssue(path)).toBeNull()
+      const steps = svgCanvas.undoMgr.getUndoStackSize()
+      expect(svgCanvas.setDashFit(true)).toBe(1)
+      expect(path.getAttribute('se:dash-fit')).toBe('10,10')
+      expect(path.getAttribute('se:taper-dash')).toBe('10,10|5') // a whole number of periods in 100, a dash centred on each end
+      expect(svgCanvas.isDashFitted()).toBe(true)
+      expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(steps + 1)
+      expect(path.hasAttribute('stroke-dasharray')).toBe(false)
+      svgCanvas.undoMgr.undo()
+      expect(path.hasAttribute('se:dash-fit')).toBe(false)
+      expect(path.getAttribute('se:taper-dash')).toBe('10,10|0')
+    })
+
+    it('turning the fit off puts the user\'s offset back', () => {
+      const path = dashed({ 'stroke-dashoffset': '3' })
+      svgCanvas.selectOnly([path], true)
+      svgCanvas.setDashFit(true)
+      expect(path.getAttribute('se:dash-fit-offset')).toBe('3')
+      svgCanvas.setDashFit(false)
+      expect(path.getAttribute('se:taper-dash')).toBe('10,10|3')
+      expect(path.hasAttribute('se:dash-fit')).toBe(false)
+      expect(path.hasAttribute('se:dash-fit-offset')).toBe(false)
+    })
+
+    it('a fitted stroke follows its centerline: a longer one is refitted in the same step', () => {
+      const path = dashed()
+      svgCanvas.selectOnly([path], true)
+      svgCanvas.setDashFit(true)
+      const steps = svgCanvas.undoMgr.getUndoStackSize()
+      svgCanvas.transact('Edit', () => {
+        path.setAttribute('se:taper-d', 'M0,0 L200,0')
+        svgCanvas.drawWidthProfile(path, presetPoints('lens'))
+      })
+      expect(path.getAttribute('se:taper-dash')).toBe('10,10|5')
+      expect(rings(path)).toBe(11) // 200 long: ten dashes and the one at the end
+      expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(steps + 1)
+      svgCanvas.undoMgr.undo()
+      expect(rings(path)).toBe(6)
+    })
+
+    it('removing the width profile gives the stroke its dashes back', () => {
+      const path = dashed({ 'stroke-dashoffset': '5' })
+      svgCanvas.selectOnly([path], true)
+      const back = svgCanvas.removeTaperStroke()
+      expect(back.getAttribute('stroke-dasharray')).toBe('10,10')
+      expect(back.getAttribute('stroke-dashoffset')).toBe('5')
+      expect(back.hasAttribute('se:taper-dash')).toBe(false)
+      expect(back.getAttribute('fill')).toBe('none')
+    })
+
+    it('the three-point taper has no dashes (it is not a width profile)', () => {
+      const taper = make('path', { d: 'M0,0 L100,0', fill: '#336699', stroke: 'none', 'se:taper': '100,0', 'se:taper-d': 'M0,0 L100,0', 'se:taper-style': '10|#336699', 'stroke-dasharray': '5,5' })
+      expect(svgCanvas.dashFitIssue(taper)).toMatch(/three-point taper/)
+    })
+
+    it('checkDrawing flags a malformed dash source', () => {
+      const path = dashed()
+      expect(svgCanvas.checkDrawing().some((p) => /taper-dash/.test(JSON.stringify(p)))).toBe(false)
+      path.setAttribute('se:taper-dash', 'oops')
+      expect(svgCanvas.checkDrawing().some((p) => /taper-dash/.test(JSON.stringify(p)))).toBe(true)
+    })
+  })
 })

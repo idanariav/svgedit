@@ -100,6 +100,96 @@ test.describe('Width tool', () => {
     expect(await profile(page, 'ln')).toHaveLength(3)
   })
 
+  const bar = (page) => page.evaluate(() => Object.fromEntries(window.svgEditor.svgCanvas.getToolOptions().map((o) => [o.id, o.value])))
+  const setOpt = (page, id, value) => page.evaluate(([i, v]) => window.svgEditor.svgCanvas.setToolOption(i, v), [id, value])
+
+  test('a double-click on a stroke makes a width point there, selected, in one undo step', async ({ page }) => {
+    await select(page, 'ln')
+    await tool(page)
+    const undo0 = await undoSize(page)
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'dblclick', x: 200, y: 200 }]))
+    const p = await profile(page, 'ln')
+    expect(p).toHaveLength(3)
+    expect(p[1][0]).toBeCloseTo(0.25, 2)
+    expect(p[1][1]).toBeCloseTo(1, 2) // the width it already had there
+    expect(await undoSize(page)).toBe(undo0 + 1)
+    expect((await bar(page)).pos).toBeCloseTo(25, 0) // and it is the selected point: the bar shows it
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await page.evaluate(() => document.getElementById('ln').tagName)).toBe('line')
+  })
+
+  test('a single click on the stroke makes nothing; the bar has no point to show', async ({ page }) => {
+    await select(page, 'ln')
+    await tool(page)
+    const undo0 = await undoSize(page)
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 200, y: 200 }]))
+    expect(await profile(page, 'ln')).toBeNull()
+    expect(await undoSize(page)).toBe(undo0)
+    expect(await bar(page)).toEqual({})
+  })
+
+  test('the numbers of the selected width point are on the options bar and each edit is one undo step', async ({ page }) => {
+    await select(page, 'ln')
+    await tool(page)
+    await drag(page, { x: 300, y: 200 }, { x: 300, y: 170 })
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 300, y: 200 }]))
+    const o = await bar(page)
+    expect(o.pos).toBeCloseTo(50, 0)
+    expect(o.left).toBeCloseTo(30, 1) // 6 × half the stroke width (5)
+    expect(o.right).toBeCloseTo(30, 1)
+    expect(o.total).toBeCloseTo(60, 1)
+
+    const undo0 = await undoSize(page)
+    await setOpt(page, 'left', 10)
+    let p = await profile(page, 'ln')
+    expect(p[1][1]).toBeCloseTo(2, 2)
+    expect(p[1][2]).toBeCloseTo(6, 2)
+    expect(await undoSize(page)).toBe(undo0 + 1)
+
+    await setOpt(page, 'linked', true)
+    await setOpt(page, 'right', 20)
+    p = await profile(page, 'ln')
+    expect(p[1][1]).toBeCloseTo(4, 2)
+    expect(p[1][2]).toBeCloseTo(4, 2)
+
+    await setOpt(page, 'pos', 75)
+    p = await profile(page, 'ln')
+    expect(p[1][0]).toBeCloseTo(0.75, 3)
+    expect(p).toHaveLength(3)
+
+    await setOpt(page, 'total', 20) // 4 + 4 = 8 → 20, the sides stay equal
+    p = await profile(page, 'ln')
+    expect(p[1][1]).toBeCloseTo(2, 2)
+    expect(p[1][2]).toBeCloseTo(2, 2)
+    expect(await undoSize(page)).toBe(undo0 + 4)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect((await profile(page, 'ln'))[1][1]).toBeCloseTo(4, 2)
+  })
+
+  test('Adjust adjoining changes the nearest points in proportion', async ({ page }) => {
+    await select(page, 'ln')
+    await tool(page)
+    await drag(page, { x: 300, y: 200 }, { x: 300, y: 170 })
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 300, y: 200 }]))
+    await setOpt(page, 'adjoining', true)
+    await setOpt(page, 'total', 120) // the sides 30 + 30 → 60 + 60: twice as wide, so the two ends too
+    const p = await profile(page, 'ln')
+    expect(p[1][1]).toBeCloseTo(12, 1)
+    expect(p[0][1]).toBeCloseTo(2, 2)
+    expect(p[2][1]).toBeCloseTo(2, 2)
+  })
+
+  test('an edit that changes nothing, or a number that is not one, records no step', async ({ page }) => {
+    await select(page, 'ln')
+    await tool(page)
+    await drag(page, { x: 300, y: 200 }, { x: 300, y: 170 })
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 300, y: 200 }]))
+    const undo0 = await undoSize(page)
+    await setOpt(page, 'left', 30)
+    await setOpt(page, 'left', Number.NaN)
+    expect(await undoSize(page)).toBe(undo0)
+  })
+
   test('a curve and a press away from any stroke', async ({ page }) => {
     await select(page, 'curve')
     await tool(page)

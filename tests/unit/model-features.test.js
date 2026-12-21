@@ -19,6 +19,7 @@ describe('readFeatures', () => {
       'se:taper-style': '3|#336699',
       'se:taper-d': 'M0 0L5 5',
       'se:dash-fit': '4 2',
+      'se:taper-dash': '4,2|1',
       'se:art-brush': 'art(width=20,scale=proportional)',
       'se:blend': 'blend(mode=steps,steps=5)'
     }
@@ -29,6 +30,7 @@ describe('readFeatures', () => {
       taper: { start: 100, end: 0 },
       taperStyle: { width: 3, paint: '#336699' },
       taperSource: 'M0 0L5 5',
+      taperDash: { array: [4, 2], offset: 1 },
       dashFit: [4, 2],
       artBrush: parseBrush(se['se:art-brush']),
       blend: parseBlend(se['se:blend']),
@@ -40,8 +42,8 @@ describe('readFeatures', () => {
   })
 
   it('names a typed attribute that does not parse and leaves it out', () => {
-    const f = readFeatures({ 'se:taper': 'wide', 'se:width-profile': '1:2', 'se:dash-fit': 'none', 'se:art-brush': 'oil()', 'se:blend': 'x', 'se:brush': 'oil' })
-    expect(f.invalid.sort()).toEqual(['se:art-brush', 'se:blend', 'se:brush', 'se:dash-fit', 'se:taper', 'se:width-profile'])
+    const f = readFeatures({ 'se:taper': 'wide', 'se:width-profile': '1:2', 'se:dash-fit': 'none', 'se:taper-dash': '4,2', 'se:art-brush': 'oil()', 'se:blend': 'x', 'se:brush': 'oil' })
+    expect(f.invalid.sort()).toEqual(['se:art-brush', 'se:blend', 'se:brush', 'se:dash-fit', 'se:taper', 'se:taper-dash', 'se:width-profile'])
     expect(f.taper).toBeUndefined()
   })
 
@@ -94,6 +96,7 @@ describe('the round-trip corpus', () => {
     ['taper.svg', 'taperSource'],
     ['width-profile.svg', 'widthProfile'],
     ['dash-fit-corners.svg', 'dashFit'],
+    ['width-dash.svg', 'taperDash'],
     ['art-brush.svg', 'artBrush'],
     ['art-brush.svg', 'brushLibrary'],
     ['blend.svg', 'blend']

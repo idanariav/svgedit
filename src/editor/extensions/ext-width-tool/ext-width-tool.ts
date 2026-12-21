@@ -8,10 +8,13 @@
  * selected point. The geometry is `width-outline.js` / `width-profile.js` and the stroke itself is
  * `drawWidthProfile` in `taper-stroke.js`; this file is the gesture, run as one undo step.
  *
+ * Double-click a stroke to make a width point there without dragging. The selected point's numbers (place,
+ * the two side widths, their total, Link sides, Adjust adjoining) are on the options bar; each edit is one undo step
+ * (`editPoint` in `width-profile.ts`).
+ *
  * Acts on the selected stroke, or with none selected on the one under the pointer. A line or polyline
- * becomes a path the first time a width point is made. Not in v1: a numeric editor for a point
- * (double-click), several points at once, a copy by Alt-dragging the diamond, steps (dropping a point on
- * another) and compound paths — see `roadmap.md`.
+ * becomes a path the first time a width point is made. Not done: several points at once, a copy by Alt-dragging
+ * the diamond, steps (dropping a point on another) and compound paths — see `roadmap/appearance.md`.
  *
  * Ported from VectorCraft (https://github.com/storytold/vectorcraft), `crates/tools/src/distort/width.rs`,
  * MIT OR Apache-2.0.
@@ -20,9 +23,10 @@
  */
 
 import { centerline, pointAt, locate, type Centerline } from '@svgedit/svgcanvas/core/width-outline.ts'
-import { profileAt, withPoint, withoutPoint, movedPoint, isProfile, type WidthPoint } from '@svgedit/svgcanvas/core/width-profile.ts'
+import { profileAt, withPoint, withoutPoint, movedPoint, editPoint, isProfile, type PointChange, type WidthPoint } from '@svgedit/svgcanvas/core/width-profile.ts'
 import { invert } from '@svgedit/svgcanvas/core/gradient-edit.ts'
 import { toolSpace } from '../../toolSpace.ts'
+import { refreshToolOptions } from '../../panels/toolOptionsBar.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
 const name = 'width-tool'
@@ -63,7 +67,10 @@ export default defineFeature({
     let target: Target | null = null
     /** The width point a click selected (index into the target's profile), and the element it belongs to. */
     let selected: { el: Element | null, index: number } = { el: null, index: -1 }
-    let drag: { mode: 'width' | 'move', index: number, side: (('left' | 'right') | null), t: number, points0: WidthPoint[], moved: boolean, press: { x: number, y: number } } | null = null
+    let drag: { mode: 'width' | 'move', index: number, side: (('left' | 'right') | null), t: number, points0: WidthPoint[], moved: boolean, press: { x: number, y: number }, create?: boolean } | null = null
+    /** the numeric editor's two switches (kept for the session, like the Blend tool's defaults) */
+    const editing = { linked: false, adjoining: false }
+    const tr = (key: string) => svgEditor.i18next.t(`${name}:${key}`)
     type Pt = { x: number, y: number }
     type Mark = { index: number, t: number, p: Pt, n: Pt, l: Pt, r: Pt }
     type Hit = { kind: 'center', m: Mark } | { kind: 'handle', side: 'left' | 'right', m: Mark } | { kind: 'stroke', loc: ReturnType<typeof locate> }
@@ -233,12 +240,15 @@ export default defineFeature({
       }
     }
 
+    let toolCtx: import('@svgedit/svgcanvas').ToolContext | null = null
+
     svgCanvas.registerTool({
       id: 'width',
       undoLabel: 'Width',
       wantsHover: true,
 
-      activate () {
+      activate (ctx) {
+        toolCtx = ctx
         target = null
         drag = null
         hover = null
@@ -276,7 +286,8 @@ export default defineFeature({
           drag = { mode: 'width', index: h.m.index, side: h.side, t: h.m.t, points0, moved: false, press }
           selected = { el: target.el, index: h.m.index }
         } else {
-          drag = { mode: 'width', index: -1, side: null, t: h.loc.t, points0, moved: false, press }
+          // A double-click makes a point where it lands (no drag needed): the press becomes the point, kept on release.
+          drag = { mode: 'width', index: -1, side: null, t: h.loc.t, points0, moved: false, press, create: ev.event.detail >= 2 }
         }
         draw(ctx)
       },
@@ -308,14 +319,26 @@ export default defineFeature({
         const d = drag
         drag = null
         svgCanvas.setCursorHint(null) // the pointer moves again before it needs a hint
+        if (d?.create && target && !d.moved) {
+          const [l, r] = profileAt(d.points0, d.t)
+          const points = withPoint(d.points0, d.t, l, r)
+          redraw(target, points)
+          selected = { el: target.el, index: points.findIndex((p) => Math.abs(p[0] - d.t) < 1e-6) }
+          finish([target.el])
+          draw(ctx)
+          refreshToolOptions(svgEditor)
+          return undefined
+        }
         if (!d || !target || !d.moved) {
           // A click: it selected a width point (or nothing) and changes no drawing.
           if (target) draw(ctx)
+          refreshToolOptions(svgEditor)
           return 'cancel'
         }
         selected = { el: target.el, index: d.index }
         finish([target.el])
         draw(ctx)
+        refreshToolOptions(svgEditor)
         return undefined
       },
 
@@ -331,8 +354,52 @@ export default defineFeature({
         target = targetFor(el)
         finish([el])
         draw(ctx)
+        refreshToolOptions(svgEditor)
         ev.preventDefault()
         return true
+      },
+
+      options: () => {
+        const el = selected.el
+        const t = el?.isConnected && selected.index >= 0 ? targetFor(el) : null
+        const p = t && svgCanvas.getWidthProfile(t.el) ? t.points[selected.index] : null
+        if (!t || !p) return []
+        const units = (factor: number) => Math.round(factor * t.half * 100) / 100
+        const step = Math.max(0.1, Math.round(t.half * 10) / 100)
+        return [
+          { id: 'pos', type: 'number', label: tr('place'), title: tr('placeTitle'), value: Math.round(p[0] * 1000) / 10, min: 0, max: 100, step: 1, rank: 7 },
+          { id: 'left', type: 'number', label: tr('left'), title: tr('sideTitle'), value: units(p[1]), min: 0, step, rank: 8 },
+          { id: 'right', type: 'number', label: tr('right'), title: tr('sideTitle'), value: units(p[2]), min: 0, step, rank: 8 },
+          { id: 'total', type: 'number', label: tr('total'), title: tr('totalTitle'), value: units(p[1] + p[2]), min: 0, step, rank: 6 },
+          { id: 'linked', type: 'checkbox', label: tr('link'), title: tr('linkTitle'), value: editing.linked, rank: 4 },
+          { id: 'adjoining', type: 'checkbox', label: tr('adjoining'), title: tr('adjoiningTitle'), value: editing.adjoining, rank: 3 }
+        ]
+      },
+
+      setOption: (id, value) => {
+        if (id === 'linked' || id === 'adjoining') {
+          editing[id] = Boolean(value)
+          return
+        }
+        const el = selected.el
+        const t = el?.isConnected && selected.index >= 0 ? targetFor(el) : null
+        const profile = el && svgCanvas.getWidthProfile(el)
+        const n = Number(value)
+        if (!el || !t || !profile || !Number.isFinite(n)) return
+        const half = t.half
+        const change: PointChange | null = {
+          pos: { t: n / 100 },
+          left: { left: n / half },
+          right: { right: n / half },
+          total: { total: n / half }
+        }[id] ?? null
+        if (!change) return
+        const next = editPoint(profile, selected.index, change, editing)
+        if (JSON.stringify(next) === JSON.stringify(profile)) return
+        svgCanvas.transact('Width point', () => svgCanvas.drawWidthProfile(el, next))
+        target = targetFor(el)
+        finish([el])
+        if (toolCtx) draw(toolCtx)
       },
 
       cancel () {

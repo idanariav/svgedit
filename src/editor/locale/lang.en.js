@@ -761,6 +761,7 @@ export default {
       update_text_style: 'Update text style',
       use_as_alignment_box: 'Use as alignment box',
       vertical_alignment: 'Vertical alignment',
+      width_point: 'Width point',
       width_profile: 'Width profile'
     },
     // Steps named from a shape or attribute ("Change rect x") keep the verb and the rest as it is.

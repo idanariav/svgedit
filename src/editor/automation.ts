@@ -235,7 +235,7 @@ export class Automation {
       }
       const [at, to] = wanted.map((p) => (spec.space === 'screen' ? p : docToClient(this.frame(), p.x, p.y)))
 
-      const down = (c: { x: number, y: number }) => { held = true; fire('mousedown', spec.mods, c) }
+      const down = (c: { x: number, y: number }, detail = 1) => { held = true; fire('mousedown', spec.mods, c, detail) }
       const up = (c: { x: number, y: number }, detail = 1) => { held = false; fire('mouseup', spec.mods, c, detail) }
       switch (spec.kind) {
         case 'down': down(at); break
@@ -250,8 +250,8 @@ export class Automation {
           down(at)
           up(at)
           fire('click', spec.mods, at)
-          down(at)
-          up(at, 2) // a browser counts the click on the mouseup of the second press too
+          down(at, 2) // a browser counts the second press as click 2 already on its mousedown
+          up(at, 2)
           fire('click', spec.mods, at, 2)
           fire('dblclick', spec.mods, at, 2)
           break

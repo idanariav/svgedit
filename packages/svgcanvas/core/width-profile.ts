@@ -31,6 +31,34 @@ export const parseTaper = (str: string | null): { start: number, end: number } |
   return parts.length === 2 && parts.every(Number.isFinite) ? { start: parts[0], end: parts[1] } : null
 }
 
+/**
+ * `se:taper-dash="a,b,…|offset"`: the dashes of the stroke a width profile stands for (the element is a filled outline, so
+ * its own `stroke-dasharray` is not what draws them). Lengths alternate dash and gap; an odd count repeats, as in SVG.
+ */
+export const TAPER_DASH_ATTR = 'se:taper-dash'
+
+/** A dash pattern: `array` alternates dash and gap lengths (an odd count repeats, as in SVG); `offset` starts that far into it. */
+export interface DashSpec {
+  array: number[]
+  offset: number
+}
+
+/** Parses an `se:taper-dash` value; null when it is not a dash list (at least one length above nothing) and an offset. */
+export const parseTaperDash = (str: string | null | undefined): DashSpec | null => {
+  const m = /^([^|]+)\|(.+)$/.exec(str ?? '')
+  if (!m) return null
+  const array = m[1].split(',').map((v) => (v.trim() === '' ? Number.NaN : Number(v)))
+  const offset = Number(m[2])
+  return array.length && array.every((v) => Number.isFinite(v) && v >= 0) && array.some((v) => v > 0) && Number.isFinite(offset) ? { array, offset } : null
+}
+
+const roundDash = (n: number): number => Math.round(n * 1e5) / 1e5
+
+export const formatTaperDash = (spec: DashSpec): string => `${spec.array.map(roundDash).join(',')}|${roundDash(spec.offset)}`
+
+/** Validator for `registerAttrValidator`. */
+export const validateTaperDash = (value: string): true | string => (parseTaperDash(value) ? true : 'is not "a,b,…|offset" (lengths, one above nothing)')
+
 /** Parses an `se:taper-style` value; null when it is not `width|paint`. */
 export const parseTaperStyle = (str: string | null | undefined): { width: number, paint: string } | null => {
   const m = /^([\d.]+)\|(.+)$/.exec(str ?? '')
@@ -161,4 +189,65 @@ export const movedPoint = (points: ReadonlyArray<WidthPoint>, index: number, t: 
 export const endPercents = (points: ReadonlyArray<WidthPoint>): [number, number] => {
   const mean = (p: number[]) => Math.round(((p[1] + p[2]) / 2) * 100)
   return [mean(points[0]), mean(points[points.length - 1])]
+}
+
+/** Scales one side width `v` as a neighbour of a point that went from `from` to `to`: in proportion, or by the same amount from nothing. */
+const scaleSide = (v: number, from: number, to: number): number => Math.max(0, from > 1e-9 ? (v * to) / from : v + to - from)
+
+/**
+ * Adjust Adjoining Width Points: the nearest point before and the nearest point after point `index` (not counting the other half of a
+ * discontinuous point at the same place) change in proportion to the point's change from `from` to `to`, side by side.
+ * Ported from VectorCraft (`adjust_adjoining`, crates/engine/src/cmd/distortcmds.rs), MIT OR Apache-2.0.
+ */
+export const adjustAdjoining = (points: ReadonlyArray<WidthPoint>, index: number, from: WidthPoint, to: WidthPoint): WidthPoint[] => {
+  const out = points.map((p): WidthPoint => [...p])
+  const here = points[index]?.[0]
+  if (here === undefined) return out
+  const apart = (j: number): boolean => Math.abs(out[j][0] - here) > SAME_T
+  let before = index - 1
+  while (before >= 0 && !apart(before)) before--
+  let after = index + 1
+  while (after < out.length && !apart(after)) after++
+  for (const j of [before, after]) {
+    if (j < 0 || j >= out.length) continue
+    out[j] = [out[j][0], scaleSide(out[j][1], from[1], to[1]), scaleSide(out[j][2], from[2], to[2])]
+  }
+  return out
+}
+
+/** What the numeric editor changes in a width point: its place `t` (0–1), a side or both at once (`total`: the sides scaled to a sum). */
+export interface PointChange {
+  t?: number
+  left?: number
+  right?: number
+  total?: number
+}
+
+/**
+ * The profile with point `index` edited: a side width replaces that side (both sides with `linked`), a total scales the two sides
+ * to it (equal halves from nothing), a place moves the point between its neighbours. With `adjoining` the nearest points before and
+ * after change in proportion. Widths are factors of the stroke width, as in the profile.
+ */
+export const editPoint = (points: ReadonlyArray<WidthPoint>, index: number, change: PointChange, options: { linked?: boolean, adjoining?: boolean } = {}): WidthPoint[] => {
+  if (index < 0 || index >= points.length) return points.map((p): WidthPoint => [...p])
+  const from = points[index]
+  let left = from[1]
+  let right = from[2]
+  const ok = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v)
+  if (ok(change.total)) {
+    const sum = left + right
+    ;[left, right] = sum > 1e-9 ? [(left / sum) * change.total, (right / sum) * change.total] : [change.total / 2, change.total / 2]
+  }
+  if (ok(change.left)) {
+    left = change.left
+    if (options.linked) right = change.left
+  }
+  if (ok(change.right)) {
+    right = change.right
+    if (options.linked) left = change.right
+  }
+  let out = ok(change.t) ? movedPoint(points, index, change.t) : points.map((p): WidthPoint => [...p])
+  out[index] = [out[index][0], Math.max(0, left), Math.max(0, right)]
+  if (options.adjoining) out = adjustAdjoining(out, index, from, out[index])
+  return out
 }

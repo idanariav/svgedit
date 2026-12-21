@@ -130,12 +130,15 @@ interface ElementIdMap {
   'ext-blend-align': HTMLInputElement
   'ext-blend-align-row': HTMLDivElement
   'ext-blend-blended': HTMLDivElement
+  'ext-blend-color-shift': HTMLElementTagNameMap['se-spin-input']
   'ext-blend-detach-spine': HTMLButtonElement
   'ext-blend-distance': HTMLElementTagNameMap['se-spin-input']
+  'ext-blend-ease': HTMLElementTagNameMap['se-select']
   'ext-blend-expand': HTMLButtonElement
   'ext-blend-make': HTMLButtonElement
   'ext-blend-mode': HTMLElementTagNameMap['se-select']
   'ext-blend-panel': HTMLDivElement
+  'ext-blend-ramp': HTMLElementTagNameMap['se-spin-input']
   'ext-blend-release': HTMLButtonElement
   'ext-blend-replace-spine': HTMLButtonElement
   'ext-blend-reverse-spine': HTMLButtonElement

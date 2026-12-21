@@ -13,7 +13,14 @@
  *
  * The user's pattern is kept in `se:dash-fit` (comma-separated, as typed), so fitting again, or
  * turning the fit off, starts from it and fits never compound. `stroke-dasharray` and
- * `stroke-dashoffset` hold the fitted result.
+ * `stroke-dashoffset` hold the fitted result. A `stroke-dashoffset` the element had before it was
+ * fitted is kept in `se:dash-fit-offset` and comes back when the fit is turned off.
+ *
+ * A stroke with a width profile (`se:width-profile`) is a filled outline whose dashes are `se:taper-dash` (`width-profile.ts`), so
+ * that is where its fit is written and read, from its centerline (`se:taper-d`), and the outline is drawn again from it.
+ *
+ * The fit follows the shape: when an edit changes the element's geometry, the next `documentChanged` refits it as part of that
+ * same change (`snapshotHistory.derive`, no step of its own), so an undo brings the old shape and the old fit back together.
  *
  * Dash fitting after VectorCraft (https://github.com/storytold/vectorcraft),
  * `crates/effects/src/stroke/dash.rs`, MIT OR Apache-2.0 (its `align_corners`, for one run).
@@ -24,12 +31,21 @@
 
 import type SvgCanvas from '../svgcanvas.ts'
 import { registerAttrValidator } from './drawing-invariants.ts'
+import { setAttrsById } from './model/edit.ts'
+import type { DocumentChangedDetail } from './document-changes.ts'
 import { parseAnchors, segCubic, segmentCount, cubicLength, polyline, CLOSE_TOL } from './anchor-path.ts'
 import type { Pt, SubPath } from './anchor-path.ts'
 import { startTangent, endTangent } from './bezier-fit.ts'
-import { TAPER_ATTR } from './width-profile.ts'
+import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR, WIDTH_PROFILE_ATTR, parseProfile, parseTaperStyle, parseTaperDash, formatTaperDash } from './width-profile.ts'
+import type { DashSpec } from './width-profile.ts'
+import { centerline, widthOutline, outlineOptionsOf } from './width-outline.ts'
 
 export const DASH_FIT_ATTR = 'se:dash-fit'
+/** `se:dash-fit-offset`: the `stroke-dashoffset` the element had before its dashes were fitted. */
+export const DASH_FIT_OFFSET_ATTR = 'se:dash-fit-offset'
+
+/** A fitted entry that differs from a fresh fit by less than this (units) is left alone. */
+const DRIFT = 0.01
 
 /** A turn of more than this many degrees where two segments meet is a corner. */
 const CORNER_DEG = 3
@@ -59,6 +75,9 @@ export const validateDashFit = (value: string): true | string => {
   return nums.some((n) => n > 0) ? true : 'has no dash length'
 }
 
+/** Validator for `se:dash-fit-offset`. */
+export const validateDashFitOffset = (value: string): true | string => (Number.isFinite(Number(value)) && value.trim() !== '' ? true : 'is not a number')
+
 /**
  * Fit a dash pattern to a stroke.
  * @param pattern the pattern as the user wrote it (an odd count repeats, as in SVG)
@@ -78,11 +97,30 @@ export const fitDashes = (pattern: number[], length: number, closed: boolean): {
   return { array, offset: closed ? 0 : round5(array[0] / 2) }
 }
 
+/** A stroke drawn as a width-profiled outline: its dashes are `se:taper-dash`, and its centerline `se:taper-d`. */
+const isProfiled = (elem: Element): boolean => elem.hasAttribute(WIDTH_PROFILE_ATTR) && elem.hasAttribute(TAPER_SOURCE_ATTR)
+
+/** The dashes an element draws now: its `stroke-dasharray` and `stroke-dashoffset`, or for a width-profiled stroke its `se:taper-dash`. */
+const dashesOf = (elem: Element): { array: number[] | null, offset: number } => {
+  if (isProfiled(elem)) {
+    const d = parseTaperDash(elem.getAttribute(TAPER_DASH_ATTR))
+    return { array: d?.array ?? null, offset: d?.offset ?? 0 }
+  }
+  return { array: parseDashes(elem.getAttribute('stroke-dasharray')), offset: parseFloat(elem.getAttribute('stroke-dashoffset') ?? '') || 0 }
+}
+
+/** The pattern a fit starts from: the one the user chose (`se:dash-fit`), else the dashes the element has. */
+const nominalOf = (elem: Element): number[] | null => parseDashes(elem.getAttribute(DASH_FIT_ATTR)) ?? dashesOf(elem).array
+
 /**
  * The first subpath of a shape as anchors, for the shapes whose corners can be fitted; null for the others.
  * @returns null: not one of them, more than one piece, or a rounded rect
  */
 const outlineOf = (elem: Element): SubPath | null => {
+  if (isProfiled(elem)) {
+    const centre = parseAnchors(elem.getAttribute(TAPER_SOURCE_ATTR) || '', CLOSE_TOL)
+    return centre.length === 1 ? centre[0] : null
+  }
   const num = (name: string): number => parseFloat(elem.getAttribute(name) ?? '') || 0
   switch (elem.tagName.toLowerCase()) {
     case 'path': {
@@ -214,11 +252,11 @@ export const dashFitIssue = (elem: Element): string | null => {
   if (!['path', 'line', 'polyline', 'polygon', 'rect', 'circle', 'ellipse'].includes(tag)) {
     return 'Fitting dashes works on a line, a path, a polyline, a polygon, a rectangle, a circle or an ellipse'
   }
-  if (elem.hasAttribute(TAPER_ATTR)) return 'A tapered stroke has no dashes'
+  if (elem.hasAttribute(TAPER_ATTR) && !isProfiled(elem)) return 'A three-point taper has no dashes: give it a width profile instead'
   const outline = outlineOf(elem)
   if (tag === 'path' && !outline) return 'Fitting dashes needs a path of one piece'
   if ((tag === 'polyline' || tag === 'polygon') && !outline) return 'Fitting dashes needs a polyline or polygon with at least two points'
-  const pattern = parseDashes(elem.getAttribute(DASH_FIT_ATTR)) ?? parseDashes(elem.getAttribute('stroke-dasharray'))
+  const pattern = nominalOf(elem)
   if (!pattern) return 'Pick a dash pattern first'
   if (outline) {
     const { total, closed, cuts } = outlineCorners(outline)
@@ -226,6 +264,31 @@ export const dashFitIssue = (elem: Element): string | null => {
     if (fit && fit.array.length > MAX_DASH_ENTRIES) return 'Too many dashes to fit round the corners: use a longer pattern'
   }
   return null
+}
+
+/** What fitting `pattern` to `elem` as it is now gives: the dashes and the offset. Null when it cannot be fitted (an empty pattern or length). */
+const fitOf = (elem: Element, pattern: number[]): { array: number[], offset: number } | null => {
+  // Corners: one fit per run, as an explicit list of the outline's dashes.
+  const outline = outlineOf(elem)
+  const corners = outline ? outlineCorners(outline) : null
+  if (corners?.cuts.length) return fitDashesCornered(pattern, corners.total, corners.closed, corners.cuts)
+  // A width-profiled stroke is measured on its centerline: its own path is the outline.
+  // (the way the outline walks it: flattened as finely as the outline is, so the dashes end where the fit says)
+  if (corners && isProfiled(elem)) return fitDashes(pattern, centerline(elem.getAttribute(TAPER_SOURCE_ATTR) ?? '', 0.1)?.total ?? corners.total, corners.closed)
+  const measure = (elem as Partial<SVGGeometryElement>).getTotalLength
+  if (typeof measure !== 'function') return null
+  const length = measure.call(elem)
+  const closed = ['circle', 'ellipse', 'rect', 'polygon'].includes(elem.tagName) ||
+    (elem.tagName === 'path' && Boolean(parseAnchors(elem.getAttribute('d') || '', CLOSE_TOL)[0]?.closed))
+  return fitDashes(pattern, length, closed)
+}
+
+/** Whether the dashes written on `elem` differ from a fresh fit of its pattern by more than a rounding error. */
+const isStale = (elem: Element, fit: { array: number[], offset: number }): boolean => {
+  const { array: have, offset } = dashesOf(elem)
+  if (!have || have.length !== fit.array.length) return true
+  if (have.some((v, i) => Math.abs(v - fit.array[i]) > DRIFT)) return true
+  return Math.abs(offset - fit.offset) > DRIFT
 }
 
 /** The members `dash-fit.ts` gives its canvas. */
@@ -243,43 +306,88 @@ export interface DashFitApi {
 export const createDashFit = (canvas: SvgCanvas): DashFitApi => {
   const svgCanvas = canvas
   registerAttrValidator(DASH_FIT_ATTR, validateDashFit)
+  registerAttrValidator(DASH_FIT_OFFSET_ATTR, validateDashFitOffset)
+
+  /**
+   * Put dashes on an element: its own attributes, or for a width-profiled stroke its `se:taper-dash`, with the outline drawn
+   * again from it. Null is solid.
+   */
+  const setDashes = (elem: Element, dashes: DashSpec | null): void => {
+    if (isProfiled(elem)) {
+      if (dashes) elem.setAttribute(TAPER_DASH_ATTR, formatTaperDash(dashes))
+      else elem.removeAttribute(TAPER_DASH_ATTR)
+      const profile = parseProfile(elem.getAttribute(WIDTH_PROFILE_ATTR))
+      if (profile) svgCanvas.drawWidthProfile(elem, profile)
+      return
+    }
+    if (dashes) elem.setAttribute('stroke-dasharray', dashes.array.join(','))
+    else elem.removeAttribute('stroke-dasharray')
+    if (dashes?.offset) elem.setAttribute('stroke-dashoffset', String(dashes.offset))
+    else elem.removeAttribute('stroke-dashoffset')
+  }
 
   /**
    * Write the fit of `pattern` onto `elem`.
    * @returns false (nothing written) when the pattern or the length is empty
    */
   const applyFit = (elem: Element, pattern: number[]): boolean => {
-    // Corners: one fit per run, as an explicit list of the outline's dashes.
-    const outline = outlineOf(elem)
-    const corners = outline ? outlineCorners(outline) : null
-    if (corners?.cuts.length) {
-      const fit = fitDashesCornered(pattern, corners.total, corners.closed, corners.cuts)
-      if (!fit) return false
-      elem.setAttribute(DASH_FIT_ATTR, pattern.join(','))
-      elem.setAttribute('stroke-dasharray', fit.array.join(','))
-      if (fit.offset) elem.setAttribute('stroke-dashoffset', String(fit.offset))
-      else elem.removeAttribute('stroke-dashoffset')
-      return true
-    }
-    const length = (elem as SVGGeometryElement).getTotalLength()
-    const closed = ['circle', 'ellipse', 'rect', 'polygon'].includes(elem.tagName) ||
-      (elem.tagName === 'path' && Boolean(parseAnchors(elem.getAttribute('d') || '', CLOSE_TOL)[0]?.closed))
-    const fit = fitDashes(pattern, length, closed)
+    const fit = fitOf(elem, pattern)
     if (!fit) return false
+    // The offset the element had before it was fitted comes back when the fit goes.
+    const before = dashesOf(elem).offset
+    if (!elem.hasAttribute(DASH_FIT_ATTR) && before) elem.setAttribute(DASH_FIT_OFFSET_ATTR, String(before))
     elem.setAttribute(DASH_FIT_ATTR, pattern.join(','))
-    elem.setAttribute('stroke-dasharray', fit.array.join(','))
-    if (fit.offset) elem.setAttribute('stroke-dashoffset', String(fit.offset))
-    else elem.removeAttribute('stroke-dashoffset')
+    setDashes(elem, fit)
     return true
   }
 
-  /** Put the user's own pattern back. */
+  /** Put the user's own pattern back (`pattern`: a dash list as typed, or null for solid). */
   const clearFit = (elem: Element, pattern: string | null): void => {
+    const offset = parseFloat(elem.getAttribute(DASH_FIT_OFFSET_ATTR) ?? '') || 0
+    elem.removeAttribute(DASH_FIT_OFFSET_ATTR)
+    elem.removeAttribute(DASH_FIT_ATTR)
+    const array = parseDashes(pattern)
+    if (isProfiled(elem)) {
+      setDashes(elem, array?.some((v) => v > 0) ? { array, offset } : null)
+      return
+    }
     if (pattern) elem.setAttribute('stroke-dasharray', pattern)
     else elem.removeAttribute('stroke-dasharray')
-    elem.removeAttribute('stroke-dashoffset')
-    elem.removeAttribute(DASH_FIT_ATTR)
+    if (offset) elem.setAttribute('stroke-dashoffset', String(offset))
+    else elem.removeAttribute('stroke-dashoffset')
   }
+
+  /** The attributes a fresh fit changes on a fitted element, as the model writes them. */
+  const refitSet = (el: Element, fit: DashSpec): Record<string, string | null> => {
+    if (!isProfiled(el)) return { 'stroke-dasharray': fit.array.join(','), 'stroke-dashoffset': fit.offset ? String(fit.offset) : null }
+    const profile = parseProfile(el.getAttribute(WIDTH_PROFILE_ATTR))
+    const style = parseTaperStyle(el.getAttribute(TAPER_STYLE_ATTR))
+    const outline = profile && style
+      ? widthOutline(el.getAttribute(TAPER_SOURCE_ATTR) ?? '', style.width, profile, outlineOptionsOf((n) => el.getAttribute(n), fit))
+      : null
+    return outline ? { [TAPER_DASH_ATTR]: formatTaperDash(fit), d: outline } : {}
+  }
+
+  /**
+   * Refit the elements whose geometry an edit changed, as part of that edit. An element that cannot be fitted any more
+   * (a path that became several pieces) keeps what it has.
+   */
+  const follow = (elems: Element[]): void => {
+    const todo: Array<{ id: string, set: Record<string, string | null> }> = []
+    for (const el of elems) {
+      if (!el.isConnected || !el.id || !el.hasAttribute(DASH_FIT_ATTR)) continue
+      const pattern = parseDashes(el.getAttribute(DASH_FIT_ATTR))
+      const fit = pattern && dashFitIssue(el) === null ? fitOf(el, pattern) : null
+      if (!fit || !isStale(el, fit)) continue
+      const set = refitSet(el, fit)
+      if (Object.keys(set).length) todo.push({ id: el.id, set })
+    }
+    if (!todo.length) return
+    svgCanvas.snapshotHistory.derive((root) => todo.reduce((r, t) => setAttrsById(r, t.id, t.set), root))
+  }
+  svgCanvas.bind('documentChanged', (_win: Window, detail: DocumentChangedDetail) => {
+    if (detail?.cause !== 'history') follow(detail?.elems ?? [])
+  })
 
   /**
    * Whether dashes are fitted on every one of the elements (default: the selection).
@@ -310,7 +418,7 @@ export const createDashFit = (canvas: SvgCanvas): DashFitApi => {
       let changed = 0
       svgCanvas.transact(on ? 'Fit dashes' : 'Unfit dashes', () => {
         for (const el of list) {
-          const nominal = parseDashes(el.getAttribute(DASH_FIT_ATTR)) ?? parseDashes(el.getAttribute('stroke-dasharray'))
+          const nominal = nominalOf(el)
           if (on) {
             if (nominal && applyFit(el, nominal)) changed++
           } else {
@@ -323,15 +431,17 @@ export const createDashFit = (canvas: SvgCanvas): DashFitApi => {
     },
     setDashPattern: (value) => {
       const list = svgCanvas.getSelectedElements().filter(Boolean)
-      if (!list.some((el: Element) => el.hasAttribute(DASH_FIT_ATTR))) return false
+      if (!list.some((el: Element) => el.hasAttribute(DASH_FIT_ATTR) || isProfiled(el))) return false
       const pattern = parseDashes(value)
       svgCanvas.transact('Change dash', () => {
         for (const el of list) {
           if (!el.hasAttribute(DASH_FIT_ATTR)) {
-            el.setAttribute('stroke-dasharray', value)
+            // a width-profiled stroke's dashes are in its outline's source, not on a stroke it does not have
+            if (isProfiled(el)) setDashes(el, pattern?.some((v) => v > 0) ? { array: pattern, offset: 0 } : null)
+            else el.setAttribute('stroke-dasharray', value)
           } else if (!pattern || !applyFit(el, pattern)) {
             clearFit(el, pattern ? value : null)
-            if (!pattern) el.setAttribute('stroke-dasharray', value)
+            if (!pattern && !isProfiled(el)) el.setAttribute('stroke-dasharray', value)
           }
         }
       })

@@ -9,8 +9,13 @@
  * corner sharper than the stroke is wide, a curve tighter than the half-width) only the outer side is
  * joined and the fold is left for the non-zero fill, as VectorCraft does, rather than cleaning the polygon.
  *
+ * A dash pattern (`options.dashes`) cuts each subpath into dashes first; every dash is outlined on its own and reads the profile
+ * where it sits along the whole subpath (VectorCraft's `outline_spans`), so a tapered stroke can be dashed and each dash is as
+ * wide as the stroke is there. A zero-length dash is a dot: a disc with a round cap, a square with a square cap, nothing with a
+ * butt cap.
+ *
  * Ported from VectorCraft (https://github.com/storytold/vectorcraft), `crates/effects/src/stroke/width.rs`
- * (`width_outline`), MIT OR Apache-2.0.
+ * (`width_outline`, `outline_spans`) and `dash.rs`, MIT OR Apache-2.0.
  *
  * @module width-outline
  * @license MIT
@@ -19,7 +24,7 @@
 import { parseAnchors, segCubic, segmentCount, isLineSegment, CLOSE_TOL } from './anchor-path.ts'
 import type { Cubic, Pt, SubPath } from './anchor-path.ts'
 import { profileAround } from './width-profile.ts'
-import type { WidthPoint } from './width-profile.ts'
+import type { DashSpec, WidthPoint } from './width-profile.ts'
 
 interface Vertex { p: Pt, a: Pt, b: Pt, la: number, lb: number, corner: boolean }
 
@@ -116,11 +121,12 @@ const length = (pts: Pt[], closed: boolean): number => {
  * runs (the two points of a discontinuous point share one sample).
  */
 const densify = (
-  pts: Pt[], corner: boolean[], closed: boolean, profile: ReadonlyArray<WidthPoint>
+  pts: Pt[], corner: boolean[], closed: boolean, profile: ReadonlyArray<WidthPoint>, span: Span = [0, 1]
 ): { pts: Pt[], corner: boolean[] } => {
   const total = length(pts, closed)
   if (total <= 1e-12) return { pts, corner }
-  const marks = profile.map((p) => p[0] * total)
+  // where the profile's width points lie along this piece (those outside it are not on it)
+  const marks = profile.map((p) => ((p[0] - span[0]) / Math.max(span[1] - span[0], 1e-12)) * total)
   const n = pts.length
   const outPts: Pt[] = []
   const outCorner: boolean[] = []
@@ -146,13 +152,29 @@ const densify = (
   return { pts: outPts, corner: outCorner }
 }
 
+/** The part of a subpath's length (as fractions of it) a piece of the outline is made for. */
+type Span = [number, number]
+
 export interface OutlineOptions {
   cap?: 'butt' | 'round' | 'square'
   join?: 'miter' | 'round' | 'bevel'
   miterLimit?: number
   /** flatness tolerance in user units */
   tol?: number
+  /** cut the stroke into dashes (null or absent: solid) */
+  dashes?: DashSpec | null
 }
+
+/**
+ * The caps, joins and miter limit a width outline takes from an element's stroke attributes (the element is a filled outline, so
+ * the stroke attributes only say how the stroke it stands for was drawn), and its dashes when it has them.
+ */
+export const outlineOptionsOf = (get: (name: string) => string | null, dashes: DashSpec | null = null): OutlineOptions => ({
+  cap: (['round', 'square'].includes(get('stroke-linecap') ?? '') ? get('stroke-linecap') : 'butt') as 'round' | 'square' | 'butt',
+  join: (['round', 'bevel'].includes(get('stroke-linejoin') ?? '') ? get('stroke-linejoin') : 'miter') as 'round' | 'bevel' | 'miter',
+  miterLimit: parseFloat(get('stroke-miterlimit') ?? '') || 4,
+  dashes
+})
 
 /**
  * The offset points at a vertex on one side (`side` 1: left, −1: right), `w` from the path: the join on the
@@ -218,11 +240,11 @@ const capPoints = (ring: Pt[], c: Pt, u: Pt, v: Pt, r0: number, r1: number, cap:
 /**
  * The outline polygons of one subpath: one ring for an open subpath, two opposite loops for a closed one.
  */
-const outlineSubpath = (sp: SubPath, width: number, profile: ReadonlyArray<WidthPoint>, o: Required<OutlineOptions>): Pt[][] => {
-  const flat = flatten(sp, o.tol)
+const outlinePiece = (
+  flat: { pts: Pt[], corner: boolean[] }, closed: boolean, width: number, profile: ReadonlyArray<WidthPoint>, o: Required<OutlineOptions>, span: Span = [0, 1]
+): Pt[][] => {
   if (flat.pts.length < 2) return []
-  const { closed } = sp
-  const { pts, corner } = densify(flat.pts, flat.corner, closed, profile)
+  const { pts, corner } = densify(flat.pts, flat.corner, closed, profile, span)
   const n = pts.length
   const segCount = closed ? n : n - 1
   const segDir: Pt[] = []
@@ -236,7 +258,7 @@ const outlineSubpath = (sp: SubPath, width: number, profile: ReadonlyArray<Width
   const half = width / 2
   // Left and right offsets just before and just after `d` along the subpath (they differ at a discontinuous point).
   const widthAt = (d: number): { before: [number, number], after: [number, number] } => {
-    const [b, a] = profileAround(profile, d / total)
+    const [b, a] = profileAround(profile, span[0] + ((span[1] - span[0]) * d) / total)
     const side = ([l, r]: [number, number]): [number, number] => [half * Math.max(l, 0), half * Math.max(r, 0)]
     return { before: side(b), after: side(a) }
   }
@@ -276,6 +298,115 @@ const outlineSubpath = (sp: SubPath, width: number, profile: ReadonlyArray<Width
   return [ring]
 }
 
+/** The most dashes one subpath is cut into: a pattern much finer than the path is long is drawn solid. */
+const MAX_DASHES = 20000
+
+/** A zero-length dash: where it sits, the direction of the path there and the fraction of the subpath's length. */
+interface Dot { p: Pt, dir: Pt, t: number }
+interface Dash { flat: { pts: Pt[], corner: boolean[] }, span: Span }
+
+/**
+ * The dashes of a flattened subpath (and its dots): the stretches `[a, b]` of arc length the pattern paints, each as its
+ * own polyline with the corners of the path kept, and where it lies along the whole subpath.
+ * @returns null when the pattern has nothing to cut (no length, nothing finite) or would cut more than `MAX_DASHES`
+ */
+const dashSubpath = (flat: { pts: Pt[], corner: boolean[] }, closed: boolean, spec: DashSpec): { dashes: Dash[], dots: Dot[] } | null => {
+  const base = spec.array.length % 2 ? [...spec.array, ...spec.array] : spec.array
+  const period = base.reduce((a, b) => a + b, 0)
+  if (!base.length || base.some((v) => !Number.isFinite(v) || v < 0) || !(period > 1e-9) || !Number.isFinite(spec.offset)) return null
+  const { pts, corner } = flat
+  const n = pts.length
+  const segs = closed ? n : n - 1
+  const cum = [0]
+  for (let i = 0; i < segs; i++) cum.push(cum[i] + dist(pts[i], pts[(i + 1) % n]))
+  const total = cum[segs]
+  if (!(total > 1e-9) || (total / period) * (base.length / 2) > MAX_DASHES) return null
+  /** the segment `s` is on (its start vertex), by binary search */
+  const segAt = (s: number): number => {
+    let lo = 0
+    let hi = segs - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (cum[mid] <= s) lo = mid
+      else hi = mid - 1
+    }
+    return lo
+  }
+  const pointAt = (s: number): { p: Pt, dir: Pt } => {
+    const i = segAt(Math.min(Math.max(s, 0), total))
+    const a = pts[i]
+    const b = pts[(i + 1) % n]
+    const len = cum[i + 1] - cum[i]
+    const u = len > 0 ? (Math.min(Math.max(s, 0), total) - cum[i]) / len : 0
+    return { p: { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }, dir: unit(sub(b, a)) }
+  }
+  const dashes: Dash[] = []
+  const dots: Dot[] = []
+  let pos = -(((spec.offset % period) + period) % period)
+  for (let k = 0; pos < total - 1e-9 && k < 4 * MAX_DASHES; k++) {
+    const len = base[k % base.length]
+    if (k % 2 === 0) {
+      const a = Math.max(pos, 0)
+      const b = Math.min(pos + len, total)
+      if (len === 0) {
+        if (pos >= 0) dots.push({ ...pointAt(pos), t: pos / total })
+      } else if (b > a + 1e-9) {
+        const first = segAt(a)
+        const last = segAt(Math.max(a, b - 1e-9))
+        const dp = [pointAt(a).p]
+        const dc = [false]
+        for (let i = first + 1; i <= last; i++) {
+          if (cum[i] > a + 1e-9 && cum[i] < b - 1e-9) {
+            dp.push(pts[i % n])
+            dc.push(corner[i % n])
+          }
+        }
+        dp.push(pointAt(b).p)
+        dc.push(false)
+        dashes.push({ flat: { pts: dp, corner: dc }, span: [a / total, b / total] })
+      }
+    }
+    pos += len
+  }
+  return { dashes, dots }
+}
+
+/** The ring of a dot: a disc (round cap) or a square (square cap) as wide as the stroke is there; none for a butt cap. */
+const dotRing = (dot: Dot, profile: ReadonlyArray<WidthPoint>, width: number, o: Required<OutlineOptions>): Pt[] | null => {
+  if (o.cap === 'butt') return null
+  const [l, r] = profileAround(profile, dot.t)[1]
+  const half = width / 2
+  const [wl, wr] = [half * Math.max(l, 0), half * Math.max(r, 0)]
+  if (wl + wr <= 1e-9) return null
+  const u = left(dot.dir)
+  const ring: Pt[] = []
+  if (o.cap === 'square') {
+    const h = (wl + wr) / 2
+    ring.push(add(add(dot.p, mul(u, wl)), mul(dot.dir, h)), add(sub(dot.p, mul(u, wr)), mul(dot.dir, h)), sub(sub(dot.p, mul(u, wr)), mul(dot.dir, h)), sub(add(dot.p, mul(u, wl)), mul(dot.dir, h)))
+    return ring
+  }
+  ring.push(add(dot.p, mul(u, wl)))
+  capPoints(ring, dot.p, u, dot.dir, wl, wr, 'round')
+  ring.push(sub(dot.p, mul(u, wr)))
+  capPoints(ring, dot.p, mul(u, -1), mul(dot.dir, -1), wr, wl, 'round')
+  return ring
+}
+
+/**
+ * The outline polygons of one subpath: the whole stroke, or each dash of it.
+ */
+const outlineSubpath = (sp: SubPath, width: number, profile: ReadonlyArray<WidthPoint>, o: Required<OutlineOptions>): Pt[][] => {
+  const flat = flatten(sp, o.tol)
+  const cut = o.dashes && flat.pts.length > 1 ? dashSubpath(flat, sp.closed, o.dashes) : null
+  if (!cut) return outlinePiece(flat, sp.closed, width, profile, o)
+  const rings = cut.dashes.flatMap((d) => outlinePiece(d.flat, false, width, profile, o, d.span))
+  for (const dot of cut.dots) {
+    const ring = dotRing(dot, profile, width, o)
+    if (ring) rings.push(ring)
+  }
+  return rings
+}
+
 const f = (n: number): string => String(Math.round(n * 1000) / 1000)
 
 /**
@@ -287,7 +418,7 @@ const f = (n: number): string => String(Math.round(n * 1000) / 1000)
  */
 export const widthOutline = (d: string, width: number, profile: ReadonlyArray<WidthPoint>, options: OutlineOptions = {}): string | null => {
   if (!(width > 0) || !profile?.length) return null
-  const o: Required<OutlineOptions> = { cap: 'butt', join: 'miter', miterLimit: 4, tol: 0.1, ...options }
+  const o: Required<OutlineOptions> = { cap: 'butt', join: 'miter', miterLimit: 4, tol: 0.1, dashes: null, ...options }
   const rings = parseAnchors(d || '', CLOSE_TOL).flatMap((sp) => (sp.anchors.length > 1 ? outlineSubpath(sp, width, profile, o) : []))
   const out = rings.filter((r) => r.length > 2).map((r) => `M${r.map((p) => `${f(p.x)},${f(p.y)}`).join(' L')} Z`)
   return out.length ? out.join(' ') : null

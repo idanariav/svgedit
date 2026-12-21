@@ -399,15 +399,16 @@ const DEFAULTS: Record<string, string> = {
 /**
  * The style of a step between two keys at `t`.
  * @param a presentation attributes of the first key (those it does not set take the SVG default)
+ * @param tColour where the paints are (`t` unless a colour shift moves them on their own)
  * @returns only attributes at least one key sets
  */
-export const lerpStyle = (a: Record<string, string>, b: Record<string, string>, t: number): Record<string, string> => {
+export const lerpStyle = (a: Record<string, string>, b: Record<string, string>, t: number, tColour: number = t): Record<string, string> => {
   const out: Record<string, string> = {}
   for (const name of BLEND_STYLE_ATTRS) {
     if (!(name in a) && !(name in b)) continue
     const x = a[name] ?? DEFAULTS[name]
     const y = b[name] ?? DEFAULTS[name]
-    if (PAINTS.includes(name)) out[name] = lerpPaint(x, y, t)
+    if (PAINTS.includes(name)) out[name] = lerpPaint(x, y, tColour)
     else if (NUMBERS.includes(name)) {
       const nx = parseFloat(x)
       const ny = parseFloat(y)
@@ -423,12 +424,44 @@ export const lerpStyle = (a: Record<string, string>, b: Record<string, string>, 
 // Step counts
 // ---------------------------------------------------------------------------
 
+/** How the steps are distributed between two keys (VectorCraft's Blend Type); `ramp` says how much. */
+export type BlendEaseKind = 'in' | 'out' | 'inOut' | 'outIn'
+export const EASE_KINDS: readonly BlendEaseKind[] = ['in', 'out', 'inOut', 'outIn']
+
 export interface BlendSpacing {
   mode: 'steps' | 'distance' | 'smooth'
   /** steps between each pair of keys (mode `steps`) */
   steps: number
   /** distance between steps (mode `distance`) */
   distance: number
+  /** the distribution of the steps along the way from one key to the next */
+  ease: BlendEaseKind
+  /** 0 (even spacing) to 100 (the full curve of `ease`) */
+  ramp: number
+  /** -100..100: moves the colours along their own way (0 keeps them on the even ramp); positive reaches the second key's colour sooner */
+  colorShift: number
+}
+
+/**
+ * Where step `u` (0..1, evenly spaced) lies: a monotone polynomial curve blended with the even position by `ramp`.
+ * Ported from VectorCraft's `BlendEase::apply` (crates/doc/src/live/blend_spec.rs), MIT OR Apache-2.0.
+ */
+export const easeParam = (kind: BlendEaseKind, ramp: number, u: number): number => {
+  const x = Number.isFinite(u) ? Math.min(1, Math.max(0, u)) : 0
+  const r = Number.isFinite(ramp) ? Math.min(1, Math.max(0, ramp / 100)) : 0
+  let eased: number
+  if (kind === 'in') eased = x * x
+  else if (kind === 'out') eased = x * (2 - x)
+  else if (kind === 'inOut') eased = x * x * (3 - 2 * x)
+  else eased = x < 0.5 ? 2 * x * (1 - x) : 0.5 + 2 * (x - 0.5) * (x - 0.5)
+  return x + r * (eased - x)
+}
+
+/** Where the colours are at even position `u`: `shift` (-100..100) bends the way by a power, 0 leaves it straight. */
+export const colourParam = (shift: number, u: number): number => {
+  const x = Number.isFinite(u) ? Math.min(1, Math.max(0, u)) : 0
+  const s = Number.isFinite(shift) ? Math.min(100, Math.max(-100, shift)) : 0
+  return s === 0 ? x : x ** 2 ** (-s / 50)
 }
 
 export const MAX_STEPS = 200
