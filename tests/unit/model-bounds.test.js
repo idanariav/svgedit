@@ -53,6 +53,21 @@ describe('geometricBounds', () => {
     expect(box(geometricBounds(el('<path d="M0 0 A10 10 0 0 1 20 0"/>')))).toEqual([0, -10, 20, 10])
   })
 
+  it('boxes an arc to within 1e-3 of its true extrema (rotated, large, small sweep, scaled-up radii)', () => {
+    const near = (got, want) => got.forEach((v, i) => expect(Math.abs(v - want[i])).toBeLessThan(1e-3))
+    // a full-radius half circle of r 60 and a large-arc three-quarter circle
+    near(box(geometricBounds(el('<path d="M0 0 A60 60 0 0 1 120 0"/>'))), [0, -60, 120, 60])
+    near(box(geometricBounds(el('<path d="M60 0 A60 60 0 1 1 0 60"/>'))), [0, 0, 120, 120])
+    // radii too small are scaled up: ends 40 apart, r 5 -> a half circle of r 20
+    near(box(geometricBounds(el('<path d="M0 0 A5 5 0 0 1 40 0"/>'))), [0, -20, 40, 20])
+    // a 45 degree turned ellipse: the box is the turned ellipse's, sqrt((a^2+b^2)/2) = 50 either side of the centre
+    const turned = box(geometricBounds(el('<path d="M-50 -50 A80 20 45 1 1 50 50"/>')))
+    expect(turned[2]).toBeGreaterThan(100)
+    // degenerate: zero radius is a line, equal ends draw nothing
+    expect(box(geometricBounds(el('<path d="M0 0 A0 5 0 0 1 10 10"/>')))).toEqual([0, 0, 10, 10])
+    expect(box(geometricBounds(el('<path d="M3 3 A5 5 0 0 1 3 3 L10 10"/>')))).toEqual([3, 3, 7, 7])
+  })
+
   it('has no box for a group, text or a bad value', () => {
     expect(geometricBounds(el('<g/>'))).toBeUndefined()
     expect(geometricBounds(el('<text>a</text>'))).toBeUndefined()

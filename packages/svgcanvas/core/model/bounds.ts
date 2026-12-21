@@ -55,12 +55,55 @@ export const subpathsOf = (d: string): Sub[] | null => {
   return parsed
 }
 
+/**
+ * An elliptical arc (SVG implementation notes, F.6.5) as cubics of at most 45 degrees each: the error is about 4e-6 of the radius
+ * (svgpath's `unarc()` used 90 degree pieces, ~1e-3). Degenerate arcs follow the spec: a zero radius is a line, equal ends draw nothing.
+ */
+const arcToCubics = (from: Pt, rxIn: number, ryIn: number, rotDeg: number, large: boolean, sweep: boolean, to: Pt): Seg[] => {
+  if (from[0] === to[0] && from[1] === to[1]) return []
+  let rx = Math.abs(rxIn); let ry = Math.abs(ryIn)
+  if (rx === 0 || ry === 0) return [[from, to]]
+  const phi = rotDeg * Math.PI / 180
+  const cosP = Math.cos(phi); const sinP = Math.sin(phi)
+  const dx = (from[0] - to[0]) / 2; const dy = (from[1] - to[1]) / 2
+  const x1 = cosP * dx + sinP * dy; const y1 = -sinP * dx + cosP * dy
+  const lambda = (x1 * x1) / (rx * rx) + (y1 * y1) / (ry * ry)
+  if (lambda > 1) { const k = Math.sqrt(lambda); rx *= k; ry *= k }
+  const num = rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1
+  const den = rx * rx * y1 * y1 + ry * ry * x1 * x1
+  const coef = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, num / den))
+  const cxp = coef * (rx * y1) / ry; const cyp = -coef * (ry * x1) / rx
+  const cx = cosP * cxp - sinP * cyp + (from[0] + to[0]) / 2
+  const cy = sinP * cxp + cosP * cyp + (from[1] + to[1]) / 2
+  const a0 = Math.atan2((y1 - cyp) / ry, (x1 - cxp) / rx)
+  let da = Math.atan2((-y1 - cyp) / ry, (-x1 - cxp) / rx) - a0
+  if (sweep && da < 0) da += 2 * Math.PI
+  else if (!sweep && da > 0) da -= 2 * Math.PI
+  const n = Math.max(1, Math.ceil(Math.abs(da) / (Math.PI / 4) - 1e-9))
+  const step = da / n
+  const k = 4 / 3 * Math.tan(step / 4)
+  const point = (a: number, dr: number): Pt => {
+    const ex = rx * Math.cos(a) - dr * rx * Math.sin(a)
+    const ey = ry * Math.sin(a) + dr * ry * Math.cos(a)
+    return [cosP * ex - sinP * ey + cx, sinP * ex + cosP * ey + cy]
+  }
+  const out: Seg[] = []
+  let prev: Pt = from
+  for (let i = 0; i < n; i++) {
+    const a = a0 + i * step; const b = a + step
+    const end: Pt = i === n - 1 ? to : point(b, 0)
+    out.push([prev, point(a, k), point(b, -k), end])
+    prev = end
+  }
+  return out
+}
+
 const parseSubpaths = (d: string): Sub[] | null => {
   const subs: Sub[] = []
   let cur: Sub | null = null
   let start: Pt = [0, 0]
   try {
-    new SvgPath(d).abs().unarc().unshort().iterate((seg, _i, x, y) => {
+    new SvgPath(d).abs().unshort().iterate((seg, _i, x, y) => {
       const at: Pt = [x, y]
       const n = (k: number): number => seg[k] as number
       switch (seg[0]) {
@@ -68,6 +111,7 @@ const parseSubpaths = (d: string): Sub[] | null => {
         case 'L': cur?.segs.push([at, [n(1), n(2)]]); break
         case 'H': cur?.segs.push([at, [n(1), y]]); break
         case 'V': cur?.segs.push([at, [x, n(1)]]); break
+        case 'A': cur?.segs.push(...arcToCubics(at, n(1), n(2), n(3), n(4) !== 0, n(5) !== 0, [n(6), n(7)])); break
         case 'Q': cur?.segs.push([at, [n(1), n(2)], [n(3), n(4)]]); break
         case 'C': cur?.segs.push([at, [n(1), n(2)], [n(3), n(4)], [n(5), n(6)]]); break
         case 'Z':

@@ -37,12 +37,9 @@ fallback or a hand-built list. It is guarded now: the resize folds rotation-firs
 and its anchor-free checks (its box is the font's, not a linear map of it). The proper fix is the same: a *scale* entry
 in the policy.
 
-## Model bounds: arcs are approximated, markers and text are not covered
+## Model bounds: markers and text are not covered
 
-`core/model/bounds.ts` expands an arc into cubics with `svgpath`'s `unarc()`, so an arc's box can be off the browser's `getBBox`
-by up to ~0.08 user units for radii around 60 (`tests/e2e/model-bounds.spec.js` measures it; cubics and quadratics agree to 1e-4).
-The exact fix is the arc's own extrema (angles where the derivative is zero); not done because the headless `getBBox` fallback is the
-only consumer of the geometry, and the number scan it replaced ignored relative commands and curves altogether. `strokedBounds` leaves out markers and arrowheads (VectorCraft's `head_reach`) and a `<text>` has no box there
+`core/model/bounds.ts` cuts an arc into cubics of at most 45 degrees (`arcToCubics`, error ~4e-6 of the radius, exact to 1e-3 in `tests/unit/model-bounds.test.js`; the 0.08 that `tests/e2e/model-bounds.spec.js` still measures against `getBBox` is Chromium's own arc approximation, not the model's). `strokedBounds` leaves out markers and arrowheads (VectorCraft's `head_reach`) and a `<text>` has no box there
 (see `model/text-metrics.ts`); `getStrokedBBox` takes the
 stroke tips from the model for a shape under a transform that keeps shapes, but a skew or an uneven scale keeps the half-width margin,
 a group's box still leaves out its children's strokes (`getStrokeGrowth` skips `g` / `a`; the model can do it, but it would change

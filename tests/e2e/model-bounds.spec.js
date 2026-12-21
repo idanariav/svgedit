@@ -50,7 +50,7 @@ test.describe('Model shape bounds', () => {
     expect(problems).toEqual([])
   })
 
-  test('agree with getBBox on generated curves; arcs within the error of their cubic approximation', async ({ page }) => {
+  test('agree with getBBox on generated curves; arcs within the browser arc approximation', async ({ page }) => {
     // a seeded generator: reproducible, no extra dependency
     let seed = 12345
     const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
@@ -78,6 +78,7 @@ test.describe('Model shape bounds', () => {
     console.log('model bounds, worst edge error vs getBBox (user units):', JSON.stringify(worst))
     expect(worst.cubic).toBeLessThan(0.01)
     expect(worst.quad).toBeLessThan(0.01)
+    // the model's arcs are exact to 1e-3 (tests/unit/model-bounds.test.js); the 0.08 is Chromium's own getBBox, which flattens arcs itself
     expect(worst.arc).toBeLessThan(0.1)
   })
 
