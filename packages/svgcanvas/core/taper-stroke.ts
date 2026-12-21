@@ -308,8 +308,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
   const applyTaperStroke = ({ start = 100, end = 0 }: { start?: number, end?: number } = {}): Element | null => {
     let [elem] = svgCanvas.getSelectedElements().filter(Boolean)
     if (!elem || !canTaperStroke(elem)) return null
-    const { BatchCommand, ChangeElementCommand, InsertElementCommand, RemoveElementCommand } = svgCanvas.history
-    const batchCmd = new BatchCommand('Taper stroke')
+    let swapped = false
     const doc = elem.ownerDocument
 
     // line / polyline → equivalent <path> (they can't hold an outline `d`).
@@ -339,8 +338,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       path.setAttribute('d', d)
       path.id = svgCanvas.getNextId()
       elem.before(path)
-      batchCmd.addSubCommand(new InsertElementCommand(path))
-      batchCmd.addSubCommand(new RemoveElementCommand(elem, elem.nextSibling, elem.parentNode))
+      swapped = true
       elem.remove()
       elem = path
     }
@@ -363,15 +361,6 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       return null
     }
 
-    const oldValues = {
-      d: elem.getAttribute('d'),
-      fill: elem.getAttribute('fill'),
-      stroke: elem.getAttribute('stroke'),
-      [TAPER_ATTR]: elem.getAttribute(TAPER_ATTR),
-      [TAPER_SOURCE_ATTR]: elem.getAttribute(TAPER_SOURCE_ATTR),
-      [TAPER_STYLE_ATTR]: elem.getAttribute(TAPER_STYLE_ATTR),
-      [WIDTH_PROFILE_ATTR]: elem.getAttribute(WIDTH_PROFILE_ATTR)
-    }
     const tapered = {
       [WIDTH_PROFILE_ATTR]: null, // the sliders replace a width profile
       d: toAbsolutePathData(outline, svgCanvas),
@@ -381,8 +370,8 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       [TAPER_SOURCE_ATTR]: srcD,
       [TAPER_STYLE_ATTR]: `${width}|${paint}`
     }
-    // A path that was one all along is edited on the model; the line / polyline swapped for a path above goes in the batch
-    if (batchCmd.isEmpty() && svgCanvas.setElementAttributes('Taper stroke', elem, tapered)) {
+    // A path that was one all along is edited on the model; the line / polyline swapped for a path above goes in the same step
+    if (!swapped && svgCanvas.setElementAttributes('Taper stroke', elem, tapered)) {
       svgCanvas.selectOnly([elem], true)
       return elem
     }
@@ -390,9 +379,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       if (value === null) elem.removeAttribute(name)
       else elem.setAttribute(name, value)
     }
-    batchCmd.addSubCommand(new ChangeElementCommand(elem, oldValues))
-
-    svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record('Taper stroke')
     svgCanvas.selectOnly([elem], true)
     return elem
   }
@@ -405,24 +392,10 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     const srcD = elem?.getAttribute(TAPER_SOURCE_ATTR)
     const style = elem?.getAttribute(TAPER_STYLE_ATTR)
     if (!elem || !srcD || !style) return null
-    const { BatchCommand, ChangeElementCommand } = svgCanvas.history
-    const batchCmd = new BatchCommand('Remove taper')
     const sep = style.indexOf('|')
     const width = parseFloat(style.slice(0, sep)) || 1
     const paint = style.slice(sep + 1)
 
-    const oldValues = {
-      d: elem.getAttribute('d'),
-      fill: elem.getAttribute('fill'),
-      stroke: elem.getAttribute('stroke'),
-      'stroke-width': elem.getAttribute('stroke-width'),
-      [TAPER_ATTR]: elem.getAttribute(TAPER_ATTR),
-      [TAPER_SOURCE_ATTR]: srcD,
-      [TAPER_STYLE_ATTR]: style,
-      [WIDTH_PROFILE_ATTR]: elem.getAttribute(WIDTH_PROFILE_ATTR),
-      [BRUSH_ATTR]: elem.getAttribute(BRUSH_ATTR),
-      [BRUSH_CONTROLS_ATTR]: elem.getAttribute(BRUSH_CONTROLS_ATTR)
-    }
     const restored = {
       [WIDTH_PROFILE_ATTR]: null,
       [BRUSH_ATTR]: null,
@@ -443,9 +416,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       if (value === null) elem.removeAttribute(name)
       else elem.setAttribute(name, value)
     }
-    batchCmd.addSubCommand(new ChangeElementCommand(elem, oldValues))
-
-    svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record('Remove taper')
     svgCanvas.selectOnly([elem], true)
     return elem
   }

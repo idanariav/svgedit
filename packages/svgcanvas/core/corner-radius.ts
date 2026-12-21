@@ -508,9 +508,6 @@ export const createCornerRadius = (canvas: SvgCanvas): CornerRadiusApi => {
     const value = formatCornerSpec(corners, radii, kinds)
     if (value == null && !hadSource) return null // nothing to cut, nothing to clear
 
-    const { BatchCommand, ChangeElementCommand, InsertElementCommand, RemoveElementCommand } = svgCanvas.history
-    const batchCmd = new BatchCommand('Corner radius')
-
     // Polygon / polyline / rect → equivalent <path> (arcs can't be drawn otherwise).
     if (elem.tagName !== 'path') {
       const path = doc.createElementNS(NS.SVG, 'path')
@@ -521,8 +518,6 @@ export const createCornerRadius = (canvas: SvgCanvas): CornerRadiusApi => {
       path.setAttribute('d', srcD as string)
       path.id = svgCanvas.getNextId()
       elem.before(path)
-      batchCmd.addSubCommand(new InsertElementCommand(path))
-      batchCmd.addSubCommand(new RemoveElementCommand(elem, elem.nextSibling, elem.parentNode))
       elem.remove()
       elem = path
     }
@@ -533,13 +528,10 @@ export const createCornerRadius = (canvas: SvgCanvas): CornerRadiusApi => {
       ? { [CORNER_SOURCE_ATTR]: subpathsToD(subpaths), [CORNER_RADIUS_ATTR]: value }
       : removalSet(elem, 'corners'), svgCanvas)
     if (!plan) return null
-    const oldValues: Record<string, string | null> = { d: elem.getAttribute('d') }
-    for (const name of Object.keys(plan.attrs)) oldValues[name] = elem.getAttribute(name)
 
     commitPlan(elem, plan)
     if (plan.d == null) elem.setAttribute('d', subpathsToD(subpaths)) // no stage left: the sharp shape
-    batchCmd.addSubCommand(new ChangeElementCommand(elem, oldValues))
-    svgCanvas.addCommandToHistory(batchCmd)
+    svgCanvas.undoMgr.record('Corner radius')
     svgCanvas.selectOnly([elem], true)
     return elem
   }
