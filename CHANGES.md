@@ -1,5 +1,13 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.46
+- Feat: own image tracer replaces imagetracerjs (palette, noise, stacked fills, strokes, limits); Auto color sees a 1 px anti-aliased line.
+- Feat: brushes: art brush between guides and on each side of a corner, colorization toward the stroke colour, pattern brush corners and start / end tiles, strokes linked to their library brush (Update strokes, Redefine).
+- Feat: per-end arrowhead size and more head kinds (half, double, barbed, double chevron).
+- Feat: stroke blend easing, a width-point editor, live dash fit and dashes on width-profiled strokes; width outlines are fitted cubics.
+- Fix: every command is one undo step (align, insert, SVG import/paste); exact arc bounding boxes; the colour dialog footer stays in view; rail icons draw at 22px.
+- Refactor: all history steps go through `undoMgr.record`; node editing is one explicit session split into gestures, node commands and a converter.
+
 ## 7.4.1-fork.45
 - Fix: the panel rail's buttons match the tool buttons (40px, same radius and icon size), the rail column is 52px, and host button styles no longer paint over them.
 - Refactor: Corner radius and Taper stroke record their undo step with `undoMgr.record`.
