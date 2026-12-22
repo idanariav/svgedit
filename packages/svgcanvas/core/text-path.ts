@@ -22,7 +22,6 @@
 import { NS } from './namespaces.ts'
 import { getPathDFromElement } from './path-utils.ts'
 import { getTextWithNewlines } from './text-rows.ts'
-import { EMPTY_PATH_TEXT } from './text-frame.ts'
 import { parseAnchors, anchorsToD } from './anchor-path.ts'
 import { reversedSubpath } from './path-edit.ts'
 import { warn } from '../common/logger.ts'
@@ -273,9 +272,6 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     tp.setAttribute('href', `#${rail.id}`)
     tp.setAttributeNS(NS.XLINK, 'xlink:href', `#${rail.id}`)
     tp.setAttribute('startOffset', `${offsetNear(rail as SVGPathElement, x, y)}%`)
-    // A path with no content does not survive in the model, so it holds a zero-width space until the first character
-    // (`getTextWithNewlines` reads it as empty, and `setMultilineText` overwrites it).
-    tp.textContent = EMPTY_PATH_TEXT
     text.append(tp)
     rail.after(text)
     svgCanvas.undoMgr.record('Text on path')

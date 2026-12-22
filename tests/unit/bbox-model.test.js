@@ -104,3 +104,22 @@ describe('getStrokedBBox', () => {
     expect(round(getStrokedBBox([g], noop, { resetOrientation: noop }, same))).toEqual({ x: -2, y: -2, width: 54, height: 14 })
   })
 })
+
+describe('getBBox of an empty text', () => {
+  it('measures it with a probe character and leaves it empty again', () => {
+    const t = make('text', {})
+    t.getBBox = () => ({ x: 0, y: 0, width: t.textContent.length * 10, height: 10 })
+    expect(getBBox(t).width).toBe(10)
+    expect(t.textContent).toBe('')
+  })
+
+  it('keeps the empty <textPath> of a text just made on a path', () => {
+    const t = make('text', {})
+    const tp = document.createElementNS(NS.SVG, 'textPath')
+    t.append(tp)
+    t.getBBox = () => ({ x: 0, y: 0, width: t.textContent.length * 10, height: 10 })
+    expect(getBBox(t).width).toBe(10)
+    expect(t.firstChild).toBe(tp)
+    expect(tp.textContent).toBe('')
+  })
+})

@@ -52,9 +52,6 @@ const num = (elem: Element, name: string): number | null => {
   return Number.isFinite(v) ? v : null
 }
 
-/** What a text on a path holds before anything is typed (an empty `<textPath>` does not survive in the model). */
-export const EMPTY_PATH_TEXT = '\u200b'
-
 export const hasTextPath = (elem: Element): boolean => elem.getElementsByTagName('textPath').length > 0
 
 export const fontSizeOf = (elem: Element, fallback = 16): number => parseFloat(elem.getAttribute('font-size') ?? '') || fallback

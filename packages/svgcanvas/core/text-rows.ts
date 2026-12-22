@@ -28,7 +28,7 @@ import type { WrappedRow } from './text-wrap.ts'
 import {
   TEXT_LINE_HEIGHT, TEXT_ASCENT, WRAP_WIDTH_ATTR, WRAP_HEIGHT_ATTR, VALIGN_ATTR, SOFT_ATTR, LAYOUT_ATTRS,
   getWrapWidth, isAreaText, getWrapHeight, getValign, getLeading, getParaSpace, getIndent, getInset, getColumns, getGutter,
-  anchorFactor, columnWidth, getAreaBoxFor, areaAttrsForBox, writeAreaAttrs, softCount, rowsOf, hasTextPath, EMPTY_PATH_TEXT, fontSizeOf,
+  anchorFactor, columnWidth, getAreaBoxFor, areaAttrsForBox, writeAreaAttrs, softCount, rowsOf, hasTextPath, fontSizeOf,
   WRAP_POLY_ATTR, getSe
 } from './text-frame.ts'
 import type { AreaBox } from './text-frame.ts'
@@ -57,8 +57,7 @@ export const getTextWithNewlines = (elem: Element): string => {
   if (!elem) { return '' }
   const tspans = rowsOf(elem)
   if (!tspans.length) {
-    const own = elem.textContent ?? ''
-    return own === EMPTY_PATH_TEXT && hasTextPath(elem) ? '' : own
+    return elem.textContent ?? ''
   }
   const area = isAreaText(elem)
   let out = ''

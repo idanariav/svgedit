@@ -273,9 +273,12 @@ export const getBBox = (elem: Element): BBoxObject | null => {
         // The box is the object (what the selection shows and resizes), not the ink inside it.
         ret = getAreaBox(selected)
       } else if (selected.textContent === '') {
-        selected.textContent = 'a' // Some character needed for the selector to use.
+        // Some character is needed to measure. It goes inside an empty <textPath>, which setting the text's own
+        // textContent would delete (a text just made on a path has nothing else in it).
+        const holder = selected.querySelector('textPath') ?? selected
+        holder.textContent = 'a'
         ret = selected.getBBox()
-        selected.textContent = ''
+        holder.textContent = ''
       } else if (selected.getBBox) {
         ret = selected.getBBox()
       }

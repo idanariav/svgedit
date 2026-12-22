@@ -156,7 +156,7 @@ Plus [common attributes](#common-attributes-all-shapes). **No x/y panel** (no po
 
 | `tool_char_style` / `tool_para_style` | `data-text-style` (on a run) / `data-para-style` (on the text) | pickers over the class library's text presets (`kind`); the style's values are written onto the object, the link says where they came from. `_new` / `_update` / `_clear` commands per kind (new from selection, redefine and move the texts that still equal the old definition, drop overrides) |
 
-An area text whose rows run past its box shows a red plus at the selection's corner. Text on a path: `tool_text_path_flip` reverses the rail's direction; the Text tool pressed on an unfilled path makes a text on it (`startOffset` at the press; an empty one holds `EMPTY_PATH_TEXT`, a zero-width space, until the first character).
+An area text whose rows run past its box shows a red plus at the selection's corner. Text on a path: `tool_text_path_flip` reverses the rail's direction; the Text tool pressed on an unfilled path makes a text on it (`startOffset` at the press).
 | `tool_length_adjust` | select | `lengthAdjust` | `spacing` / `spacingAndGlyphs` |
 | `tool_perspective_x` | spin | custom transform | −80 to 80, step 1 |
 | `tool_perspective_y` | spin | custom transform | −80 to 80, step 1 |
