@@ -43,6 +43,7 @@ import { runSteps } from './runSteps.ts'
 import { buildEditorShortcuts } from './editorShortcuts.ts'
 import { getDefaultClassForTag, getClass, applyDefaultClassAttrs } from './classLibrary.ts'
 import { setLogSink, setLogLevel } from '@svgedit/svgcanvas/common/logger.ts'
+import { missingFonts } from '@svgedit/svgcanvas/core/font-use.ts'
 
 const { $click, decode64 } = SvgCanvas
 
@@ -170,10 +171,29 @@ class Editor extends EditorStartup {
       this.topPanel.updateContextPanel()
       this.tabletShell?.syncHistory?.()
       this.mobileShell?.syncHistory?.()
+      this.warnMissingFonts().catch(() => {}) // a hint, never a reason for a load to fail
       return
     }
     if (!noAlert) seAlert(this.i18next.t('notification.errorLoadingSVG'))
     throw new Error('Error loading SVG')
+  }
+
+  /** The load that last asked for a font check: a check that finds a newer load has nothing to say about its drawing. */
+  private fontCheckLoad = 0
+
+  /**
+   * After a drawing loads, say on the hint line which of its fonts this machine cannot draw. Fonts the drawing embeds load
+   * asynchronously, so the check waits for them (a face still loading would read as missing).
+   */
+  async warnMissingFonts (): Promise<void> {
+    const load = ++this.fontCheckLoad
+    try { await (document.fonts?.ready ?? Promise.resolve()) } catch { /* the font set failed to settle: check anyway */ }
+    if (load !== this.fontCheckLoad) return
+    const content = this.svgCanvas.getSvgContent()
+    const missing = content ? missingFonts(content) : []
+    if (!missing.length) return
+    const shown = missing.slice(0, 3).join(', ') + (missing.length > 3 ? ', …' : '')
+    this.toolHints?.notice(this.i18next.t('hints.fonts_missing', { families: shown }), 12000)
   }
 
   /**

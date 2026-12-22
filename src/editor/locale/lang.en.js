@@ -578,6 +578,7 @@ export default {
   /** The hint line (toolHints.ts): how each tool is used; `**…**` marks a key or gesture, a chord names modifiers as the menus do */
   hints: {
     search: 'Press **{{key}}** to search every command and setting',
+    fonts_missing: 'Fonts not installed here: {{families}}. Texts that use them are drawn with another font.',
     snap_truncated: 'This drawing is very large: snapping covers the topmost objects only',
     search_menu: 'Use **Search commands** in the main menu to find any command',
     select: '**Click** to select · **Shift+Click** to add · **Alt+Click** selects what is behind · **Alt+Drag** duplicates · **Double-click** a path to edit its points or a group to go inside it · **Drag** on empty canvas for a marquee (**E** swaps touch / enclose) · **Alt** over an object measures to it · **Cmd+Shift+Click** sets the key object for Align · **Cmd** held while dragging lifts snapping',

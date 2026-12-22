@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 
 import Editor from '../../src/editor/Editor.ts'
 import { CommandRegistry } from '../../src/editor/commands.ts'
@@ -160,5 +160,54 @@ describe('Editor.cancelTool (Escape)', () => {
     const fromTool = run('rect', null, null, outer)
     expect(fromTool).toHaveBeenCalledTimes(1)
     expect(fromTool.leaveContext).not.toHaveBeenCalled()
+  })
+})
+
+describe('Editor.warnMissingFonts (after a drawing loads)', () => {
+  const original = HTMLCanvasElement.prototype.getContext
+  afterEach(() => { HTMLCanvasElement.prototype.getContext = original })
+
+  /** Only `Helvetica` measures differently from its fallback, as an installed font would. */
+  const stubCanvas = () => {
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => {
+      const ctx = {
+        font: '',
+        measureText: () => ({ width: 100 + (/Helvetica/.test(ctx.font.split(',')[0]) ? 10 : 0) })
+      }
+      return ctx
+    })
+  }
+  const make = (inner) => {
+    const content = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    content.innerHTML = inner
+    return {
+      fontCheckLoad: 0,
+      svgCanvas: { getSvgContent: () => content },
+      toolHints: { notice: vi.fn() },
+      i18next: { t: (key, opts) => `${key}:${opts?.families}` }
+    }
+  }
+
+  it('names the fonts this machine cannot draw on the hint line', async () => {
+    stubCanvas()
+    const self = make('<text font-family="Gone">a</text><text font-family="Helvetica">b</text><text font-family="Lost">c</text>')
+    await call('warnMissingFonts', self)
+    expect(self.toolHints.notice).toHaveBeenCalledWith('hints.fonts_missing:Gone, Lost', expect.any(Number))
+  })
+
+  it('says nothing when every font is there', async () => {
+    stubCanvas()
+    const self = make('<text font-family="Helvetica">a</text><text font-family="serif">b</text>')
+    await call('warnMissingFonts', self)
+    expect(self.toolHints.notice).not.toHaveBeenCalled()
+  })
+
+  it('says nothing for a drawing replaced while the fonts were loading', async () => {
+    stubCanvas()
+    const self = make('<text font-family="Gone">a</text>')
+    const first = call('warnMissingFonts', self)
+    self.fontCheckLoad++ // a newer load asked
+    await first
+    expect(self.toolHints.notice).not.toHaveBeenCalled()
   })
 })
