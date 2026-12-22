@@ -183,7 +183,7 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
 
     // Don't recalculate dimensions for groups - this would push their transforms down to children
     // Groups should maintain their transform attribute on the group element itself
-    if (selected.tagName === 'g' || selected.tagName === 'a') {
+    if (selected.tagName === 'g' || selected.tagName === 'a' || selected.tagName === 'switch') {
       return false
     }
 

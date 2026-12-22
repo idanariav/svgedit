@@ -16,7 +16,7 @@ import { copyElem as utilCopyElem } from './copy-elem.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
 const visElems =
-  'a,circle,ellipse,foreignObject,g,image,line,path,polygon,polyline,rect,svg,text,tspan,use'.split(
+  'a,circle,ellipse,foreignObject,g,image,line,path,polygon,polyline,rect,svg,switch,text,tspan,use'.split(
     ','
   )
 

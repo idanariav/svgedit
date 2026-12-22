@@ -9,11 +9,7 @@ const dir = path.join(process.cwd(), 'tests/e2e/fixtures/foreign')
 const fixtures = fs.readdirSync(dir).filter(f => f.endsWith('.svg')).sort()
 
 // Files that do not yet look the same. Each entry is a bug to fix, never a file to accept.
-const KNOWN_FAILURES = [
-  'figma.svg', 'root-presentation.svg',
-  'root-style.svg', 'switch.svg', 'transform-origin-box.svg', 'transform-origin.svg', 'vector-effect.svg',
-  'visibility.svg'
-]
+const KNOWN_FAILURES = []
 
 /** Loads and saves `src` in the editor, renders both texts, and reports how they differ. */
 const compareRenders = (page, src) => page.evaluate(async (src) => {
@@ -130,5 +126,44 @@ test.describe('a file with an offset page shown at its own size', () => {
     expect(note).toBe('Shown at 300 × 150 px')
     await page.evaluate(() => window.svgEditor.commands.run('tool_export'))
     await expect(page.locator('#export_summary')).toHaveText('300 × 150 px')
+  })
+})
+
+// What a file hides or turns about a point of its own stays so, and stays the editor's to work with.
+test.describe('appearance another app wrote', () => {
+  const read = (file) => fs.readFileSync(path.join(dir, file), 'utf8')
+
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+  })
+
+  test('a hidden object stays hidden, and "Show all" brings it back', async ({ page }) => {
+    const result = await page.evaluate((src) => {
+      const c = window.svgEditor.svgCanvas
+      c.setSvgString(src)
+      const hidden = () => c.getSvgContent().querySelectorAll('[visibility="hidden"], [visibility="hidden" i]').length
+      const before = { hidden: hidden(), has: c.hasHiddenObjects('document') }
+      window.svgEditor.commands.run('object_show_all', { scope: 'document' })
+      const shown = hidden()
+      c.undoMgr.undo()
+      return { before, shown, undone: hidden() }
+    }, read('visibility.svg'))
+    expect(result.before).toEqual({ hidden: 2, has: true })
+    expect(result.shown).toBe(0)
+    expect(result.undone).toBe(2)
+  })
+
+  test('a <switch> is an object of a layer that can be selected and moved', async ({ page }) => {
+    const result = await page.evaluate((src) => {
+      const c = window.svgEditor.svgCanvas
+      c.setSvgString(src)
+      const el = c.getSvgContent().querySelector('switch')
+      c.selectOnly([el], true)
+      const before = c.getStrokedBBox([el])
+      c.moveSelectedElements(20, 30)
+      const after = c.getStrokedBBox([el])
+      return { inLayer: el.parentElement.classList.contains('layer'), by: [after.x - before.x, after.y - before.y] }
+    }, read('switch.svg'))
+    expect(result).toEqual({ inLayer: true, by: [20, 30] })
   })
 })

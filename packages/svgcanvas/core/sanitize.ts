@@ -21,7 +21,17 @@ const FONT_ATTRIBUTES = ['font-family', 'font-size', 'font-stretch', 'font-style
  * don't remove).
  */
 /* eslint-disable max-len */
-const svgGenericWhiteList: string[] = ['class', 'id', 'display', 'transform', 'style', 'paint-order']
+// What changes how a drawing looks is kept wherever it stands: a property left on a group, a link or the root `<svg>`
+// reaches the children by inheritance. (`transform-origin`/`transform-box` are folded into `transform` after the load.)
+const PRESENTATION_ATTRIBUTES = [
+  ...FONT_ATTRIBUTES, 'clip-path', 'clip-rule', 'color', 'color-interpolation', 'direction', 'dominant-baseline', 'fill',
+  'fill-opacity', 'fill-rule', 'filter', 'image-rendering', 'letter-spacing', 'marker-end', 'marker-mid', 'marker-start',
+  'mask', 'opacity', 'paint-order', 'shape-rendering', 'stroke', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap',
+  'stroke-linejoin', 'stroke-miterlimit', 'stroke-opacity', 'stroke-width', 'text-anchor', 'text-decoration',
+  'text-rendering', 'transform-box', 'transform-origin', 'unicode-bidi', 'vector-effect', 'visibility', 'word-spacing',
+  'writing-mode'
+]
+const svgGenericWhiteList: string[] = ['class', 'id', 'display', 'transform', 'style', ...PRESENTATION_ATTRIBUTES]
 const svgWhiteList_: Record<string, string[]> = {
   // SVG Elements
   a: ['clip-path', 'clip-rule', 'fill', 'fill-opacity', 'fill-rule', 'filter', 'href', 'mask', 'opacity', 'stroke', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-opacity', 'stroke-width', 'systemLanguage', 'xlink:href', 'xlink:title'],

@@ -16,6 +16,7 @@ import {
 } from './dom-utils.ts'
 import { getUnits } from './units.ts'
 import { usesBlendModes } from './transparency.ts'
+import { foldTransformOrigins } from './transform-origin.ts'
 import { PAGE_SCALE_ATTR, getPageScale, setPageScale, outputLength, shiftPage } from './page-frame.ts'
 import { isGrayscaleRoot, GRAYSCALE_FILTER, GRAYSCALE_STYLE } from './grayscale-drawing.ts'
 import { isGecko } from '../common/browser.ts'
@@ -526,6 +527,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
       svgCanvas.getSvgRoot().append(svgCanvas.getSvgContent())
       const content = svgCanvas.getSvgContent()
+      foldTransformOrigins(content)
 
       svgCanvas.current_drawing_ = new draw.Drawing(
         svgCanvas.getSvgContent(),
@@ -796,6 +798,10 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
           : svgCanvas.getDOMDocument().importNode(newDoc.documentElement, true)
 
         svgCanvas.uniquifyElems(svg)
+        // measured where it is rendered, before its content moves into a <symbol>
+        svgCanvas.getSvgRoot().append(svg)
+        foldTransformOrigins(svg)
+        svg.remove()
 
         const innerw = convertToNum('width', (svg.getAttribute('width') as string))
         const innerh = convertToNum('height', (svg.getAttribute('height') as string))
@@ -926,6 +932,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       for (const child of [...wrapper.children]) {
         child.id = child.id || svgCanvas.getNextId()
         parent.append(child)
+        foldTransformOrigins(child)
         inserted.push(child)
       }
       if (!inserted.length) {

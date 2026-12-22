@@ -28,7 +28,7 @@ describe('se-canvas-settings', () => {
     updateCanvas = vi.fn()
     install({
       svgCanvas: {
-        getResolution: () => ({ w: 800, h: 600 }),
+        getResolution: () => ({ w: 800, h: 600 }), getSvgContent: () => document.createElement('svg'),
         setResolution
       },
       updateCanvas
@@ -68,7 +68,7 @@ describe('se-canvas-settings', () => {
 
     it('rounds non-integer resolution values', () => {
       install({
-        svgCanvas: { getResolution: () => ({ w: 800.6, h: 599.4 }), setResolution },
+        svgCanvas: { getResolution: () => ({ w: 800.6, h: 599.4 }), getSvgContent: () => document.createElement('svg'), setResolution },
         updateCanvas
       })
       const el = mountElement('se-canvas-settings')
@@ -100,7 +100,7 @@ describe('se-canvas-settings', () => {
     it('lives in the popover and shows the drawing\'s background on open', () => {
       install({
         configObj: { curConfig: { imgPath: 'images' }, pref: () => '#336699' },
-        svgCanvas: { getResolution: () => ({ w: 800, h: 600 }), setResolution },
+        svgCanvas: { getResolution: () => ({ w: 800, h: 600 }), getSvgContent: () => document.createElement('svg'), setResolution },
         updateCanvas
       })
       const el = mountElement('se-canvas-settings')
@@ -109,7 +109,7 @@ describe('se-canvas-settings', () => {
     })
 
     it('a picked colour runs canvas_set_background; none is passed through', () => {
-      const mock = install({ svgCanvas: { getResolution: () => ({ w: 1, h: 1 }), setResolution }, updateCanvas })
+      const mock = install({ svgCanvas: { getResolution: () => ({ w: 1, h: 1 }), getSvgContent: () => document.createElement('svg'), setResolution }, updateCanvas })
       mock.setBackground = vi.fn()
       const el = mountElement('se-canvas-settings')
       el.$bg.dispatchEvent(new CustomEvent('change', { detail: { paint: { type: 'solidColor', solidColor: 'ff0000' } } }))
@@ -392,7 +392,7 @@ describe('se-canvas-settings', () => {
   describe('layouts', () => {
     it('saveCurrentLayout() captures the current canvas and adds it to the layouts list', () => {
       const svgCanvas = {
-        getResolution: () => ({ w: 800, h: 600 }),
+        getResolution: () => ({ w: 800, h: 600 }), getSvgContent: () => document.createElement('svg'),
         setResolution,
         getSvgString: () => '<svg></svg>'
       }
@@ -426,7 +426,7 @@ describe('se-canvas-settings', () => {
 
     it('pressing Enter in the layout name field triggers saveCurrentLayout()', () => {
       const svgCanvas = {
-        getResolution: () => ({ w: 800, h: 600 }),
+        getResolution: () => ({ w: 800, h: 600 }), getSvgContent: () => document.createElement('svg'),
         setResolution,
         getSvgString: () => '<svg></svg>'
       }
@@ -447,7 +447,7 @@ describe('se-canvas-settings', () => {
 
     it('removeLayout() deletes a layout by index and persists', () => {
       const svgCanvas = {
-        getResolution: () => ({ w: 800, h: 600 }),
+        getResolution: () => ({ w: 800, h: 600 }), getSvgContent: () => document.createElement('svg'),
         setResolution,
         getSvgString: () => '<svg></svg>'
       }
@@ -548,7 +548,7 @@ describe('se-canvas-settings', () => {
 
     it('hands a newly saved layout to the host instead of rewriting the list', () => {
       install({
-        svgCanvas: { getResolution: () => ({ w: 800, h: 600 }), setResolution, getSvgString: () => '<svg></svg>' },
+        svgCanvas: { getResolution: () => ({ w: 800, h: 600 }), getSvgContent: () => document.createElement('svg'), setResolution, getSvgString: () => '<svg></svg>' },
         updateCanvas,
         configObj: { curConfig: { imgPath: 'images' }, pref: () => '#FFFFFF' }
       })

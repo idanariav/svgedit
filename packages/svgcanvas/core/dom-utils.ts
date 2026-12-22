@@ -581,7 +581,7 @@ const contentCentre = (el: Element): { x: number, y: number } | undefined => {
  * placement policy cannot place has its drag or nudge folded here at the end. The geometry is unchanged.
  */
 export const consolidateTransformList = (el: Element, { groups = false }: { groups?: boolean } = {}): void => {
-  if (!groups && (el.tagName === 'g' || el.tagName === 'a')) return
+  if (!groups && ['g', 'a', 'switch'].includes(el.tagName)) return
   const tlist = getTransformList(el)
   const svg = (el as SVGGraphicsElement).ownerSVGElement
   if (!tlist || tlist.numberOfItems < 2 || !svg) return

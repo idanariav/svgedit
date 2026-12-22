@@ -74,7 +74,7 @@ const inherited = (el: Element, name: string): string | null => {
  */
 export const strokeForBake = (el: Element, own: Affine): Record<string, string> => {
   const scale = Math.sqrt(Math.abs(own.a * own.d))
-  if (!(scale > 0) || Math.abs(scale - 1) < 1e-9 || el.tagName === 'g' || el.tagName === 'a') return {}
+  if (!(scale > 0) || Math.abs(scale - 1) < 1e-9 || ['g', 'a', 'switch'].includes(el.tagName)) return {}
   const computed = el.isConnected && typeof getComputedStyle === 'function' ? getComputedStyle(el) : null
   const stroke = computed?.stroke || inherited(el, 'stroke')
   if (!stroke || stroke === 'none') return {}
@@ -196,7 +196,7 @@ export const affineEdit = (target: Element | ModelElement, map: Affine): Record<
       }
       break
     }
-    case 'g': case 'a': {
+    case 'g': case 'a': case 'switch': {
       // a group keeps the map as its own transform (what is inside it is not rewritten)
       const identity = map.a === 1 && map.d === 1 && map.e === 0 && map.f === 0
       set.transform = identity ? null : `matrix(${map.a} 0 0 ${map.d} ${map.e} ${map.f})`

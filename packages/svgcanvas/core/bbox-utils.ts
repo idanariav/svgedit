@@ -286,6 +286,7 @@ export const getBBox = (elem: Element): BBoxObject | null => {
     case 'path':
     case 'g':
     case 'a':
+    case 'switch': // another app's file: one object, moved and sized as a whole
       if (selected.getBBox) {
         ret = selected.getBBox()
       }

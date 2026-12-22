@@ -90,7 +90,8 @@ export const isLockedWithin = (el: Element | null | undefined): boolean => {
 }
 
 /** Is the object itself hidden? */
-export const isObjectHidden = (el: Element): boolean => el.getAttribute('display') === 'none'
+export const isObjectHidden = (el: Element): boolean =>
+  el.getAttribute('display') === 'none' || ['hidden', 'collapse'].includes(el.getAttribute('visibility') ?? '')
 
 /** Can `parent` receive moved objects? A layer, or a plain group. */
 export const canHoldObjects = (parent: Element | null): boolean => !!parent && (isLayer(parent) || isExpandableGroup(parent))
@@ -291,8 +292,13 @@ export const createObjectState = (canvas: SvgCanvas): ObjectStateApi => {
       if (hidden) unselect(todo)
       svgCanvas.transact(hidden ? 'Hide' : 'Show', () => {
         for (const el of todo) {
-          if (hidden) el.setAttribute('display', 'none')
-          else el.removeAttribute('display')
+          if (hidden) {
+            el.setAttribute('display', 'none')
+          } else {
+            el.removeAttribute('display')
+            // a file from another app may hide it this way instead
+            el.removeAttribute('visibility')
+          }
         }
       })
       return true

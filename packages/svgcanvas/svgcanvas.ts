@@ -177,7 +177,7 @@ import type { Units } from './core/units.ts'
 import type { StyleProps, BrushParams, XY, CanvasState, ElementAndBBox } from './core/canvas-state.ts'
 
 const visElems =
-  'a,circle,ellipse,foreignObject,g,image,line,path,polygon,polyline,rect,svg,text,tspan,use'
+  'a,circle,ellipse,foreignObject,g,image,line,path,polygon,polyline,rect,svg,switch,text,tspan,use'
 const refAttrs = [
   'clip-path',
   'fill',
