@@ -120,7 +120,9 @@ test.describe('Top bar layout', () => {
     await page.waitForTimeout(300)
     const s = await barState(page)
     expect(s.overflow).toBeLessThanOrEqual(1)
-    expect(s.moreHidden).toBe(true)
+    const widths = await page.evaluate(() => [...document.querySelectorAll('#tools_top > *')]
+      .map((el) => `${el.id || el.className}:${Math.round(el.getBoundingClientRect().width)}`).join(' '))
+    expect(s.moreHidden, `the bar folded; font ${await page.evaluate(() => getComputedStyle(document.querySelector('#tools_top')).fontFamily)}; widths ${widths}`).toBe(true)
     await expect(page.locator('#sb_x')).toBeVisible()
   })
 })

@@ -190,6 +190,12 @@ test.describe('Area text box options', () => {
       const m = document.querySelector('[id^="selectedOverflow"]')
       return Boolean(m) && m.getAttribute('display') !== 'none'
     })
+    // headroom for a machine with wider fonts, where the text takes more rows than the fixture's box holds
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.changeSelectedAttribute('se:wrap-height', 400, [document.getElementById('t')])
+      c.selectorManager.requestSelector(document.getElementById('t')).resize()
+    })
     expect(await mark()).toBe(false)
     await page.evaluate(() => {
       const c = window.svgEditor.svgCanvas

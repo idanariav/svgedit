@@ -24,7 +24,7 @@ test.describe('A field does not re-apply its text to a later selection', () => {
   test('opacity typed for one shape stays off the shapes selected after it', async ({ page }) => {
     await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('a')]))
     await page.evaluate(() => document.getElementById('opacity').shadowRoot.querySelector('input').focus())
-    await page.keyboard.press('Meta+A')
+    await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.type('10')
     expect((await opacities(page)).a).toBe('0.1')
     await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('b'), document.getElementById('c')]))
