@@ -128,3 +128,59 @@ test.describe('Export', () => {
     expect(message).toContain('80000 × 400')
   })
 })
+
+test.describe('SVG export', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await setSvgSource(page, `<svg width="200" height="100" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer"><title>Art</title><rect data-frame="1" id="frame" x="100" y="0" width="100" height="100"/>
+        <rect id="art" x="120" y="20" width="40" height="40" fill="#00ff00"/></g>
+      <g class="layer" display="none"><title>Off</title><rect width="5" height="5" fill="#ff00ff"/></g></svg>`)
+  })
+
+  const exportSvg = (page, opts) => page.evaluate(async (opts) => {
+    const c = window.svgEditor.svgCanvas
+    const before = c.getSvgString()
+    const { svg, datauri, mimeType } = await c.rasterExport('SVG', 1, 'test', { avoidEvent: true, ...opts })
+    const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+    const img = new Image()
+    img.src = datauri
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width
+    canvas.height = img.height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(img, 0, 0)
+    return {
+      mimeType,
+      size: [img.width, img.height],
+      attrs: ['id', 'x', 'y', 'overflow', 'viewBox'].map(a => root.getAttribute(a)),
+      layers: root.querySelectorAll('g.layer').length,
+      frames: root.querySelectorAll('[data-frame]').length,
+      corner: Array.from(ctx.getImageData(1, 1, 1, 1).data),
+      unchanged: c.getSvgString() === before
+    }
+  }, opts)
+
+  test('a frame becomes a standalone file of that region, with the background when asked', async ({ page }) => {
+    const result = await exportSvg(page, { crop: { x: 100, y: 0, w: 100, h: 100 }, includeBg: true, bgcolor: '#ff0000', scale: 2 })
+    expect(result).toEqual({
+      mimeType: 'image/svg+xml',
+      size: [200, 200],
+      attrs: [null, null, null, null, '100 0 100 100'],
+      layers: 1,
+      frames: 0,
+      corner: [255, 0, 0, 255],
+      unchanged: true
+    })
+  })
+
+  test('the dialog offers SVG, at any size', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.svgCanvas.setResolution(20000, 100))
+    await openMainMenu(page)
+    await page.locator('#tool_export').click()
+    await page.locator('#se-scale select').selectOption('4')
+    await page.locator('#se-storage-pref select').selectOption('SVG')
+    await expect(page.locator('#export_ok')).toBeEnabled()
+  })
+})

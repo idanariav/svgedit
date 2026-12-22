@@ -1,4 +1,4 @@
-// exportDialog.ts — Export dialog (region, format, scale 1–4×, quality for JPEG/WebP, output-size preview)
+// exportDialog.ts — Export dialog (region, format, PNG/JPEG/BMP/WebP/SVG, scale 1–4×, quality for JPEG/WebP, output-size preview)
 import exportDialogHTML from './exportDialog.html'
 import { ownerEditor } from '../domScope.ts'
 import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
@@ -162,7 +162,7 @@ export class SeExportDialog extends HTMLElement {
     const page = content ? getPageScale(content) : { x: 1, y: 1 }
     const w = Math.round(outputLength(size?.w ?? 0, page.x) * scale)
     const h = Math.round(outputLength(size?.h ?? 0, page.y) * scale)
-    const tooLarge = w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_AREA
+    const tooLarge = type !== 'SVG' && (w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_AREA)
     this.$okBtn.disabled = tooLarge
     this.$summary.textContent = size
       ? `${w} × ${h} px${tooLarge ? ' — too large to export: lower the scale' : ''}`

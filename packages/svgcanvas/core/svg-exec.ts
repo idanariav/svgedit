@@ -1060,11 +1060,81 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
   }
 
   /**
- * Generates a raster image (PNG, JPEG, etc.) from the SVG content.
+ * A copy of the drawing as an export shows it: no frames, comment layers, hidden layers or editor scaffolding, the used
+ * fonts and the background inside, sized to what the saved file is shown at.
+ * @param opts - `crop` narrows it to one region (a frame's bounds)
+ */
+  const exportClone = (opts: RasterExportOptions): { clone: SVGSVGElement, width: number, height: number } => {
+    const svgElement = svgCanvas.getSvgContent()
+    const clone = svgElement.cloneNode(true) as SVGSVGElement
+
+    // The editor's own `se:` attributes need their prefix declared, or the serialised XML is not well formed and the
+    // image fails to load. The live root only has it when the drawing came with it (a file from another tool does
+    // not); the saver adds it for the same reason.
+    clone.setAttribute('xmlns:se', NS.SE)
+
+    purgeUnusedDefs(clone)
+    // Frames mark export regions and must never appear in an exported image; previews are not the drawing.
+    clone.querySelectorAll(`[data-frame], [${history.EPHEMERAL_ATTR}]`).forEach(f => f.remove())
+
+    // Comment layers (and so tracing templates) are notes, never output; a hidden layer is not on show.
+    Array.from(clone.children).forEach(child => {
+      const layer = child.classList.contains('layer')
+      if (child.getAttributeNS(NS.SE, 'comment') === 'true' || (layer && child.getAttribute('display') === 'none')) child.remove()
+    })
+
+    // Inline used custom fonts as base64 @font-face. The clone is rendered via an
+    // <img>, which has no access to the document's fonts, so without this the
+    // text would rasterize with a default font instead of the chosen one.
+    embedUsedFonts(clone)
+
+    // When a crop region (a frame's bounds) is supplied, narrow the clone's
+    // viewBox to it and set an explicit intrinsic size (Firefox renders nothing
+    // from an SVG <img> without width/height) so only that region is shown.
+    // The size is the one the saved file is shown at (core/page-frame.ts).
+    const res = svgCanvas.getResolution()
+    const page = opts.crop ?? { x: 0, y: 0, w: res.w, h: res.h }
+    const pageScale = getPageScale(svgElement)
+    const width = outputLength(page.w, pageScale.x)
+    const height = outputLength(page.h, pageScale.y)
+    clone.setAttribute('viewBox', `${page.x} ${page.y} ${page.w} ${page.h}`)
+    clone.setAttribute('width', String(width))
+    clone.setAttribute('height', String(height))
+
+    // The canvas background goes into the image as its first shape. A gradient is not a CSS colour: its element comes too.
+    if (opts.includeBg && opts.bgcolor && opts.bgcolor !== 'chessboard') {
+      let fill = opts.bgcolor
+      let gradient: Element | null | undefined
+      if (opts.bgcolor === 'gradient') {
+        // The bg gradient carries a per-application id (background_gradient_N), so
+        // match it by tag rather than a fixed id.
+        gradient = svgCanvas.getElement('canvasBackground')?.querySelector('defs > linearGradient, defs > radialGradient')
+        fill = gradient ? 'url(#export_bg_gradient)' : ''
+      }
+      if (fill) {
+        const bg = clone.ownerDocument.createElementNS(NS.SVG, 'rect')
+        for (const [name, value] of Object.entries({ x: page.x, y: page.y, width: page.w, height: page.h, fill })) {
+          bg.setAttribute(name, String(value))
+        }
+        clone.insertBefore(bg, clone.firstChild)
+        if (gradient) {
+          const defs = clone.ownerDocument.createElementNS(NS.SVG, 'defs')
+          const copy = gradient.cloneNode(true) as Element
+          copy.id = 'export_bg_gradient'
+          defs.appendChild(copy)
+          clone.insertBefore(defs, bg)
+        }
+      }
+    }
+    return { clone, width, height }
+  }
+
+  /**
+ * Generates an image from the SVG content: a raster one (PNG, JPEG, etc.), or a standalone SVG file.
  * @param imgType ='PNG'] - The image type to generate.
  * @param quality =1.0] - The image quality (for JPEG).
  * @param windowName ='Exported Image'] - The window name.
- * @param opts ={}] - Additional options (`includeBg`, `bgcolor`, `crop`, `scale` — pixel multiplier, default 1).
+ * @param opts ={}] - Additional options (`includeBg`, `bgcolor`, `crop`, `scale` — size multiplier, default 1).
  * @returns Resolves to an object containing export data.
  */
   const rasterExport = (
@@ -1075,72 +1145,31 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
   ): Promise<RasterExportResult> => {
     return new Promise((resolve, reject) => {
       const type = imgType === 'ICO' ? 'BMP' : imgType
-      const mimeType = `image/${type.toLowerCase()}`
+      const mimeType = type === 'SVG' ? 'image/svg+xml' : `image/${type.toLowerCase()}`
       // Remove the selection outline before serializing.
       svgCanvas.clearSelection()
       // The export is rendered by the browser, so none of the CanVG-era limits (blur, dash arrays,
       // foreignObject, canvas text) apply any more; the fields stay on the event for hosts that read them.
       const issues: string[] = []
       const issueCodes: string[] = []
-      const svgElement = svgCanvas.getSvgContent()
+      const { clone: svgClone, width, height } = exportClone(opts)
 
-      const svgClone = svgElement.cloneNode(true) as SVGSVGElement
-
-      // The editor's own `se:` attributes need their prefix declared, or the serialised XML is not well formed and the
-      // image fails to load. The live root only has it when the drawing came with it (a file from another tool does
-      // not); the saver adds it for the same reason.
-      svgClone.setAttribute('xmlns:se', NS.SE)
-
-      // Frames mark export regions and must never appear in an exported image.
-      svgClone.querySelectorAll('[data-frame]').forEach(f => f.remove())
-
-      // Comment layers (and so tracing templates) are notes, never output.
-      Array.from(svgClone.children).forEach(child => {
-        if (child.getAttributeNS(NS.SE, 'comment') === 'true') child.remove()
-      })
-
-      // Inline used custom fonts as base64 @font-face. The clone is rendered via an
-      // <img>, which has no access to the document's fonts, so without this the
-      // text would rasterize with a default font instead of the chosen one.
-      embedUsedFonts(svgClone)
-
-      // When a crop region (a frame's bounds) is supplied, narrow the clone's
-      // viewBox to it and set an explicit intrinsic size (Firefox renders nothing
-      // from an SVG <img> without width/height) so only that region is rasterized.
-      // The image is the size the saved file is shown at (core/page-frame.ts).
-      const res = svgCanvas.getResolution()
-      const page = opts.crop ?? { x: 0, y: 0, w: res.w, h: res.h }
-      const pageScale = getPageScale(svgElement)
-      const width = outputLength(page.w, pageScale.x)
-      const height = outputLength(page.h, pageScale.y)
-      svgClone.setAttribute('viewBox', `${page.x} ${page.y} ${page.w} ${page.h}`)
-      svgClone.setAttribute('width', String(width))
-      svgClone.setAttribute('height', String(height))
-
-      // When the background is a gradient, inject it into the SVG clone so the
-      // gradient renders as part of the SVG image rather than via ctx.fillStyle
-      // (which only accepts valid CSS colors, not the sentinel string 'gradient').
-      if (opts.includeBg && opts.bgcolor === 'gradient') {
-        const bgEl = svgCanvas.getElement('canvasBackground')
-        // The bg gradient carries a per-application id (background_gradient_N), so
-        // match it by tag rather than a fixed id.
-        const gradEl = bgEl?.querySelector('defs > linearGradient, defs > radialGradient')
-        if (gradEl) {
-          let defs = svgClone.querySelector('defs')
-          if (!defs) {
-            defs = svgClone.ownerDocument.createElementNS(NS.SVG, 'defs')
-            svgClone.insertBefore(defs, svgClone.firstChild)
-          }
-          const gradClone = gradEl.cloneNode(true) as Element
-          gradClone.id = 'export_bg_gradient'
-          defs.appendChild(gradClone)
-          const bgRect = svgClone.ownerDocument.createElementNS(NS.SVG, 'rect')
-          bgRect.setAttribute('width', '100%')
-          bgRect.setAttribute('height', '100%')
-          bgRect.setAttribute('fill', 'url(#export_bg_gradient)')
-          bgRect.setAttribute('style', 'pointer-events:none')
-          defs.after(bgRect)
+      const finish = (datauri: string, blob: Blob, svg: string): void => {
+        const exportObj = {
+          datauri,
+          bloburl: URL.createObjectURL(blob),
+          svg,
+          issues,
+          issueCodes,
+          type: imgType,
+          mimeType,
+          quality,
+          windowName
         }
+        if (!opts.avoidEvent) {
+          svgCanvas.call('exported', exportObj)
+        }
+        resolve(exportObj)
       }
 
       convertImagesToBase64(svgClone)
@@ -1149,6 +1178,18 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
             issueCodes.push('exportImageMissing')
             issues.push(`Images that could not be read are missing: ${missing.join(', ')}`)
           }
+          const scale = Number(opts.scale) > 0 ? Number(opts.scale) : 1
+          if (type === 'SVG') {
+            // the file stands alone: the editor's own marks on the root stay behind
+            for (const name of ['id', 'x', 'y', 'overflow', PAGE_SCALE_ATTR, KEPT_DEFS_ATTR]) svgClone.removeAttribute(name)
+            svgClone.setAttribute('width', String(outputLength(width, scale)))
+            svgClone.setAttribute('height', String(outputLength(height, scale)))
+            if (usesBlendModes(svgClone)) svgClone.style.isolation = 'isolate'
+            const svg = new XMLSerializer().serializeToString(svgClone)
+            finish(`data:${mimeType};charset=utf-8,${encodeURIComponent(svg)}`, new Blob([svg], { type: mimeType }), svg)
+            return
+          }
+
           const svgData = new XMLSerializer().serializeToString(svgClone)
           const svgBlob = new Blob([svgData], {
             type: 'image/svg+xml;charset=utf-8'
@@ -1162,7 +1203,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
             return
           }
 
-          const scale = Number(opts.scale) > 0 ? Number(opts.scale) : 1
           const outW = Math.max(1, Math.round(width * scale))
           const outH = Math.max(1, Math.round(height * scale))
           canvas.width = outW
@@ -1170,39 +1210,17 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
           const img = new Image()
           img.onload = () => {
-            if (opts.includeBg && opts.bgcolor && opts.bgcolor !== 'chessboard' && opts.bgcolor !== 'gradient') {
-              ctx.fillStyle = opts.bgcolor
-              ctx.fillRect(0, 0, outW, outH)
-            }
             ctx.drawImage(img, 0, 0, outW, outH)
             URL.revokeObjectURL(url)
 
             const datauri = canvas.toDataURL(mimeType, quality)
-            const onExportComplete = (blobUrl: string) => {
-              const exportObj = {
-                datauri,
-                bloburl: blobUrl,
-                svg: svgData,
-                issues,
-                issueCodes,
-                type: imgType,
-                mimeType,
-                quality,
-                windowName
-              }
-              if (!opts.avoidEvent) {
-                svgCanvas.call('exported', exportObj)
-              }
-              resolve(exportObj)
-            }
-
             canvas.toBlob(
               blob => {
                 if (!blob) {
                   reject(new Error(`Could not encode a ${outW} × ${outH} px image`))
                   return
                 }
-                onExportComplete(URL.createObjectURL(blob))
+                finish(datauri, blob, svgData)
               },
               mimeType,
               quality
@@ -1229,6 +1247,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     svgCanvasToString, // Main function to set up the SVG content for output.
     svgToString, // Sub function ran on each SVG element to convert it to a string as desired.
     embedImage, // Converts a given image file to a data URL when possibl
-    rasterExport // Generates a PNG (or JPG, BMP, WEBP) Data URL based on the current image
+    rasterExport // Generates a PNG (or JPG, BMP, WEBP, SVG) Data URL based on the current image
   }
 }
