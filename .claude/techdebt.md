@@ -85,6 +85,7 @@ already known to be thin, so the comparison starts from it. Delete a line when i
 - **Export and file-format round-tripping** (`core/svg-exec.ts`, the export dialog, `tests/e2e/fixtures/roundtrip/`, `scripts/repair-drawings.mjs`; VectorCraft
   `crates/svg`, `crates/format`, `crates/pdf`, `docs/file-format-parity.md`). For the Obsidian host this is where drawing safety is decided: `se:*` survival,
   fidelity of the saved SVG / PNG in other viewers, PDF export, paste and clipboard. Nothing here has been checked against VectorCraft's fidelity tests. The stroke-features comparison (`plans/vectorcraft-compare/stroke-features.md`) found that VectorCraft decides in one place, `outline::is_plain` / `for_writer`, whether a stroke is plain SVG or needs filled outlines, where svgedit decides per module; look at that here.
+  Load, save and export compared 2026-12-22 (`plans/vectorcraft-compare/export-round-trip.md`, with the checklist). Still not looked at: the stroke question above, PDF, clipboard.
 - **Live effects, warp and distort** (`core/live-effects.ts`, warp, free / perspective distort; VectorCraft `crates/effects`). The biggest ported area and
   never compared as a whole: which effects are missing (lighting, stylize, revolve and solids, trap), live-stack ordering, performance on big drawings.
 - **Shape and transform tools** (spiral, arc, grids, polar grid, star / polygon, Transform Each, Split Into Grid, 3D Rotate; VectorCraft `crates/tools`).

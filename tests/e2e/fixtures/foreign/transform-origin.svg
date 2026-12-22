@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect x="60" y="80" width="80" height="40" fill="red" transform="rotate(45)" transform-origin="100 100"/><rect x="20" y="20" width="30" height="30" fill="blue" style="transform-origin: 35px 35px" transform="scale(0.5)"/></svg>

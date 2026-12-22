@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect x="60" y="80" width="80" height="40" fill="red" transform="rotate(30)" style="transform-box: fill-box; transform-origin: center"/><ellipse cx="150" cy="40" rx="30" ry="15" fill="blue" transform="rotate(60)" transform-origin="50% 20%"/></svg>
