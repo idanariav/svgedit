@@ -553,6 +553,11 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
     snap: true, // anchors snap to other objects' anchors, boxes and the page, with guides
     keepOverlays: true, // the draft's handles stay up between presses; the tool redraws and clears them itself
     keepOpacity: true, // the new path takes the style's opacity through its own attributes
+    // construction angles run from the draft's last anchor (nothing before the first press)
+    snapFrom: () => {
+      const last = draft?.anchors[draft.anchors.length - 1]
+      return last ? { x: last.p.x, y: last.p.y } : null
+    },
 
     activate (ctx) {
       clearSession(ctx)

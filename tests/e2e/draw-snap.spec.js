@@ -77,6 +77,19 @@ test.describe('Snapping while drawing', () => {
     expect(nums.slice(0, 4)).toEqual([100, 400, 200, 300])
   })
 
+  test('the pen\'s next anchor snaps to a construction angle from the previous one', async ({ page }) => {
+    await tool(page, 'tool_path')
+    await page.evaluate(() => window.svgEditor.automation.pointer([
+      { kind: 'click', x: 100, y: 400 },
+      { kind: 'click', x: 350, y: 153 },
+      { kind: 'dblclick', x: 560, y: 420 }
+    ]))
+    const d = await page.locator('#svgcontent g.layer > path').last().getAttribute('d')
+    const nums = d.match(/-?\d+(\.\d+)?/g).map(Number)
+    // M 100 400, then an anchor 247 up and 250 across is pulled onto the 45 degree ray from it
+    expect(Math.abs(nums[2] - nums[0])).toBeCloseTo(Math.abs(nums[3] - nums[1]), 1)
+  })
+
   test('the curvature tool\'s anchors land on other objects\' anchors, and its preview does not snap to itself', async ({ page }) => {
     await tool(page, 'tool_curvature')
     await page.evaluate(() => window.svgEditor.automation.pointer([
