@@ -101,4 +101,30 @@ test.describe('Export', () => {
     })
     expect(result).toEqual({ ok: true, fitted: true })
   })
+
+  test('PNG export says which image is missing', async ({ page }) => {
+    await setSvgSource(page, `<svg width="200" height="100" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer"><title>Layer 1</title><image href="/no-such-image.png" width="50" height="50"/></g></svg>`)
+    const result = await page.evaluate(async () => {
+      const { issues, issueCodes } = await window.svgEditor.svgCanvas.rasterExport('PNG', 1, 'test', { avoidEvent: true })
+      return { issues, issueCodes }
+    })
+    expect(result.issueCodes).toEqual(['exportImageMissing'])
+    expect(result.issues[0]).toContain('/no-such-image.png')
+  })
+
+  test('a size the browser cannot encode is refused in the dialog, and by the export with its size', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.svgCanvas.setResolution(20000, 100))
+    await openMainMenu(page)
+    await page.locator('#tool_export').click()
+    await page.locator('#se-scale select').selectOption('4')
+    await expect(page.locator('#export_ok')).toBeDisabled()
+    await expect(page.locator('#export_summary')).toContainText('too large')
+    await page.locator('#se-scale select').selectOption('1')
+    await expect(page.locator('#export_ok')).toBeEnabled()
+
+    const message = await page.evaluate(() => window.svgEditor.svgCanvas
+      .rasterExport('PNG', 1, 'test', { avoidEvent: true, scale: 4 }).then(() => 'exported', e => e.message))
+    expect(message).toContain('80000 × 400')
+  })
 })

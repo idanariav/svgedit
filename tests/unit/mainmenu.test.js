@@ -174,6 +174,15 @@ describe('MainMenu', () => {
     )
   })
 
+  it('says why an export failed', async () => {
+    const alerted = vi.fn()
+    globalThis.seAlert = alerted
+    editor.svgCanvas.rasterExport.mockRejectedValueOnce(new Error('Could not encode a 9 × 9 px image'))
+    await menu.clickExport({ detail: { trigger: 'ok', imgType: 'PNG' } })
+    expect(alerted).toHaveBeenCalledWith(expect.stringContaining('Could not encode a 9 × 9 px image'))
+    delete globalThis.seAlert
+  })
+
   it('delegates Export to window.svgEditHost.exportDrawing when a host provides it', () => {
     menu.init()
     window.svgEditHost = { exportDrawing: vi.fn() }

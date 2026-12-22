@@ -962,29 +962,31 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
   /**
  * Utility function to convert all external image links in an SVG element to Base64 data URLs.
  * @param svgElement The SVG element to process.
+ * @returns The addresses that could not be read: those images are missing from a raster of this element.
  */
-  const convertImagesToBase64 = async (svgElement: SVGElement): Promise<void> => {
+  const convertImagesToBase64 = async (svgElement: SVGElement): Promise<string[]> => {
+    const failed: string[] = []
     const imageElements = svgElement.querySelectorAll('image')
-    const promises = Array.from(imageElements).map(async img => {
+    await Promise.all(Array.from(imageElements).map(async img => {
       const href = img.getAttribute('xlink:href') || img.getAttribute('href')
-      if (href && !href.startsWith('data:')) {
-        try {
-          const response = await fetch(href)
-          const blob = await response.blob()
+      if (!href || href.startsWith('data:')) return
+      try {
+        const response = await fetch(href)
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const blob = await response.blob()
+        const data = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader()
-          return new Promise<void>((resolve) => {
-            reader.onload = () => {
-              setHref(img, (reader.result as string))
-              resolve()
-            }
-            reader.readAsDataURL(blob)
-          })
-        } catch (err) {
-          error('Failed to fetch image', err, 'svg-exec')
-        }
+          reader.onload = () => resolve(reader.result as string)
+          reader.onerror = () => reject(reader.error)
+          reader.readAsDataURL(blob)
+        })
+        setHref(img, data)
+      } catch (err) {
+        failed.push(href)
+        error('Failed to fetch image', err, 'svg-exec')
       }
-    })
-    await Promise.all(promises)
+    }))
+    return failed
   }
 
   /**
@@ -1074,7 +1076,11 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       }
 
       convertImagesToBase64(svgClone)
-        .then(() => {
+        .then((missing) => {
+          if (missing.length) {
+            issueCodes.push('exportImageMissing')
+            issues.push(`Images that could not be read are missing: ${missing.join(', ')}`)
+          }
           const svgData = new XMLSerializer().serializeToString(svgClone)
           const svgBlob = new Blob([svgData], {
             type: 'image/svg+xml;charset=utf-8'
@@ -1125,7 +1131,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
             canvas.toBlob(
               blob => {
                 if (!blob) {
-                  reject(new Error('Could not encode the image'))
+                  reject(new Error(`Could not encode a ${outW} × ${outH} px image`))
                   return
                 }
                 onExportComplete(URL.createObjectURL(blob))
@@ -1137,7 +1143,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
           img.onerror = err => {
             error('Failed to load SVG into image element:', err, 'svg-exec')
-            reject(err)
+            URL.revokeObjectURL(url)
+            reject(new Error('The drawing could not be rendered as an image'))
           }
 
           img.src = url

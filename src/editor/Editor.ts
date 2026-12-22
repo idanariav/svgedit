@@ -343,26 +343,17 @@ class Editor extends EditorStartup {
     }
 
     this.exportWindow.location.href = (data.bloburl || data.datauri) as string
-    const done = this.configObj.pref('export_notice_done')
-    if (done !== 'all') {
-      let note = this.i18next.t('notification.saveFromBrowser', {
-        type: data.type
-      })
-
-      // Check if there are issues
-      if (issues.length) {
-        const pre = '\n \u2022 '
-        note +=
-          '\n\n' +
-          this.i18next.t('notification.noteTheseIssues') +
-          pre +
-          issues.join(pre)
-      }
-      // Note that this will also prevent the notice even though new issues may appear later.
-      // May want to find a way to deal with that without annoying the user
+    const notes: string[] = []
+    // how to save the image is said once; what is wrong with this one is said every time
+    if (this.configObj.pref('export_notice_done') !== 'all') {
+      notes.push(this.i18next.t('notification.saveFromBrowser', { type: data.type }))
       this.configObj.pref('export_notice_done', 'all')
-      seAlert(note)
     }
+    if (issues.length) {
+      const pre = '\n \u2022 '
+      notes.push(this.i18next.t('notification.noteTheseIssues') + pre + issues.join(pre))
+    }
+    if (notes.length) seAlert(notes.join('\n\n'))
   }
 
   /** Rebuild a gradient element from the serialized XML stored in prefs. */

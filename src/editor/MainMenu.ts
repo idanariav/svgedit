@@ -137,12 +137,16 @@ class MainMenu {
       openExportWindow()
     }
     const bkgdColor = this.editor.configObj.curPrefs.bkgd_color as string | undefined
-    /* const results = */ await this.editor.svgCanvas.rasterExport(
-      imgType,
-      quality,
-      this.editor.exportWindowName ?? undefined,
-      { includeBg, bgcolor: bkgdColor, crop, ...(scale !== 1 && { scale }) }
-    )
+    try {
+      await this.editor.svgCanvas.rasterExport(
+        imgType,
+        quality,
+        this.editor.exportWindowName ?? undefined,
+        { includeBg, bgcolor: bkgdColor, crop, ...(scale !== 1 && { scale }) }
+      )
+    } catch (err) {
+      seAlert(`${this.editor.i18next.t('notification.exportFailed')} ${err instanceof Error ? err.message : String(err)}`)
+    }
   }
 
   /**

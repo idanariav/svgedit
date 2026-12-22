@@ -6,6 +6,9 @@ import { syncDialogTheme } from '../themeUtil.ts'
 import { dialogSkin } from './dialogSkin.css.js'
 import type { SESpinInput } from '../components/seSpinInput.ts'
 import type { SeSelect } from '../components/seSelect.ts'
+// What a browser canvas can encode (Chromium and Firefox): a side, and the area in pixels
+const MAX_SIDE = 32767
+const MAX_AREA = 16384 * 16384
 const template = document.createElement('template')
 template.innerHTML = `<style>${dialogSkin('#dialog_container')}</style>${exportDialogHTML}`
 /**
@@ -153,8 +156,12 @@ export class SeExportDialog extends HTMLElement {
     this.$qualityRow.hidden = !(type === 'JPEG' || type === 'WEBP')
     const size = this._regionSize()
     const scale = Number(this.$scale.value) || 1
+    const w = Math.round((size?.w ?? 0) * scale)
+    const h = Math.round((size?.h ?? 0) * scale)
+    const tooLarge = w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_AREA
+    this.$okBtn.disabled = tooLarge
     this.$summary.textContent = size
-      ? `${Math.round(size.w * scale)} × ${Math.round(size.h * scale)} px`
+      ? `${w} × ${h} px${tooLarge ? ' — too large to export: lower the scale' : ''}`
       : ''
   }
 

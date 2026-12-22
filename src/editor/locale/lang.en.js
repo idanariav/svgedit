@@ -981,6 +981,7 @@ export default {
     loadingImage: 'Loading image, please wait...',
     saveFromBrowser: "Select 'Save As...' in your browser (possibly via file menu or right-click context-menu) to save this image as a {{type}} file.",
     noteTheseIssues: 'Also note the following issues: ',
+    exportFailed: 'The image could not be exported.',
     unsavedChanges: 'There are unsaved changes.',
     enterNewLinkURL: 'Enter the new hyperlink URL',
     errorLoadingSVG: 'Error: Unable to load SVG data',
