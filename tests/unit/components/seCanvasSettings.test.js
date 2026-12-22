@@ -28,7 +28,8 @@ describe('se-canvas-settings', () => {
     updateCanvas = vi.fn()
     install({
       svgCanvas: {
-        getResolution: () => ({ w: 800, h: 600 }), getSvgContent: () => document.createElement('svg'),
+        getResolution: () => ({ w: 800, h: 600 }),
+        getSvgContent: () => document.createElement('svg'),
         setResolution
       },
       updateCanvas
@@ -392,7 +393,8 @@ describe('se-canvas-settings', () => {
   describe('layouts', () => {
     it('saveCurrentLayout() captures the current canvas and adds it to the layouts list', () => {
       const svgCanvas = {
-        getResolution: () => ({ w: 800, h: 600 }), getSvgContent: () => document.createElement('svg'),
+        getResolution: () => ({ w: 800, h: 600 }),
+        getSvgContent: () => document.createElement('svg'),
         setResolution,
         getSvgString: () => '<svg></svg>'
       }
@@ -426,7 +428,8 @@ describe('se-canvas-settings', () => {
 
     it('pressing Enter in the layout name field triggers saveCurrentLayout()', () => {
       const svgCanvas = {
-        getResolution: () => ({ w: 800, h: 600 }), getSvgContent: () => document.createElement('svg'),
+        getResolution: () => ({ w: 800, h: 600 }),
+        getSvgContent: () => document.createElement('svg'),
         setResolution,
         getSvgString: () => '<svg></svg>'
       }
@@ -447,7 +450,8 @@ describe('se-canvas-settings', () => {
 
     it('removeLayout() deletes a layout by index and persists', () => {
       const svgCanvas = {
-        getResolution: () => ({ w: 800, h: 600 }), getSvgContent: () => document.createElement('svg'),
+        getResolution: () => ({ w: 800, h: 600 }),
+        getSvgContent: () => document.createElement('svg'),
         setResolution,
         getSvgString: () => '<svg></svg>'
       }

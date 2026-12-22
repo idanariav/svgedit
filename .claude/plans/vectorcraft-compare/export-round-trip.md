@@ -125,9 +125,16 @@ still-image editor).
 
 ## Not checked
 
-- Whether the plugin writes an opened `.svg` file back before the user edits it (decides how urgent R2-R4 are).
-- Pixel comparison of the probe rows (the table compares markup).
+- Nothing was tried by hand in Obsidian, and the plugin has not been synced to this build.
+- Real files from Inkscape, Illustrator and Figma: the corpus is hand-written in their style.
+
+## Implemented 2026-12-22 (not committed)
+
+All eight. The plugin does write an opened drawing back without edits (`SvgView.runTeardown`); keeping a copy when
+content was dropped is logged in the plugin's `techdebt.md`. Also fixed on the way: a save stripped `stroke="none"` and
+other defaults that override a parent's value.
 
 ## Logged elsewhere (out of scope)
 
-- none
+- techdebt.md: What a load can still get wrong
+- plugin techdebt.md: A drawing that lost content on load is written back without a copy

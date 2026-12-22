@@ -27,7 +27,6 @@ export interface SvgDefsApi {
   convertDropShadowFilters(elem: Element): void
 }
 
-
 /** The root attribute listing the defs a file held that nothing used: its author's, so a save keeps them. */
 export const KEPT_DEFS_ATTR = 'data-se-kept-defs'
 

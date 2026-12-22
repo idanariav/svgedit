@@ -16,7 +16,7 @@ test.describe('Double-click into a group', () => {
           <text id="multi" x="100" y="100" font-size="30"><tspan x="100" dy="0">Hello</tspan><tspan x="100" dy="36">World</tspan></text>
           <text id="single" x="100" y="250" font-size="30">Single</text>
           <rect id="r1" x="300" y="80" width="60" height="60" fill="#f00"/>
-          <foreignObject id="fo" x="450" y="80" width="120" height="60"><div xmlns="http://www.w3.org/1999/xhtml" style="width:120px;height:60px;background:#0f0">HTML</div></foreignObject>
+          <foreignObject id="fo" x="450" y="80" width="120" height="60"><div xmlns="http://www.w3.org/1999/xhtml">HTML</div></foreignObject>
           <g id="inner"><text id="deep" x="300" y="250" font-size="30"><tspan x="300" dy="0">Deep</tspan><tspan x="300" dy="36">Text</tspan></text></g>
         </g>
       </g>

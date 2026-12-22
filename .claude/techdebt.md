@@ -74,6 +74,19 @@ Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; 
 - **`text-frame.ts`, `text-runs.ts` write the DOM directly** (baseline entries 5 and 6 in `dom-writes-baseline.json`), like `text-rows.ts`: a text's rows and runs are rebuilt as a unit, not edited as model nodes. Move them onto the model with the rest of the text pipeline (R1).
 - **Paint layers**: a layer's clip is a `<clipPath>` per layer (`se:clip-for`), regenerated on every touch of the base; a drawing with thousands of layered objects regenerates only the wrappers a change reaches, but export size grows by the generated copies (the file is still valid SVG anywhere).
 
+## What a load can still get wrong (2026-12-22, after `plans/vectorcraft-compare/export-round-trip.md`)
+
+Found while implementing the comparison; none has a file in `tests/e2e/fixtures/foreign/` yet. Each is small.
+
+- **A `style` property loses to a stylesheet once it is an attribute.** The sanitizer rewrites `style="fill: red"` as
+  `fill="red"`, which a `<style>` class rule outranks (`core/sanitize.ts`): an inline override in a file with a
+  stylesheet stops applying. Keeping the style would make the panel's attribute edits invisible; needs a decision.
+- **The CSS `transform` property in a `style` attribute** becomes a `transform` attribute in CSS syntax (`rotate(45deg)`),
+  which is invalid there.
+- **HTML inside `<foreignObject>` loses its `style`** (reported by the load, still a visible change). Keeping it verbatim
+  lets CSS `url()` fetch from outside.
+- **The page scale cannot be changed or reset in the editor** (`data-se-page-scale`): canvas settings only say it.
+
 ## Areas never compared with VectorCraft in depth (2026-12-20)
 
 Built from the tier-0..3 port plans (a plan per feature, no side-by-side of the two implementations). Pen, selection and groups, history, layers,

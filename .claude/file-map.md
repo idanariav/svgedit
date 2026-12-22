@@ -110,6 +110,7 @@
 | `live-effects.ts` | Live (re-editable) path-geometry effects — the shared foundation for Roughen, Zig Zag, Warp, … Each effect is a pure function over anchor subpaths registered here; this module owns the attribute plumbing so an effect is… |
 | `live-stack.ts` | The live stack: how corner radius, live effects and a variable-width stroke combine on one element |
 | `load-image.ts` | Load an image href into an `HTMLImageElement`, ready for `drawImage` |
+| `load-report.ts` | What a load dropped from a file: the sanitizer records it here, so the user and the host can be told before a save makes the loss permanent |
 | `marquee-tool.ts` | The registered tool of mode `multiselect`, the rubber band's own mode: the keys of a marquee under way (E swaps the rule it takes by, touching or enclosed) |
 | `marquee-view.ts` | The marquee's rubber band as a view: which rule it shows (`data-rule`, styled by the editor) and hiding it |
 | `mask-edit.ts` | Mask-editing mode: the shapes of an object's mask become the drawing target, in place |
@@ -122,6 +123,7 @@
 | `node-kind.ts` | Make Smooth / Make Corner on the nodes the node editor has selected: the path data of the path with each selected node curved by the Curvature rule (`curvature-spline.ts`) or with its handles taken away |
 | `object-highlight.ts` | The object highlight: an outline of one object drawn above everything on the canvas, so an object can be found while it is covered (the Layers panel outlines the object of the row under the pointer) |
 | `object-state.ts` | Per-object state for the Layers panel's object rows: hidden (`display="none"`, the same mechanism as a hidden layer), locked (`se:locked="true"`, the same attribute a locked layer carries) and moving objects between… |
+| `page-frame.ts` | The page a file describes: where its viewBox starts and how large it is shown |
 | `paint-layers.ts` | Paint layers: an object with more than one fill or stroke, a stroke aligned inside or outside its shape, a stroke with a blend mode of its own, and a live Outline Stroke |
 | `paint-sample.ts` | Paint sampling: the solid colour an element shows at a point, for the eyedropper |
 | `paint.ts` | Fill, stroke, color management |
@@ -205,6 +207,7 @@
 | `touch.ts` | Http://ross.posterous.com/2008/08/19/iphone-touch-events-in-javascript/ |
 | `transaction.ts` | Undo transactions: `begin → (mutate freely / preview) → commit \| cancel` |
 | `transform-each.ts` | Transform Each: scale, move, rotate and reflect every selected object about **its own** reference point (one of nine points of its own bounding box), optionally with a random amount per object and optionally on copies |
+| `transform-origin.ts` | CSS `transform-origin` on loaded content, folded into the `transform` attribute: the editor's matrix math reads only the latter, so an origin left beside it would draw the object in one place and edit it in another |
 | `transparency.ts` | Blend modes and isolated groups (Illustrator's Transparency panel beside opacity): the 16 modes as CSS `mix-blend-mode` and Isolate Blending as `isolation: isolate`, both `style` declarations on the element (they are… |
 | `undo.ts` | Tools for undo |
 | `units.ts` | Tools for working with units |
@@ -429,7 +432,7 @@
 | `contextMenu.css.js` | Shared look of the right-click menus (the canvas quick-action menu and the Layers panel's) |
 | `dialogSkin.css.js` | Shared look for the form-style dialogs (export, SVG source, document properties, preferences, alert/confirm/prompt) |
 | `editorPreferencesDialog.ts` | Editor preferences modal (units, rulers, theme; grid settings moved to the grid-settings popover) |
-| `exportDialog.ts` | Export dialog (region, format, scale 1–4×, quality for JPEG/WebP, output-size preview) |
+| `exportDialog.ts` | Export dialog (region, format, PNG/JPEG/BMP/WebP/SVG, scale 1–4×, quality for JPEG/WebP, output-size preview) |
 | `favoritesDialog.ts` | Favorites manager modal (`se-favorites-dialog`) — grouped list of every favoritable action (via `buildFavoritesCatalog`) with a star toggle each |
 | `hotkeyDialog.ts` | Hotkey Manager modal (`se-hotkey-dialog`) — grouped list of every action with add (key recorder) / remove / reset / reset-all, conflict feedback |
 | `imageImportDialog.ts` | Insert image dialog (`se-image-import-dialog`) — file upload + URL, self-themed shadow DOM |
