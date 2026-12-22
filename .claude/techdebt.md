@@ -22,6 +22,12 @@ the DOM fallback or a hand-built list, guarded by `normalTransform`, `canBake` a
 text or `<use>` whose transform hides a turn or skew (`translate rotate`, a bare rotated matrix) also still takes that path,
 which restates it rotation-first. Medium: tspans and text on a path are the risky part.
 
+## A move loses the readable angle of a hidden turn on groups and clipped shapes (found 2026-12-22)
+
+A group, or a clipped shape, written `translate() rotate()` (imports do) shows its angle in the panel until it is moved:
+drag and nudge both fold the transform into one `matrix()`. It is drawn right; the angle reads 0 and the selection box is
+no longer turned. `restateTurnFirst` runs, but the group's consolidation and the shape's `matrixEntry` flatten its result.
+
 ## Closed subpaths must carry an explicit closing lineto
 
 The node editor (`Path#init`, `opencloseSubPath`, delete-node) models a closed

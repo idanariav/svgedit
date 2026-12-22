@@ -23,7 +23,6 @@ import { getAlignBoxOf } from './align-box.ts'
 import { toCurrentGroupLocalDelta } from './event-group-context.ts'
 import { isDrag } from './pointer-intent.ts'
 import { dragReadsRightward, marqueeEncloses, marqueeSelection, normalizeMarqueeMode } from './hit.ts'
-import { hidesRotation, rotationFirst } from './rotation-first.ts'
 import { parseMatrix } from './model/matrix.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
@@ -161,17 +160,6 @@ export const init = (canvas: SvgCanvas): {
   const currentMarquee = (): Gesture<MarqueeState> | null => {
     const g = svgCanvas.activeGesture()
     return g?.kind === 'marquee' ? g as Gesture<MarqueeState> : null
-  }
-
-  /** Restate a transform list that hides its turn (a `rotate()` behind other items, a turn inside a matrix) as
-   * `rotate(angle cx cy)` then the rest. An element without an id stays as it is. */
-  const restateTurnFirst = (el: Element): void => {
-    const tlist = getTransformList(el)
-    const box = (el as SVGGraphicsElement).getBBox?.()
-    if (!tlist || !box || !hidesRotation([...Array(tlist.numberOfItems).keys()].map((i) => tlist.getItem(i)))) return
-    const value = rotationFirst(transformListToTransform(tlist).matrix,
-      { x: box.x + box.width / 2, y: box.y + box.height / 2 }, getRotationAngle(el))
-    svgCanvas.setElementsAttributes('position', [{ el, attrs: { transform: value || null } }])
   }
 
   /**
@@ -359,17 +347,18 @@ export const init = (canvas: SvgCanvas): {
       // Store original transforms BEFORE adding the drag transform (for undo)
       state.startTransforms = new Map()
       state.plan = svgCanvas.dragPlan(selectedElements.filter(Boolean), true, true)
+      // What the policy cannot place for a turn hidden in its transform gets it restated rotation-first
+      // (core/rotation-first.ts), on the model, in the gesture's step, as the rotate gesture does; then it is planned again.
+      if (!state.plan) {
+        for (const el of selectedElements) if (el && turnsOrSkews(el)) svgCanvas.restateTurnFirst(el)
+        state.plan = svgCanvas.dragPlan(selectedElements.filter(Boolean), true, true)
+      }
       for (const selectedElement of selectedElements) {
         if (!selectedElement) { continue }
         // Capture the transform attribute before we modify it. The drag's translate goes in front of one matrix, unless
         // that matrix would turn or skew: the release bakes the move with recalculateDimensions, which reads a lone matrix's
-        // cos / sin as a scale (a text's turn dropped, its font size shrunk). A turned list is restated rotation-first
-        // instead (core/rotation-first.ts), the form recalculateDimensions moves a turned shape in; as the rotate gesture
-        // does, on the model, in the gesture's step.
-        if (!state.plan) {
-          if (turnsOrSkews(selectedElement)) restateTurnFirst(selectedElement)
-          else consolidateTransformList(selectedElement)
-        }
+        // cos / sin as a scale (a text's turn dropped, its font size shrunk). A turned list stays rotation-first.
+        if (!state.plan && !turnsOrSkews(selectedElement)) consolidateTransformList(selectedElement)
         state.startTransforms.set(selectedElement, selectedElement.getAttribute('transform') || '')
         if (state.plan) continue // shown through the model: no transform is put on the element
         const slist = getTransformList(selectedElement)

@@ -11,11 +11,12 @@
  */
 import { parseAffine, affineEdit, strokeForBake, translationEdit, composeAffine as compose, IDENTITY_AFFINE as IDENTITY, planPlacement, moveElement, snapEdit } from './placement.ts'
 import type { Affine, DragEntry, GridSnap } from './placement.ts'
+import { hidesRotation, rotationFirst } from './rotation-first.ts'
 import { bakeInScratch } from './scratch-bake.ts'
 import { readDom } from './model-render.ts'
 import { findById, withChildren, moveToEnd, moveToStart, moveNextTo, swapSiblings, removeIds, setAttrsById } from './model/edit.ts'
 import { getRotationAngle } from './dom-utils.ts'
-import { getMatrixToContent, isIdentity, transformBox } from './math.ts'
+import { getMatrixToContent, getTransformList, isIdentity, transformBox, transformListToTransform } from './math.ts'
 import { BBOX_AFFECTING_ATTRS } from './history.js'
 import { LAYOUT_ATTRS, isAreaText } from './text-rows.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -80,6 +81,12 @@ export interface ModelCommandsApi {
    * and can take it in its own coordinates); the map is what each one's transform amounts to before the drag, or null.
    */
   dragPlan(elems: Element[], allowRotated?: boolean, moving?: boolean): Map<Element, DragEntry> | null
+  /**
+   * Restate a transform that hides its turn (a `rotate()` behind other items, a turn inside a matrix) as
+   * `rotate(angle cx cy)` then the rest, in the current step: the form a move is baked in. What every move the policy
+   * cannot place does first, drag or nudge. Anything else is left as it is.
+   */
+  restateTurnFirst(el: Element): void
   /** Show the elements moved by (dx, dy) from where `plan` has them: the renderer writes the DOM, nothing is recorded yet. */
   previewDrag(plan: Map<Element, DragEntry>, dx: number, dy: number): void
   /** Show the elements scaled by `scale` (about the origin the caller put in it) after the transform each has in `plan`. */
@@ -339,6 +346,15 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
     return true
   }
 
+  const restateTurnFirst = (el: Element): void => {
+    const tlist = getTransformList(el)
+    const box = (el as SVGGraphicsElement).getBBox?.()
+    if (!tlist || !box || !hidesRotation([...Array(tlist.numberOfItems).keys()].map((i) => tlist.getItem(i)))) return
+    const value = rotationFirst(transformListToTransform(tlist).matrix,
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 }, getRotationAngle(el))
+    setElementsAttributes('position', [{ el, attrs: { transform: value || null } }])
+  }
+
   const commitTransforms = (label: string, before: Map<Element, string>, undoPreview: (el: Element, was: string) => void): boolean => {
     const entries = [...before.keys()].map((el) => ({ el, attrs: { transform: el.getAttribute('transform') || null } }))
     if (!entries.length || entries.some(({ el }) => !el.id)) return false
@@ -517,6 +533,7 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
     rotationPlan,
     previewRotation,
     dragPlan,
+    restateTurnFirst,
     previewDrag,
     previewScale,
     previewTurnedScale,

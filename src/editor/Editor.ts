@@ -939,7 +939,7 @@ contents to paste, bypassing the sessionStorage snapshot (see
         dx *= multi
         dy *= multi
       }
-      this.svgCanvas.moveSelectedElements(dx, dy)
+      this.svgCanvas.nudgeSelectedElements(dx, dy)
     }
   }
 

@@ -13,6 +13,7 @@ import { planPlacement, moveEdit, moveElement } from './placement.ts'
 import { getGroupDetachTarget, applyGroupDetachTransform } from './group-detach.ts'
 import { createGroupOps } from './group-ops.ts'
 import { getAlignBox } from './align-box.ts'
+import { toCurrentGroupLocalDelta } from './event-group-context.ts'
 import { alignType, distributeAxis, planAlign, planDistribute, referenceBox } from './align.ts'
 import type { AlignOptions, Shifts } from './align.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -25,6 +26,7 @@ export interface SelectedElemApi {
   copySelectedElements(): void
   // Element manipulation
   moveSelectedElements(dx: number | number[], dy: number | number[], undoable?: boolean): boolean
+  nudgeSelectedElements(dx: number, dy: number): boolean
   cloneSelectedElements(x: number, y: number): void
   transformAgain(): void
   matchStrokes(): void
@@ -53,6 +55,19 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
       ? svgCanvas.transact('position', () => moveElements(dx, dy, true))
       : moveElements(dx, dy, undoable)
 
+  /**
+   * The arrow keys' move: (dx, dy) across the page, as `moveSelectedElements` takes it otherwise (screen units), which
+   * measures it in the selection's parent. Inside an entered group that is turned or scaled the two differ.
+   */
+  const nudgeSelectedElements = (dx: number, dy: number): boolean => {
+    const local = toCurrentGroupLocalDelta(svgCanvas, dx, dy)
+    const moved = moveSelectedElements(local.dx, local.dy)
+    // transformAgain repeats it on a copy taken out of the groups: the page's delta, as a drag records it
+    const zoom = svgCanvas.getZoom()
+    if (moved) svgCanvas.lastMoveDelta = { dx: dx / zoom, dy: dy / zoom }
+    return moved
+  }
+
   const moveElements = (dx: number | number[], dy: number | number[], undoable: boolean): boolean => {
     const selectedElements = svgCanvas.getSelectedElements()
     const zoom = svgCanvas.getZoom()
@@ -78,7 +93,12 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
         if (!undoable && selected.hasAttribute('transform')) return
         const mx = Array.isArray(dx) ? dx[i] : dx
         const my = Array.isArray(dy) ? (dy as number[])[i] : dy as number
-        const entry = planPlacement(selected, true, true)
+        let entry = planPlacement(selected, true, true)
+        // a turn hidden in the transform is restated first, as a drag does, and the element planned again
+        if (!entry && (mx || my)) {
+          svgCanvas.restateTurnFirst(selected)
+          entry = planPlacement(selected, true, true)
+        }
         // a shape with feature data is baked on a copy at the end of a drag; a nudge leaves it to the DOM path.
         // A text's move is written over its rows too, which `moveEdit` alone does not say.
         if (!entry || entry.scratch || !(selected.localName === 'text' || moveEdit(selected, entry, mx, my))) return
@@ -99,7 +119,9 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
       // that a group keeps (checkDrawing's `identity-transform`)
       const still = Array.isArray(dx) ? !dx[i] && !(dy as number[])[i] : !dx && !dy
       if (selected && !bySelf.has(selected) && !still) {
-      // Store the existing transform before modifying
+      // a turn hidden in the transform is restated first, as a drag does, or the bake below reads it as a scale
+        if (undoable || svgCanvas.inTransaction()) svgCanvas.restateTurnFirst(selected)
+        // Store the existing transform before modifying
         const existingTransform = selected.getAttribute('transform') || ''
 
         const xform = svgCanvas.getSvgRoot().createSVGTransform()
@@ -557,6 +579,7 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
   return {
     copySelectedElements,
     moveSelectedElements, // Moves selected elements on the X/Y axis.
+    nudgeSelectedElements, // The arrow keys' move, across the page
     cloneSelectedElements, // Create deep DOM copies (clones) of all selected elements and move them slightly
     transformAgain, // Repeat the last duplicate+transform (clone offset by the last committed move delta)
     matchStrokes, // Uniform stroke-width + round joins/caps across the selection
