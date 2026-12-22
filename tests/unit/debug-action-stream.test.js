@@ -20,16 +20,28 @@ const makeEditor = (findings = []) => {
 }
 
 describe('attachDebugActionStream', () => {
-  it('starts with a session-start entry and numbers every entry', () => {
+  it('starts with a session-start entry and passes every channel through', () => {
     const editor = makeEditor()
     const log = []
     const { emit } = attachDebugActionStream(editor, (e, d) => log.push([e, d]))
     editor.svgCanvas.logDebugEvent('pointer-down', { mode: 'select' })
     emit('debug-snapshot', {})
     expect(log.map(([e]) => e)).toEqual(['session-start', 'pointer-down', 'debug-snapshot'])
-    expect(log.map(([, d]) => d.seq)).toEqual([1, 2, 3])
     expect(log[0][1]).toMatchObject({ mode: 'select', zoom: 1, bytes: 6, drawing: { ok: true } })
-    expect(log[1][1].t).toBeGreaterThanOrEqual(0)
+    expect(log[1][1]).toEqual({ mode: 'select' })
+  })
+
+  it('leaves a path commit\'s `before` out when the log already showed that shape', () => {
+    const editor = makeEditor()
+    const log = []
+    attachDebugActionStream(editor, (e, d) => log.push([e, d]))
+    const emit = (event, detail) => editor.svgCanvas.logDebugEvent(event, detail)
+    emit('pathedit-enter', { elemId: 'p', d: 'M0 0' })
+    emit('path-commit', { elemId: 'p', before: 'M0 0', after: 'M1 1' })
+    emit('path-commit', { elemId: 'p', before: 'M1 1', after: 'M2 2' })
+    emit('path-commit', { elemId: 'p', before: 'M9 9', after: 'M3 3' }) // changed by something else, e.g. undo
+    emit('path-commit', { elemId: 'q', before: 'M3 3', after: 'M4 4' })
+    expect(log.slice(2).map(([, d]) => d.before)).toEqual([undefined, undefined, 'M9 9', 'M3 3'])
   })
 
   it('logs a command as an action with redacted params, source, undo and drawing health', () => {

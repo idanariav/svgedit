@@ -35,7 +35,6 @@ test.describe('debug log (action stream)', () => {
     const names = log.map((e) => e.event)
     expect(names[0]).toBe('session-start')
     expect(log[0]).toMatchObject({ mode: 'select', drawing: { ok: true } })
-    expect(log.map((e) => e.seq)).toEqual(log.map((_, i) => i + 1))
 
     const down = log.find((e) => e.event === 'pointer-down')
     const up = log.find((e) => e.event === 'pointer-up')

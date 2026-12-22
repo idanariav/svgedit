@@ -315,7 +315,7 @@ class Editor extends EditorStartup {
       this._debugSnapshotLogger.start(null)
       return
     }
-    // One sequenced sink for all three channels (actions + gestures, state snapshots).
+    // One sink for all three channels (actions + gestures, state snapshots).
     const { emit, stop } = attachDebugActionStream(this, sink as (event: string, detail?: object) => void)
     this._stopDebugActions = stop
     this._debugSnapshotLogger.start(emit)

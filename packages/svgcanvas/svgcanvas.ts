@@ -1105,8 +1105,34 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
       })
     })
 
+    // How the selected elements are really painted (computed, so style sheets and preview overrides count): what a
+    // shape that is selected but cannot be seen needs explained. `opacity` includes the ancestors'.
+    const paint = this.getSelectedElements().filter((el): el is SVGElement => Boolean(el)).slice(0, 5).map((el) => {
+      const style = getComputedStyle(el)
+      let opacity = 1
+      let hidden = false
+      for (let node: Element | null = el; node && node !== this.svgContent; node = node.parentElement) {
+        const own = getComputedStyle(node)
+        opacity *= Number(own.opacity || 1)
+        hidden ||= own.display === 'none'
+      }
+      const box = el.getBoundingClientRect()
+      return {
+        id: el.id,
+        ...(hidden ? { hidden } : {}),
+        visibility: style.visibility,
+        opacity: Math.round(opacity * 100) / 100,
+        fill: style.fill,
+        fillOpacity: style.fillOpacity,
+        stroke: style.stroke,
+        strokeOpacity: style.strokeOpacity,
+        strokeWidth: style.strokeWidth,
+        size: [Math.round(box.width), Math.round(box.height)]
+      }
+    })
+
     return {
-      selection: { selectedIds: [...selectedIds], selectors },
+      selection: { selectedIds: [...selectedIds], selectors, paint },
       groupContext: {
         currentGroupId: currentGroup?.id ?? null,
         disabledElems,

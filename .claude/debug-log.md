@@ -5,7 +5,8 @@ writes `<ISO time> <event> <json detail>` lines to a file). `null` turns it off.
 sink. Written so a person or an LLM can read a log top to bottom as **the user's session**: what they pressed, which
 command ran from where, what a gesture committed, and what the editor looked like afterwards.
 
-Every detail carries `seq` (1, 2, 3… from switch-on) and `t` (ms since switch-on). Content is never logged: elements are
+Order and time come from the host's line (the details carry no sequence number or clock). The Obsidian plugin names
+the drawing once, on a `file` line, whenever the drawing the following lines belong to changes. Content is never logged: elements are
 `tag#id`, text content is not read, strings are cut at 80 characters and `data:` URIs reduced to their size
 (`redact()` in `packages/svgcanvas/core/debug-events.js`). `d` of a committed path is the one drawing-geometry field.
 
@@ -21,8 +22,8 @@ Every detail carries `seq` (1, 2, 3… from switch-on) and `t` (ms since switch-
 | `history-push` | a command landed on the undo stack | `text`, `type`, `undoSize`, `elemIds` (the elements the step changed: from the renderer for a model step (a reorder, which only moves nodes: the parent whose order changed), from the command for a DOM one, from the snapshot diff for a transaction's or gesture's step, where a removal names the parent that lost the child; first 20). A drawn shape is pushed during its release, so before its `pointer-up` line; nothing after it changes the shape (a `document-changed` with `cause: edit` right after a creation was the old 200 ms settle-up, outside the history) |
 | `history-push` (continued) | | the canvas also announces every change of the stack as the `historyChanged` event (`kind`: push, undo, redo, jump, reset, merge, trim); it is not in the debug log, the History tab and the Undo tooltips follow it. A step that folded into the one before it (`undoMgr.coalesce`) is one `history-push` per event, then a merge |
 | `history-apply` | undo / redo applied | `direction`, `cmdType`, `text`, `elemIds`, `mode`, `refreshedInPlace` (by snapshot: `direction: 'snapshot'`, `elemIds` of the elements the step changed, no `cmdType`) |
-| `path-*`, `pathedit-*` | node selection, enter / exit path edit, open / close subpath, node delete, commits | see `path-actions.js`, `path-method.js` |
-| `debug-snapshot` | the visibility state changed (polled every 400 ms) | selectors and path grips that show or are `stale` (rendered without a model behind them); the hidden pool is a count (`hiddenSelectors`, `hiddenGrips`); group dimming as `disabledCount`; `pathEditing.mode` |
+| `path-*`, `pathedit-*` | node selection, enter / exit path edit, open / close subpath, node delete, commits | `pathedit-enter` carries `d`; `path-commit` carries `after`, and `before` only when it differs from the `d` last logged for that path. See `path-actions.ts`, `path-method.ts` |
+| `debug-snapshot` | the visibility state changed (polled every 400 ms) | selectors and path grips that show or are `stale` (rendered without a model behind them); the hidden pool is a count (`hiddenSelectors`, `hiddenGrips`); group dimming as `disabledCount`; `pathEditing.mode`, `shownGrips` (a count; positions follow from the path's `d`) and the `stale` grips; `selection.paint`: the computed `visibility`, `opacity` (with the ancestors'), fill, stroke, stroke width and on-screen `size` of up to 5 selected elements (`hidden` under `display: none`), for a shape that is selected but cannot be seen |
 | `document-changed` | the drawing differs from the one last announced (`core/document-changes.ts`), raised with the `documentChanged` canvas event | `cause` (`step` / `history` = undo or redo / `edit` = outside the history, announced by `changed`), `elems` (how many elements differ) |
 | `clipboard-copy` | a native `copy` / `cut` event this drawing filled with the selected shapes (`EditorStartup.ts` `onNativeCopy`) | `via: 'native'`, `event` (`copy` / `cut`), `fromKey` (the editor's own Cmd/Ctrl+C / X keydown ran just before), `bytes` |
 | `shape-library-save` | "Add to Shape Library" saved a shape (`addToShapeLibrary.ts`) | `label`, `category`, `overwrote` (the label already existed in the category), `bytes` of the saved markup, `stored` (read back from the store right after the write: `false` means the host dropped it) |
@@ -35,7 +36,7 @@ result *after* the action, so the first `ok: false` names the step that corrupte
 
 ## Reading a log for a bug
 
-1. Find the first `debug-snapshot` with a `stale: true` entry (or the first `drawing.ok: false`).
+1. Find the first `debug-snapshot` with a `stale` entry (or the first `drawing.ok: false`).
 2. Walk **back** from it: the `pointer-*`, `key`, `action`, `gesture` and `history-*` entries before it are the
    sequence that produced it; `mode` on each says which tool was active, `selected` what was selected.
 3. `undo: "n->n"` on a command that should edit means it changed nothing; `n->n+1` is one undo step.
@@ -51,4 +52,4 @@ above. Tests: `tests/unit/debug-events.test.js`, `debug-action-stream.test.js`, 
 
 - **Replay.** A log does not yet replay (`automation` + `commands.run` over a starting SVG) as a repro script. The starting
   drawing is not stored either, only its shape (`session-start`).
-- **Ring buffer / size cap** is the host's (the plugin trims its file at 500k characters).
+- **Ring buffer / size cap** is the host's (the plugin cuts its file back to 10M characters once it passes 20M).

@@ -102,8 +102,16 @@ const drag = async (page, from, to, shift = false, grip = null) => {
       const fr = a.frame()
       a.revealClientPoint(fr.rootLeft + fr.contentX + p[0] * fr.zoom, fr.rootTop + fr.contentY + p[1] * fr.zoom)
     }
-    const f = a.frame()
-    const hit = document.elementFromPoint(f.rootLeft + f.contentX + from[0] * f.zoom, f.rootTop + f.contentY + from[1] * f.zoom)
+    const under = (p) => {
+      const f = a.frame()
+      return document.elementFromPoint(f.rootLeft + f.contentX + p[0] * f.zoom, f.rootTop + f.contentY + p[1] * f.zoom)
+    }
+    // the side panel lies over part of the workarea: a move that ends on it never reaches the canvas, so scroll the end out
+    // from under it
+    const workarea = document.getElementById('workarea')
+    for (let i = 0; i < 16 && !under(to)?.closest('#svgcanvas'); i++) workarea.scrollLeft += 40
+    if (!under(to)?.closest('#svgcanvas')) return `the drag's end, on ${under(to)?.id || under(to)?.tagName}`
+    const hit = under(from)
     if (grip && hit?.id !== grip) return hit ? (hit.id || hit.tagName) : 'nothing'
     a.pointer([{ kind: 'drag', x: from[0], y: from[1], to: { x: to[0], y: to[1] }, steps: 8, mods: { shift } }])
     return null
@@ -286,7 +294,7 @@ test.describe('gesture fuzz', () => {
           c.selectOnly([document.getElementById('S')], true)
         }, drawing(subject))
         for (const s of ops) await step(page, s, tag)
-      }), { numRuns: process.env.FUZZ_CASE ? 0 : RUNS, examples, ...(SEED === undefined ? {} : { seed: SEED }), endOnFailure: false })
+      }), { numRuns: examples.length || RUNS, examples, ...(SEED === undefined ? {} : { seed: SEED }), endOnFailure: false })
       expect(true).toBe(true)
     })
   }

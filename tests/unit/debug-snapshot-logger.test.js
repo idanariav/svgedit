@@ -91,14 +91,16 @@ describe('compactSnapshot', () => {
     const shown = { id: 0, elemId: 'r1', display: 'inline', stale: false }
     const stale = { id: 2, elemId: 'r2', display: 'inline', stale: true }
     const grip = { id: 'pathpointgrip_0', display: 'none', stale: false }
+    const shownGrip = { id: 'pathpointgrip_1', display: 'inline', stale: false, x: 4, y: 5 }
+    const staleGrip = { id: 'pathpointgrip_2', display: 'inline', stale: true }
     const out = compactSnapshot({
       selection: { selectedIds: ['r1'], selectors: [shown, hidden, stale, hidden] },
-      pathEditing: { mode: 'select', grips: [grip, grip] },
+      pathEditing: { mode: 'select', grips: [grip, shownGrip, staleGrip] },
       groupContext: { currentGroupId: 'g', disabledElems: [{ id: 'a' }, { id: 'b' }], stale: false }
     })
     expect(out).toEqual({
       selection: { selectedIds: ['r1'], selectors: [shown, stale], hiddenSelectors: 2 },
-      pathEditing: { mode: 'select', grips: [], hiddenGrips: 2 },
+      pathEditing: { mode: 'select', shownGrips: 2, stale: [staleGrip] },
       groupContext: { currentGroupId: 'g', stale: false, disabledCount: 2 }
     })
   })

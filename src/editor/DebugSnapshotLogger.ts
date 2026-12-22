@@ -21,9 +21,10 @@ const visibleOnly = <T extends Entry>(list: T[]): { list: T[], hidden: number } 
 
 /**
  * The snapshot as logged: the selector and path-grip pools keep every element they ever made (hidden, `display:none`), which
- * made each line several kilobytes and pushed the session out of a size-capped host log within minutes. A hidden entry that
- * is not stale says nothing, so it is counted (`hiddenSelectors`, `hiddenGrips`), and the dimmed siblings of an entered
- * group are a count.
+ * made each line several kilobytes and pushed the session out of a size-capped host log within minutes. A hidden selector
+ * that is not stale says nothing, so it is counted (`hiddenSelectors`). Path grips follow from the path's `d` (logged on
+ * entering node editing and by every commit), so only the stale ones are listed and the rest are counted (`shownGrips`).
+ * The dimmed siblings of an entered group are a count.
  */
 export const compactSnapshot = (snapshot: object): object => {
   const s = snapshot as {
@@ -37,8 +38,10 @@ export const compactSnapshot = (snapshot: object): object => {
     out.selection = { ...s.selection, selectors: list, ...(hidden ? { hiddenSelectors: hidden } : {}) }
   }
   if (s.pathEditing?.grips) {
-    const { list, hidden } = visibleOnly(s.pathEditing.grips)
-    out.pathEditing = { ...s.pathEditing, grips: list, ...(hidden ? { hiddenGrips: hidden } : {}) }
+    const { grips, ...rest } = s.pathEditing
+    const shown = grips.filter((e) => e.display === 'inline').length
+    const stale = grips.filter((e) => e.stale)
+    out.pathEditing = { ...rest, ...(shown ? { shownGrips: shown } : {}), ...(stale.length ? { stale } : {}) }
   }
   if (s.groupContext?.disabledElems?.length) {
     const { disabledElems, ...rest } = s.groupContext

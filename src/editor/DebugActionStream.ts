@@ -12,8 +12,8 @@
  *  - `key`, `pointer-down`, `pointer-up`, `selection`, `set-mode`, `gesture`, `history-push`,
  *    `history-apply` and the path-editing events come from the canvas (`svgCanvas.logDebugEvent`)
  *
- * Every event carries a `seq` (1, 2, 3… per switch-on) and `t` (ms since switch-on) so order survives a host that
- * timestamps coarsely. Content is never recorded: elements are `tag#id`, params and strings
+ * Order and time are the host's: it stamps each line. A `path-commit` leaves `before` out when it is the `d` the log
+ * last showed for that path. Content is never recorded: elements are `tag#id`, params and strings
  * are cut by `redact` (see packages/svgcanvas/core/debug-events.js). The vocabulary is documented in
  * `.claude/debug-log.md`.
  *
@@ -41,16 +41,26 @@ const describeDrawing = (svgCanvas: import('@svgedit/svgcanvas').default): objec
   return { tags, layers: svgCanvas.getCurrentDrawing?.().getNumLayers?.() }
 }
 
+type PathDetail = { elemId?: string, d?: string, before?: string | null, after?: string }
+
+/** Drop what a path event repeats: `shown` holds the `d` the log last gave for each path. */
+const withoutKnownPath = (shown: Map<string, string>, event: string, detail?: object): object | undefined => {
+  if (event !== 'pathedit-enter' && event !== 'path-commit') return detail
+  const { before, ...rest } = detail as PathDetail
+  const known = shown.get(rest.elemId ?? '')
+  const d = event === 'path-commit' ? rest.after : rest.d
+  if (rest.elemId && d) shown.set(rest.elemId, d)
+  return before === undefined || (before !== null && before === known) ? rest : { before, ...rest }
+}
+
 /**
- * Start streaming. `emit` is the sequenced sink every other channel of the log (the state
- * snapshots) should write through, so one numbering covers the whole log.
+ * Start streaming. `emit` is the sink every other channel of the log (the state snapshots) should write through.
  * @param sink the host's `(event, detail)` log
  */
 export const attachDebugActionStream = (editor: EditorInstance, sink: (event: string, detail?: object) => void): { emit: (event: string, detail?: object) => void, stop: () => void } => {
   const { svgCanvas } = editor
-  const t0 = Date.now()
-  let seq = 0
-  const emit: (event: string, detail?: object) => void = (event, detail) => sink(event, { seq: ++seq, t: Date.now() - t0, ...detail })
+  const shownPaths = new Map<string, string>()
+  const emit: (event: string, detail?: object) => void = (event, detail) => sink(event, withoutKnownPath(shownPaths, event, detail))
 
   svgCanvas.setDebugEventSink(emit)
   const off = editor.commands.onRun((e: import('./commands.ts').RunEntry) => {
