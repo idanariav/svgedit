@@ -578,7 +578,11 @@ export class SESpinInput extends HTMLElement {
     })
     this.$input.addEventListener('change', (e) => {
       e.preventDefault()
-      this.value = (e.target as HTMLInputElement).value
+      // The browser's change (a blur after typing) repeats what the keyup already reported. By then the selection may be
+      // another one (the field is not refreshed for several shapes), and the value would land on it.
+      const typed = (e.target as HTMLInputElement).value
+      if (typed === this._settled) return
+      this.value = typed
       if (this.value.trim() === '') return
       this.dispatchEvent(this.$event)
     })

@@ -83,6 +83,13 @@ The compromises left from the Tier 0 port (planned follow-ups are in `roadmap.md
 - **`ext-connector` is not a tool:** it augments the built-in line and select modes through the `gestureStarted` / `Moved` /
   `Released` canvas events.
 
+## Opacity field with several shapes selected (2026-12-21)
+
+`TopPanel` refreshes `#opacity` only for a single selection (`selectedElement`), so with several shapes selected the field keeps the last single
+selection's value instead of showing a mixed (blank) state, and typing into it writes that to all of them. The stale value used to be re-applied by the
+browser's change on blur (fixed in `se-spin-input` / `se-input`: a field reports only text that differs from what it last reported or was given); the
+misleading display remains. Small: show the shared value, or blank when they differ, as the stroke-width field does for a mixed width.
+
 ## Oversized modules
 
 Over ~1,500 lines (counted 2026-12-12): `svgcanvas.ts` (2,004: the canvas class and its API wiring). Next in size: `seShapeLibrary.ts` 1,430 (one class: store, view and menu not separated),

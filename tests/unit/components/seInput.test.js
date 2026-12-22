@@ -77,4 +77,24 @@ describe('se-input', () => {
     expect(el.value).toBe('typed2')
     expect(handler).toHaveBeenCalledTimes(2)
   })
+
+  it('the change a blur adds to a value its keyup already reported reports nothing', () => {
+    const el = mountElement('se-input')
+    const handler = vi.fn()
+    el.addEventListener('change', handler)
+    el.$input.value = 'abc'
+    el.$input.dispatchEvent(new Event('keyup'))
+    expect(handler).toHaveBeenCalledTimes(1)
+    el.$input.dispatchEvent(new Event('change'))
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  it('a value the app put in the field is not reported by a later native change', () => {
+    const el = mountElement('se-input')
+    const handler = vi.fn()
+    el.addEventListener('change', handler)
+    el.value = 'from the selection'
+    el.$input.dispatchEvent(new Event('change'))
+    expect(handler).not.toHaveBeenCalled()
+  })
 })

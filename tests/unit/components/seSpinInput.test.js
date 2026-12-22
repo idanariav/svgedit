@@ -265,6 +265,26 @@ describe('se-spin-input', () => {
     expect(handler).toHaveBeenCalledTimes(1)
   })
 
+  it('the change a blur adds to a value its keyup already reported reports nothing (it would re-apply the value to whatever is selected by then)', () => {
+    const el = mountElement('se-spin-input')
+    const handler = vi.fn()
+    el.addEventListener('change', handler)
+    el.$input.value = '10'
+    el.$input.dispatchEvent(new KeyboardEvent('keyup', { key: '0' }))
+    expect(handler).toHaveBeenCalledTimes(1)
+    el.$input.dispatchEvent(new Event('change')) // the browser's, when the field loses focus
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  it('a value the app put in the field (a refresh for the new selection) is not reported by a later native change', () => {
+    const el = mountElement('se-spin-input')
+    const handler = vi.fn()
+    el.addEventListener('change', handler)
+    el.value = '100'
+    el.$input.dispatchEvent(new Event('change'))
+    expect(handler).not.toHaveBeenCalled()
+  })
+
   describe('a blank field (a mixed value)', () => {
     const blank = () => {
       const el = mountElement('se-spin-input')

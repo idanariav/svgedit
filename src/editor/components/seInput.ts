@@ -69,6 +69,8 @@ export class SEInput extends HTMLElement {
   $div: HTMLDivElement
   $label: HTMLLabelElement
   $event: CustomEvent<unknown>
+  /** the text last reported or given to the field */
+  _settled = ''
   $input: HTMLInputElement
 
   /**
@@ -155,6 +157,7 @@ export class SEInput extends HTMLElement {
   /** @function set */
   set value (value: string | number) {
     this.$input.value = value as string
+    this._settled = this.$input.value
   }
 
   /** Greys the field out and stops it taking input. */
@@ -188,16 +191,17 @@ export class SEInput extends HTMLElement {
 
   /** @function connectedCallback */
   connectedCallback (): void {
-    this.$input.addEventListener('change', (e) => {
+    // Only a changed text reports: the browser's change on blur repeats what the keyup reported, by when the selection may
+    // be another one; a key release that edited nothing (Tab, Shift, the Cmd of Cmd+Z) reports nothing.
+    const report = (e: Event) => {
       e.preventDefault()
-      this.value = (e.target as HTMLInputElement).value
+      const typed = (e.target as HTMLInputElement).value
+      if (typed === this._settled) return
+      this.value = typed
       this.dispatchEvent(this.$event)
-    })
-    this.$input.addEventListener('keyup', (e) => {
-      e.preventDefault()
-      this.value = (e.target as HTMLInputElement).value
-      this.dispatchEvent(this.$event)
-    })
+    }
+    this.$input.addEventListener('change', report)
+    this.$input.addEventListener('keyup', report)
     // Release focus after a short idle period so tool shortcuts / Delete reach
     // the canvas instead of being swallowed by this field.
     attachIdleBlur(this)
