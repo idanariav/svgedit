@@ -10,6 +10,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import { getReverseNS, NS } from './namespaces.ts'
 import { getHref, setHref, getUrlFromAttr } from './dom-utils.ts'
 import { warn } from '../common/logger.ts'
+import type { LoadReport } from './load-report.ts'
 import { keptStyleDeclarations } from './transparency.ts'
 
 const REVERSE_NS = getReverseNS()
@@ -168,8 +169,9 @@ for (const [elt, atts] of Object.entries(svgWhiteList_)) {
  * It only keeps what is allowed from our whitelist defined above.
  * @param svgCanvas - What the sanitizer reads: an element-by-id lookup, which has no canvas-free form
  * @param node - The DOM element to be checked (we'll also check its children) or text node to be cleaned up
+ * @param report - Where to record what is dropped
  */
-export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Element): void => {
+export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Element, report?: LoadReport): void => {
   // Cleanup text nodes
   if (node.nodeType === 3) { // 3 === TEXT_NODE
     // Trim whitespace
@@ -222,6 +224,7 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
           } else {
             warn(`attribute ${attrName} in element ${node.nodeName} not in whitelist is removed: ${node.outerHTML}`, null, 'sanitize')
             node.removeAttributeNS(attrNsURI, attrLocalName)
+            report?.add('attribute', attrName)
           }
         }
       }
@@ -245,7 +248,15 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
           }
         }
         // what has no attribute form stays CSS: a blend mode, a group's isolation (core/transparency.ts)
-        const kept = [keptStyleDeclarations(attr.value, node.nodeName), hiddenStroke ? 'stroke: none' : ''].filter(Boolean).join('; ')
+        const css = keptStyleDeclarations(attr.value, node.nodeName)
+        for (const prop of props) {
+          const name = prop.split(':')[0]?.trim() ?? ''
+          // a vendor's own properties (`-inkscape-…`) change nothing outside its app
+          // (and the root's own isolation is written again by every save)
+          const regenerated = name === 'isolation' && node.parentNode === doc
+          if (name && !name.startsWith('-') && !regenerated && !allowedAttrs.includes(name) && !css.includes(name)) report?.add('attribute', name)
+        }
+        const kept = [css, hiddenStroke ? 'stroke: none' : ''].filter(Boolean).join('; ')
         if (kept) node.setAttribute('style', kept)
         else node.removeAttribute('style')
       }
@@ -273,11 +284,13 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
       warn(`attribute href in element ${node.nodeName} pointing to a non-local reference (${href}) is removed: ${node.outerHTML}`, null, 'sanitize')
       node.removeAttributeNS(NS.XLINK, 'href')
       node.removeAttribute('href')
+      report?.add('reference', node.nodeName)
     }
 
     // Safari crashes on a <use> without a xlink:href, so we just remove the node here
     if (node.nodeName === 'use' && !getHref(node)) {
       warn(`element ${node.nodeName} without a xlink:href or href is removed: ${node.outerHTML}`, null, 'sanitize')
+      report?.add('element', node.nodeName)
       node.remove()
       return
     }
@@ -310,18 +323,20 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
           node.setAttribute(attr, '')
           warn(`attribute ${attr} in element ${node.nodeName} pointing to a non-local reference (${val}) is removed: ${node.outerHTML}`, null, 'sanitize')
           node.removeAttribute(attr)
+          report?.add('reference', node.nodeName)
         }
       }
     })
 
     // recurse to children
     i = node.childNodes.length
-    while (i--) { sanitizeSvg(svgCanvas, node.childNodes.item(i) as Element) }
+    while (i--) { sanitizeSvg(svgCanvas, node.childNodes.item(i) as Element, report) }
   // else (element not supported), remove it
   } else {
     // remove all children from this node and insert them before this node
     // TODO: in the case of animation elements this will hardly ever be correct
     warn(`element ${node.nodeName} not supported is removed: ${node.outerHTML}`, null, 'sanitize')
+    report?.add('element', node.nodeName)
     const children: Node[] = []
     while (node.hasChildNodes()) {
       children.push(parent.insertBefore(node.firstChild as ChildNode, node))
@@ -332,6 +347,6 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
 
     // call sanitizeSvg on each of those children
     let i = children.length
-    while (i--) { sanitizeSvg(svgCanvas, children[i] as Element) }
+    while (i--) { sanitizeSvg(svgCanvas, children[i] as Element, report) }
   }
 }

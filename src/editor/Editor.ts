@@ -13,6 +13,7 @@
  * @module SVGEditor
  */
 
+import { describeRemoved, type RemovedContent } from '@svgedit/svgcanvas/core/load-report.ts'
 import './components/index.ts'
 import './dialogs/index.ts'
 
@@ -145,13 +146,28 @@ class Editor extends EditorStartup {
     window.svgEditor = this
   } // end Constructor
 
+  /** A load asked for with `noAlert`: nothing is said about it. */
+  private quietLoad = false
+
+  /** @listens module:svgcanvas.SvgCanvas#event:contentRemoved */
+  contentRemoved (_win: Window, removed: RemovedContent[]): void {
+    if (this.quietLoad) return
+    seAlert(`${this.i18next.t('notification.contentRemoved')}\n\n${describeRemoved(removed)}`)
+  }
+
   /** @param str SVG string@throws {Error} Upon failure to load SVG */
   loadSvgString (str: string, { noAlert }: { noAlert?: boolean } = {}): void {
     // Loading a document is the undo baseline, not an undoable edit: left
     // on the stack it makes "undo" past the first real edit delete the whole
     // drawing (redo restores it), and keeps openPrep() treating a freshly
     // loaded, untouched document as having unsaved changes.
-    const success = this.svgCanvas.setSvgString(str, true) !== false
+    this.quietLoad = Boolean(noAlert)
+    let success: boolean
+    try {
+      success = this.svgCanvas.setSvgString(str, true) !== false
+    } finally {
+      this.quietLoad = false
+    }
     if (success) {
       this.updateCanvas()
       // Loading replaces the whole drawing without firing elementChanged, so

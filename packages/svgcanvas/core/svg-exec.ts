@@ -16,6 +16,7 @@ import {
 } from './dom-utils.ts'
 import { getUnits } from './units.ts'
 import { usesBlendModes } from './transparency.ts'
+import type { RemovedContent } from './load-report.ts'
 import { foldTransformOrigins } from './transform-origin.ts'
 import { PAGE_SCALE_ATTR, getPageScale, setPageScale, outputLength, shiftPage } from './page-frame.ts'
 import { isGrayscaleRoot, GRAYSCALE_FILTER, GRAYSCALE_STYLE } from './grayscale-drawing.ts'
@@ -31,6 +32,8 @@ import type { Drawing } from './draw.ts'
 /** The members `svg-exec.ts` gives its canvas. */
 export interface SvgExecApi {
   setSvgString(xmlString: string, preventUndo?: boolean): boolean
+  /** What the last load, import or insert dropped from its file; empty when it kept everything. */
+  getLoadReport(): RemovedContent[]
   importSvgString(xmlString: string, preserveDimension?: boolean): Element | null
   // Content
   /** Insert raw SVG child markup into the current layer/group as one undoable
@@ -468,6 +471,13 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     }
   }
 
+  // what the last file read lost, said with `contentRemoved` once it is in the drawing
+  let loadReport: RemovedContent[] = []
+  const reportRemoved = (removed: RemovedContent[]): void => {
+    loadReport = removed
+    if (removed.length) svgCanvas.call('contentRemoved', removed)
+  }
+
   /**
  * This function sets the current drawing as the input SVG XML.
  * @param xmlString The SVG as XML text.
@@ -498,7 +508,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         return false
       }
 
-      svgCanvas.prepareSvg(newDoc)
+      const removed = svgCanvas.prepareSvg(newDoc)
 
       // remove old svg document
       const { nextSibling } = svgCanvas.getSvgContent()
@@ -740,6 +750,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
       if (!preventUndo) svgCanvas.undoMgr.record('Change Source')
       svgCanvas.call('sourcechanged', [svgCanvas.getSvgContent()])
+      reportRemoved(removed)
     } catch (e) {
       error('Error setting SVG string', e, 'svg-exec')
       if (previous) restorePreviousDocument(previous)
@@ -789,7 +800,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       // convert string into XML document
         const newDoc = text2xml(xmlString)
 
-        svgCanvas.prepareSvg(newDoc)
+        reportRemoved(svgCanvas.prepareSvg(newDoc))
 
         // import new svg document into our document
         // If DOM3 adoptNode() available, use it. Otherwise fall back to DOM2 importNode()
@@ -918,7 +929,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       if (newDoc.getElementsByTagName('parsererror').length) {
         return null
       }
-      svgCanvas.prepareSvg(newDoc)
+      reportRemoved(svgCanvas.prepareSvg(newDoc))
       const wrapper = svgCanvas.getDOMDocument().adoptNode
         ? svgCanvas.getDOMDocument().adoptNode(newDoc.documentElement)
         : svgCanvas.getDOMDocument().importNode(newDoc.documentElement, true)
@@ -1188,6 +1199,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
   return {
     setSvgString,
+    getLoadReport: () => loadReport.map(entry => ({ ...entry })),
     importSvgString,
     insertSvgFragment,
     svgCanvasToString, // Main function to set up the SVG content for output.

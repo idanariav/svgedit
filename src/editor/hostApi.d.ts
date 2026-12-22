@@ -26,6 +26,12 @@ export interface HostCanvas {
    * step (selects it, fires `changed`). Null if the markup can't be parsed.
    */
   insertSvgFragment(xmlFragment: string): Element[] | null
+  /**
+   * What the last load, import or insert dropped from its file (scripts, elements and attributes the editor cannot keep,
+   * outside links). Also raised as the `contentRemoved` event, detail the same list. A host that writes the file back
+   * should keep a copy of the original when this is not empty.
+   */
+  getLoadReport(): Array<{ kind: 'element' | 'attribute' | 'reference', name: string, count: number }>
   /** Current mode, e.g. `select`, `path`, `pathedit`. */
   getMode(): string
   /** Whether the active drawing tool stays armed after each object. */

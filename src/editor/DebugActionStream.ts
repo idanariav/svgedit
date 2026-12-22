@@ -63,6 +63,11 @@ export const attachDebugActionStream = (editor: EditorInstance, sink: (event: st
   const emit: (event: string, detail?: object) => void = (event, detail) => sink(event, withoutKnownPath(shownPaths, event, detail))
 
   svgCanvas.setDebugEventSink(emit)
+  // names and counts only: what a file lost on the way in
+  let attached = true
+  svgCanvas.bind('contentRemoved', (_win, removed: unknown) => {
+    if (attached) emit('content-removed', { removed })
+  })
   const off = editor.commands.onRun((e: import('./commands.ts').RunEntry) => {
     const { undoBefore, undoAfter } = e
     emit('action', {
@@ -91,6 +96,7 @@ export const attachDebugActionStream = (editor: EditorInstance, sink: (event: st
   return {
     emit,
     stop: () => {
+      attached = false
       off()
       svgCanvas.setDebugEventSink(null)
     }

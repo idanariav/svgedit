@@ -118,7 +118,7 @@ still-image editor).
 - [x] R7 Export failures are visible — S — deps: none
 - [x] R2 Keep the page (viewBox origin and output size) — M — deps: R1
 - [x] R3 Keep what changes how a drawing looks — M — deps: R1
-- [ ] R4 Say what a load removed — S-M — deps: none
+- [x] R4 Say what a load removed — S-M — deps: none
 - [ ] R6 Saving changes nothing — M — deps: none
 - [ ] R5 Keep other apps' data — M — deps: R1
 - [ ] R8 SVG export of a frame — M — deps: R6

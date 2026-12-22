@@ -393,6 +393,7 @@ class EditorStartup {
     })
     this.svgCanvas.bind('elementInserted', this.elementInserted.bind(this))
     this.svgCanvas.bind('exported', this.exportHandler.bind(this))
+    this.svgCanvas.bind('contentRemoved', this.contentRemoved.bind(this))
     this.svgCanvas.bind('zoomed', this.zoomChanged.bind(this))
     // A tool says what is under the pointer (a pen end to carry on, a width point): its cursor follows.
     this.svgCanvas.bind('cursorHint', (_win, hint: string | null) => {

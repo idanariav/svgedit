@@ -20,6 +20,7 @@ import { leadingAngle, rotationFirst } from './rotation-first.ts'
 import { getClosest } from '../common/util.ts'
 import Layer from './layer.ts'
 import { isObjectLocked, isObjectHidden } from './object-state.ts'
+import { LoadReport, type RemovedContent } from './load-report.ts'
 import { domProbe, takenByBox, takenByTrail, type Candidate, type FlatCache, type Mat, type Pt } from './hit.ts'
 import { isExtensionHook } from './extension-hooks.ts'
 import { sanitizeSvg } from './sanitize.ts'
@@ -59,7 +60,8 @@ export interface SelectionApi {
   runExtensions(action: keyof ExtensionHookPayloads, vars: unknown, returnArray: true): ExtensionResult[]
   runExtensions(action: keyof ExtensionHookPayloads, vars?: unknown, returnArray?: false): ExtensionResult | false
   groupSvgElem(elem: Element): void
-  prepareSvg(newDoc: XMLDocument): void
+  /** Sanitize a parsed file and normalise its paths; returns what was dropped from it. */
+  prepareSvg(newDoc: XMLDocument): RemovedContent[]
   recalculateAllSelectedDimensions(): void
   setRotationAngle(val: number | string, preventUndo?: boolean): void
   updateGroupSelector(elem?: Element): void
@@ -451,8 +453,9 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
  * Runs the SVG Document through the sanitizer and then updates its paths.
  * @param newDoc - The SVG DOM document
  */
-  const prepareSvg = (newDoc: XMLDocument): void => {
-    sanitizeSvg(svgCanvas, newDoc.documentElement)
+  const prepareSvg = (newDoc: XMLDocument): RemovedContent[] => {
+    const report = new LoadReport()
+    sanitizeSvg(svgCanvas, newDoc.documentElement, report)
 
     // convert paths into absolute commands
     const paths = [...newDoc.getElementsByTagNameNS(NS.SVG, 'path')]
@@ -461,6 +464,7 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
       path.setAttribute('d', convertedPath)
       svgCanvas.pathActions.fixEnd(path)
     })
+    return report.list()
   }
 
   /**

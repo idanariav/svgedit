@@ -5,6 +5,7 @@ const makeEditor = (findings = []) => {
   let sink = null
   const svgCanvas = {
     setDebugEventSink: (s) => { sink = s },
+    bind: () => {},
     logDebugEvent: (e, d) => sink?.(e, d),
     getMode: () => 'select',
     getZoom: () => 1,
