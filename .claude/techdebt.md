@@ -54,8 +54,10 @@ subpath as `M A … L(back to A) Z`; the closing lineto is A's only grip. Do
 **not** "dedupe" it away (that was tried and removed every drawn path's start
 node grip). `ensureExplicitClosingSegments()` in `path-method.js` repairs
 `Z`-only subpaths (external SVGs, or saved by the reverted change) whenever a
-path enters the editor; other absolute-path shapes it doesn't cover
-(relative segments, `H`/`V`) are left as-is.
+path enters the editor. It only reads absolute end-point segments, which is
+enough because `prepareSvg` (`selection.ts`) rewrites every loaded path to absolute
+commands first (`H`/`V` and relative segments included; pinned in
+`tests/unit/path-closed-node-model.test.js`).
 
 ## Remaining `window.svgEditor` consumers
 

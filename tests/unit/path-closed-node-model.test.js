@@ -107,6 +107,23 @@ describe('closed paths keep one grip per vertex, with the start vertex owned by 
     expect(segs.getItem(3).y).toBe(55)
   })
 
+  it.each([
+    ['H / V edges', 'M10,10 H50 V50 H10 Z'],
+    ['relative edges', 'm10,10 l40,0 l0,40 l-40,0 z']
+  ])('a Z-only closed path written with %s still gets a grip for every vertex', (_name, d) => {
+    svgCanvas.setSvgString(
+      '<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">' +
+        `<g class="layer"><title>Layer 1</title><path id="p1" d="${d}"/></g></svg>`
+    )
+    const pathEl = svgCanvas.getSvgContent().querySelector('#p1')
+    const path = svgCanvas.getPath_(pathEl)
+    expect(gripCount(path)).toBe(4)
+    const segs = pathEl.pathSegList
+    const closing = segs.getItem(segs.numberOfItems - 2)
+    expect([closing.x, closing.y]).toEqual([10, 10])
+    expect(segs.getItem(segs.numberOfItems - 1).pathSegType).toBe(1)
+  })
+
   it('does not touch a closed path that already has its explicit closing lineto', () => {
     svgCanvas.setSvgString(
       '<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">' +
