@@ -178,6 +178,12 @@ class TopPanel {
     ])
   }
 
+  /** A several-shape selection shows the opacity they share, or a blank field when they differ (as the stroke-width field does). */
+  updateMultiOpacity (elems: Array<Element | null>): void {
+    const opacities = new Set(elems.filter((e): e is Element => !!e).map(e => Number(e.getAttribute('opacity') || 1.0) * 100))
+    this.editor.$req('opacity').value = opacities.size === 1 ? [...opacities][0] : ''
+  }
+
   /** Updates the context panel tools based on the selected element (see topPanelContext.js). */
   updateContextPanel (): void {
     updateContextPanel(this)

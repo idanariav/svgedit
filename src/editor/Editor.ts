@@ -553,6 +553,9 @@ host restore) leave this false to avoid polluting history.
       ['topPanel.update', () => {
         if (this.selectedElement && !isNode) this.topPanel.update()
       }],
+      ['topPanel.updateMultiOpacity', () => {
+        if (this.multiselected && !isNode) this.topPanel.updateMultiOpacity(elems)
+      }],
       // Nothing selected anymore: release any panel field still holding
       // focus, so a field can't outlive its element's selection (and keep
       // swallowing keys).

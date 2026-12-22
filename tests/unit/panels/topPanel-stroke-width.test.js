@@ -101,3 +101,20 @@ describe('selectionStrokeWidth (the panel field and the quick-menu widget read t
     expect(selectionStrokeWidth(svg('<g><rect stroke-width="10"/><rect stroke-width="15"/></g>'))).toBe('')
   })
 })
+
+describe('TopPanel: opacity field for a several-shape selection', () => {
+  const rect = (opacity) => createEl('rect', { width: 10, height: 10, ...(opacity ? { opacity } : {}) })
+
+  it('shows the shared opacity', () => {
+    const container = buildContainer()
+    makeTopPanel(container, null).updateMultiOpacity([rect('0.5'), rect('0.5')])
+    expect(container.querySelector('[id="opacity"]').value).toBe(50)
+  })
+
+  it('is blank when the opacities differ', () => {
+    const container = buildContainer()
+    const topPanel = makeTopPanel(container, null)
+    topPanel.updateMultiOpacity([rect('0.5'), rect()])
+    expect(container.querySelector('[id="opacity"]').value).toBe('')
+  })
+})

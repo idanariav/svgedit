@@ -147,6 +147,7 @@ class BottomPanel {
 
   handleOpacity (evt: Event) {
     const val = Number.parseInt((evt.currentTarget as HTMLInputElement).value.split('%')[0])
+    if (Number.isNaN(val)) return // a blank field (mixed opacities) is not a value
     this.editor.svgCanvas.setOpacity(val / 100)
   }
 
