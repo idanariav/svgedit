@@ -13,25 +13,26 @@ const cubic = fc.record({
 const sample = (c, n) => Array.from({ length: n }, (_, i) => evalCubic(c, i / (n - 1)))
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 
-// True distance from p to a cubic: coarse scan, then ternary-search the best bracket
-// (a fixed-step scan over-estimates by up to half a step, which is more than the tolerance).
+// True distance from p to a cubic: coarse scan, then ternary-search around every coarse sample that is nearer than its
+// neighbours. The nearest sample alone is not enough: on a curve that doubles back it can sit on the wrong branch.
 const distanceToCurve = (p, c) => {
   const N = 64
-  let bestI = 0
-  let best = Infinity
+  const at = (t) => dist(p, evalCubic(c, t))
+  const d = Array.from({ length: N + 1 }, (_, i) => at(i / N))
+  let best = Math.min(...d)
   for (let i = 0; i <= N; i++) {
-    const d = dist(p, evalCubic(c, i / N))
-    if (d < best) { best = d; bestI = i }
+    if (d[i] > d[i - 1] || d[i] > d[i + 1]) continue
+    let lo = Math.max(0, (i - 1) / N)
+    let hi = Math.min(1, (i + 1) / N)
+    for (let k = 0; k < 40; k++) {
+      const m1 = lo + (hi - lo) / 3
+      const m2 = hi - (hi - lo) / 3
+      if (at(m1) < at(m2)) hi = m2
+      else lo = m1
+    }
+    best = Math.min(best, at((lo + hi) / 2))
   }
-  let lo = Math.max(0, (bestI - 1) / N)
-  let hi = Math.min(1, (bestI + 1) / N)
-  for (let k = 0; k < 40; k++) {
-    const m1 = lo + (hi - lo) / 3
-    const m2 = hi - (hi - lo) / 3
-    if (dist(p, evalCubic(c, m1)) < dist(p, evalCubic(c, m2))) hi = m2
-    else lo = m1
-  }
-  return Math.min(best, dist(p, evalCubic(c, (lo + hi) / 2)))
+  return best
 }
 
 const distanceToChain = (p, chain) => Math.min(...chain.map((c) => distanceToCurve(p, c)))
@@ -65,6 +66,12 @@ describe('bezier-fit properties', () => {
         expect(a.x * b.x + a.y * b.y).toBeGreaterThan(0) // same direction
       }
     }), params())
+  })
+
+  // A curve that doubles back: the nearest of the oracle's coarse samples is on the wrong branch.
+  it('measures the distance to a curve that doubles back', () => {
+    const { pts, chain } = run({ p0: { x: 0, y: -136 }, p1: { x: 30, y: 216 }, p2: { x: -251, y: -19 }, p3: { x: 74, y: 3 } }, 31, 0.5)
+    for (const p of pts) expect(distanceToChain(p, chain)).toBeLessThanOrEqual(0.5)
   })
 
   it('every input point lies within the tolerance of the fitted curve', () => {

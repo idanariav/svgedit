@@ -22,13 +22,6 @@ the DOM fallback or a hand-built list, guarded by `normalTransform`, `canBake` a
 text or `<use>` whose transform hides a turn or skew (`translate rotate`, a bare rotated matrix) also still takes that path,
 which restates it rotation-first. Medium: tspans and text on a path are the risky part.
 
-## Curve fit can miss its tolerance (found 2026-12-22)
-
-`fitCubics` (`core/bezier-fit.ts`) can leave a sample far outside the tolerance: 2.63 units at tolerance 0.5 for 31 samples of the cubic
-`(0,-136) (30,216) (-251,-19) (74,3)` (a sharp cusp-like turn). Found by `tests/unit/properties/bezier-fit.test.js`, which fails only
-on the seeds that draw such a curve (seed -889162110), so CI can go red at random. Not reproduced by hand yet; start by pinning this
-case as a unit test. Small to medium.
-
 ## Closed subpaths must carry an explicit closing lineto
 
 The node editor (`Path#init`, `opencloseSubPath`, delete-node) models a closed

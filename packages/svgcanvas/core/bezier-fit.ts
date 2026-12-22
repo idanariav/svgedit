@@ -22,6 +22,12 @@ import type { Cubic, Pt } from './anchor-path.ts'
 /** Maximum Newton reparameterisation rounds per fit. */
 const MAX_REPARAM = 6
 
+/**
+ * From this depth a run still over the tolerance is cut in the middle instead of at its worst point, which bounds the
+ * recursion at this depth plus the logarithm of the run's length.
+ */
+const MAX_DEPTH = 40
+
 const sub = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, y: a.y - b.y })
 const add = (a: Pt, b: Pt): Pt => ({ x: a.x + b.x, y: a.y + b.y })
 const mul = (a: Pt, k: number): Pt => ({ x: a.x * k, y: a.y * k })
@@ -193,12 +199,12 @@ const fitRec = (pts: Pt[], t0: Pt, t1: Pt, tol: number, out: Cubic[], depth: num
     return
   }
   const [c, err, split0] = fitSingle(pts, t0, t1)
-  if (err <= tol || depth > 40) {
+  if (err <= tol) {
     out.push(c)
     return
   }
   // Split at the worst point with a centre tangent estimated from its neighbours.
-  const split = Math.min(n - 2, Math.max(1, split0))
+  const split = depth <= MAX_DEPTH ? Math.min(n - 2, Math.max(1, split0)) : Math.floor(n / 2)
   const tc = unit(sub(pts[split + 1], pts[split - 1])) || t0
   fitRec(pts.slice(0, split + 1), t0, tc, tol, out, depth + 1)
   fitRec(pts.slice(split), tc, t1, tol, out, depth + 1)

@@ -23,6 +23,14 @@ describe('bezier-fit', function () {
     for (let i = 1; i < out.length; i++) assert.ok(dist(out[i - 1].p3, out[i].p0) < 1e-9)
   })
 
+  // Splitting at the worst point can peel one sample per level, so a long run reaches the depth limit.
+  it('stays within tolerance on a run long enough to reach the recursion limit', function () {
+    const pts = Array.from({ length: 100 }, (_, i) => ({ x: i, y: (i % 2) * 20 }))
+    const out = fitCubics(pts, { x: 1, y: 0 }, { x: 1, y: 0 }, 0.5)
+    const samples = out.flatMap((c) => { const s = []; sampleCubic(c, 100, s); return s })
+    for (const p of pts) assert.ok(samples.some((q) => dist(p, q) <= 0.5), `(${p.x}, ${p.y}) is off the curve`)
+  })
+
   it('two points give a straight cubic along the tangents', function () {
     const out = fitCubics([{ x: 0, y: 0 }, { x: 9, y: 0 }], { x: 1, y: 0 }, { x: 1, y: 0 }, 0.1)
     assert.equal(out.length, 1)

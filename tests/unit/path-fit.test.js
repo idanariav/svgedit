@@ -373,3 +373,11 @@ describe('fitFreehand corner angle and forced closing', () => {
     expect(fitFreehand(dense, 1, { forceClosed: true }).closed).toBe(true)
   })
 })
+
+describe('fitFreehand: long strokes', () => {
+  it('follows a long smooth spiral within the tolerance', () => {
+    const pts = Array.from({ length: 600 }, (_, i) => P(Math.cos(i / 4) * (5 + i / 2), Math.sin(i / 4) * (5 + i / 2)))
+    const drawn = flattenSubpaths([fitFreehand(pts, 0.5)], 0.01)[0].pts
+    for (const p of pts) expect(distToPolyline(p, drawn)).toBeLessThan(0.6)
+  })
+})
