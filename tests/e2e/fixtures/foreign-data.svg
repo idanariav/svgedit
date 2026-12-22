@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.0.dtd" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" width="200" height="100" inkscape:version="1.30" sodipodi:docname="a &amp; b.svg">
+<sodipodi:namedview id="nv" inkscape:zoom="1.0000001" d="not a path"><inkscape:grid spacingx="0.50"/></sodipodi:namedview>
+<metadata id="m1"><rdf:RDF><rdf:Description rdf:about=""><dc:title>My drawing</dc:title><creator xmlns="urn:example">Ann</creator><script xmlns="http://www.w3.org/2000/svg">window.pwned = 1</script></rdf:Description></rdf:RDF></metadata>
+<g class="layer"><title>L</title><rect id="r" x="10" y="10" width="50" height="40" inkscape:label="box" sodipodi:d="1.000" aria-label="a box" role="img" tabindex="0" onclick="window.pwned = 1" inkscape:onload="x"/></g></svg>

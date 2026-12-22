@@ -7,7 +7,7 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { getReverseNS, NS } from './namespaces.ts'
+import { getReverseNS, isForeignNS, NS } from './namespaces.ts'
 import { getHref, setHref, getUrlFromAttr } from './dom-utils.ts'
 import { warn } from '../common/logger.ts'
 import type { LoadReport } from './load-report.ts'
@@ -164,6 +164,29 @@ for (const [elt, atts] of Object.entries(svgWhiteList_)) {
   svgWhiteListNS_[elt] = attNS
 }
 
+/** Attributes outside SVG's own vocabulary that are data about the drawing, kept as they are. */
+const isDataAttribute = (name: string): boolean => name.startsWith('aria-') || ['role', 'tabindex', 'lang', 'xml:lang'].includes(name)
+
+/**
+ * Keep another app's element (or what stands in `<metadata>`) as data. Nothing in it may be SVG, HTML or MathML: a
+ * `<script>` there runs like any other.
+ */
+const sanitizeForeign = (node: Element, report?: LoadReport): void => {
+  if ([NS.SVG, NS.HTML, NS.MATH].some(ns => ns === node.namespaceURI)) {
+    report?.add('element', node.nodeName)
+    node.remove()
+    return
+  }
+  for (const attr of Array.from(node.attributes)) {
+    const active = attr.namespaceURI ? !isForeignNS(attr.namespaceURI) && ![NS.XML, NS.XMLNS].some(ns => ns === attr.namespaceURI) : /^on/i.test(attr.name)
+    if (active) {
+      report?.add('attribute', attr.name)
+      node.removeAttributeNode(attr)
+    }
+  }
+  for (const child of Array.from(node.children)) sanitizeForeign(child, report)
+}
+
 /**
  * Sanitizes the input node and its children.
  * It only keeps what is allowed from our whitelist defined above.
@@ -217,7 +240,9 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
           // Bypassing the whitelist to allow se: and oi: prefixes
           // We can add specific namepaces on demand for now.
           // Is there a more appropriate way to do this?
-          if (attrName.startsWith('se:') || attrName.startsWith('oi:') || attrName.startsWith('data-')) {
+          if (isForeignNS(attrNsURI) || isDataAttribute(attrName)) {
+            // stays where it is, as it is
+          } else if (attrName.startsWith('se:') || attrName.startsWith('oi:') || attrName.startsWith('data-')) {
             // We should bypass the namespace aswell
             const seAttrNS = (attrName.startsWith('se:')) ? NS.SE : ((attrName.startsWith('oi:')) ? NS.OI : null)
             seAttrs.push([attrName, attr.value, seAttrNS])
@@ -328,9 +353,16 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
       }
     })
 
+    if (node.nodeName === 'metadata') {
+      for (const child of Array.from(node.children)) sanitizeForeign(child, report)
+      return
+    }
     // recurse to children
     i = node.childNodes.length
     while (i--) { sanitizeSvg(svgCanvas, node.childNodes.item(i) as Element, report) }
+  // another app's own element, under its prefix
+  } else if (node.prefix && isForeignNS(node.namespaceURI)) {
+    sanitizeForeign(node, report)
   // else (element not supported), remove it
   } else {
     // remove all children from this node and insert them before this node

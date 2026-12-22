@@ -25,6 +25,12 @@ export const NS = {
   // DC: 'http://purl.org/dc/elements/1.1/'
 } as const
 
+/** Namespaces whose content a browser runs or renders: anything else is another app's data, inert in a drawing. */
+const ACTIVE_NS = new Set<string>([NS.HTML, NS.MATH, NS.SVG, NS.XLINK, NS.XML, NS.XMLNS, 'http://www.w3.org/2001/xml-events'])
+
+/** Is `uri` a namespace of another application's own (Inkscape, RDF, Dublin Core, …)? */
+export const isForeignNS = (uri: string | null): uri is string => !!uri && !ACTIVE_NS.has(uri) && uri !== NS.SE && uri !== NS.OI
+
 /**
 * @function module:namespaces.getReverseNS
 * @returns The namespace URI map with values swapped to their lowercase keys

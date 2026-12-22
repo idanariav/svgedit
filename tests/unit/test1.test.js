@@ -189,7 +189,8 @@ describe('Basic Module', function () {
       // xlink namespace is optional (href is preferred), accept either
       assert.equal(hasXlink || hasImageHref, true, 'Included xlink namespace when needed')
       assert.equal(hasSe, true, 'Included se: xmlns')
-      assert.equal(hasFoo, false, 'Did not include foo: xmlns')
+      assert.equal(hasFoo, true, 'Included the other app\'s xmlns')
+      assert.equal(output.includes('foo:bar="baz"'), true, 'Preserved the other app\'s attribute')
     })
 
     it('Test import math elements inside a foreignObject', function () {

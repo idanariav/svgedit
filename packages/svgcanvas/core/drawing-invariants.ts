@@ -25,7 +25,7 @@
  */
 
 import SvgPath from 'svgpath'
-import { NS } from './namespaces.ts'
+import { NS, isForeignNS } from './namespaces.ts'
 import { MAX_GROUP_DEPTH, groupDepth } from './group-depth.ts'
 
 /**
@@ -343,7 +343,8 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
   const layerNames = new Map<string, Element>()
   for (const child of Array.from(svgContent.children)) {
     const tag = child.localName
-    if (ROOT_CHILDREN.has(tag)) continue
+    // another app's own element (`sodipodi:namedview`) is data beside the drawing, not an object of it
+    if (ROOT_CHILDREN.has(tag) || isForeignNS(child.namespaceURI)) continue
     if (tag !== 'g' || !child.classList.contains('layer')) {
       add('layer-shape', `<${tag}> sits directly under the drawing root instead of inside a layer`, child)
       continue

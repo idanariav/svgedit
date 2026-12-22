@@ -23,7 +23,7 @@ import { PAGE_SCALE_ATTR, getPageScale, setPageScale, outputLength, shiftPage } 
 import { isGrayscaleRoot, GRAYSCALE_FILTER, GRAYSCALE_STYLE } from './grayscale-drawing.ts'
 import { isGecko } from '../common/browser.ts'
 import { usedFontFamilies } from './font-use.ts'
-import { NS } from './namespaces.ts'
+import { NS, isForeignNS } from './namespaces.ts'
 import * as draw from './draw.ts'
 import { getParents, getClosest } from '../common/util.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -149,6 +149,34 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     return style
   }
 
+  // the prefix each other app's namespace is written under, for the drawing being serialized
+  let foreignPrefixes = new Map<string, string>()
+
+  /** Give every namespace of another app under `root` a prefix of its own, its file's where that is free. */
+  const collectForeignPrefixes = (root: Element): Map<string, string> => {
+    const prefixes = new Map<string, string>()
+    const taken = new Set(Object.values(svgCanvas.getNsMap()))
+    for (const node of [root, ...root.querySelectorAll('*')].flatMap(el => [el, ...el.attributes])) {
+      const uri = node.namespaceURI
+      // (an element with no prefix says its namespace itself)
+      if (!isForeignNS(uri) || prefixes.has(uri) || !node.prefix) continue
+      let prefix = node.prefix
+      for (let n = 1; taken.has(prefix); n++) prefix = `${node.prefix}${n}`
+      taken.add(prefix)
+      prefixes.set(uri, prefix)
+    }
+    return prefixes
+  }
+
+  /** An attribute of another app, written as it stands. */
+  const foreignAttr = (attr: Attr): string => {
+    const uri = attr.namespaceURI as string
+    const known = foreignPrefixes.get(uri)
+    const prefix = known ?? attr.prefix ?? 'ns'
+    const declare = known ? '' : ` xmlns:${prefix}="${toXml(uri)}"`
+    return `${declare} ${prefix}:${attr.localName}="${toXml(attr.value)}"`
+  }
+
   /**
  * Sub function ran on each SVG element to convert it to a string as desired.
  * @param elem The SVG element to convert
@@ -165,7 +193,13 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     const unitRe = new RegExp(`^-?[\\d\\.]+${unit}$`)
 
     if (elem) {
-      cleanupElement(elem)
+      // another app's element: its name keeps its prefix (or says its namespace), its attributes are not reformatted
+      const uri = elem.namespaceURI
+      const own = uri === NS.SVG || uri === NS.HTML || uri === NS.MATH
+      const prefix = own || !uri || !elem.prefix ? '' : foreignPrefixes.get(uri) ?? elem.prefix
+      const tagName = prefix ? `${prefix}:${elem.localName}` : elem.localName
+      if (elem.id === 'svgcontent') foreignPrefixes = collectForeignPrefixes(elem)
+      if (own) cleanupElement(elem)
       const attrs = [...elem.attributes]
       const childs = elem.childNodes
       attrs.sort((a, b) => {
@@ -174,8 +208,16 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
       if (!inline) out.push(' '.repeat(indent))
       out.push('<')
-      out.push(elem.localName)
-      if (elem.id === 'svgcontent') {
+      out.push(tagName)
+      if (!own) {
+        if (prefix && !foreignPrefixes.has(uri as string)) out.push(` xmlns:${prefix}="${toXml(uri as string)}"`)
+        else if (!prefix && elem.parentElement?.namespaceURI !== uri) out.push(` xmlns="${toXml(uri ?? '')}"`)
+        for (const attr of Array.from(elem.attributes)) {
+          if (attr.namespaceURI === NS.XMLNS) continue
+          if (isForeignNS(attr.namespaceURI)) out.push(foreignAttr(attr))
+          else out.push(` ${attr.name}="${toXml(attr.value)}"`)
+        }
+      } else if (elem.id === 'svgcontent') {
       // Process root element separately
         // (w / h become strings with a unit below)
         const res: { w: number | string, h: number | string } = svgCanvas.getResolution()
@@ -238,7 +280,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
           if (el.attributes.length > 0) {
             for (const attr of Array.from(el.attributes)) {
               const u = attr.namespaceURI
-              if (u && !nsuris[u] && nsMap[u] !== 'xmlns' && nsMap[u] !== 'xml') {
+              if (u && !nsuris[u] && nsMap[u] && nsMap[u] !== 'xmlns' && nsMap[u] !== 'xml') {
                 nsuris[u] = true
                 out.push(` xmlns:${nsMap[u]}="${u}"`)
               }
@@ -258,6 +300,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         // and a grayscale drawing (core/grayscale-drawing.ts) shows grey in every viewer
         const rootStyle = [usesBlendModes(elem) ? 'isolation: isolate' : '', isGrayscaleRoot(elem) ? GRAYSCALE_STYLE : ''].filter(Boolean)
         if (rootStyle.length) out.push(` style="${rootStyle.join('; ')}"`)
+
+        for (const [ns, name] of foreignPrefixes) out.push(` xmlns:${name}="${toXml(ns)}"`)
 
         let i = attrs.length
         const attrNames = [
@@ -279,6 +323,10 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
           // Namespaces have already been dealt with, so skip
           if (attr.nodeName.startsWith('xmlns:')) {
+            continue
+          }
+          if (isForeignNS(attr.namespaceURI)) {
+            out.push(foreignAttr(attr))
             continue
           }
 
@@ -310,6 +358,10 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
           let attrVal = toXml(attr.value)
           // remove bogus attributes added by Gecko
           if (mozAttrs.includes(attr.localName)) {
+            continue
+          }
+          if (isForeignNS(attr.namespaceURI)) {
+            out.push(foreignAttr(attr))
             continue
           }
           if (attrVal === 'null') {
@@ -411,7 +463,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
           }
         }
         out.push('</')
-        out.push(elem.localName)
+        out.push(tagName)
         out.push('>')
       } else {
         out.push('/>')
