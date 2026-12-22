@@ -1,5 +1,10 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.47
+- Feat: the debug log is about half the size (path nodes counted, no `seq` / `t`, repeated path data left out) and records how selected shapes are painted.
+- Feat: Pen construction angles run from the draft's last anchor; a hint says when a drawing outgrows the snap budgets or is missing a font.
+- Fix: live previews paint the layer that draws an aligned stroke; typed fields no longer re-apply to a later selection; the opacity field shows the shared value of several shapes; a text made on a path keeps its empty textPath.
+
 ## 7.4.1-fork.46
 - Feat: own image tracer replaces imagetracerjs (palette, noise, stacked fills, strokes, limits); Auto color sees a 1 px anti-aliased line.
 - Feat: brushes: art brush between guides and on each side of a corner, colorization toward the stroke colour, pattern brush corners and start / end tiles, strokes linked to their library brush (Update strokes, Redefine).
