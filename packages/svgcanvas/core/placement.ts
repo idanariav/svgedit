@@ -12,7 +12,9 @@
 import SvgPath from 'svgpath'
 import { parseMatrix, multiply } from './model/matrix.ts'
 import type { Matrix6 } from './model/matrix.ts'
-import type { ModelElement } from './model/node.ts'
+import type { ModelElement, ModelNode } from './model/node.ts'
+import { setAttr, element } from './model/node.ts'
+import { findById, pathOfId, setAttrsById, withChildren } from './model/edit.ts'
 
 /**
  * An affine map without rotation or skew: x' = a x + e, y' = d y + f (what a move, a resize and a flip are, composed). Pure
@@ -242,6 +244,63 @@ const matrixEntry = (el: Element): DragEntry | null => {
   return lead ? { ...IDENTITY, matrix: own6, rot: { angle: Number(lead[1]), cx: Number(lead[2]), cy: Number(lead[3]) } } : { ...IDENTITY, matrix: own6 }
 }
 
+const isPosition = (node: Element): boolean =>
+  ['x', 'y'].every((n) => !node.hasAttribute(n) || NUMBER.test(node.getAttribute(n) as string)) && Array.from(node.children).every(isPosition)
+
+/**
+ * The entry of a `<text>` or `<use>` move. A text takes the move in its own `x` / `y` (and its rows'), with a turn kept as
+ * the leading `rotate()`. A text on a path, scaled, skewed or positioned by lists or units, and any `<use>` (its `x` / `y`
+ * stay where the reference was placed), take a matrix in front instead. Null for a transform that hides a turn or a skew
+ * (a `rotate()` behind another term, or inside a matrix): the gesture restates it rotation-first and writes it itself.
+ */
+const planAnchored = (el: Element): DragEntry | null => {
+  const transform = (el.getAttribute('transform') ?? '').trim()
+  const fixed = el.hasAttribute('clip-path') || el.hasAttribute('mask')
+  if (!fixed && !ROTATE.test(transform)) {
+    const m = parseMatrix(transform)
+    if (/rotate\(/.test(transform) || (m && (Math.abs(m[1]) > 1e-9 || Math.abs(m[2]) > 1e-9))) return null
+  }
+  if (el.localName === 'text' && !fixed && isPosition(el) && !el.querySelector('textPath')) {
+    const turned = ROTATE.exec(transform)
+    if (turned) {
+      if (!turned[4]) return { ...IDENTITY, rot: { angle: Number(turned[1]), cx: Number(turned[2]), cy: Number(turned[3]) } }
+    } else {
+      const own = parseAffine(transform)
+      if (own && own.a === 1 && own.d === 1) return own
+    }
+  }
+  return matrixEntry(el)
+}
+
+/** A text (or a row of it) with its positions shifted. */
+const shifted = (node: ModelElement, dx: number, dy: number, root: boolean): ModelElement => {
+  let out = node
+  for (const [name, by] of [['x', dx], ['y', dy]] as const) {
+    const was = out.attrs.find((a) => a.name === name)?.value
+    // the text itself has a position whether or not it says so; a row without one follows on from the text before it
+    if (was !== undefined || root) out = setAttr(out, name, String(round6(Number(was ?? 0) + by)))
+  }
+  const children = out.children.map((c: ModelNode) => (c.kind === 'element' ? shifted(c, dx, dy, false) : c))
+  return children.every((c, i) => c === out.children[i]) ? out : element(out.name, out.attrs, children)
+}
+
+/**
+ * The drawing with the element `id` moved by (dx, dy) as `entry` says: `moveEdit`'s attributes, and for a text placed by its
+ * coordinates, its rows' too. Null when the entry cannot say.
+ */
+export const moveElement = (root: ModelElement, id: string, entry: DragEntry, dx: number, dy: number): ModelElement | null => {
+  const node = findById(root, id)
+  if (!node) return null
+  if (node.name !== 'text' || entry.matrix) {
+    const set = moveEdit(node, entry, dx, dy)
+    return set && setAttrsById(root, id, set)
+  }
+  const path = pathOfId(root, id) as number[]
+  const turn = entry.rot ? `rotate(${entry.rot.angle} ${round6(entry.rot.cx + dx)} ${round6(entry.rot.cy + dy)})` : null
+  const next = setAttr(shifted(node, dx + entry.e, dy + entry.f, true), 'transform', turn)
+  return withChildren(root, path.slice(0, -1), (children) => children.map((c, i) => (i === path[path.length - 1] ? next : c)))
+}
+
 /**
  * How `el`'s placement is written when it moves or scales (read before a preview rewrites it):
  *  - an `Affine` alone: its transform is axis-aligned, and a move bakes it, with the move, into its own coordinates;
@@ -249,10 +308,12 @@ const matrixEntry = (el: Element): DragEntry | null => {
  *  - with `matrix`: any other transform (a skew, a rotation among other terms) or a clipped or masked element: the move goes
  *    in front of that matrix, the geometry untouched (`scratch`: a shape with feature data, baked on a copy at the end).
  * Null when none applies (no id, a value with units, a transform that does not parse). `allowRotated` false keeps to the
- * first kind (a resize of a turned shape is the rotate-aware path's).
+ * first kind (a resize of a turned shape is the rotate-aware path's). `moving` also places `<text>` and `<use>`, which the
+ * policy can move but not scale.
  */
-export const planPlacement = (el: Element, allowRotated = true): DragEntry | null => {
+export const planPlacement = (el: Element, allowRotated = true, moving = false): DragEntry | null => {
   if (!el.id) return null
+  if (el.localName === 'text' || el.localName === 'use') return moving ? planAnchored(el) : null
   // A clipped or masked element is never baked (its silhouette is static in <defs>): the move stays a matrix transform
   if (allowRotated && (el.hasAttribute('clip-path') || el.hasAttribute('mask')) && !hasFeatureData(el)) {
     return matrixEntry(el)

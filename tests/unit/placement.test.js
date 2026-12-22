@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { planPlacement, moveEdit, snapEdit, proportionalScale } from '../../packages/svgcanvas/core/placement.ts'
+import { planPlacement, moveEdit, moveElement, snapEdit, proportionalScale } from '../../packages/svgcanvas/core/placement.ts'
+import { parseSvg } from '../../packages/svgcanvas/core/model/parse.ts'
+import { serializeSvg } from '../../packages/svgcanvas/core/model/serialize.ts'
 
 // Roadmap R12: one placement policy. A drag, its preview and nudge all write a move the way this table says.
 const NS = 'http://www.w3.org/2000/svg'
@@ -94,5 +96,37 @@ describe('proportional resize', () => {
 
   it('an empty box keeps its size', () => {
     expect(proportionalScale(2, 3, 0, 0, true)).toBe(1)
+  })
+})
+
+// A move of <text> and <use> (they used to take the DOM bake). Moving only: a resize of them is not the policy's yet.
+describe('moving text and use', () => {
+  const svgOf = (body) => parseSvg(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com">${body}</svg>`)
+  const dom = (body) => new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com">${body}</svg>`, 'image/svg+xml').documentElement.firstElementChild
+  const moved = (body, dx = 10, dy = 5) => {
+    const entry = planPlacement(dom(body), true, true)
+    return entry && serializeSvg({ ...svgOf(body), root: moveElement(svgOf(body).root, 't', entry, dx, dy) }).replace(/^<svg[^>]*>|<\/svg>$/g, '')
+  }
+
+  it.each([
+    ['text bakes the move into x / y', '<text id="t" x="1" y="2">a</text>', '<text id="t" x="11" y="7">a</text>'],
+    ['its rows move with it', '<text id="t" x="1" y="2" se:wrap-width="50"><tspan x="1" y="2">a</tspan><tspan x="1" y="20" se:soft="1"><tspan fill="red">b</tspan></tspan></text>',
+      '<text id="t" x="11" y="7" se:wrap-width="50"><tspan x="11" y="7">a</tspan><tspan x="11" y="25" se:soft="1"><tspan fill="red">b</tspan></tspan></text>'],
+    ['a translation is baked with the move', '<text id="t" x="1" y="2" transform="translate(100 0)">a</text>', '<text id="t" x="111" y="7">a</text>'],
+    ['a turned text stays a readable turn', '<text id="t" x="1" y="2" transform="rotate(30 5 5)">a</text>', '<text id="t" x="11" y="7" transform="rotate(30 15 10)">a</text>'],
+    ['a scaled text keeps its font: the move goes in front', '<text id="t" x="1" y="2" transform="scale(2)">a</text>', '<text id="t" x="1" y="2" transform="matrix(2 0 0 2 10 5)">a</text>'],
+    ['text on a path is placed by its transform (x / y do not move it)', '<text id="t"><textPath href="#p">a</textPath></text>', '<text id="t" transform="matrix(1 0 0 1 10 5)"><textPath href="#p">a</textPath></text>'],
+    ['a list of positions is not rewritten', '<text id="t" x="1 2 3" y="2">abc</text>', '<text id="t" x="1 2 3" y="2" transform="matrix(1 0 0 1 10 5)">abc</text>'],
+    ['use keeps its x / y', '<use id="t" href="#s" x="1" y="2"/>', '<use id="t" href="#s" x="1" y="2" transform="matrix(1 0 0 1 10 5)"/>'],
+    ['a turned use keeps its turn first', '<use id="t" href="#s" transform="rotate(30 5 5)"/>', '<use id="t" href="#s" transform="rotate(30 15 10) matrix(1 0 0 1 10 5)"/>']
+  ])('%s', (_name, before, after) => {
+    expect(moved(before)).toBe(after)
+  })
+
+  it('neither is planned for a resize, nor a list that hides its turn (the gesture restates it first)', () => {
+    expect(planPlacement(dom('<text id="t" x="1" y="2">a</text>'), true)).toBeNull()
+    expect(planPlacement(dom('<use id="t" href="#s"/>'), true)).toBeNull()
+    expect(planPlacement(dom('<text id="t" transform="translate(1 1) rotate(9)">a</text>'), true, true)).toBeNull()
+    expect(planPlacement(dom('<text id="t" transform="matrix(0.8 0.6 -0.6 0.8 0 0)">a</text>'), true, true)).toBeNull()
   })
 })

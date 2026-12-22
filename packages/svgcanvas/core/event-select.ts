@@ -358,7 +358,7 @@ export const init = (canvas: SvgCanvas): {
     if (!state.begun && selectedElements.length > 0) {
       // Store original transforms BEFORE adding the drag transform (for undo)
       state.startTransforms = new Map()
-      state.plan = svgCanvas.dragPlan(selectedElements.filter(Boolean), true)
+      state.plan = svgCanvas.dragPlan(selectedElements.filter(Boolean), true, true)
       for (const selectedElement of selectedElements) {
         if (!selectedElement) { continue }
         // Capture the transform attribute before we modify it. The drag's translate goes in front of one matrix, unless

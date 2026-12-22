@@ -9,7 +9,7 @@
  * @module model-commands
  * @license MIT
  */
-import { parseAffine, affineEdit, strokeForBake, translationEdit, composeAffine as compose, IDENTITY_AFFINE as IDENTITY, planPlacement, moveEdit, snapEdit } from './placement.ts'
+import { parseAffine, affineEdit, strokeForBake, translationEdit, composeAffine as compose, IDENTITY_AFFINE as IDENTITY, planPlacement, moveElement, snapEdit } from './placement.ts'
 import type { Affine, DragEntry, GridSnap } from './placement.ts'
 import { bakeInScratch } from './scratch-bake.ts'
 import { readDom } from './model-render.ts'
@@ -23,7 +23,7 @@ import type { SVGElementJSON } from '../svgcanvas.ts'
 import { parseMatrix } from './model/matrix.ts'
 import type { Matrix6 } from './model/matrix.ts'
 import type { ModelElement } from './model/node.ts'
-import { setAttr } from './model/node.ts'
+import { setAttr, getAttr } from './model/node.ts'
 import { geometricBounds } from './model/bounds.ts'
 
 /** The members `model-commands.ts` gives its canvas. */
@@ -79,7 +79,7 @@ export interface ModelCommandsApi {
    * Whether a drag of these elements can be shown through the model (each has an id and only a translation or scale for a transform,
    * and can take it in its own coordinates); the map is what each one's transform amounts to before the drag, or null.
    */
-  dragPlan(elems: Element[], allowRotated?: boolean): Map<Element, DragEntry> | null
+  dragPlan(elems: Element[], allowRotated?: boolean, moving?: boolean): Map<Element, DragEntry> | null
   /** Show the elements moved by (dx, dy) from where `plan` has them: the renderer writes the DOM, nothing is recorded yet. */
   previewDrag(plan: Map<Element, DragEntry>, dx: number, dy: number): void
   /** Show the elements scaled by `scale` (about the origin the caller put in it) after the transform each has in `plan`. */
@@ -371,11 +371,11 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
   }
 
   // the policy (placement.ts) for every element of a drag, a resize or a rotation
-  const dragPlan = (elems: Element[], allowRotated = false): Map<Element, DragEntry> | null => {
+  const dragPlan = (elems: Element[], allowRotated = false, moving = false): Map<Element, DragEntry> | null => {
     if (!elems.length) return null
     const plan = new Map<Element, DragEntry>()
     for (const el of elems) {
-      const entry = planPlacement(el, allowRotated)
+      const entry = planPlacement(el, allowRotated, moving)
       if (!entry) return null
       plan.set(el, entry)
     }
@@ -393,6 +393,19 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
       return out
     })
   }
+  /** A moved element put on the grid. A text moves its anchor there and its rows go with it; a shape snaps what it writes. */
+  const snapMoved = (before: ModelElement, moved: ModelElement, el: Element, entry: DragEntry, dx: number, dy: number, snap: GridSnap): ModelElement => {
+    const written = findById(moved, el.id) as ModelElement
+    if (el.localName === 'text') {
+      const x = Number(getAttr(written, 'x'))
+      const y = Number(getAttr(written, 'y'))
+      if (!Number.isFinite(x) || !Number.isFinite(y) || (el.parentNode?.parentNode as Element | null)?.localName !== 'svg') return moved
+      const p = snap.point(x, y)
+      return moveElement(before, el.id, entry, dx + p.x - x, dy + p.y - y) ?? moved
+    }
+    const set = Object.fromEntries(written.attrs.map((a) => [a.name, a.value]))
+    return setAttrsById(moved, el.id, snapEdit(el, set, snap))
+  }
   let lastPreview: ((root: ModelElement) => ModelElement) | null = null
   /** The grid, when it is on: a move's written coordinates land on it (the drag's delta is snapped by the gesture). */
   const grid = (): GridSnap | null => svgCanvas.getGridSnapping?.()
@@ -403,11 +416,12 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
     svgCanvas.snapshotHistory.preview(lastPreview = (root) => {
       let out = root
       for (const [el, entry] of plan) {
-        const node = findById(root, el.id)
-        const set = node && moveEdit(node, entry, dx, dy)
         // what the drag shows is what it writes: on the grid, before the release (a turned shape turns about a centre the
         // grid does not move, and a matrix-placed one keeps its geometry: the snapped drag moves those)
-        if (set) out = setAttrsById(out, el.id, snap && !entry.matrix && !entry.rot ? snapEdit(el, set, snap) : set)
+        const gridded = snap && !entry.matrix && !entry.rot ? snap : null
+        const next = moveElement(out, el.id, entry, dx, dy)
+        if (!next) continue
+        out = gridded ? snapMoved(out, next, el, entry, dx, dy, gridded) : next
       }
       return out
     })

@@ -9,8 +9,7 @@
 import { assignAttributes, consolidateTransformList, getRotationAngle, getUrlFromAttr } from './dom-utils.ts'
 import { matrixMultiply, transformListToTransform, getTransformList } from './math.ts'
 import { rotationFirst } from './rotation-first.ts'
-import { setAttrsById } from './model/edit.ts'
-import { planPlacement, moveEdit } from './placement.ts'
+import { planPlacement, moveEdit, moveElement } from './placement.ts'
 import { getGroupDetachTarget, applyGroupDetachTransform } from './group-detach.ts'
 import { createGroupOps } from './group-ops.ts'
 import { getAlignBox } from './align-box.ts'
@@ -70,7 +69,7 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
     // The move is written as the placement policy says (placement.ts, roadmap R12), as a drag writes it: baked into a
     // shape's coordinates, a rotation turned about the moved centre, or a matrix in front of the rest; stated on the
     // model, one step. Only what the policy cannot place goes through the DOM below.
-    const shifts: Array<{ id: string, set: Record<string, string | null> }> = []
+    const shifts: Array<{ id: string, entry: NonNullable<ReturnType<typeof planPlacement>>, mx: number, my: number }> = []
     const bySelf = new Set<Element>()
     if (undoable || svgCanvas.inTransaction()) {
       selectedElements.forEach((selected, i) => {
@@ -79,18 +78,18 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
         if (!undoable && selected.hasAttribute('transform')) return
         const mx = Array.isArray(dx) ? dx[i] : dx
         const my = Array.isArray(dy) ? (dy as number[])[i] : dy as number
-        const entry = planPlacement(selected)
-        // a shape with feature data is baked on a copy at the end of a drag; a nudge leaves it to the DOM path
-        const set = entry && !entry.scratch ? moveEdit(selected, entry, mx, my) : null
-        if (!set) return
-        shifts.push({ id: selected.id, set })
+        const entry = planPlacement(selected, true, true)
+        // a shape with feature data is baked on a copy at the end of a drag; a nudge leaves it to the DOM path.
+        // A text's move is written over its rows too, which `moveEdit` alone does not say.
+        if (!entry || entry.scratch || !(selected.localName === 'text' || moveEdit(selected, entry, mx, my))) return
+        shifts.push({ id: selected.id, entry, mx, my })
         bySelf.add(selected)
       })
     }
     if (shifts.length) {
       svgCanvas.snapshotHistory.edit('position', (root) => {
         let out = root
-        for (const { id, set } of shifts) out = setAttrsById(out, id, set)
+        for (const { id, entry, mx, my } of shifts) out = moveElement(out, id, entry, mx, my) ?? out
         return out
       })
       for (const el of bySelf) svgCanvas.selectorManager.requestSelector(el).resize()

@@ -14,23 +14,20 @@ how big/risky it is. When an item is finally addressed, delete its entry
 
 - **Mobile and tablet shells have Undo / Redo buttons but no History tab and no "next step" tooltip** (the tab is the desktop right panel's).
 
-## `<text>` and `<use>` are still moved by the DOM bake, not the placement policy
+## `<text>` and `<use>` are still resized by the DOM bake
 
-`placement.ts` has no entry for a `<text>` (its `x` / `y`, its tspans' `x` / `y`, its font size under a scale) or a `<use>`, so a
-drag of one still goes through the legacy path: a translate in front of the transform list, baked on release by
-`recalculateDimensions`. That path dropped a turned text's rotation (a `translate rotate` list folded into one matrix, the
-cosine read as a scale); it is guarded now (a turned list is restated rotation-first instead of folded, `event-select.ts`
-`turnsOrSkews` / `restateTurnFirst`, and `recalculate.ts` `canBake` keeps a turned lone matrix on a box shape), but the
-proper fix is roadmap R12: give text and use a placement entry so the drag previews and writes through the model like
-the other shapes. Medium: tspans and text on a path are the risky part. Related leftover: a dragged turned `<use>` ends as
-`translate(…) rotate(…) matrix(…)` (recalculate's `use` branch puts the move in front), drawn right but with its turn behind a
-translate; the rotate gesture restates it on the next turn. Found with the drag-threshold fix (2026-12-03).
-Same root, the resize (2026-12-04): a resize of a group, a text, a clipped shape or a `<use>` still ends in that DOM
-fallback or a hand-built list. It is guarded now: the resize folds rotation-first where it begins, the release ends in
-`normalTransform`, a matrix-placed resize is folded exactly at release, and `canBake` keeps a mirror on text, image and
-`url()` paint. The guards are checked by `tests/e2e/gesture-fuzz.spec.js`. A text's resize is measured only for its turn
-and its anchor-free checks (its box is the font's, not a linear map of it). The proper fix is the same: a *scale* entry
-in the policy.
+`placement.ts` places a `<text>` or `<use>` for a move only (`planPlacement(el, …, moving)`), not for a resize: there is no *scale*
+entry for them (a text's font size, its rows, its box). A resize of a group, a text, a clipped shape or a `<use>` still ends in
+the DOM fallback or a hand-built list, guarded by `normalTransform`, `canBake` and `tests/e2e/gesture-fuzz.spec.js`. A move of a
+text or `<use>` whose transform hides a turn or skew (`translate rotate`, a bare rotated matrix) also still takes that path,
+which restates it rotation-first. Medium: tspans and text on a path are the risky part.
+
+## Curve fit can miss its tolerance (found 2026-12-22)
+
+`fitCubics` (`core/bezier-fit.ts`) can leave a sample far outside the tolerance: 2.63 units at tolerance 0.5 for 31 samples of the cubic
+`(0,-136) (30,216) (-251,-19) (74,3)` (a sharp cusp-like turn). Found by `tests/unit/properties/bezier-fit.test.js`, which fails only
+on the seeds that draw such a curve (seed -889162110), so CI can go red at random. Not reproduced by hand yet; start by pinning this
+case as a unit test. Small to medium.
 
 ## Closed subpaths must carry an explicit closing lineto
 
