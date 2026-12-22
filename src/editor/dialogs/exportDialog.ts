@@ -2,6 +2,7 @@
 import exportDialogHTML from './exportDialog.html'
 import { ownerEditor } from '../domScope.ts'
 import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
+import { getPageScale, outputLength } from '@svgedit/svgcanvas/core/page-frame.ts'
 import { syncDialogTheme } from '../themeUtil.ts'
 import { dialogSkin } from './dialogSkin.css.js'
 import type { SESpinInput } from '../components/seSpinInput.ts'
@@ -156,8 +157,11 @@ export class SeExportDialog extends HTMLElement {
     this.$qualityRow.hidden = !(type === 'JPEG' || type === 'WEBP')
     const size = this._regionSize()
     const scale = Number(this.$scale.value) || 1
-    const w = Math.round((size?.w ?? 0) * scale)
-    const h = Math.round((size?.h ?? 0) * scale)
+    // a drawing from a file that shows its page at another size is exported at that size (core/page-frame.ts)
+    const content = ownerEditor(this)?.svgCanvas?.getSvgContent?.()
+    const page = content ? getPageScale(content) : { x: 1, y: 1 }
+    const w = Math.round(outputLength(size?.w ?? 0, page.x) * scale)
+    const h = Math.round(outputLength(size?.h ?? 0, page.y) * scale)
     const tooLarge = w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_AREA
     this.$okBtn.disabled = tooLarge
     this.$summary.textContent = size

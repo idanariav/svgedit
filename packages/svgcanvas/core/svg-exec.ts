@@ -16,6 +16,7 @@ import {
 } from './dom-utils.ts'
 import { getUnits } from './units.ts'
 import { usesBlendModes } from './transparency.ts'
+import { PAGE_SCALE_ATTR, getPageScale, setPageScale, outputLength, shiftPage } from './page-frame.ts'
 import { isGrayscaleRoot, GRAYSCALE_FILTER, GRAYSCALE_STYLE } from './grayscale-drawing.ts'
 import { isGecko } from '../common/browser.ts'
 import { usedFontFamilies } from './font-use.ts'
@@ -228,12 +229,19 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
           }
           out.push(` viewBox="${vb}" xmlns="${NS.SVG}"`)
         } else {
+          // a file whose output size is not its page size keeps both: width/height for the one, viewBox for the other
+          const scale = getPageScale(elem)
+          if (scale.x !== 1 || scale.y !== 1) {
+            vb = [0, 0, res.w, res.h].join(' ')
+            res.w = outputLength(Number(res.w), scale.x)
+            res.h = outputLength(Number(res.h), scale.y)
+          }
           if (unit !== 'px') {
             res.w = convertUnit(res.w, unit) + unit
             res.h = convertUnit(res.h, unit) + unit
           }
           out.push(
-            ' width="' + res.w + '" height="' + res.h + '" xmlns="' + NS.SVG + '"'
+            ' width="' + res.w + '" height="' + res.h + '"' + (vb ? ` viewBox="${vb}"` : '') + ' xmlns="' + NS.SVG + '"'
           )
         }
 
@@ -291,7 +299,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
           'viewBox',
           'id',
           'overflow',
-          'style'
+          'style',
+          PAGE_SCALE_ATTR
         ]
         while (i--) {
           const attr = attrs[i]
@@ -624,18 +633,30 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       }
 
       let percs = false
+      // where the file's page starts, and the size it asks to be shown at
+      const origin = { x: 0, y: 0 }
+      const outSize = (dim: 'width' | 'height'): number | undefined => {
+        const val = content.getAttribute(dim)
+        return val && !val.trim().endsWith('%') ? convertToNum(dim, val.trim()) : undefined
+      }
+      const [outW, outH] = [outSize('width'), outSize('height')]
+      content.removeAttribute(PAGE_SCALE_ATTR)
 
       // determine proper size
       if (content.getAttribute('viewBox')) {
         const viBox = content.getAttribute('viewBox')
         const vb = (viBox as string).split(/[ ,]+/)
-        const vbWidth = Number(vb[2])
-        const vbHeight = Number(vb[3])
+        const [vbX, vbY, vbWidth, vbHeight] = vb.map(Number) as [number, number, number, number]
         if (Number.isFinite(vbWidth)) {
           attrs.width = vbWidth
         }
         if (Number.isFinite(vbHeight)) {
           attrs.height = vbHeight
+        }
+        if (vbWidth > 0 && vbHeight > 0) {
+          setPageScale(content, vbWidth, vbHeight, outW, outH)
+          origin.x = vbX || 0
+          origin.y = vbY || 0
         }
       // handle content that doesn't have a viewBox
       } else {
@@ -653,6 +674,13 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
       // identify layers
       svgCanvas.identifyLayers()
+
+      // the editor's page starts at 0,0, on screen and in the file it saves
+      if (origin.x || origin.y) {
+        const layers = Array.from(content.children).filter(el => el.classList.contains('layer'))
+        shiftPage(content, layers, -origin.x, -origin.y)
+      }
+      if (content.hasAttribute('viewBox')) content.setAttribute('viewBox', `0 0 ${attrs.width} ${attrs.height}`)
 
       // Give ID for any visible layer children missing one. Skip <defs> —
       // it holds silhouette clones (e.g. a clipPath/mask's clone made by
@@ -1037,17 +1065,15 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       // When a crop region (a frame's bounds) is supplied, narrow the clone's
       // viewBox to it and set an explicit intrinsic size (Firefox renders nothing
       // from an SVG <img> without width/height) so only that region is rasterized.
+      // The image is the size the saved file is shown at (core/page-frame.ts).
       const res = svgCanvas.getResolution()
-      let width = res.w
-      let height = res.h
-      if (opts.crop) {
-        const { x, y, w, h } = opts.crop
-        svgClone.setAttribute('viewBox', `${x} ${y} ${w} ${h}`)
-        svgClone.setAttribute('width', String(w))
-        svgClone.setAttribute('height', String(h))
-        width = w
-        height = h
-      }
+      const page = opts.crop ?? { x: 0, y: 0, w: res.w, h: res.h }
+      const pageScale = getPageScale(svgElement)
+      const width = outputLength(page.w, pageScale.x)
+      const height = outputLength(page.h, pageScale.y)
+      svgClone.setAttribute('viewBox', `${page.x} ${page.y} ${page.w} ${page.h}`)
+      svgClone.setAttribute('width', String(width))
+      svgClone.setAttribute('height', String(height))
 
       // When the background is a gradient, inject it into the SVG clone so the
       // gradient renders as part of the SVG image rather than via ctx.fillStyle

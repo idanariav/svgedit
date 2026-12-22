@@ -1,4 +1,5 @@
 // seCanvasSettings.ts — `<se-canvas-settings>` — Canvas popover (W/H inputs + ratio/size presets + background colour + layouts + Apply/Reset)
+import { getPageScale, outputLength } from '@svgedit/svgcanvas/core/page-frame.ts'
 import { SeSettingsPopover } from './seSettingsPopover.ts'
 import { fetchSvgEl } from './svgIconLoader.ts'
 import { getUserDataAdapter } from '../userDataAdapter.ts'
@@ -439,6 +440,10 @@ const TEMPLATE_HTML = `
     outline: none;
     border-color: var(--accent-border, #C7D7FF);
   }
+  .output-size {
+    color: var(--muted, #6B7280);
+    font-size: 12px;
+  }
   .save-layout {
     white-space: nowrap;
     padding: 0 12px;
@@ -452,6 +457,7 @@ const TEMPLATE_HTML = `
       <se-spin-input id="canvas_w" label="W" min="1" step="1"></se-spin-input>
       <se-spin-input id="canvas_h" label="H" min="1" step="1"></se-spin-input>
     </div>
+    <div class="output-size" hidden></div>
     <div class="bg-row">
       <span>Background</span>
       <se-colorpicker id="bg_color" src="canvas_bg.svg" label="Background Color" type="background"></se-colorpicker>
@@ -600,7 +606,13 @@ class SeCanvasSettings extends SeSettingsPopover {
   open () {
     // Pre-fill inputs with the current canvas resolution and remember it so
     // Reset can restore the size the canvas had when the popover was opened.
-    const res = requireOwnerEditor(this).svgCanvas.getResolution()
+    const { svgCanvas } = requireOwnerEditor(this)
+    const res = svgCanvas.getResolution()
+    // a drawing from a file can be shown (saved, exported) at another size than its page: say which
+    const scale = getPageScale(svgCanvas.getSvgContent())
+    const $output = this._shadowRoot.querySelector('.output-size') as HTMLDivElement
+    $output.hidden = scale.x === 1 && scale.y === 1
+    $output.textContent = `Shown at ${Math.round(outputLength(res.w, scale.x))} × ${Math.round(outputLength(res.h, scale.y))} px`
     this._original = { w: Math.round(res.w), h: Math.round(res.h) }
     this.$w.value = this._original.w
     this.$h.value = this._original.h

@@ -10,9 +10,9 @@ const fixtures = fs.readdirSync(dir).filter(f => f.endsWith('.svg')).sort()
 
 // Files that do not yet look the same. Each entry is a bug to fix, never a file to accept.
 const KNOWN_FAILURES = [
-  'figma.svg', 'inkscape.svg', 'origin-and-size.svg', 'output-size.svg', 'root-presentation.svg',
+  'figma.svg', 'root-presentation.svg',
   'root-style.svg', 'switch.svg', 'transform-origin-box.svg', 'transform-origin.svg', 'vector-effect.svg',
-  'viewbox-origin.svg', 'visibility.svg'
+  'visibility.svg'
 ]
 
 /** Loads and saves `src` in the editor, renders both texts, and reports how they differ. */
@@ -74,4 +74,61 @@ test.describe('foreign files round trip', () => {
       expect(result.different, result.saved).toBeLessThan(10)
     })
   }
+})
+
+// The page a file describes (core/page-frame.ts): its content is edited on a 0,0 page and shown at the file's size.
+test.describe('a file with an offset page shown at its own size', () => {
+  const file = fs.readFileSync(path.join(dir, 'origin-and-size.svg'), 'utf8')
+
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+  })
+
+  test('is edited from 0,0 and saved and exported at the file\'s size, after a resize and an undo too', async ({ page }) => {
+    const result = await page.evaluate(async (src) => {
+      const c = window.svgEditor.svgCanvas
+      c.setSvgString(src)
+      const root = (text) => {
+        const el = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement
+        return ['width', 'height', 'viewBox'].map(a => el.getAttribute(a))
+      }
+      const rect = c.getSvgContent().querySelector('rect')
+      const box = window.svgEditor.svgCanvas.getStrokedBBox([rect])
+      const loaded = root(c.getSvgString())
+      const { datauri } = await c.rasterExport('PNG', 1, 'test', { avoidEvent: true })
+      const img = new Image()
+      img.src = datauri
+      await img.decode()
+      c.setResolution(200, 100)
+      const resized = root(c.getSvgString())
+      c.undoMgr.undo()
+      const undone = root(c.getSvgString())
+      c.clear()
+      const cleared = root(c.getSvgString())
+      return { res: c.getResolution(), box: [box.x, box.y], loaded, png: [img.width, img.height], resized, undone, cleared }
+    }, file)
+
+    expect(result.box[0]).toBeCloseTo(10, 3)
+    expect(result.box[1]).toBeCloseTo(10, 3)
+    expect(result.loaded).toEqual(['300', '150', '0 0 100 50'])
+    expect(result.png).toEqual([300, 150])
+    expect(result.resized).toEqual(['600', '300', '0 0 200 100'])
+    expect(result.undone).toEqual(['300', '150', '0 0 100 50'])
+    expect(result.cleared[2]).toBeNull()
+  })
+
+  test('the canvas settings and the export dialog say the size it is shown at', async ({ page }) => {
+    await page.evaluate((src) => window.svgEditor.svgCanvas.setSvgString(src), file)
+    const note = await page.evaluate(() => {
+      const settings = document.querySelector('se-canvas-settings')
+      settings.open()
+      const el = settings.shadowRoot.querySelector('.output-size')
+      const text = el.hidden ? null : el.textContent
+      settings.close()
+      return text
+    })
+    expect(note).toBe('Shown at 300 × 150 px')
+    await page.evaluate(() => window.svgEditor.commands.run('tool_export'))
+    await expect(page.locator('#export_summary')).toHaveText('300 × 150 px')
+  })
 })
