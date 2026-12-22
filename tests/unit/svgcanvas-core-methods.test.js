@@ -54,25 +54,6 @@ describe('SvgCanvas strict-typing guards', function () {
     expect(localStorage.getItem(CLIPBOARD_KEY)).toBeNull()
   })
 
-  it('restoreRefElements ignores a malformed url( reference instead of throwing', () => {
-    canvas.removedElements.some_id = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient')
-    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-    rect.setAttribute('fill', 'url(')
-    expect(() => canvas.restoreRefElements(rect)).not.toThrow()
-    expect(canvas.removedElements.some_id).toBeDefined()
-  })
-
-  it('restoreRefElements puts a purged paint server back into defs', () => {
-    const grad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient')
-    grad.id = 'g_purged'
-    canvas.removedElements.g_purged = grad
-    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-    rect.setAttribute('fill', 'url(#g_purged)')
-    canvas.restoreRefElements(rect)
-    expect(canvas.findDefs().contains(grad)).toBe(true)
-    expect(canvas.removedElements.g_purged).toBeUndefined()
-  })
-
   it('cursor hint starts null and only fires on a change', () => {
     expect(canvas.getCursorHint()).toBeNull()
     const seen = []

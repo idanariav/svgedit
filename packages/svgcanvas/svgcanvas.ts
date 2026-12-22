@@ -574,7 +574,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
    */
   declare composedFilterBlur?: (elem: Element, val: number) => void
   declare randIdsMode: number
-  declare removedElements: Record<string, Element>
   declare saveOptions: { round_digits: number, apply?: boolean, images?: string, [key: string]: unknown }
   declare scopeRoot: ParentNode | null
   declare state: CanvasState
@@ -609,7 +608,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     // initialize class variables
     this.importIds = {} // Object with IDs for imported files, to see if one was already added
     this.extensions = {} // Object to contain all included extensions
-    this.removedElements = {} // Map of deleted reference elements
     this.idprefix = 'svg_' // Prefix string for element IDs
     this.encodableImages = {}
     this.encodableFonts = {} // { fontFamily: base64 woff2 } registry for embed-on-export
@@ -1542,10 +1540,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     this.importIds[key] = value
   }
 
-  setRemovedElements (key: string, value: Element) {
-    this.removedElements[key] = value
-  }
-
   setSvgContent (value: SVGSVGElement) {
     this.svgContent = value
   }
@@ -1714,41 +1708,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
    */
   recordInserted (element: Element) {
     this.undoMgr.record(`Create ${element.tagName}`, () => [element])
-  }
-
-  restoreRefElements (elem: Element) {
-    // Look for missing reference elements, restore any found
-    if (!Object.keys(this.removedElements).length) return // nothing was ever purged
-    const refs: string[] = []
-    refAttrs.forEach((item) => {
-      const val = elem.getAttribute(item)
-      const url = val?.startsWith('url(') ? getUrlFromAttr(val) : null
-      if (url) refs.push(url.slice(1))
-    })
-    // A gradient may inherit from another via href (`g1` -> `base`): the purge
-    // removes the whole chain, so restoring one link must restore the next.
-    const href = getHref(elem)
-    if (href?.startsWith('#')) refs.push(href.slice(1))
-    refs.forEach((id) => {
-      const ref = this.getElement(id)
-      // Only restore a ref we actually tracked when it was removed. Appending
-      // a missing (undefined) entry injects a literal "undefined" text node
-      // into <defs> and never restores the paint server (e.g. cross-document
-      // paste, where the def was never removed from *this* canvas).
-      if (!ref && this.removedElements[id]) {
-        const restored = this.removedElements[id]
-        this.findDefs().append(restored)
-        delete this.removedElements[id]
-        this.restoreRefElements(restored)
-      }
-    })
-    const childs = elem.getElementsByTagName('*')
-
-    if (childs.length) {
-      for (let i = 0, l = childs.length; i < l; i++) {
-        this.restoreRefElements(childs[i])
-      }
-    }
   }
 
   call (ev: string, arg?: unknown) {

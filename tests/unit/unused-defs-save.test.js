@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import SvgCanvas from '../../packages/svgcanvas/svgcanvas.ts'
 
-describe('getSvgString defs purge vs undo', () => {
+describe('getSvgString and unused defs', () => {
   let canvas
   beforeEach(() => {
     document.body.innerHTML = '<div id="svgcanvas"></div>'
@@ -18,30 +18,27 @@ describe('getSvgString defs purge vs undo', () => {
     canvas.deleteSelectedElements()
   }
 
-  it('undo of a delete restores the gradient chain and filter after a save purged them', () => {
+  it('a save leaves out the defs a delete orphaned, without touching the drawing', () => {
     removeRect()
-    canvas.getSvgString() // purges the now unused defs
-    expect(document.getElementById('g1')).toBeNull()
+    const saved = canvas.getSvgString()
+    for (const id of ['g1', 'base', 'f1']) {
+      expect(saved).not.toContain(`id="${id}"`)
+      expect(document.getElementById(id), id).not.toBeNull()
+    }
     canvas.undoMgr.undo()
-    expect(document.getElementById('r1')).not.toBeNull()
-    expect(document.getElementById('g1')).not.toBeNull()
-    expect(document.getElementById('base')).not.toBeNull()
-    expect(document.getElementById('f1')).not.toBeNull()
+    expect(canvas.getSvgString()).toContain('id="base"')
   })
 
-  it('undoing a fill change restores a gradient that a save purged as unused', () => {
+  it('undoing a fill change after a save finds its gradient', () => {
     const r = document.getElementById('r1')
     canvas.selectOnly([r])
     canvas.changeSelectedAttribute('fill', '#00ff00')
     canvas.changeSelectedAttribute('filter', 'none')
-    canvas.getSvgString()
-    expect(document.getElementById('g1')).toBeNull()
+    expect(canvas.getSvgString()).not.toContain('id="g1"')
     canvas.undoMgr.undo()
     canvas.undoMgr.undo()
     expect(r.getAttribute('fill')).toBe('url(#g1)')
-    expect(document.getElementById('g1')).not.toBeNull()
-    expect(document.getElementById('base')).not.toBeNull()
-    expect(document.getElementById('f1')).not.toBeNull()
+    expect(canvas.getSvgString()).toContain('id="g1"')
   })
 })
 

@@ -22,7 +22,6 @@ which snapshots every element's attributes, text and child lists at begin and di
 5,000 elements). Most of what `techdebt.md` records is a consequence:
 - commands built before their mutation, so redo re-applied the old value (three found, more possible);
 - `undo.js` side effects keyed on `cmd.type()`, which minification silently disabled in the shipped bundle;
-- `getSvgString()` purging unused `<defs>` from the live DOM, so undo has to restore them (`restoreRefElements`);
 - previews as throwaway DOM clones (`data-se-ephemeral`) that must never be serialised;
 - the transaction cost making per-pointer-move transactions impossible, and a held transaction swallowing other
   commands' undo steps (puppet warp);
@@ -39,8 +38,7 @@ document inside an exported SVG and a hash of the markup to notice outside edits
 `preserve_editing`, worth considering for the `se:` attributes).
 
 **What it would delete:** `history.js` command types, `transaction.js`'s snapshot diff, `undo.js`'s type-keyed side
-effects, `restoreRefElements`, the save-time defs purge on the live DOM (export would drop unused defs from its
-output only), ephemeral preview clones, and most of `drawing-invariants.js`'s DOM-shape rules (the model's types
+effects, ephemeral preview clones, and most of `drawing-invariants.js`'s DOM-shape rules (the model's types
 enforce them).
 
 **Hard parts (decide before committing):**

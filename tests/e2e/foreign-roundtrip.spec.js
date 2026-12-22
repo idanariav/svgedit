@@ -167,3 +167,32 @@ test.describe('appearance another app wrote', () => {
     expect(result).toEqual({ inLayer: true, by: [20, 30] })
   })
 })
+
+test('saving changes nothing: not the drawing, not the undo stack, not what is announced', async ({ page }) => {
+  await visitAndApproveStorage(page)
+  const result = await page.evaluate((src) => {
+    const c = window.svgEditor.svgCanvas
+    c.setSvgString(src)
+    const rect = c.getSvgContent().querySelector('rect')
+    c.selectOnly([rect])
+    c.setColor('stroke', '#ff0000')
+    c.clearSelection()
+    // an orphan of the editor's own kind, and a default a save would tidy away
+    c.findDefs().insertAdjacentHTML('beforeend', '')
+    const orphan = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient')
+    orphan.id = 'orphan'
+    c.findDefs().append(orphan)
+    rect.setAttribute('fill-opacity', '1')
+    const live = () => new XMLSerializer().serializeToString(c.getSvgContent())
+    const before = { live: live(), undo: c.undoMgr.getUndoStackSize() }
+    let announced = 0
+    c.bind('documentChanged', () => { announced++ })
+    const saved = c.getSvgString()
+    return { saved, same: live() === before.live, undo: c.undoMgr.getUndoStackSize() - before.undo, announced }
+  }, fs.readFileSync(path.join(dir, 'library.svg'), 'utf8'))
+  expect(result).toMatchObject({ same: true, undo: 0, announced: 0 })
+  expect(result.saved).not.toContain('orphan')
+  // what the file held unused is still there
+  expect(result.saved).toContain('id="unused"')
+  expect(result.saved).toContain('id="spare"')
+})

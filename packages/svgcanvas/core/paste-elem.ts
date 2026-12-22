@@ -119,7 +119,7 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
 
     // Referenced paint servers (gradients/filters/…) carried alongside the copy.
     // Recreate them in <defs> *first* so the pasted shapes' url(#…) references
-    // resolve immediately (otherwise restoreRefElements would see them missing).
+    // resolve immediately.
     const defsEntries = clipb.filter((e) => e?._defs)
     const elemEntries = clipb.filter((e) => e && !e._defs)
 
@@ -157,7 +157,6 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
     for (const copy of inserted) {
       if (detachTarget) applyGroupDetachTransform(copy, detachTarget.matrix) // baking in needs the element in the drawing
       pasted.push(copy)
-      svgCanvas.restoreRefElements(copy)
     }
 
     if (!pasted.length) { tx.cancel(); return }

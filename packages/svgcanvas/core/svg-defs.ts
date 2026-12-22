@@ -8,7 +8,7 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { getHref, walkTree } from './dom-utils.ts'
+import { getHref, getUrlFromAttr, walkTree } from './dom-utils.ts'
 import { getBBox as utilsGetBBox } from './bbox-utils.ts'
 import { effectRegion } from './fx-region.ts'
 import {
@@ -25,9 +25,44 @@ export interface SvgDefsApi {
   setUseData(parent: Element): void
   convertGradients(elem: Element): void
   convertDropShadowFilters(elem: Element): void
-  removeUnusedDefElems(): number
 }
 
+
+/** The root attribute listing the defs a file held that nothing used: its author's, so a save keeps them. */
+export const KEPT_DEFS_ATTR = 'data-se-kept-defs'
+
+const DEF_KINDS = 'linearGradient, radialGradient, filter, marker, svg, symbol'
+const REF_ATTRS = ['fill', 'stroke', 'filter', 'marker-start', 'marker-mid', 'marker-end']
+
+/** The definitions under `root` that nothing under it refers to. */
+export const unusedDefs = (root: Element): Element[] => {
+  const used = new Set<string>()
+  for (const el of root.getElementsByTagNameNS(NS.SVG, '*')) {
+    for (const attr of REF_ATTRS) {
+      const ref = getUrlFromAttr(el.getAttribute(attr) ?? '')
+      if (ref) used.add(ref.slice(1))
+    }
+    // gradients can refer to other gradients
+    const href = getHref(el)
+    if (href?.startsWith('#')) used.add(href.slice(1))
+  }
+  const defs = Array.from(root.getElementsByTagNameNS(NS.SVG, 'defs'))
+  return defs.flatMap(def => Array.from(def.querySelectorAll(DEF_KINDS))).filter(el => !used.has(el.id))
+}
+
+/**
+ * Drop the definitions the editor left behind (a replaced gradient, a removed arrowhead) from `root`, a copy about to be
+ * written out. What the loaded file already held unused stays (`KEPT_DEFS_ATTR`).
+ */
+export const purgeUnusedDefs = (root: Element): void => {
+  const kept = new Set((root.getAttribute(KEPT_DEFS_ATTR) ?? '').split(' '))
+  let removed: Element[]
+  do {
+    // dropping one can leave the gradient it inherited from unused
+    removed = unusedDefs(root).filter(el => el.id && !kept.has(el.id))
+    removed.forEach(el => el.remove())
+  } while (removed.length)
+}
 export const createSvgDefs = (canvas: SvgCanvas): SvgDefsApi => {
   const svgCanvas = canvas // per-instance; functions below are closed over it
 
@@ -157,71 +192,6 @@ export const createSvgDefs = (canvas: SvgCanvas): SvgDefsApi => {
     })
   }
 
-  /**
-   * Looks at DOM elements inside the `<defs>` to see if they are referred to,
-   * removes them from the DOM if they are not.
-   * @returns The number of elements that were removed
-   */
-  const removeUnusedDefElemsMethod = (): number => {
-    const defs = svgCanvas.getSvgContent().getElementsByTagNameNS(NS.SVG, 'defs')
-    if (!defs || !defs.length) {
-      return 0
-    }
-
-    // if (!defs.firstChild) { return; }
-
-    const defelemUses: string[] = []
-    let numRemoved = 0
-    const attrs = [
-      'fill',
-      'stroke',
-      'filter',
-      'marker-start',
-      'marker-mid',
-      'marker-end'
-    ]
-    const alen = attrs.length
-
-    const allEls = svgCanvas.getSvgContent().getElementsByTagNameNS(NS.SVG, '*')
-    const allLen = allEls.length
-
-    let i: number
-    let j: number
-    for (i = 0; i < allLen; i++) {
-      const el = allEls[i]
-      for (j = 0; j < alen; j++) {
-        const ref = svgCanvas.getUrlFromAttr(el.getAttribute(attrs[j]))
-        if (ref) {
-          defelemUses.push(ref.substr(1))
-        }
-      }
-
-      // gradients can refer to other gradients
-      const href = getHref(el)
-      if (href && href.startsWith('#')) {
-        defelemUses.push(href.substr(1))
-      }
-    }
-
-    Array.from(defs).forEach((def) => {
-      const defelems = def.querySelectorAll(
-        'linearGradient, radialGradient, filter, marker, svg, symbol'
-      )
-      let i = defelems.length
-      while (i--) {
-        const defelem = defelems[i]
-        const { id } = defelem
-        if (!defelemUses.includes(id)) {
-        // Not found, so remove (but remember)
-          svgCanvas.setRemovedElements(id, defelem)
-          defelem.remove()
-          numRemoved++
-        }
-      }
-    })
-
-    return numRemoved
-  }
   /** Converts gradients from userSpaceOnUse to objectBoundingBox. */
   const convertGradientsMethod = (elem: Element): void => {
     let elems: Element[] = Array.from(elem.querySelectorAll('linearGradient, radialGradient'))
@@ -368,7 +338,6 @@ export const createSvgDefs = (canvas: SvgCanvas): SvgDefsApi => {
     uniquifyElems: uniquifyElemsMethod,
     setUseData: setUseDataMethod,
     convertGradients: convertGradientsMethod,
-    convertDropShadowFilters: convertDropShadowFiltersMethod,
-    removeUnusedDefElems: removeUnusedDefElemsMethod // remove DOM elements inside the `<defs>` if they are notreferred to,
+    convertDropShadowFilters: convertDropShadowFiltersMethod
   }
 }

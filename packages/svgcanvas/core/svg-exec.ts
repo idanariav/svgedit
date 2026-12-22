@@ -17,6 +17,7 @@ import {
 import { getUnits } from './units.ts'
 import { usesBlendModes } from './transparency.ts'
 import type { RemovedContent } from './load-report.ts'
+import { KEPT_DEFS_ATTR, unusedDefs, purgeUnusedDefs } from './svg-defs.ts'
 import { foldTransformOrigins } from './transform-origin.ts'
 import { PAGE_SCALE_ATTR, getPageScale, setPageScale, outputLength, shiftPage } from './page-frame.ts'
 import { isGrayscaleRoot, GRAYSCALE_FILTER, GRAYSCALE_STYLE } from './grayscale-drawing.ts'
@@ -52,13 +53,10 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
   const { convertUnit, shortFloat, convertToNum } = getUnits(canvas)
 
   /**
- * Main function to set up the SVG content for output.
+ * Main function to set up the SVG content for output. It writes a copy: saving changes nothing in the drawing.
  * @returns The SVG image for output
  */
   const svgCanvasToString = (): string => {
-  // keep calling it until there are none to remove
-    while (svgCanvas.removeUnusedDefElems() > 0) {} // eslint-disable-line no-empty
-
     const currentMode = svgCanvas.getCurrentMode()
 
     // Tear down any in-progress path-edit session before serializing, except where it must survive a save:
@@ -78,60 +76,28 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       }
     }
 
+    const content = svgCanvas.getSvgContent().cloneNode(true) as SVGSVGElement
+    purgeUnusedDefs(content)
+
     // Keep SVG-Edit comment on top
-    const childNodesElems = svgCanvas.getSvgContent().childNodes as NodeListOf<ChildNode>
+    const childNodesElems = content.childNodes as NodeListOf<ChildNode>
     childNodesElems.forEach((node, i) => {
       if (i && node.nodeType === 8 && (node as Comment).data.includes('Created with')) {
-        (svgCanvas.getSvgContent().firstChild as ChildNode).before(node)
+        (content.firstChild as ChildNode).before(node)
       }
     })
-
-    // Serializing must not disturb in-group editing: a host that saves on
-    // every change (or an autosave timer) would otherwise drop the user out
-    // of the group mid-edit, so the *next* edit/nudge/undo targets the wrong level. The
-    // dimming is not on the drawing (interaction-style.ts), so there is nothing to take off first.
-
-    const nakedSvgs: Element[] = []
 
     // Unwrap gsvg if it has no special attributes (only id and style)
-    const gsvgElems = svgCanvas.getSvgContent().querySelectorAll('g[data-gsvg]')
-    Array.prototype.forEach.call(gsvgElems, element => {
-      const attrs = element.attributes
-      let len = attrs.length
-      for (let i = 0; i < len; i++) {
-        if (attrs[i].nodeName === 'id' || attrs[i].nodeName === 'style') {
-          len--
-        }
-      }
-      // No significant attributes, so ungroup
-      if (len <= 0) {
-        const svg = element.firstChild
-        nakedSvgs.push(svg)
-        element.replaceWith(svg)
-      }
+    content.querySelectorAll('g[data-gsvg]').forEach(element => {
+      const significant = Array.from(element.attributes).filter(a => a.nodeName !== 'id' && a.nodeName !== 'style')
+      if (!significant.length && element.firstChild) element.replaceWith(element.firstChild)
     })
+
     // Embed used custom fonts as @font-face in <defs> so the exported SVG is
     // self-contained. Only fonts actually referenced by text are embedded.
-    const fontStyleElem = svgCanvas.getSvgOptionApply()
-      ? embedUsedFonts()
-      : null
+    if (svgCanvas.getSvgOptionApply()) embedUsedFonts(content)
 
-    const serialize = () => svgCanvas.svgToString(svgCanvas.getSvgContent(), 0)
-    const output = serialize()
-
-    // Remove the temporary <style> so the live document is left untouched
-    if (fontStyleElem) {
-      fontStyleElem.remove()
-    }
-
-    // Rewrap gsvg
-    if (nakedSvgs.length) {
-      Array.prototype.forEach.call(nakedSvgs, el => {
-        svgCanvas.groupSvgElem(el)
-      })
-    }
-
-    return output
+    return svgCanvas.svgToString(content, 0)
   }
 
   /**
@@ -304,7 +270,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
           'id',
           'overflow',
           'style',
-          PAGE_SCALE_ATTR
+          PAGE_SCALE_ATTR,
+          KEPT_DEFS_ATTR
         ]
         while (i--) {
           const attr = attrs[i]
@@ -686,6 +653,11 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
       // identify layers
       svgCanvas.identifyLayers()
+
+      // what the file holds that nothing uses is its author's, not the editor's leftovers
+      const spare = unusedDefs(content).map(el => el.id).filter(Boolean)
+      if (spare.length) content.setAttribute(KEPT_DEFS_ATTR, spare.join(' '))
+      else content.removeAttribute(KEPT_DEFS_ATTR)
 
       // the editor's page starts at 0,0, on screen and in the file it saves
       if (origin.x || origin.y) {

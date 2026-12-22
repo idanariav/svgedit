@@ -44,7 +44,6 @@ commands first (`H`/`V` and relative segments included; pinned in
 
 The compromises left from the Tier 0 port (planned follow-ups are in `roadmap.md`).
 
-- **The unused-`<defs>` purge is a live-DOM side effect of saving** (`getSvgString()` runs `removeUnusedDefElems`).
 - **A transaction held across gestures** (puppet-warp's session, `beginTransaction(label, { onAbort })`) swallows the undo
   steps of anything that runs while it is open; nothing in that tool's flow does today (the selection is cleared).
 

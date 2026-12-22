@@ -398,6 +398,20 @@ export const assignAttributes = (
   }
 }
 
+const INHERITED_DEFAULTS = new Set([
+  'fill-opacity', 'stroke', 'stroke-dasharray', 'stroke-linejoin', 'stroke-linecap', 'stroke-opacity', 'stroke-width'
+])
+
+/** Does the nearest ancestor (up to the drawing's root) that sets `attr` set something else? */
+const overridesParent = (element: Element, attr: string, value: string): boolean => {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    const set = parent.getAttribute(attr)
+    if (set !== null) return set !== value
+    if (parent.localName === 'svg') break
+  }
+  return false
+}
+
 /**
  * Remove unneeded (default) attributes, making resulting SVG smaller.
  * @param element - DOM element to clean up
@@ -424,9 +438,12 @@ export const cleanupElement = (element: Element): void => {
   }
 
   Object.entries(defaults).forEach(([attr, val]) => {
-    if (element.getAttribute(attr) === String(val)) {
-      element.removeAttribute(attr)
-    }
+    if (element.getAttribute(attr) !== String(val)) return
+    // a default written out to override what a parent sets is not redundant
+    if (INHERITED_DEFAULTS.has(attr) && overridesParent(element, attr, String(val))) return
+    // a missing rx/ry is not 0 but a copy of the other one
+    if ((attr === 'rx' || attr === 'ry') && Number(element.getAttribute(attr === 'rx' ? 'ry' : 'rx'))) return
+    element.removeAttribute(attr)
   })
 }
 
