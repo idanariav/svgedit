@@ -10,13 +10,8 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
-## Undo history: memory is estimated; nothing survives a reload
+## Undo history in the mobile and tablet shells
 
-- **`bytes` per step is an estimate** (`model/size.ts`: attribute and text characters ×2 plus a flat overhead per node), of what the snapshot does not share
-  with its neighbour; a merged step adds its parts (an overestimate). Good for a budget, not an exact heap measurement. A drawing larger than the budget keeps its
-  last 8 steps whatever they cost (`MIN_STEPS`).
-- **The history is not saved with the drawing**: reopening a note starts a new one (as VectorCraft does). Persisting it would mean persisting snapshots, which
-  `.svg` / plugin `.md` files are the wrong place for.
 - **Mobile and tablet shells have Undo / Redo buttons but no History tab and no "next step" tooltip** (the tab is the desktop right panel's).
 
 ## `<text>` and `<use>` are still moved by the DOM bake, not the placement policy
@@ -37,16 +32,6 @@ fallback or a hand-built list. It is guarded now: the resize folds rotation-firs
 and its anchor-free checks (its box is the font's, not a linear map of it). The proper fix is the same: a *scale* entry
 in the policy.
 
-## Model bounds: markers and text are not covered
-
-`core/model/bounds.ts` cuts an arc into cubics of at most 45 degrees (`arcToCubics`, error ~4e-6 of the radius, exact to 1e-3 in `tests/unit/model-bounds.test.js`; the 0.08 that `tests/e2e/model-bounds.spec.js` still measures against `getBBox` is Chromium's own arc approximation, not the model's). `strokedBounds` leaves out markers and arrowheads (VectorCraft's `head_reach`) and a `<text>` has no box there
-(see `model/text-metrics.ts`); `getStrokedBBox` takes the
-stroke tips from the model for a shape under a transform that keeps shapes, but a skew or an uneven scale keeps the half-width margin,
-a group's box still leaves out its children's strokes (`getStrokeGrowth` skips `g` / `a`; the model can do it, but it would change
-group selection boxes), an open path's butt ends are over-estimated by up to half the width (the margin is applied all round, as VectorCraft
-does); and the first call on a very large path parses it (12 ms for 2,000 cubics; memoized by `d` after). Small; most of this is on the "not worth doing" list in
-`roadmap/rearchitecture.md`.
-
 ## Closed subpaths must carry an explicit closing lineto
 
 The node editor (`Path#init`, `opencloseSubPath`, delete-node) models a closed
@@ -59,37 +44,13 @@ enough because `prepareSvg` (`selection.ts`) rewrites every loaded path to absol
 commands first (`H`/`V` and relative segments included; pinned in
 `tests/unit/path-closed-node-model.test.js`).
 
-## Remaining `window.svgEditor` consumers
-
-Components and dialogs now resolve their editor with `domScope.ownerEditor(this)`
-(module helpers take an explicit `editor` argument) and `check-dom-scope.mjs`
-rejects new `window.svgEditor` reads / `/* globals svgEditor */` headers. Still
-on the global by design or not yet migrated: `ownerEditor()`'s last-resort
-fallback (unattached elements, e.g. a constructor running before connect, or a
-dialog appended to `document.body`), hosts and e2e tests that read
-`window.svgEditor`, `EditorStartup`'s repointing on interaction (kept for
-those), and `window.seAlert`/`seConfirm`/`sePrompt`/`seSelect`, which create
-standalone dialogs and don't touch an editor. Constructor-time reads such as
-`this.imgPath = ownerEditor(this).configObj…` still fall back to the global
-when the element isn't attached yet; they're harmless as long as `imgPath` is
-the same for every editor on the page. Small.
-
 ## Tier 0 follow-ups (VectorCraft port, 2026-10-10)
 
 The compromises left from the Tier 0 port (planned follow-ups are in `roadmap.md`).
 
-- **Layer mode (`tool_layerView`) is view state, not an undo step**, so the command sweep excludes it (`VIEW_STATE`).
 - **The unused-`<defs>` purge is a live-DOM side effect of saving** (`getSvgString()` runs `removeUnusedDefElems`).
 - **A transaction held across gestures** (puppet-warp's session, `beginTransaction(label, { onAbort })`) swallows the undo
   steps of anything that runs while it is open; nothing in that tool's flow does today (the selection is cleared).
-- **`ext-connector` is not a tool:** it augments the built-in line and select modes through the `gestureStarted` / `Moved` /
-  `Released` canvas events.
-
-## Oversized modules
-
-Over ~1,500 lines (counted 2026-12-12): `svgcanvas.ts` (2,004: the canvas class and its API wiring). Next in size: `seShapeLibrary.ts` 1,430 (one class: store, view and menu not separated),
-`Editor.ts` 1,265, `svg-exec.ts` 1,209, `EditorStartup.ts` 1,164 (most of it listener wiring in `init()`), `TopPanel.ts` 1,127
-(`init()`), `event.ts` 1,120, `draw.ts` 1,119 (the `Drawing` class). Split one only with a concrete reason.
 
 ## Editor state still on the drawing after R11 (2026-11-25)
 
@@ -107,8 +68,6 @@ Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; 
 
 - **Resize snapping is skipped** for rotated / skewed shapes and for groups under a transformed parent (`event-resize.ts` `snapFrame`): the affine edge functions assume an axis-aligned box in content space. A rotated shape's resize falls back to the old free drag.
 - **Node drags snap only to the same path's nodes** (`path-node-guides.ts`); snapping a node to other objects needs the engine's `snap.point` with the path's matrix.
-- **Tangent is a sampled approximation** (curves flattened to 16 pieces per segment, `snap-targets.ts`), not an analytic solve; fine at screen tolerance, wrong for an extreme zoom.
-- **Target budgets** (3000 boxes, 20000 anchors / outline pieces) cut the oldest, deepest art in a very large drawing; the hint line says so once (`snapTruncated`, `toolHints.notice`), but nothing marks *which* objects are left out.
 
 ## Text parity: what is left (2026-12-16)
 
@@ -118,14 +77,7 @@ Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; 
 - **`ext-markers.ts` writes marker attributes directly** (baseline 21→23: `setMarkerSize` sets `markerWidth`/`markerHeight` inside `transact`, like `addMarker` around it). Move the marker pipeline onto `snapshotHistory.edit` together.
 - **Dash fit and the width-profile dashes write the DOM** (`dash-fit.ts` 14→16, `taper-stroke.ts` 29→34 in `dom-writes-baseline.json`): `setDashes`/`clearFit` and the `se:taper-dash` moves in `drawWidthProfile`/`remapTaperSource` set attributes inside `transact`, like the code around them. Move the fit onto `snapshotHistory.edit` with the rest of dash-fit (R1).
 - **`text-frame.ts`, `text-runs.ts` write the DOM directly** (baseline entries 5 and 6 in `dom-writes-baseline.json`), like `text-rows.ts`: a text's rows and runs are rebuilt as a unit, not edited as model nodes. Move them onto the model with the rest of the text pipeline (R1).
-- **Whole-text removal of an underline cannot be undone per range**: CSS decorations propagate to descendants, so a run cannot cancel one.
 - **`contentHeightOf` is approximate** when the last row's size differs from the base size (Fit box can leave a few px).
-- **No typing style**: the style at a collapsed caret is not remembered for the next typed character; typing inside a styled run continues it, which covers the common case.
-- **Text on path**: flip reverses the rail's own direction (a text sharing it flips with it; arrowheads/markers on the rail turn too). The start offset has a canvas handle (`text-path-handle.ts`) and a panel field; no wrap past the end of a closed path.
-- **Deferred**: a `placement.ts` entry for `<text>` (R12, entry above): `affineEdit` returns one element's own attributes, a text's move/scale also rewrites every row `<tspan>` `x`/`y`, its runs' sizes and `se:` lengths, so it needs the model-side *child* edits first. Text keeps the DOM bake (guarded, fuzz-tested).
-- **Text styles**: definitions live in the class library (global, host-persisted), links in the drawing (`data-text-style` on a run, `data-para-style` on a text). A drawing opened where the library lacks the style keeps its values and link, but the picker shows None and Clear overrides is unavailable; nothing embeds the definitions in the drawing. No delete / rename in the Paragraph & Type section (the class library dialog lists them as plain presets). A run's override is judged against the whole style: a character style applied to a range does not remember which of its properties it set apart from the style's own attrs.
-- **Text to outlines** (`ext-fonts/textOutlines.ts`): needs the font *file*, so it works for library fonts (embedded copies) and, in Chromium, installed fonts through `queryLocalFonts` (permission prompt; generic names like `serif` cannot be resolved). Weight picks the nearest installed face (a variable font gets its `wght` axis). Not covered: right-to-left text, underline / line-through / overline (dropped), a text whose characters are not 1:1 with glyphs on a path (ligatures are not formed there), text in a `<pattern>`. The result is one compound path per paint (a group when runs differ), with the text's id, transform and opacity; the live text is replaced, undo brings it back. `fontkit` is a runtime dependency loaded on first use (own chunk).
-
 - **Paint layers**: a layer's clip is a `<clipPath>` per layer (`se:clip-for`), regenerated on every touch of the base; a drawing with thousands of layered objects regenerates only the wrappers a change reaches, but export size grows by the generated copies (the file is still valid SVG anywhere). Whole-drawing Recolor and other attribute walkers reach generated layers like any element; how the next regeneration treats such a write is untested (recolor a layered object through its Appearance rows).
 
 ## Areas never compared with VectorCraft in depth (2026-12-20)
