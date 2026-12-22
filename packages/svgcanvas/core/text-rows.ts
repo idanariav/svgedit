@@ -406,7 +406,12 @@ export const contentHeightOf = (elem: Element): number => {
   const leading = getLeading(elem)
   const rows = rowsOf(elem)
   if (!rows.length) return leading * base
-  const top = (parseFloat(elem.getAttribute('y') ?? '') || 0) - TEXT_ASCENT * base
+  // From the first row, not the box's top: vertical alignment moves the rows down and that room is not content. Rows
+  // flowing in a shape are measured from the box, since the shape decides where the first one can start.
+  const firstY = parseFloat(rows[0].getAttribute('y') ?? '')
+  const top = !getSe(elem, 'wrap-poly') && Number.isFinite(firstY)
+    ? firstY - TEXT_ASCENT * rowSizeOf(rows[0], base)
+    : (parseFloat(elem.getAttribute('y') ?? '') || 0) - TEXT_ASCENT * base
   let bottom = top
   for (const row of rows) {
     const y = parseFloat(row.getAttribute('y') ?? '')

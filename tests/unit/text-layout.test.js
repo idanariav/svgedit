@@ -116,6 +116,14 @@ describe('the box: inset, columns, height', () => {
     expect(xs(t)).toEqual([100, 100])
     expect(contentHeightOf(t)).toBe(48)
   })
+
+  it('the content height leaves out the room vertical alignment puts above the rows', () => {
+    for (const valign of ['top', 'middle', 'bottom']) {
+      const t = makeText({ 'se:wrap-width': 100, 'se:wrap-height': 200, 'se:valign': valign })
+      setMultilineText(t, 'a\nb')
+      expect(contentHeightOf(t)).toBe(48)
+    }
+  })
 })
 
 describe('styled runs on the drawing', () => {
