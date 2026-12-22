@@ -125,6 +125,8 @@ export default defineConfig({
     include: ['tests/**/*.test.{js,ts}'],
     exclude: ['tests/e2e/**'],
     coverage: {
+      // CI only (or `COVERAGE=true`), like the e2e build (scripts/run-e2e.mjs): a local run is faster without it
+      enabled: Boolean(process.env.CI) || process.env.COVERAGE === 'true',
       // istanbul, like the e2e build's instrumentation (vite-plugin-istanbul),
       // so `scripts/run-e2e.mjs` merges two reports with the same statement maps.
       provider: 'istanbul',

@@ -23,7 +23,9 @@ async function openLayersTab (page, id) {
 
 /** A real click on the name of layer `name` in leaf `id`'s Layers panel. */
 async function clickLayerRow (page, id, name) {
-  const box = await page.evaluate(({ id, name }) => {
+  const box = await page.evaluate(async ({ id, name }) => {
+    // the panel redraws on the next frame after a tab opens or a leaf changes: measure after it, or the row moves
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const c = window.host.leaves.get(id).container
     const td = [...c.querySelectorAll('#layerlist tr.layer td.layername')].find((t) => t.textContent === name)
     td.scrollIntoView({ block: 'center' })

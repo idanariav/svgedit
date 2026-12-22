@@ -1,11 +1,14 @@
-// run-e2e.mjs — Runs the Playwright e2e suite: builds `dist/editor` with coverage instrumentation, starts the preview server, runs the specs and merges their coverage with vitest's
+// run-e2e.mjs — Runs the Playwright e2e suite: builds `dist/editor` when it is stale, runs the specs (all, or those named: `npm run e2e -- pen-tool`) and, with coverage on (CI, or `COVERAGE=true`), merges their coverage with vitest's
 import { spawn } from 'node:child_process'
 import { copyFile, mkdir, readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 
-// Always instrument the build for coverage and ensure Playwright can launch.
-process.env.COVERAGE = 'true'
+// Coverage instrumentation makes the bundle several times larger and every page load slower, so only CI pays for it
+// (or `COVERAGE=true`; `vite.config.mjs` applies the same rule to the unit tests).
+const coverage = Boolean(process.env.CI) || process.env.COVERAGE === 'true'
+process.env.COVERAGE = String(coverage)
+const specs = process.argv.slice(2)
 // Put Playwright browsers inside the project so CI without sudo/system cache still works.
 const playwrightCache = process.env.PLAYWRIGHT_BROWSERS_PATH ||
   join(process.cwd(), 'node_modules', '.cache', 'ms-playwright')
@@ -63,15 +66,14 @@ const ensureBuild = async () => {
   const distIndex = join(process.cwd(), 'dist', 'editor', 'index.html')
   const distEditor = join(process.cwd(), 'dist', 'editor', 'Editor.js')
 
-  // Check if build exists and has coverage instrumentation
+  // Check if build exists and is instrumented as this run wants it
   let needsBuild = !existsSync(distIndex)
 
   if (!needsBuild && existsSync(distEditor)) {
     // Check if build has coverage instrumentation
     const editorContent = await readFile(distEditor, 'utf-8')
-    const hasCoverage = editorContent.includes('__coverage__')
-    if (!hasCoverage) {
-      console.log('Existing build lacks coverage instrumentation, rebuilding...')
+    if (editorContent.includes('__coverage__') !== coverage) {
+      console.log(`Existing build is ${coverage ? 'not ' : ''}instrumented for coverage, rebuilding...`)
       needsBuild = true
     }
   }
@@ -113,8 +115,10 @@ const seedNycFromVitest = async () => {
 if (await hasPlaywright()) {
   await ensureBrowser()
   await ensureBuild()
-  await run('npx', ['rimraf', '.nyc_output/*'])
-  await seedNycFromVitest()
-  await run('npx', ['playwright', 'test'])
-  await run('npx', ['nyc', 'report', '--reporter', 'text-summary', '--reporter', 'json-summary'])
+  if (coverage) {
+    await run('npx', ['rimraf', '.nyc_output/*'])
+    await seedNycFromVitest()
+  }
+  await run('npx', ['playwright', 'test', ...specs])
+  if (coverage) await run('npx', ['nyc', 'report', '--reporter', 'text-summary', '--reporter', 'json-summary'])
 }

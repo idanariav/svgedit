@@ -265,7 +265,7 @@
 | `html-template.mjs` | Compaction for the editor's HTML templates (panels, dialogs, editor shell), applied by the `svgedit-html-templates` plugin in `vite.config.mjs` when a template is imported as a string |
 | `publish.mjs` | Interactive release helper: confirms the version bump and CHANGES.md, optionally commits and tags the release, then publishes the packages |
 | `repair-drawings.mjs` | One-off repair of already-saved drawings: rewrites the .svg files themselves, so the editor never has to carry a load-time sanitizer for old corruption |
-| `run-e2e.mjs` | Runs the Playwright e2e suite: builds `dist/editor` with coverage instrumentation, starts the preview server, runs the specs and merges their coverage with vitest's |
+| `run-e2e.mjs` | Runs the Playwright e2e suite: builds `dist/editor` when it is stale, runs the specs (all, or those named: `npm run e2e -- pen-tool`) and, with coverage on (CI, or `COVERAGE=true`), merges their coverage with vitest's |
 | `svgedit-cli.mjs` | Headless CLI over the document model (R1): read a drawing without an editor or a browser |
 | `trace-quality.mjs` | Prints the image-trace quality table: every scene of tests/unit/helpers/trace-quality.js, drawn in each variant (anti-aliased, aliased, blurred, noisy), traced with each preset, measured against the art. node… |
 | `version-bump.mjs` | Interactive version bump: suggests patch / minor / major from the current version and writes it to the root and workspace packages |

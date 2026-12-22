@@ -1,14 +1,17 @@
 import { expect } from '@playwright/test'
 
 export async function visitAndApproveStorage (page) {
-  await page.goto('about:blank')
+  // A test's context starts with empty storage, so one load is enough; only a second visit in a test has anything to clear.
+  const revisit = page.url() !== 'about:blank'
   await page.context().clearCookies()
   await page.goto('/index.html')
-  await page.evaluate(() => {
-    localStorage.clear()
-    sessionStorage.clear()
-  })
-  await page.reload()
+  if (revisit) {
+    await page.evaluate(() => {
+      localStorage.clear()
+      sessionStorage.clear()
+    })
+    await page.reload()
+  }
   await page.waitForSelector('#svgroot', { timeout: 20000 })
   await page.waitForFunction(() => window.svgEditor?.setConfig, null, { timeout: 20000 })
 }
