@@ -399,6 +399,8 @@ class EditorStartup {
       this.cursorHint = hint
       this.setCursorStyle(this.svgCanvas.getMode())
     })
+    // A very large drawing outgrew the snapping budgets: the deepest art is not a snap target (core/snap-targets.ts).
+    this.svgCanvas.bind('snapTruncated', () => this.toolHints?.notice(this.i18next.t('hints.snap_truncated')))
     this.svgCanvas.bind('zoomDone', this.zoomDone.bind(this))
     this.svgCanvas.bind(
       'updateCanvas',

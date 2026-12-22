@@ -243,6 +243,7 @@ export const collectSnapTargets = (canvas: CollectHost, opts: CollectOptions = {
     if (!own) return
     const wantAnchors = anchorCount < MAX_ANCHORS
     const wantSegments = opts.segments && segments.length < MAX_SEGMENTS
+    if (!wantAnchors || (opts.segments && !wantSegments)) truncated = true // this shape's anchors or outline are left out
     if (!wantAnchors && !wantSegments) return
     try {
       const m = matrixMultiply(toContent, transformListToTransform(getTransformList(el)).matrix)

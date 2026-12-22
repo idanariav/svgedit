@@ -103,3 +103,16 @@ describe('hint line', () => {
     expect(ctx.line.textContent).toBe('Drag a point')
   })
 })
+
+describe('the hint line: a notice', () => {
+  it('replaces the hint for a while, even when the hints are off, then the hint returns', () => {
+    vi.useFakeTimers()
+    const { editor, line } = makeEditor({ prefs: { tool_hints: 'false' } })
+    editor.toolHints.notice('Snapping is limited', 1000)
+    expect(line.hidden).toBe(false)
+    expect(line.textContent).toBe('Snapping is limited')
+    vi.advanceTimersByTime(1000)
+    expect(line.hidden).toBe(true)
+    vi.useRealTimers()
+  })
+})

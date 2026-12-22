@@ -60,6 +60,8 @@ export interface ToolHints {
   get (mode: string): string | undefined
   /** Draw the line for the current mode. */
   refresh (): void
+  /** Say something on the line for a few seconds, whatever the `tool_hints` pref; the hint comes back after. */
+  notice (text: string, ms?: number): void
   /** Show or hide the line (the `tool_hints` pref); the View menu's toggle follows. */
   toggle (on?: boolean): void
 }
@@ -81,8 +83,15 @@ export const initToolHints = (editor: EditorInstance): ToolHints => {
     return key ? t('hints.search').replace('{{key}}', formatCanonicalShortcut(key)) : t('hints.search_menu')
   }
   let shownMode: string | null = null
+  let noticeText: string | null = null
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined
   const refresh = (): void => {
     shownMode = editor.svgCanvas.getMode()
+    if (noticeText !== null) {
+      line.hidden = false
+      line.textContent = noticeText
+      return
+    }
     const on = hintsOn(editor)
     const button = editor.$id('tool_hints_view') as (HTMLElement & { pressed?: boolean }) | null
     if (button) button.pressed = on
@@ -131,6 +140,12 @@ export const initToolHints = (editor: EditorInstance): ToolHints => {
       if (editor.svgCanvas?.getMode() === mode) refresh()
     },
     get: (mode) => hints.get(mode),
+    notice (text, ms = 8000) {
+      clearTimeout(noticeTimer)
+      noticeText = text
+      refresh()
+      noticeTimer = setTimeout(() => { noticeText = null; refresh() }, ms)
+    },
     refresh
   }
 }

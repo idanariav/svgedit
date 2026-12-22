@@ -108,7 +108,7 @@ Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; 
 - **Resize snapping is skipped** for rotated / skewed shapes and for groups under a transformed parent (`event-resize.ts` `snapFrame`): the affine edge functions assume an axis-aligned box in content space. A rotated shape's resize falls back to the old free drag.
 - **Node drags snap only to the same path's nodes** (`path-node-guides.ts`); snapping a node to other objects needs the engine's `snap.point` with the path's matrix.
 - **Tangent is a sampled approximation** (curves flattened to 16 pieces per segment, `snap-targets.ts`), not an analytic solve; fine at screen tolerance, wrong for an extreme zoom.
-- **Target budgets** (3000 boxes, 20000 anchors / outline pieces) cut the oldest, deepest art in a very large drawing; `SnapTargets.truncated` says so but nothing tells the user.
+- **Target budgets** (3000 boxes, 20000 anchors / outline pieces) cut the oldest, deepest art in a very large drawing; the hint line says so once (`snapTruncated`, `toolHints.notice`), but nothing marks *which* objects are left out.
 
 ## Text parity: what is left (2026-12-16)
 

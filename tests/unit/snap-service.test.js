@@ -16,6 +16,7 @@ describe('svgCanvas.snap', () => {
   let undo
   let collected
   let overlay
+  let called
   let snap
   let layer
   let canvas
@@ -26,6 +27,7 @@ describe('svgCanvas.snap', () => {
     undo = 0
     collected = 0
     overlay = vi.fn()
+    called = vi.fn()
     const content = make('svg', {}, document.body)
     layer = make('g', { class: 'layer' }, content)
     make('rect', { x: 100, y: 100, width: 50, height: 50 }, layer)
@@ -40,11 +42,37 @@ describe('svgCanvas.snap', () => {
       getStrokedBBoxDefaultVisible: () => { collected++; return { x: 100, y: 100, width: 50, height: 50 } },
       showSnapOverlay: overlay,
       undoMgr: { getUndoStackSize: () => undo, getRedoStackSize: () => 0 },
-      getCurrentDrawing: () => ({ getCurrentLayer: () => layer })
+      getCurrentDrawing: () => ({ getCurrentLayer: () => layer }),
+      call: called
     }
     snap = createSnap(canvas)
   })
   afterEach(() => { document.body.textContent = '' })
+
+  describe('a drawing past the target budgets', () => {
+    const move = () => snap.move({ x: 0, y: 0, width: 20, height: 20 }, 83, 0, {})
+
+    it('says so once, however many gestures follow, and again after one that fits', () => {
+      for (let i = 0; i < 3001; i++) make('rect', { x: i, y: 0, width: 1, height: 1 }, layer)
+      move()
+      snap.end()
+      move()
+      expect(called).toHaveBeenCalledTimes(1)
+      expect(called).toHaveBeenCalledWith('snapTruncated')
+    })
+
+    it('counts the anchors budget too', () => {
+      const points = Array.from({ length: 20001 }, (_, i) => `${i},${i % 7}`).join(' ')
+      make('polygon', { points }, layer)
+      move()
+      expect(called).toHaveBeenCalledTimes(1)
+    })
+
+    it('stays quiet for an ordinary drawing', () => {
+      move()
+      expect(called).not.toHaveBeenCalled()
+    })
+  })
 
   it('picks the mode per op: the grid wins, then pixels, then smart guides', () => {
     expect(snap.mode('move')).toBe('smart')

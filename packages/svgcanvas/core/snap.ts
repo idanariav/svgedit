@@ -71,13 +71,15 @@ export interface SnapApi {
 
 type Host = Pick<SvgCanvas,
   'getCurConfig' | 'getZoom' | 'getSvgContent' | 'getStrokedBBoxDefaultVisible' | 'getResolution' | 'getGuides' | 'undoMgr' |
-  'getCurrentDrawing' | 'getCurrentMode' | 'getCurrentGroup' | 'showSnapOverlay'>
+  'getCurrentDrawing' | 'getCurrentMode' | 'getCurrentGroup' | 'showSnapOverlay' | 'call'>
 
 /** Angles pull by this many degrees per tolerance pixel. */
 const DEGREES_PER_PIXEL = 0.35
 
 export const createSnap = (canvas: Host): SnapApi => {
   let cache: { key: string, targets: SnapTargets } | null = null
+  /** The `snapTruncated` event went out for the drawing as it is: it comes again only after a collection that fits. */
+  let reportedTruncation = false
 
   const settings = (): SnapSettings => readSnapSettings(canvas.getCurConfig())
   const tolerance = (): number => settings().tolerance / (canvas.getZoom() || 1)
@@ -96,6 +98,9 @@ export const createSnap = (canvas: Host): SnapApi => {
     if (cache && cache.key === key) return cache.targets
     const collected = collectSnapTargets(canvas, { exclude, segments: s.paths, bounds: s.bounds, enter })
     cache = { key, targets: collected }
+    // a very large drawing outgrows the budgets (snap-targets.ts): the oldest, deepest art is not snapped to; say so once
+    if (collected.truncated && !reportedTruncation) canvas.call?.('snapTruncated')
+    reportedTruncation = collected.truncated
     return collected
   }
 
