@@ -34,7 +34,8 @@ export default defineFeature({
     /** What a recolor reaches: the selection, or with nothing selected the whole drawing (its layers). */
     const targets = (): Element[] => {
       const sel = selection()
-      if (sel.length) return sel
+      // a preview writes the DOM, so the layer that draws an aligned stroke is painted with its shape
+      if (sel.length) return sel.flatMap((el) => [el, svgCanvas.paintLayers.strokeLayerOf(el) ?? []].flat())
       return Array.from(svgCanvas.getSvgContent().children).filter((c) => c.tagName === 'g' && c.classList.contains('layer'))
     }
 

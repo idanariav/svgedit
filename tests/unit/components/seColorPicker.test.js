@@ -158,7 +158,7 @@ describe('se-colorpicker', () => {
     const SVG = 'http://www.w3.org/2000/svg'
     const solid = (hex) => ({ type: 'solidColor', solidColor: hex, alpha: 100 })
     const openFor = (type, selected, extra = {}) => {
-      Object.assign(window.svgEditor.svgCanvas, { getSelectedElements: () => selected }, extra)
+      Object.assign(window.svgEditor.svgCanvas, { getSelectedElements: () => selected, paintLayers: { strokeLayerOf: () => null } }, extra)
       const el = mountElement('se-colorpicker')
       el.type = type
       el.setPaint = vi.fn()
@@ -177,6 +177,17 @@ describe('se-colorpicker', () => {
       dialog.dispatchEvent(new CustomEvent('cancel'))
       expect(g.querySelector('rect').getAttribute('fill')).toBe('#00ff00')
       expect(g.querySelector('circle').getAttribute('fill')).toBe('#0000ff')
+    })
+
+    it('previews a stroke on the layer that draws an aligned one, and reverts it', () => {
+      const g = document.createElementNS(SVG, 'g')
+      g.innerHTML = '<rect stroke="#000000"/><rect se:layer="stroke" stroke="#00ff00"/><rect se:layer="base-stroke" stroke="#000000"/>'
+      const dialog = openFor('stroke', [g], { paintLayers: { strokeLayerOf: (el) => el === el.parentElement.firstElementChild ? el.parentElement.lastElementChild : null } })
+      const strokes = () => Array.from(g.children, (c) => c.getAttribute('stroke'))
+      dialog.dispatchEvent(new CustomEvent('preview', { detail: { paint: solid('ff0000') } }))
+      expect(strokes()).toEqual(['#ff0000', '#00ff00', '#ff0000'])
+      dialog.dispatchEvent(new CustomEvent('cancel'))
+      expect(strokes()).toEqual(['#000000', '#00ff00', '#000000'])
     })
 
     it('previews a gradient through a temporary <defs> entry and removes it on cancel', () => {

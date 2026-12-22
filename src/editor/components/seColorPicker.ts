@@ -270,7 +270,8 @@ export class SeColorPicker extends HTMLElement {
       }
     }
     // Same element set as svgCanvas.setColor: group → every non-group descendant,
-    // and lines/polylines never take a fill.
+    // and lines/polylines never take a fill. An aligned or blended stroke is drawn by
+    // a generated layer, which follows the shape only on commit, so preview it too.
     const previewTargets = () => {
       const out: Element[] = []
       ;(canvas.getSelectedElements?.() ?? []).forEach((el) => {
@@ -281,6 +282,12 @@ export class SeColorPicker extends HTMLElement {
           out.push(el)
         }
       })
+      if (attr === 'stroke') {
+        for (const el of [...out]) {
+          const drawn = canvas.paintLayers.strokeLayerOf(el)
+          if (drawn) out.push(drawn)
+        }
+      }
       return out
     }
     const gradientOf = (paint: Paint) => (paint.type === 'linearGradient' || paint.type === 'radialGradient') ? paint[paint.type] : null

@@ -78,7 +78,7 @@ Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; 
 - **Dash fit and the width-profile dashes write the DOM** (`dash-fit.ts` 14→16, `taper-stroke.ts` 29→34 in `dom-writes-baseline.json`): `setDashes`/`clearFit` and the `se:taper-dash` moves in `drawWidthProfile`/`remapTaperSource` set attributes inside `transact`, like the code around them. Move the fit onto `snapshotHistory.edit` with the rest of dash-fit (R1).
 - **`text-frame.ts`, `text-runs.ts` write the DOM directly** (baseline entries 5 and 6 in `dom-writes-baseline.json`), like `text-rows.ts`: a text's rows and runs are rebuilt as a unit, not edited as model nodes. Move them onto the model with the rest of the text pipeline (R1).
 - **`contentHeightOf` is approximate** when the last row's size differs from the base size (Fit box can leave a few px).
-- **Paint layers**: a layer's clip is a `<clipPath>` per layer (`se:clip-for`), regenerated on every touch of the base; a drawing with thousands of layered objects regenerates only the wrappers a change reaches, but export size grows by the generated copies (the file is still valid SVG anywhere). Whole-drawing Recolor and other attribute walkers reach generated layers like any element; how the next regeneration treats such a write is untested (recolor a layered object through its Appearance rows).
+- **Paint layers**: a layer's clip is a `<clipPath>` per layer (`se:clip-for`), regenerated on every touch of the base; a drawing with thousands of layered objects regenerates only the wrappers a change reaches, but export size grows by the generated copies (the file is still valid SVG anywhere).
 
 ## Areas never compared with VectorCraft in depth (2026-12-20)
 

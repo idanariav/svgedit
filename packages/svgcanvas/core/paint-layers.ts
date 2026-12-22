@@ -595,6 +595,11 @@ export interface PaintLayers {
   applyAppearance (spec: AppearanceSpec): boolean
   /** The layers wrapper `el` is, or is the base of (null for anything else). */
   wrapperOf (el: Element | null | undefined): Element | null
+  /**
+   * The layer that draws `el`'s own stroke, when `el` is a base whose stroke is aligned or blended (null otherwise). It copies
+   * the base on a change of the drawing only, so a live preview that writes the DOM has to paint it too.
+   */
+  strokeLayerOf (el: Element): Element | null
   /** Whether `el` can be given layers (a shape outside a generated group, in the drawn content). */
   canLayer (el: Element | null | undefined): boolean
   /** Whether `el` can have its stroke aligned inside or outside (a closed shape). */
@@ -705,6 +710,10 @@ export const createPaintLayers = (canvas: Host): PaintLayers => {
 
   return {
     wrapperOf,
+    strokeLayerOf (el) {
+      const w = el.hasAttribute(LAYER_ATTR) || isWrapEl(el) ? null : wrapperOf(el)
+      return (w && Array.from(w.children).find((c) => c.getAttribute(LAYER_ATTR) === 'base-stroke')) ?? null
+    },
     canLayer,
     canAlign,
     rows (el = selected()) {

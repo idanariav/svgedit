@@ -269,4 +269,126 @@ test.describe('Paint layers', () => {
     expect(out.patterns).toBe(1)
     expect(out.problems).toEqual([])
   })
+
+  // the walkers that write paint attributes themselves reach the generated layers: the regeneration must agree with them
+  test('Recolor changes the layers and the shape together, and they stay changed', async ({ page }) => {
+    const before = await page.evaluate(() => {
+      const ed = window.svgEditor
+      ed.svgCanvas.setColor('stroke', '#800000') // Recolor keeps black by default
+      ed.commands.run('appearance_add_stroke', { paint: '#00ff00', width: 30 })
+      ed.commands.run('appearance_stroke_align', { align: 'inside' })
+      const n = ed.svgCanvas.undoMgr.getUndoStackSize()
+      ed.commands.run('tool_recolor')
+      const root = document.getElementById('se-recolor-dialog').shadowRoot
+      const rows = [...root.querySelectorAll('.rc_row')]
+      const to = { '#00ff00': '#0000ff', '#800000': '#ff00ff' }
+      for (const row of rows) {
+        const from = row.querySelector('.rc_swatch').title.split(' ')[0]
+        if (!to[from]) continue
+        const input = row.querySelector('.rc_to')
+        input.value = to[from]
+        input.dispatchEvent(new Event('input'))
+      }
+      root.getElementById('rc_ok').click()
+      return n
+    })
+    const paints = () => page.evaluate(() => ({
+      under: WITH('se:layer', 'stroke')[0].getAttribute('stroke'),
+      base: document.getElementById('base').getAttribute('stroke'),
+      drawn: WITH('se:layer', 'base-stroke')[0].getAttribute('stroke')
+    }))
+    expect(await paints()).toEqual({ under: '#0000ff', base: '#ff00ff', drawn: '#ff00ff' })
+    expect(await page.evaluate(steps)).toBe(before + 1)
+    // a later change of the shape regenerates the layers
+    await page.evaluate(() => window.svgEditor.svgCanvas.moveSelectedElements(10, 0, true))
+    expect(await paints()).toEqual({ under: '#0000ff', base: '#ff00ff', drawn: '#ff00ff' })
+  })
+
+  test('Color Shift turns the layers and the shape together, and Reset puts both back', async ({ page }) => {
+    await page.evaluate(() => {
+      window.svgEditor.commands.run('appearance_add_fill', { paint: '#ff0000' })
+      window.svgEditor.commands.run('appearance_stroke_align', { align: 'inside' })
+    })
+    const fills = () => page.evaluate(() => [document.getElementById('base').getAttribute('fill'), WITH('se:layer', 'fill')[0].getAttribute('fill')])
+    const shift = (h) => page.evaluate((v) => {
+      const input = document.getElementById('color_shift_h')
+      input.value = v
+      input.dispatchEvent(new Event('change'))
+    }, h)
+    await shift(120)
+    expect(await fills()).toEqual(['#00ff00', '#00ff00'])
+    await page.evaluate(() => window.svgEditor.svgCanvas.moveSelectedElements(10, 0, true))
+    expect(await fills()).toEqual(['#00ff00', '#00ff00'])
+    await shift(0)
+    expect(await fills()).toEqual(['#ff0000', '#ff0000'])
+  })
+
+  test('Recolor on the shape alone previews the layer that draws its stroke', async ({ page }) => {
+    const out = await page.evaluate(() => {
+      const ed = window.svgEditor
+      const c = ed.svgCanvas
+      c.setColor('stroke', '#008000')
+      ed.commands.run('appearance_stroke_align', { align: 'inside' })
+      c.selectOnly([document.getElementById('base')], true)
+      ed.commands.run('tool_recolor')
+      const root = document.getElementById('se-recolor-dialog').shadowRoot
+      const row = [...root.querySelectorAll('.rc_row')].find((r) => r.querySelector('.rc_swatch').title.startsWith('#008000'))
+      const input = row.querySelector('.rc_to')
+      input.value = '#0000ff'
+      input.dispatchEvent(new Event('input'))
+      const preview = WITH('se:layer', 'base-stroke')[0].getAttribute('stroke')
+      root.getElementById('rc_cancel').click()
+      return [preview, WITH('se:layer', 'base-stroke')[0].getAttribute('stroke'), document.getElementById('base').getAttribute('stroke')]
+    })
+    expect(out).toEqual(['#0000ff', '#008000', '#008000'])
+  })
+
+  // the colour picker previews by writing the DOM; the layer that draws an aligned or blended stroke only follows on commit
+  const BLUE = { type: 'solidColor', solidColor: '0000ff', alpha: 100 }
+  const emit = (page, type, paint) => page.evaluate(([t, p]) => {
+    const detail = { paint: { ...p } }
+    if (p.stops) {
+      const grad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient')
+      grad.innerHTML = p.stops.map((c, i) => `<stop offset="${i}" stop-color="${c}"/>`).join('')
+      detail.paint = { type: 'linearGradient', linearGradient: grad, alpha: 100 }
+    }
+    document.querySelector('se-color-dialog').dispatchEvent(new CustomEvent(t, { detail }))
+  }, [type, paint])
+  const PICKS = {
+    'inside, the object selected': { align: 'inside' },
+    'outside, the object selected': { align: 'outside' },
+    'a blend mode': { blend: 'multiply' },
+    'the shape selected inside its object': { align: 'inside', select: 'base' },
+    'the object inside a group': { align: 'inside', select: 'group' },
+    'half transparent': { align: 'inside', paint: { type: 'solidColor', solidColor: '0000ff', alpha: 50 } },
+    'a gradient': { align: 'inside', paint: { stops: ['#0000ff', '#0000ff'] } }
+  }
+  for (const [name, { align, blend, select, paint = BLUE }] of Object.entries(PICKS)) {
+    test(`the colour picker previews a stroke as OK draws it: ${name}`, async ({ page }) => {
+      await page.evaluate(([align, blend, select]) => {
+        const ed = window.svgEditor
+        const c = ed.svgCanvas
+        if (align) ed.commands.run('appearance_stroke_align', { align })
+        if (blend) ed.commands.run('appearance_stroke_blend', { mode: blend })
+        if (select === 'base') c.selectOnly([document.getElementById('base')], true)
+        if (select === 'group') ed.commands.run('tool_group_elements')
+        document.getElementById('stroke_color').openColorDialog()
+      }, [align, blend, select])
+      const points = [[97, 150], [103, 150], [120, 150], [200, 97], [200, 103]]
+      const before = await page.evaluate(pixelsAt, points)
+      await emit(page, 'preview', paint)
+      const preview = await page.evaluate(pixelsAt, points)
+      expect(preview).not.toEqual(before)
+      await emit(page, 'cancel', paint)
+      expect(await page.evaluate(pixelsAt, points)).toEqual(before)
+
+      await emit(page, 'preview', paint)
+      const depth = await page.evaluate(steps)
+      await emit(page, 'change', paint)
+      expect(await page.evaluate(pixelsAt, points)).toEqual(preview)
+      expect(await page.evaluate(steps)).toBe(depth + 1)
+      await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+      expect(await page.evaluate(pixelsAt, points)).toEqual(before)
+    })
+  }
 })

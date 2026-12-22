@@ -254,3 +254,12 @@ straight RGB) are in `crates/color/src/blend.rs` (`BlendMode`, `blend_rgb`); the
 `isolate`, `knockout` (three states: neutral / off / on) and `knockout_shape` (`crates/doc/src/node.rs`,
 `crates/doc/src/node/opacity.rs`); the SVG output is `crates/svg/src/css.rs` `transparency()`; commands are
 `transparency.set {ids, opacity, blend, knockout}` and the page toggles (`docs/mcp.md` § Transparency and opacity masks).
+
+## Paint previews run the command
+
+The colour picker previews by writing the DOM itself (`seColorPicker.ts`), a second copy of `setColor`, so anything derived
+on a change of the drawing does not follow until OK: a blend's intermediates and art-brush copies lag, and a stroke set to
+`none` that still carries an alignment previews centred. (The layer that draws an aligned stroke is painted by name,
+`paintLayers.strokeLayerOf`.) VectorCraft previews by running the paint command itself inside an interaction. Here that means
+`setPaint` in a transaction, rolled back per preview, with the current-style side effects undone and the non-modal popover's
+outside click handled (a held transaction swallows other undo steps). Medium.
