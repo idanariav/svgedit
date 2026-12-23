@@ -1,5 +1,5 @@
 /**
- * The Curvature tool's drawing in progress, as plain data: a list of points (each smooth or a corner), whether the loop is
+ * The Curvature tool's drawing in progress, as plain data: a list of points (each smooth, a smooth stop or a corner), whether the loop is
  * closed and which point was touched last. No DOM and no canvas: `curvature-tool.ts` keeps one of these between presses and
  * renders it as overlays, and the path is only written into the drawing when it is finished. Every function returns a new
  * draft.
@@ -8,7 +8,7 @@
  * point only ever changes the two segments beside it.
  *
  * Interaction model (VectorCraft's Curvature tool, `crates/tools/src/draw2/curvature.rs`, MIT OR Apache-2.0): a click adds a
- * point, a corner with Alt or Shift; clicking the first point closes; Backspace takes the last touched point out again.
+ * point, a corner with Alt (and, here, a smooth stop with Shift); clicking the first point closes; Backspace takes the last touched point out again.
  *
  * @module curvature-draft
  * @license MIT
@@ -28,10 +28,10 @@ export interface CurvatureDraft {
 /** An empty draft. */
 export const emptyDraft = (): CurvatureDraft => ({ points: [], closed: false, current: null })
 
-/** The draft with a point added (a corner if `corner`); it becomes the current one. A closed draft takes no more points. */
-export const addPoint = (d: CurvatureDraft, p: Pt, corner: boolean): CurvatureDraft => {
+/** The draft with a point added (a corner if `corner`, a smooth stop if `stop`); it becomes the current one. A closed draft takes no more points. */
+export const addPoint = (d: CurvatureDraft, p: Pt, corner: boolean, stop = false): CurvatureDraft => {
   if (d.closed) return d
-  return { ...d, points: [...d.points, { p: { x: p.x, y: p.y }, corner }], current: d.points.length }
+  return { ...d, points: [...d.points, { p: { x: p.x, y: p.y }, corner, ...(stop && !corner && { stop }) }], current: d.points.length }
 }
 
 /** The draft with point `i` moved to `p` (it also becomes the current one). */

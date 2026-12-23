@@ -61,6 +61,25 @@ test.describe('Curvature tool', () => {
     expect(await dOf(page)).toMatch(/^M100,?\s?200\s?L200,?\s?100$/)
   })
 
+  test('Shift-click places a smooth stop: the next point leaves the segment into it alone', async ({ page }) => {
+    await curvature(page)
+    await click(page, 100, 300)
+    await click(page, 200, 200)
+    await click(page, 300, 220, { shift: true })
+    await key(page, 'enter')
+    const short = await dOf(page)
+    await page.evaluate(() => window.svgEditor.svgCanvas.clearSelection())
+    await curvature(page)
+    await click(page, 100, 300)
+    await click(page, 200, 200)
+    await click(page, 300, 220, { shift: true })
+    await click(page, 360, 360)
+    await key(page, 'enter')
+    await expect(paths(page)).toHaveCount(2)
+    // the two segments up to the stop are the ones it had as the last point
+    expect((await dOf(page)).startsWith(short)).toBe(true)
+  })
+
   test('clicking the first point closes the path', async ({ page }) => {
     await curvature(page)
     await click(page, 100, 200)

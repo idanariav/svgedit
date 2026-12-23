@@ -6,7 +6,8 @@
  * the circle through them, so a point only ever changes the two segments beside it). The drawing in progress is a half-opacity
  * preview with its points and a rubber band, all tool overlays outside `#svgcontent` (never saved, never in an undo step); the
  * finishing press, Enter, a double-click or leaving the tool turns the draft into the real path as ONE undo step.
- * - click: a smooth point; **Alt**-click: a corner point. Click the first point (three or more placed): closes the path.
+ * - click: a smooth point; **Alt**-click: a corner point; **Shift**-click: a smooth stop (a hollow dot), which later points
+ *   don't re-curve the segment into. Click the first point (three or more placed): closes the path.
  * - drag a placed point: moves it. **Alt**-click a point (a tap on touch): flips it smooth ⇄ corner.
  * - **Backspace** / **Delete**: takes the last touched point out again. **Enter** or a **double-click**: ends the path open.
  *
@@ -182,9 +183,14 @@ export const registerCurvatureTool = (canvas: SvgCanvas, host: CurvatureHost): v
     return el
   }
 
-  const dot = (ctx: ToolContext, p: Pt, corner: boolean, isCurrent: boolean): void => {
+  const dot = (ctx: ToolContext, p: Pt, corner: boolean, isCurrent: boolean, stop = false): void => {
     ctx.addOverlay(svgEl('circle', {
-      cx: p.x, cy: p.y, r: px(isCurrent ? 5 : 3.5), fill: corner ? CORNER_INK : SMOOTH_INK, stroke: '#fff', 'stroke-width': px(1)
+      cx: p.x,
+      cy: p.y,
+      r: px(isCurrent ? 5 : 3.5),
+      fill: corner ? CORNER_INK : stop ? '#fff' : SMOOTH_INK,
+      stroke: stop && !corner ? SMOOTH_INK : '#fff',
+      'stroke-width': px(stop && !corner ? 2 : 1)
     }), 'drawing')
   }
 
@@ -236,7 +242,7 @@ export const registerCurvatureTool = (canvas: SvgCanvas, host: CurvatureHost): v
       ctx.addOverlay(svgEl('path', { d, fill: 'none', stroke: INK, 'stroke-width': px(1), 'stroke-opacity': 0.6, 'pointer-events': 'none' }), 'drawing')
     }
     if (hover && !drawnPress) band(ctx, rubberBand(draft, hover))
-    draft.points.forEach((q, i) => dot(ctx, q.p, q.corner, i === draft!.current))
+    draft.points.forEach((q, i) => dot(ctx, q.p, q.corner, i === draft!.current, q.stop))
     if (hover && !drawnPress && !draft.closed && draft.points.length >= 3 && Math.hypot(hover.x - draft.points[0].p.x, hover.y - draft.points[0].p.y) <= reach()) {
       ring(ctx, draft.points[0].p)
     }
@@ -387,7 +393,7 @@ export const registerCurvatureTool = (canvas: SvgCanvas, host: CurvatureHost): v
       draft = { ...draft, current: hit }
       return
     }
-    draft = addPoint(draft, p, ev.mods.alt)
+    draft = addPoint(draft, p, ev.mods.alt, ev.mods.shift)
   }
 
   // ---- hints ---------------------------------------------------------------------------------------------------------------------

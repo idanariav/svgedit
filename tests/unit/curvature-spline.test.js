@@ -115,6 +115,26 @@ describe('curvatureSpline', () => {
     expect(isSmooth(flagged.anchors[1])).toBe(false)
   })
 
+  it('a stop keeps the segment into it when points follow, and goes on along its tangent', () => {
+    const stopped = pts.map((q, i) => (i === 2 ? { ...q, stop: true } : q))
+    const before = curvatureSpline(stopped.slice(0, 3), false)
+    const after = curvatureSpline(stopped, false)
+    expect(same(segment(after, 1), segment(before, 1))).toBe(true)
+    expect(isSmooth(after.anchors[2])).toBe(true)
+    // the same curve as going on from that end of a finished path
+    const extended = clone(before)
+    curvatureExtend(extended, false, pts[3].p, 'keep', false)
+    expect(anchorsToD([after])).toBe(anchorsToD([extended]))
+  })
+
+  it('a stop second point stays on a straight first segment, and a stop holds in a closed loop', () => {
+    const two = curvatureSpline(pts.slice(0, 3).map((q, i) => ({ ...q, stop: i === 1 })), false)
+    expect(hasIn(two.anchors[1])).toBe(false)
+    expect(cross(sub(two.anchors[1].hOut, pts[1].p), sub(pts[1].p, pts[0].p))).toBeCloseTo(0)
+    const loop = curvatureSpline(pts.map((q, i) => ({ ...q, stop: i === 3 })), true)
+    expect(isSmooth(loop.anchors[3])).toBe(true)
+  })
+
   it('is local: a point only changes the handles of its neighbours', () => {
     const base = curvatureSpline(pts, false)
     const moved = curvatureSpline(pts.map((q, i) => (i === 3 ? { ...q, p: pt(300, 120) } : q)), false)

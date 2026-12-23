@@ -51,7 +51,7 @@
 | `copy-elem.ts` | Copy handler |
 | `corner-radius.ts` | Live Corners: per-corner radius and kind (round, inverted round, chamfer) on the corners of any path — the anchors where two straight sides meet |
 | `curvature-comb.ts` | The curvature comb: teeth along a path that show how sharply it bends |
-| `curvature-draft.ts` | The Curvature tool's drawing in progress, as plain data: a list of points (each smooth or a corner), whether the loop is closed and which point was touched last |
+| `curvature-draft.ts` | The Curvature tool's drawing in progress, as plain data: a list of points (each smooth, a smooth stop or a corner), whether the loop is closed and which point was touched last |
 | `curvature-spline.ts` | The Curvature rule: how a smooth anchor curves between its two neighbours, and the edits built on it |
 | `curvature-tool.ts` | The Curvature tool (mode `curvature`), a registered tool (`tool-registry.ts`) over the pure draft in `curvature-draft.ts` and the rule in `curvature-spline.ts` |
 | `cutter.ts` | Cutter (knife) tool: splits selected shapes along a cutting line, which may be a single straight segment, an open polyline (zigzag) or an open Bézier path (vertices with handles, drawn like the pen tool) |

@@ -124,14 +124,29 @@ export const endHandle = (p: Pt, q: Anchor, forward: boolean): Pt | null => {
   return finite(h) ? h : null
 }
 
-/** A point of a Curvature path and whether it is a corner (no handles). */
-export interface CurvaturePoint { p: Pt, corner: boolean }
+/**
+ * The handle that carries the curve on from the anchor `e` toward `to`: along the way it comes in (its own handle, else the
+ * tangent of the segment from `prev`), a third of the distance long. None when there is no way in.
+ */
+const continueHandle = (e: Anchor, prev: Anchor | null, to: Pt): Pt => {
+  const back = hasIn(e) ? e.hIn : prev ? (dist(prev.hOut, e.p) > 1e-9 ? prev.hOut : prev.p) : null
+  const d = back ? sub(e.p, back) : { x: 0, y: 0 }
+  const l = len(d)
+  return l > 1e-9 ? add(e.p, mul(d, dist(e.p, to) / 3 / l)) : copy(e.p)
+}
+
+/**
+ * A point of a Curvature path: a corner (no handles), a smooth stop (`stop`: the segment into it is shaped as if the path
+ * ended there, and the path goes on along its tangent, so later points leave that segment alone), else smooth.
+ */
+export interface CurvaturePoint { p: Pt, corner: boolean, stop?: boolean }
 
 /**
  * A spline through `points` by the Curvature rule: each stretch of three points follows the circle through them. Every smooth
  * point takes `smoothHandles` from its neighbours (a corner, or one with no direction, gets none); with three or more points
  * the ends of an open path get `endHandle` into the curve unless flagged a corner, and a closed path has no ends. Two points
- * are a straight line. Drawing, preview and every re-curve use this one rule.
+ * are a straight line. A `stop` point takes nothing from the point after it (the first point has no segment in, so it ignores
+ * the flag). Drawing, preview and every re-curve use this one rule.
  */
 export const curvatureSpline = (points: CurvaturePoint[], closed: boolean): SubPath => {
   const n = points.length
@@ -143,6 +158,18 @@ export const curvatureSpline = (points: CurvaturePoint[], closed: boolean): SubP
     const h = smoothHandles(prev, p, next)
     return h ? { p: copy(p), hIn: h[0], hOut: h[1] } : cornerAnchor(p)
   })
+  if (n >= 3) {
+    // in path order: a stop takes its incoming handle from the point before it, which may be a stop too
+    points.forEach(({ corner, stop }, i) => {
+      if (!stop || corner || i === 0) return
+      const e = cornerAnchor(anchors[i].p)
+      const prev = anchors[i - 1]
+      e.hIn = endHandle(e.p, prev, false) ?? e.hIn
+      const next = i + 1 < n ? anchors[i + 1] : closed ? anchors[0] : null
+      if (next) e.hOut = continueHandle(e, prev, next.p)
+      anchors[i] = e
+    })
+  }
   if (n >= 3 && !closed) {
     // the end handles mirror the neighbours' tangents, which are in place by now
     if (!points[0].corner) {
@@ -416,11 +443,7 @@ const bendLast = (sp: SubPath, to: Pt, how: EndCurve): void => {
       e.hOut = copy(e.p)
     }
   } else {
-    // the way the curve comes in: from its handle, or else the segment's tangent there
-    const back = hasIn(e) ? e.hIn : prev ? (dist(prev.hOut, e.p) > 1e-9 ? prev.hOut : prev.p) : null
-    const d = back ? sub(e.p, back) : { x: 0, y: 0 }
-    const l = len(d)
-    e.hOut = l > 1e-9 ? add(e.p, mul(d, dist(e.p, to) / 3 / l)) : copy(e.p)
+    e.hOut = continueHandle(e, prev, to)
   }
 }
 

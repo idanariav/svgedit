@@ -142,6 +142,22 @@ describe('Curvature tool', () => {
       expect(isSmooth(sp.anchors[2])).toBe(true)
     })
 
+    it('Shift-click places a smooth stop: the next point does not re-curve the segment into it', () => {
+      click(10, 10)
+      click(60, 60)
+      click(110, 20, { shift: true })
+      click(160, 80)
+      keyDown('Enter')
+      click(10, 110)
+      click(60, 160)
+      click(110, 120)
+      click(160, 180)
+      keyDown('Enter')
+      const [stopped, plain] = made().map((el) => anchorsOf(el)[0].anchors)
+      expect(isSmooth(stopped[2])).toBe(true)
+      expect(stopped[2].hIn.y - stopped[2].p.y).not.toBeCloseTo(plain[2].hIn.y - plain[2].p.y)
+    })
+
     it('clicking the first point of three or more closes and ends the path', () => {
       click(10, 10)
       click(60, 10)
