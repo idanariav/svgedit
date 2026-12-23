@@ -21,7 +21,7 @@ Source: comparison of svgedit text vs VectorCraft (2026-12-16). Tick an item onl
 - [x] 5d Text tool click on a path creates text on it
 
 ## Medium
-- [~] 6  scale_text_attributes into placement policy (R12 / techdebt): deferred, see techdebt.md (the placement edits are per-element attributes; a text needs its row tspans and runs edited with it, which is the R12 child-edit work, not a text feature)
+- [x] 6  scale_text_attributes into placement policy: `placement.ts` `scaleElement` (text proportional, rows, runs and box lengths with it)
 - [x] 7a Area text: overflow indicator
 - [x] 7b Area text: auto-size / fit box to text
 - [x] 7c Area text: inset

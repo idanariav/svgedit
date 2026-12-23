@@ -32,7 +32,13 @@ const SUBJECTS = {
   'clipped rect': '<defs><clipPath id="cp"><circle cx="320" cy="240" r="70"/></clipPath></defs><rect id="S" x="250" y="180" width="140" height="120" fill="#939" clip-path="url(#cp)"/>',
   'scaled group': '<g id="S" transform="matrix(1.5 0 0 0.8 -100 50)"><rect x="250" y="200" width="80" height="60" fill="#3aa"/><circle cx="330" cy="260" r="20" fill="#a33"/></g>',
   'group with a turned child': '<g id="S"><rect x="260" y="200" width="100" height="40" fill="#aa3" transform="rotate(25 310 220)"/><rect x="300" y="250" width="60" height="60" fill="#3a3"/></g>',
-  'turned rect': '<rect id="S" x="260" y="200" width="120" height="50" fill="#36c" transform="rotate(-35 320 225)"/>'
+  'turned rect': '<rect id="S" x="260" y="200" width="120" height="50" fill="#36c" transform="rotate(-35 320 225)"/>',
+  'turned text': '<text id="S" x="240" y="260" font-size="56" font-family="sans-serif" fill="#222" transform="rotate(30 302.25 241)">Flute</text>',
+  'mirrored text': '<text id="S" x="240" y="260" font-size="56" font-family="sans-serif" fill="#222" transform="matrix(-1 0 0 1 640 0)">Flute</text>',
+  use: '<defs><g id="src"><rect width="120" height="70" fill="#36c"/></g></defs><use id="S" href="#src" x="260" y="200"/>',
+  // a turn written behind another term, as imports write it
+  'translated then turned rect': '<rect id="S" x="0" y="0" width="120" height="60" fill="#36c" transform="translate(270 190) rotate(25)"/>',
+  'translated then turned group': '<g id="S" transform="translate(270 190) rotate(25)"><rect width="120" height="60" fill="#3a3"/><circle cx="30" cy="20" r="12" fill="#a33"/></g>'
 }
 
 /** A subject's own `<defs>` go to the drawing's root, the rest into the layer. */
@@ -218,8 +224,12 @@ const step = async (page, s, tag) => {
     if (skew > 0.01) fail(`the resize sheared the content (cos ${skew.toFixed(3)})\n  after ${after.html}`)
     const sx = len(u1) / len(u0)
     const sy = len(v1) / len(v0)
-    // a text scales by its font size, both ways at once, and its box is the font's, not a linear map of it: only the checks above
-    if (tag === 'text') return afterStep(page, s, before, after, fail)
+    // a text scales by its font size, both ways at once, and its box is the font's, not a linear map of it: proportional
+    // only as near as a font's metrics are (and a flip it took as a matrix is mirrored, never stretched)
+    if (tag.endsWith('text')) {
+      if (Math.abs(sx / sy - 1) > 0.06) fail(`a text's resize stretched it ${sx.toFixed(3)} × ${sy.toFixed(3)}\n  after ${after.html}`)
+      return afterStep(page, s, before, after, fail)
+    }
     const corner = s.grip.length === 2
     let ex = /[ew]/.test(s.grip) ? 1 + s.out : 1
     let ey = /[ns]/.test(s.grip) ? 1 + (corner ? s.out2 : s.out) : 1

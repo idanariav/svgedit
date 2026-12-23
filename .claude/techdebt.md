@@ -14,19 +14,11 @@ how big/risky it is. When an item is finally addressed, delete its entry
 
 - **Mobile and tablet shells have Undo / Redo buttons but no History tab and no "next step" tooltip** (the tab is the desktop right panel's).
 
-## `<text>` and `<use>` are still resized by the DOM bake
+## A multi-resize with a shape the model cannot show still bakes its text through the DOM
 
-`placement.ts` places a `<text>` or `<use>` for a move only (`planPlacement(el, …, moving)`), not for a resize: there is no *scale*
-entry for them (a text's font size, its rows, its box). A resize of a group, a text, a clipped shape or a `<use>` still ends in
-the DOM fallback or a hand-built list, guarded by `normalTransform`, `canBake` and `tests/e2e/gesture-fuzz.spec.js`. A move of a
-text or `<use>` whose transform hides a turn or skew (`translate rotate`, a bare rotated matrix) also still takes that path,
-which restates it rotation-first. Medium: tspans and text on a path are the risky part.
-
-## A move loses the readable angle of a hidden turn on groups and clipped shapes (found 2026-12-22)
-
-A group, or a clipped shape, written `translate() rotate()` (imports do) shows its angle in the panel until it is moved:
-drag and nudge both fold the transform into one `matrix()`. It is drawn right; the angle reads 0 and the selection box is
-no longer turned. `restateTurnFirst` runs, but the group's consolidation and the shape's `matrixEntry` flatten its result.
+A selection resize is all-or-nothing on the model (`dragPlan`): with a turned or clipped shape in it, every element goes
+the DOM way, and a `<text>`'s `letter-spacing`, `word-spacing` and `dx` / `dy` are not scaled by that bake (the preview
+showed them scaled). Small: plan per element in `resizeGroup` and give the rest their matrix in the same preview.
 
 ## Closed subpaths must carry an explicit closing lineto
 
@@ -86,23 +78,3 @@ Found while implementing the comparison; none has a file in `tests/e2e/fixtures/
 - **HTML inside `<foreignObject>` loses its `style`** (reported by the load, still a visible change). Keeping it verbatim
   lets CSS `url()` fetch from outside.
 - **The page scale cannot be changed or reset in the editor** (`data-se-page-scale`): canvas settings only say it.
-
-## Areas never compared with VectorCraft in depth (2026-12-20)
-
-Built from the tier-0..3 port plans (a plan per feature, no side-by-side of the two implementations). Pen, selection and groups, history, layers,
-pathfinder, pencil / brush, stroke features (`stroke-features.md`), snapping, text, appearance, the side panel (all in `plans/vectorcraft-compare/`) and colours
-(`plans/vectorcraft-compare/colors.md`) have had one. Run `/comparing-to-vectorcraft <area>` on these, most valuable first; each line says what is
-already known to be thin, so the comparison starts from it. Delete a line when its comparison file exists.
-
-- **Export and file-format round-tripping** (`core/svg-exec.ts`, the export dialog, `tests/e2e/fixtures/roundtrip/`, `scripts/repair-drawings.mjs`; VectorCraft
-  `crates/svg`, `crates/format`, `crates/pdf`, `docs/file-format-parity.md`). For the Obsidian host this is where drawing safety is decided: `se:*` survival,
-  fidelity of the saved SVG / PNG in other viewers, PDF export, paste and clipboard. Nothing here has been checked against VectorCraft's fidelity tests. The stroke-features comparison (`plans/vectorcraft-compare/stroke-features.md`) found that VectorCraft decides in one place, `outline::is_plain` / `for_writer`, whether a stroke is plain SVG or needs filled outlines, where svgedit decides per module; look at that here.
-  Load, save and export compared 2026-12-22 (`plans/vectorcraft-compare/export-round-trip.md`, with the checklist). Still not looked at: the stroke question above, PDF, clipboard.
-- **Live effects, warp and distort** (`core/live-effects.ts`, warp, free / perspective distort; VectorCraft `crates/effects`). The biggest ported area and
-  never compared as a whole: which effects are missing (lighting, stylize, revolve and solids, trap), live-stack ordering, performance on big drawings.
-- **Shape and transform tools** (spiral, arc, grids, polar grid, star / polygon, Transform Each, Split Into Grid, 3D Rotate; VectorCraft `crates/tools`).
-  Snapping and the tablet shell are deferred for them; parameters are re-editable only in some.
-- **Selection helpers: Magic Wand / Select Same, Measure, rulers and guides** (the Magic Wand tool itself was not built, `roadmap/drawing-tools.md`).
-- **The Shaper** (`shaper`; VectorCraft `docs/shaper.md`): Shaper Groups were deferred. Image tracing is done; its follow-ups are in `roadmap/drawing-tools.md` › Image trace, the comparison in `plans/vectorcraft-compare/image-tracing.md`.
-- **VectorCraft areas with no svgedit counterpart** (new features, not comparisons): symbols, artboards, live paint, 3D, CAD, gradient mesh / freeform
-  gradients, CMYK / Lab / ICC and spot colours (the last four are not wanted: the file is standard SVG, `principles.md` #1).

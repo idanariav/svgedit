@@ -9,19 +9,19 @@
  * @module model-commands
  * @license MIT
  */
-import { parseAffine, affineEdit, strokeForBake, translationEdit, composeAffine as compose, IDENTITY_AFFINE as IDENTITY, planPlacement, moveElement, snapEdit } from './placement.ts'
+import { parseAffine, affineEdit, strokeForBake, translationEdit, composeAffine as compose, IDENTITY_AFFINE as IDENTITY, planPlacement, scaleElement, turnMatrix, moveElement, snapEdit } from './placement.ts'
 import type { Affine, DragEntry, GridSnap } from './placement.ts'
 import { hidesRotation, rotationFirst } from './rotation-first.ts'
 import { bakeInScratch } from './scratch-bake.ts'
 import { readDom } from './model-render.ts'
 import { findById, withChildren, moveToEnd, moveToStart, moveNextTo, swapSiblings, removeIds, setAttrsById } from './model/edit.ts'
-import { getRotationAngle } from './dom-utils.ts'
+import { getRotationAngle, normalTransform } from './dom-utils.ts'
 import { getMatrixToContent, getTransformList, isIdentity, transformBox, transformListToTransform } from './math.ts'
 import { BBOX_AFFECTING_ATTRS } from './history.js'
 import { LAYOUT_ATTRS, isAreaText } from './text-rows.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { SVGElementJSON } from '../svgcanvas.ts'
-import { parseMatrix } from './model/matrix.ts'
+import { parseMatrix, multiply } from './model/matrix.ts'
 import type { Matrix6 } from './model/matrix.ts'
 import type { ModelElement } from './model/node.ts'
 import { setAttr, getAttr } from './model/node.ts'
@@ -398,16 +398,37 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
     return plan
   }
 
-  const previewWith = (plan: Map<Element, DragEntry>, total: (own: Affine) => Affine): void => {
-    svgCanvas.snapshotHistory.preview((root) => {
+  // `anchored`: the scale in the parent's coordinates that a `<text>` or `<use>` takes (scaleElement)
+  const previewWith = (plan: Map<Element, DragEntry>, total: (own: Affine) => Affine, anchored: (own: DragEntry) => Matrix6): void => {
+    let shown: (root: ModelElement) => ModelElement
+    svgCanvas.snapshotHistory.preview(shown = (root) => {
       let out = root
       for (const [el, own] of plan) {
+        if (own.anchored) {
+          out = scaleElement(out, el.id, own, anchored(own)) ?? out
+          continue
+        }
         const node = findById(root, el.id)
         const set = node && affineEdit(node, total(own))
         if (set) out = setAttrsById(out, el.id, { ...set, ...own.stroke })
       }
       return out
     })
+    // A font's metrics do not grow exactly with its size, or with the scale it is drawn at: a turned text is turned about
+    // the middle it has now, or the next turn would move it by the difference.
+    const centres: Array<[string, string]> = []
+    for (const [el, own] of plan) {
+      if (el.localName !== 'text' || !own.anchored || !own.rot) continue
+      // (a transform that carries the scale is restated whole; a text scaled in its own numbers only needs the centre)
+      const b = (el as SVGGraphicsElement).getBBox()
+      const value = own.matrix
+        ? normalTransform(el, own.rot.angle)
+        : `rotate(${own.rot.angle} ${Number((b.x + b.width / 2).toFixed(6))} ${Number((b.y + b.height / 2).toFixed(6))})`
+      if (value !== null) centres.push([el.id, value])
+    }
+    if (centres.length) {
+      svgCanvas.snapshotHistory.preview((root) => centres.reduce((out, [id, transform]) => setAttrsById(out, id, { transform }), shown(root)))
+    }
   }
   /** A moved element put on the grid. A text moves its anchor there and its rows go with it; a shape snaps what it writes. */
   const snapMoved = (before: ModelElement, moved: ModelElement, el: Element, entry: DragEntry, dx: number, dy: number, snap: GridSnap): ModelElement => {
@@ -442,7 +463,10 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
       return out
     })
   }
-  const previewScale = (plan: Map<Element, DragEntry>, scale: Affine): void => previewWith(plan, (own) => compose(own, scale))
+  const toMatrix = ({ a, d, e, f }: Affine): Matrix6 => [a, 0, 0, d, e, f]
+  // `scale` is in the element's own axes: under its rotate(), where its box is measured
+  const previewScale = (plan: Map<Element, DragEntry>, scale: Affine): void => previewWith(plan, (own) => compose(own, scale), ({ rot }) =>
+    rot ? multiply(multiply(turnMatrix(rot), toMatrix(scale)), turnMatrix({ ...rot, angle: -rot.angle })) : toMatrix(scale))
   /** The middle of the bounds of the coordinates an edit wrote (a point of the new geometry to keep the turn about). */
   /**
    * The middle of the box `node` has once `set` is applied: the point a turned shape's rotate() is centred on. The model's
@@ -480,7 +504,7 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
       return out
     })
   }
-  const previewAfter = (plan: Map<Element, DragEntry>, map: Affine): void => previewWith(plan, (own) => compose(map, own))
+  const previewAfter = (plan: Map<Element, DragEntry>, map: Affine): void => previewWith(plan, (own) => compose(map, own), () => toMatrix(map))
 
   const rotationPlan = (el: Element): { id: string, cx: number, cy: number } | null => {
     if (!el.id) return null

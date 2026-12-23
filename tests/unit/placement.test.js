@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planPlacement, moveEdit, moveElement, snapEdit, proportionalScale } from '../../packages/svgcanvas/core/placement.ts'
+import { planPlacement, moveEdit, moveElement, scaleElement, snapEdit, proportionalScale } from '../../packages/svgcanvas/core/placement.ts'
 import { parseSvg } from '../../packages/svgcanvas/core/model/parse.ts'
 import { serializeSvg } from '../../packages/svgcanvas/core/model/serialize.ts'
 
@@ -123,10 +123,44 @@ describe('moving text and use', () => {
     expect(moved(before)).toBe(after)
   })
 
-  it('neither is planned for a resize, nor a list that hides its turn (the gesture restates it first)', () => {
-    expect(planPlacement(dom('<text id="t" x="1" y="2">a</text>'), true)).toBeNull()
-    expect(planPlacement(dom('<use id="t" href="#s"/>'), true)).toBeNull()
+  it('a move does not plan a list that hides its turn (the gesture restates it first); a plain skew is a matrix', () => {
     expect(planPlacement(dom('<text id="t" transform="translate(1 1) rotate(9)">a</text>'), true, true)).toBeNull()
     expect(planPlacement(dom('<text id="t" transform="matrix(0.8 0.6 -0.6 0.8 0 0)">a</text>'), true, true)).toBeNull()
+    expect(planPlacement(dom('<text id="t" transform="matrix(-1 0 0 -1 0 0)">a</text>'), true, true)).toBeNull()
+    expect(planPlacement(dom('<text id="t" transform="skewX(20)">a</text>'), true, true)?.matrix).toBeTruthy()
+  })
+})
+
+describe('resize of a text or a <use>', () => {
+  const read = (source, id, entry, map) => {
+    const doc = parseSvg(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com">${source}</svg>`)
+    return serializeSvg({ ...doc, root: scaleElement(doc.root, id, entry, map) })
+  }
+  const anchored = { box: { x: 10, y: 10, width: 20, height: 10 }, fontSize: 10 }
+  const own = { a: 1, d: 1, e: 0, f: 0, anchored }
+  const double = [2, 0, 0, 2, -10, -10]
+
+  it('a text takes a uniform scale in its positions, sizes and font size', () => {
+    const out = read('<text id="t" x="10" y="20" letter-spacing="1px" word-spacing="0.5em" se:wrap-width="40" se:wrap-poly="0,0 5,0 5,5">a<tspan x="10" dy="3 4" font-size="50%">b</tspan></text>', 't', own, double)
+    expect(out).toContain('x="10" y="30"')
+    expect(out).toContain('font-size="20"')
+    expect(out).toContain('letter-spacing="2px"')
+    expect(out).toContain('word-spacing="0.5em"')
+    expect(out).toContain('se:wrap-width="80"')
+    expect(out).toContain('se:wrap-poly="0,0 10,0 10,10"')
+    expect(out).toContain('x="10" dy="6 8" font-size="50%"')
+  })
+
+  it('a turned text stays turned, about where its middle lands', () => {
+    const entry = { ...own, rot: { angle: 90, cx: 20, cy: 15 } }
+    const out = read('<text id="t" x="10" y="20" transform="rotate(90 20 15)">a</text>', 't', entry, [2, 0, 0, 2, -20, -15])
+    expect(out).toContain('transform="rotate(90 20 15)"')
+    expect(out).toContain('font-size="20"')
+  })
+
+  it('what keeps a matrix takes the scale in its transform, its numbers untouched', () => {
+    const entry = { ...own, matrix: [-1, 0, 0, 1, 40, 0] }
+    expect(read('<text id="t" x="10" y="20" font-size="10">a</text>', 't', entry, double)).toContain('x="10" y="20" font-size="10" transform="matrix(-2 0 0 2 70 -10)"')
+    expect(read('<use id="u" href="#s"/>', 'u', own, [3, 0, 0, 1, -20, 0])).toContain('transform="matrix(3 0 0 1 -20 0)"')
   })
 })

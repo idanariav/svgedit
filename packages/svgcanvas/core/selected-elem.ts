@@ -93,12 +93,9 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
         if (!undoable && selected.hasAttribute('transform')) return
         const mx = Array.isArray(dx) ? dx[i] : dx
         const my = Array.isArray(dy) ? (dy as number[])[i] : dy as number
-        let entry = planPlacement(selected, true, true)
-        // a turn hidden in the transform is restated first, as a drag does, and the element planned again
-        if (!entry && (mx || my)) {
-          svgCanvas.restateTurnFirst(selected)
-          entry = planPlacement(selected, true, true)
-        }
+        // a turn behind another term, or one that stops the element being planned, is restated first, as a drag does
+        if ((mx || my) && (getRotationAngle(selected) || !planPlacement(selected, true, true))) svgCanvas.restateTurnFirst(selected)
+        const entry = planPlacement(selected, true, true)
         // a shape with feature data is baked on a copy at the end of a drag; a nudge leaves it to the DOM path.
         // A text's move is written over its rows too, which `moveEdit` alone does not say.
         if (!entry || entry.scratch || !(selected.localName === 'text' || moveEdit(selected, entry, mx, my))) return

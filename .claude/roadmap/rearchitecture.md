@@ -550,7 +550,7 @@ state; the placement policy decides whether the merge is needed at all.
 **Target.** One placement policy on the model's matrix math (R1's named next step: flip / rotate / scale on the model) and
 one frame-conversion module every tool and gesture uses. Size: L.
 
-**Status (2026-12-22).** A move of `<text>` and `<use>` (drag and nudge) now goes through the policy too; their resize does not yet (`techdebt.md`).
+**Status (2026-12-22).** A move of `<text>` and `<use>` (drag and nudge) now goes through the policy too; and so does their resize (`scaleElement`): a text keeps its proportions, a `<use>` stretches.
 
 **Status (2026-11-25): done.**
 - **The policy:** `core/placement.ts`, pulled out of `model-commands.ts`, holds `affineEdit`, `parseAffine`,

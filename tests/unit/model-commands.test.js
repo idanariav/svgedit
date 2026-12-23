@@ -637,7 +637,7 @@ describe('model-first commands', () => {
       expect(r.getAttribute('transform')).toBe('rotate(90)')
     })
 
-    it('does the same for a shape with a skew or several turns in its transform, but not for text', () => {
+    it('does the same for a shape with a skew or several turns in its transform, and for a skewed text', () => {
       const r = els[1]
       r.setAttribute('transform', 'skewX(20) translate(5 5)')
       canvas.undoMgr.snapshots.baseline()
@@ -650,7 +650,7 @@ describe('model-first commands', () => {
       const text = document.createElementNS('http://www.w3.org/2000/svg', 'text')
       text.setAttribute('id', 'tx'); text.setAttribute('transform', 'skewX(20)')
       r.parentNode.append(text)
-      expect(canvas.dragPlan([text], true)).toBeNull()
+      expect(canvas.dragPlan([text], true, true)?.get(text)?.matrix).toBeTruthy()
     })
   })
 

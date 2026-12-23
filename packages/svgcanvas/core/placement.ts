@@ -15,6 +15,7 @@ import type { Matrix6 } from './model/matrix.ts'
 import type { ModelElement, ModelNode } from './model/node.ts'
 import { setAttr, element } from './model/node.ts'
 import { findById, pathOfId, setAttrsById, withChildren } from './model/edit.ts'
+import { rotationFirst } from './rotation-first.ts'
 
 /**
  * An affine map without rotation or skew: x' = a x + e, y' = d y + f (what a move, a resize and a flip are, composed). Pure
@@ -25,7 +26,9 @@ export interface Affine { a: number, d: number, e: number, f: number }
  * What a drag knows of an element: its transform as an `Affine`, or, for one turned by `rotate(angle cx cy)`, the identity and
  * that rotation (for a group, `rotate(angle cx cy)` followed by the translation or scale it keeps for its position, which is the `Affine`).
  */
-export type DragEntry = Affine & { rot?: { angle: number, cx: number, cy: number }, matrix?: Matrix6, scratch?: boolean, stroke?: Record<string, string> }
+export type DragEntry = Affine & { rot?: { angle: number, cx: number, cy: number }, matrix?: Matrix6, scratch?: boolean, stroke?: Record<string, string>, anchored?: Anchored }
+/** What a resize of a `<text>` or `<use>` needs of it, measured when the gesture begins: its own box and its font size. */
+export interface Anchored { box: { x: number, y: number, width: number, height: number }, fontSize: number }
 
 export const IDENTITY_AFFINE: Affine = { a: 1, d: 1, e: 0, f: 0 }
 const IDENTITY = IDENTITY_AFFINE
@@ -257,8 +260,9 @@ const planAnchored = (el: Element): DragEntry | null => {
   const transform = (el.getAttribute('transform') ?? '').trim()
   const fixed = el.hasAttribute('clip-path') || el.hasAttribute('mask')
   if (!fixed && !ROTATE.test(transform)) {
+    // a skew along x alone is no turn: the move goes in front of its matrix
     const m = parseMatrix(transform)
-    if (/rotate\(/.test(transform) || (m && (Math.abs(m[1]) > 1e-9 || Math.abs(m[2]) > 1e-9))) return null
+    if (/rotate\(/.test(transform) || (m && (Math.abs(m[1]) > 1e-9 || (m[0] < 0 && m[3] < 0)))) return null
   }
   if (el.localName === 'text' && !fixed && isPosition(el) && !el.querySelector('textPath')) {
     const turned = ROTATE.exec(transform)
@@ -270,6 +274,84 @@ const planAnchored = (el: Element): DragEntry | null => {
     }
   }
   return matrixEntry(el)
+}
+
+/**
+ * The entry of a `<text>` or `<use>` resize: what a move takes, else a matrix, with the box and font size the scale is
+ * measured by. A text takes a matrix too when its font size is not the plain number it is drawn at (units, a stylesheet).
+ */
+const planScale = (el: Element): DragEntry | null => {
+  const box = (el as SVGGraphicsElement).getBBox?.()
+  if (!box) return null
+  const fontSize = el.localName === 'text' ? parseFloat(getComputedStyle(el).fontSize) : 0
+  const stated = el.getAttribute('font-size')
+  const plain = !stated || (NUMBER.test(stated) && Math.abs(parseFloat(stated) - fontSize) < 0.01)
+  const entry = (plain ? planAnchored(el) : null) ?? matrixEntry(el)
+  return entry && { ...entry, anchored: { box: { x: box.x, y: box.y, width: box.width, height: box.height }, fontSize } }
+}
+
+/** The transform of an entry's element as one matrix: its leading rotate() and what follows it. */
+const entryMatrix = (entry: DragEntry): Matrix6 => {
+  const own: Matrix6 = entry.matrix ?? [entry.a, 0, 0, entry.d, entry.e, entry.f]
+  return entry.rot ? multiply(turnMatrix(entry.rot), own) : own
+}
+
+/** `rotate(angle cx cy)` as a matrix. */
+export const turnMatrix = ({ angle, cx, cy }: { angle: number, cx: number, cy: number }): Matrix6 => {
+  const rad = angle * Math.PI / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+  return [cos, sin, -sin, cos, cx - cos * cx + sin * cy, cy - sin * cx - cos * cy]
+}
+
+/** The lengths a text's look is made of, besides its positions. Relative ones (`em`, `%`) follow the font size by themselves. */
+const TEXT_LENGTHS = new Set(['dx', 'dy', 'font-size', 'letter-spacing', 'word-spacing', 'baseline-shift', 'textLength',
+  'se:wrap-width', 'se:wrap-height', 'se:inset', 'se:gutter', 'se:wrap-poly'])
+/** A number that no relative unit follows. */
+const ABSOLUTE = /-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?(?!\d|\.|em|ex|%)/gi
+
+/** A text (or a row of it) scaled by `s`, its positions then shifted by (e, f). */
+const scaledText = (node: ModelElement, s: number, e: number, f: number, fontSize: number | null): ModelElement => {
+  let out = node
+  for (const { name, value } of node.attrs) {
+    if (TEXT_LENGTHS.has(name)) out = setAttr(out, name, value.replace(ABSOLUTE, (v) => String(round6(Number(v) * s))))
+  }
+  for (const [name, by] of [['x', e], ['y', f]] as const) {
+    const was = node.attrs.find((a) => a.name === name)?.value
+    if (was !== undefined || fontSize !== null) out = setAttr(out, name, String(round6(Number(was ?? 0) * s + by)))
+  }
+  // the text itself says its size from now on, also when it inherited it
+  if (fontSize !== null) out = setAttr(out, 'font-size', String(round6(fontSize * s)))
+  const children = out.children.map((c: ModelNode) => (c.kind === 'element' ? scaledText(c, s, e, f, null) : c))
+  return children.every((c, i) => c === out.children[i]) ? out : element(out.name, out.attrs, children)
+}
+
+const replaceElement = (root: ModelElement, id: string, next: ModelElement): ModelElement => {
+  const path = pathOfId(root, id) as number[]
+  return withChildren(root, path.slice(0, -1), (children) => children.map((c, i) => (i === path[path.length - 1] ? next : c)))
+}
+
+/**
+ * The drawing with the `<text>` or `<use>` `id` scaled by `map`, a scale in its parent's coordinates (uniform for a text). A
+ * text placed by its coordinates takes it in its positions, sizes and font size, a turn staying the leading `rotate()`
+ * about its new middle; anything else takes it in its transform, `rotate() matrix()`.
+ */
+export const scaleElement = (root: ModelElement, id: string, entry: DragEntry, map: Matrix6): ModelElement | null => {
+  const node = findById(root, id)
+  if (!node || !entry.anchored) return null
+  const { box, fontSize } = entry.anchored
+  const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const whole = multiply(map, entryMatrix(entry))
+  if (node.name !== 'text' || entry.matrix) {
+    const value = rotationFirst({ a: whole[0], b: whole[1], c: whole[2], d: whole[3], e: whole[4], f: whole[5] }, mid, entry.rot?.angle ?? 0)
+    return setAttrsById(root, id, { transform: value || null })
+  }
+  // the scale, and where the text's middle lands: it is turned about that point
+  const s = Math.hypot(map[0], map[1])
+  const cx = whole[0] * mid.x + whole[2] * mid.y + whole[4]
+  const cy = whole[1] * mid.x + whole[3] * mid.y + whole[5]
+  const turn = entry.rot ? `rotate(${entry.rot.angle} ${round6(cx)} ${round6(cy)})` : null
+  return replaceElement(root, id, setAttr(scaledText(node, s, cx - s * mid.x, cy - s * mid.y, fontSize), 'transform', turn))
 }
 
 /** A text (or a row of it) with its positions shifted. */
@@ -295,10 +377,8 @@ export const moveElement = (root: ModelElement, id: string, entry: DragEntry, dx
     const set = moveEdit(node, entry, dx, dy)
     return set && setAttrsById(root, id, set)
   }
-  const path = pathOfId(root, id) as number[]
   const turn = entry.rot ? `rotate(${entry.rot.angle} ${round6(entry.rot.cx + dx)} ${round6(entry.rot.cy + dy)})` : null
-  const next = setAttr(shifted(node, dx + entry.e, dy + entry.f, true), 'transform', turn)
-  return withChildren(root, path.slice(0, -1), (children) => children.map((c, i) => (i === path[path.length - 1] ? next : c)))
+  return replaceElement(root, id, setAttr(shifted(node, dx + entry.e, dy + entry.f, true), 'transform', turn))
 }
 
 /**
@@ -308,12 +388,12 @@ export const moveElement = (root: ModelElement, id: string, entry: DragEntry, dx
  *  - with `matrix`: any other transform (a skew, a rotation among other terms) or a clipped or masked element: the move goes
  *    in front of that matrix, the geometry untouched (`scratch`: a shape with feature data, baked on a copy at the end).
  * Null when none applies (no id, a value with units, a transform that does not parse). `allowRotated` false keeps to the
- * first kind (a resize of a turned shape is the rotate-aware path's). `moving` also places `<text>` and `<use>`, which the
- * policy can move but not scale.
+ * first kind (a resize of a turned shape is the rotate-aware path's). `<text>` and `<use>` have their own entries, for a
+ * move (`moving`) and for a resize, turned or not.
  */
 export const planPlacement = (el: Element, allowRotated = true, moving = false): DragEntry | null => {
   if (!el.id) return null
-  if (el.localName === 'text' || el.localName === 'use') return moving ? planAnchored(el) : null
+  if (el.localName === 'text' || el.localName === 'use') return moving ? planAnchored(el) : planScale(el)
   // A clipped or masked element is never baked (its silhouette is static in <defs>): the move stays a matrix transform
   if (allowRotated && (el.hasAttribute('clip-path') || el.hasAttribute('mask')) && !hasFeatureData(el)) {
     return matrixEntry(el)

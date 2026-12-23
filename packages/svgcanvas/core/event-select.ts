@@ -346,6 +346,9 @@ export const init = (canvas: SvgCanvas): {
     if (!state.begun && selectedElements.length > 0) {
       // Store original transforms BEFORE adding the drag transform (for undo)
       state.startTransforms = new Map()
+      // A turn the panel shows but that sits behind another term (`translate() rotate()`) is restated first: planned as it
+      // is, the move folds it into one matrix and the angle reads 0.
+      for (const el of selectedElements) if (el && getRotationAngle(el)) svgCanvas.restateTurnFirst(el)
       state.plan = svgCanvas.dragPlan(selectedElements.filter(Boolean), true, true)
       // What the policy cannot place for a turn hidden in its transform gets it restated rotation-first
       // (core/rotation-first.ts), on the model, in the gesture's step, as the rotate gesture does; then it is planned again.

@@ -126,6 +126,16 @@ const snapFactors = (svgCanvas: SvgCanvas, state: ResizeState, mode: string, sx:
   return { sx: snapped.sx > 0.001 ? snapped.sx : sx, sy: snapped.sy > 0.001 ? snapped.sy : sy }
 }
 
+/** The factor that leaves a text one unit tall: a drag past the anchor does not turn it over or make it vanish. */
+const smallestTextScale = (el: Element): number => 1 / (parseFloat(getComputedStyle(el).fontSize) || 16)
+
+/** The box a `<text>` or `<use>` resize scales: its own box as what follows its rotate() places it. */
+const anchoredBox = (entry: DragEntry): BBox => {
+  const { box } = entry.anchored as NonNullable<DragEntry['anchored']>
+  const [a, b, c, d, e, f] = entry.matrix ?? [entry.a, 0, 0, entry.d, entry.e, entry.f]
+  return transformBox(box.x, box.y, box.width, box.height, { a, b, c, d, e, f } as SVGMatrix).aabox as BBox
+}
+
 /**
  * Group scale for a multi-element selection. Scales every selected element by
  * the SAME factors about a common pivot (the corner/edge opposite the dragged
@@ -154,11 +164,15 @@ const resizeGroup = (svgCanvas: SvgCanvas, state: ResizeState, x: number, y: num
   if (mode.includes('n')) { sy = bh ? (bh - dy) / bh : 1 }
   if (mode.includes('w')) { sx = bw ? (bw - dx) / bw : 1 }
 
-  // Shift: one factor for both axes, how far the pointer went along the box's diagonal
+  // Shift, or a text in the selection (letters are not stretched): one factor for both axes, how far the pointer went along
+  // the box's diagonal
+  const texts = state.elems.filter((el) => el.localName === 'text')
+  proportional ||= texts.length > 0
   if (proportional) {
     sx = sy = proportionalScale(sx, sy, bw, bh, /[ns]/.test(mode) && /[ew]/.test(mode))
   }
   ;({ sx, sy } = snapFactors(svgCanvas, state, mode, sx, sy, proportional))
+  if (texts.length) sx = sy = Math.max(sx, ...texts.map(smallestTextScale))
 
   // pivot = the fixed corner/edge opposite the dragged grip
   const ax = bx + (mode.includes('w') ? bw : 0)
@@ -332,7 +346,12 @@ export const init = (canvas: SvgCanvas): {
     // the shape's coordinates
     // where the resize begins (not at the press: roadmap R12), the list is folded to `rotate() matrix()`: the working
     // transforms go between the two, in the element's own axes
-    if (!state.begun) consolidateRotationFirst(selected)
+    const anchored = selected.localName === 'text' || selected.localName === 'use'
+    if (!state.begun) {
+      consolidateRotationFirst(selected)
+      // a turn folded into a lone matrix is restated first, so the scale runs along the text's own axes
+      if (anchored) svgCanvas.restateTurnFirst(selected)
+    }
     const tlist = getTransformList(selected)
     if (!tlist) { return }
     const hasMatrix = hasMatrixTransform(tlist)
@@ -344,11 +363,12 @@ export const init = (canvas: SvgCanvas): {
       const pos = getRotationAngle(selected) ? 1 : 0
       // A plain shape is resized in front of the renderer: the model shows each size, the element gets no dummy transforms
       const turnable = ['rect', 'ellipse', 'circle', 'image', 'foreignObject', 'line', 'polyline', 'polygon', 'path'].includes(selected.tagName)
-      state.plan = !hasMatrix && (!pos || turnable) ? svgCanvas.dragPlan([selected], Boolean(pos)) : null
+      state.plan = anchored || (!hasMatrix && (!pos || turnable)) ? svgCanvas.dragPlan([selected], Boolean(pos)) : null
       // (a clipped shape's entry is a matrix to move, not a geometry to scale: it resizes the old way)
-      if (state.plan?.get(selected)?.matrix) state.plan = null
-      state.startBox = state.plan ? requireBBox(selected) : null
-      if (state.snapFrame) state.snapFrame.fixed = Boolean(state.plan)
+      const entry = state.plan?.get(selected)
+      if (entry?.matrix && !entry.anchored) state.plan = null
+      state.startBox = !state.plan ? null : entry?.anchored ? anchoredBox(entry) : requireBBox(selected)
+      if (state.snapFrame) state.snapFrame.fixed = Boolean(state.plan) && !anchored
       if (state.plan) {
         // nothing to insert
       } else if (hasMatrix) {
@@ -362,7 +382,7 @@ export const init = (canvas: SvgCanvas): {
       }
       state.begun = true
     }
-    const box = hasMatrix ? state.initBox : (state.plan ? state.startBox as BBox : requireBBox(selected))
+    const box = state.plan ? state.startBox as BBox : hasMatrix ? state.initBox : requireBBox(selected)
     let left = box.x
     let top = box.y
     let { width, height } = box
@@ -423,13 +443,14 @@ export const init = (canvas: SvgCanvas): {
     }
 
     translateOrigin.setTranslate(-(left + tx), -(top + ty))
-    // For images, we maintain aspect ratio by default and relax when shift pressed
-    const maintainAspectRatio = (selected.tagName !== 'image' && evt.shiftKey) || (selected.tagName === 'image' && !evt.shiftKey)
+    // A text always keeps its proportions (letters are not stretched). Images do by default and relax when shift pressed
+    const maintainAspectRatio = selected.tagName === 'text' || (selected.tagName === 'image' ? !evt.shiftKey : evt.shiftKey)
     if (maintainAspectRatio) {
       const mode = svgCanvas.getCurrentResizeMode()
       sx = sy = proportionalScale(sx, sy, width, height, /[ns]/.test(mode) && /[ew]/.test(mode))
     }
     ;({ sx, sy } = snapFactors(svgCanvas, state, svgCanvas.getCurrentResizeMode(), sx, sy, maintainAspectRatio))
+    if (selected.tagName === 'text') sx = sy = Math.max(sx, smallestTextScale(selected))
     scale.setScale(sx, sy)
 
     translateBack.setTranslate(left + tx, top + ty)
@@ -438,7 +459,7 @@ export const init = (canvas: SvgCanvas): {
       const px = left + tx
       const py = top + ty
       const scaleMap = { a: sx, d: sy, e: px - sx * px, f: py - sy * py }
-      if (plan.get(selected)?.rot) svgCanvas.previewTurnedScale(plan, scaleMap)
+      if (plan.get(selected)?.rot && !anchored) svgCanvas.previewTurnedScale(plan, scaleMap)
       else svgCanvas.previewScale(plan, scaleMap)
       svgCanvas.selectorManager.requestSelector(selected).resize()
       svgCanvas.dragLiveResizeBox = undefined // the attributes show the size already

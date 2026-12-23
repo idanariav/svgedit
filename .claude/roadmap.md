@@ -132,3 +132,4 @@ this order, because it needed neither: what it learned about R2 and R3 is in the
 | [`roadmap/objects-layers-text.md`](roadmap/objects-layers-text.md) | Transform Each / Split Into Grid, group stretch and Size fields, Layers panel object rows and gestures, area text, scrubby labels, Select Same |
 | [`roadmap/ui-polish.md`](roadmap/ui-polish.md) | **UI overhaul** (context bar + View menu, tool categories, a hint line; action bar, ranked tool options bar and Properties panel done), toolbar auto-fold, tablet shell, keyboard shortcuts, side panel / top bar, tool cursors, icons and palette |
 | [`roadmap/llm-cli.md`](roadmap/llm-cli.md) | Last priority: debug-log replay and an LLM drawing CLI |
+| [`roadmap/vectorcraft-comparisons.md`](roadmap/vectorcraft-comparisons.md) | Very low priority, only on request: rarely used areas never compared with VectorCraft |
