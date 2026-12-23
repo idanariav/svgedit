@@ -49,3 +49,6 @@ happened in a session can be *named* rather than guessed from DOM snapshots.
    `read` and a structural summary can ship without Chromium. `run <command>` and `check` still need the editor (commands
    run on the DOM; `checkDrawing` is DOM-based) until R1 step (c) ports commands to `(doc, params) → doc'`, so keep the
    Playwright route for those and do not duplicate `checkDrawing` on the model.
+
+**Already there for it:** `tool_set_option` sets a control of the current tool's options bar by command, with the value
+checked against the control, so a script or a recording can configure a tool before drawing with it.

@@ -1,4 +1,4 @@
-# Re-architecture (R1–R4, R6, R8–R13)
+# Re-architecture (R1–R4, R6, R8–R14)
 
 Part of the roadmap (index: [`../roadmap.md`](../roadmap.md)). Raised 2026-10-15 from a "what would we build
 differently from scratch" review, with everything on the table, including a rewrite of the canvas engine. Nothing here
@@ -176,8 +176,9 @@ parser, serializer, typed view); the typed features and the headless fixes follo
   agree).
 
 **Left in (a).**
-1. Typed fields for `se:fx` (registry), `se:arrow-*` and the area-text attributes (export parsers), then repeat, mirror,
-   puppet pins and connector binding.
+1. Typed fields for `se:fx` (registry), `se:arrow-*` and the area-text attributes, then repeat, mirror, puppet pins and
+   connector binding. Every name is listed in `core/se-attrs.ts` ([R14](#r14-an-se-attribute-is-declared-once)); what is
+   missing is an exported DOM-free parser in the owning module.
 2. A policy for unknown elements and foreign `<style>`: today they are kept verbatim as ordinary nodes and read as
    `other` items; decide whether the editor must preserve them across a save (it does not today).
 3. The headless `inspect` entry point for the [LLM CLI](llm-cli.md) (`readDrawing` summary; `check` waits, see above).
@@ -292,13 +293,13 @@ Size: M for the toolchain (done), L for the conversion (small per module).
 
 ## R4. Built-in features are not extensions
 
-**Today.** 45 `ext-*` modules, including what is core to the editor (`ext-path-edit`, `ext-shapes`, `ext-panning`,
+**Before.** 45 `ext-*` modules, including what is core to the editor (`ext-path-edit`, `ext-shapes`, `ext-panning`,
 `ext-grid`, `ext-markers`, `ext-connector`, `ext-layer_view`, `ext-eyedropper`…), all loaded through upstream's
 third-party extension API: `runExtensions` hook fan-out over every extension (which once let one extension's
 `undefined` cancel another's `preventDefault`), `addLangData`, a `defaultExtensions` list in `ConfigObj`, and the eager
 glob in `extensionRegistry.ts`. Hosts choose features by name: the plugin's `SvgView.ts` sets `noDefaultExtensions`
 and repeats 43 of the 45 names by hand (leaving out `ext-opensave` and `ext-theme-toggle`), so every new built-in tool
-also needs a plugin release. Puppet warp still uses the legacy mouse hooks.
+also needs a plugin release.
 
 **Target.** A built-in feature registers its commands, `registerTool` tools, panel sections and canvas hooks through
 explicit, typed APIs at startup, in `src/editor/features/<name>/`. Hosts turn features *off* (`disabledFeatures:
@@ -307,11 +308,14 @@ third-party add-ons (none exist today, so it could also go).
 
 **Path:** the opt-out config exists (`disabledFeatures`, 2026-10-16: names with or without `ext-`, applied to the defaults
 and to an explicit `extensions` list; `docs/tutorials/ConfigOptions.md`). The plugin uses it (1.0.51, local commit: `disabledFeatures: ['opensave']`, its drift test now checks the
-disabled names are real built-ins). The fork release `v7.4.1-fork.8` carries it and the plugin pins it (1.0.52). Next: move
-features one at a time, deleting extension hooks as their last user goes; puppet warp after the `registerTool` session
-concept ([infrastructure](infrastructure.md) › Tier 0 follow-ups).
+disabled names are real built-ins). The fork release `v7.4.1-fork.8` carries it and the plugin pins it (1.0.52).
 
-**Status (2026-10-17).** The host-given `userExtensions` (a dynamic `import()` of a path) is gone: neither the editor nor the plugin used it. Every built-in is `defineFeature({ name, init(editor) })` (`extensions/defineFeature.ts`; typed hooks, one shared `addFeatureLocale`), instead of an object whose `init` read `this`. The hooks nothing implemented (`toolButtonStateUpdate`, `beforeClear`, `onSavedDocument`, `elementRenamed`) are deleted. `gestureEnded` (a typed canvas event, after every pointer release in every mode) replaced the `mouseUp` hook in `ext-glow` / `ext-outline` / `ext-shadow`, which also fixes their region refresh after a select-mode move (the hook never ran for select). `ext-repeat`'s centre pick is a `registerTool` tool now. `ext-connector` is not a tool but an observer of two built-in modes (it binds a drawn `<line>` to shapes before the draw is kept, and re-routes lines during a select drag), which `registerTool` cannot be (a tool's id is its own mode), so the canvas announces the gestures instead: `gestureStarted` / `gestureMoved` / `gestureReleased` (before the keep-or-discard decision) and `gestureEnded` (after, every mode) are typed canvas events, and the `mouseDown` / `mouseMove` / `mouseUp` hooks are gone along with the result handling in `event.ts` that only they used (keep / replace / claim). The connector's dead marker block went too (`ext-markers` converts a line with a mid-marker itself). `selectedChanged`, `elementChanged`, `zoomChanged` and the other void hooks (`canvasUpdated`, `elementTransition`, `layersChanged`, `layerVisChanged`, `afterClear`, `onOpenedDocument`) are canvas events too (`svgCanvas.bind` in `init`; the editor `call`s them), `ext-repeat`'s centre pick and `ext-puppet-warp` are `registerTool` tools (puppet warp with `ownsUndo: true`: its session transaction is its own, so a cancelled drag no longer dooms the session), and the extension context-menu registry (never shown, nothing used it) is deleted. What is left of the hook system: `keyDown`, whose return value the dispatcher needs. Next: rename `extensions/` to `features/` if it is still wanted.
+**Status (2026-10-17).** The host-given `userExtensions` (a dynamic `import()` of a path) is gone: neither the editor nor the plugin used it. Every built-in is `defineFeature({ name, init(editor) })` (`extensions/defineFeature.ts`; typed hooks, one shared `addFeatureLocale`), instead of an object whose `init` read `this`. The hooks nothing implemented (`toolButtonStateUpdate`, `beforeClear`, `onSavedDocument`, `elementRenamed`) are deleted. `gestureEnded` (a typed canvas event, after every pointer release in every mode) replaced the `mouseUp` hook in `ext-glow` / `ext-outline` / `ext-shadow`, which also fixes their region refresh after a select-mode move (the hook never ran for select). `ext-repeat`'s centre pick is a `registerTool` tool now. `ext-connector` is not a tool but an observer of two built-in modes (it binds a drawn `<line>` to shapes before the draw is kept, and re-routes lines during a select drag), which `registerTool` cannot be (a tool's id is its own mode), so the canvas announces the gestures instead: `gestureStarted` / `gestureMoved` / `gestureReleased` (before the keep-or-discard decision) and `gestureEnded` (after, every mode) are typed canvas events, and the `mouseDown` / `mouseMove` / `mouseUp` hooks are gone along with the result handling in `event.ts` that only they used (keep / replace / claim). The connector's dead marker block went too (`ext-markers` converts a line with a mid-marker itself). `selectedChanged`, `elementChanged`, `zoomChanged` and the other void hooks (`canvasUpdated`, `elementTransition`, `layersChanged`, `layerVisChanged`, `afterClear`, `onOpenedDocument`) are canvas events too (`svgCanvas.bind` in `init`; the editor `call`s them), `ext-repeat`'s centre pick and `ext-puppet-warp` are `registerTool` tools (puppet warp with `ownsUndo: true`: its session transaction is its own, so a cancelled drag no longer dooms the session), and the extension context-menu registry (never shown, nothing used it) is deleted. What is left of the hook system: `keyDown`, whose return value the dispatcher needs.
+
+**Status (2026-12-23).** A tool declares itself once: `src/editor/toolCatalog.ts` (slot, command id, mode, icon, key, hint,
+tablet entry), and a feature adds it with `leftPanel.addTool`. The drag-drawn shapes are registered tools
+(`core/shape-tools.ts`); what stays in `event.ts`'s mode switch is select, text, resize, rotate, zoom and node editing, on
+purpose. Renaming `extensions/` to `features/` is dropped: where the folder is matters much less.
 
 Size: L, incremental, low risk per feature.
 
@@ -624,3 +628,15 @@ tab, a debug log per leaf and another leaf's tool switch during Curvature.
   its press selected (`justSelected` was left for the next press).
 - **Not moved:** the older two-editor specs (`clipboard-cross-editor`, `multi-editor-owner`, `editor-teardown`) build their
   second editor by hand; new host-condition tests use the harness.
+
+## R14. An `se:` attribute is declared once
+
+**Before.** What the editor had to know about an `se:` attribute was spread over registries and hand-kept lists, and the
+paths that copy elements under new ids knew none of the references in them: Duplicate, Duplicate Layer and Release to
+Layers left a connector bound to the original shapes.
+
+**Status (2026-12-23): done.** The same rule as R8–R13 (one owner), for saved state. `core/se-attrs.ts` names each
+attribute's owner and what others need to know (an element reference, live source geometry, a group that holds or
+generates its children); `core/id-refs.ts` is the one rule for references in copies; `LIVE_ATTRS` and the held / leaf
+group lists derive from the table. Parsers, validators, geometry remaps and live stages stay with the owner (they need a
+DOM or their own grammar). Comparison with VectorCraft: `plans/vectorcraft-compare/registration.md`.

@@ -86,7 +86,7 @@ short: details belong in the area files.
 - **Typing** (the engine is `.ts` and strict; the editor is JSDoc, strict on every file and now `.ts`, except the CSS / data / locale modules, `browser-not-supported.js` and the `Editor.ts` re-export): the explicit `any`s are gone, see [R3](roadmap/rearchitecture.md#r3-typescript) and [infrastructure](roadmap/infrastructure.md).
 - **Plugin command access** (plugin repo): done 2026-10-12 (plugin 1.0.48): one "Run editor command…" palette picker
   over `commands.list()` plus `plugin.editorCommands(view?)` for a future CLI / MCP bridge; no per-command palette
-  entries, by decision. The picker asks for a command's `params` (2026-10-15); no editor command declares any yet.
+  entries, by decision. The picker asks for a command's `params` (2026-10-15); commands that take them declare them (`commands.md`).
 - **Round-trip corpus, `checkDrawing` rules, command sweep:** every feature adds its fixtures and keeps the sweep green
   (details in [infrastructure](roadmap/infrastructure.md)).
 - **UI/UX polish:** opportunistically when a feature touches that toolbar ([ui-polish](roadmap/ui-polish.md)).
@@ -104,16 +104,17 @@ self-contained **`dist/editor/Editor.ts`**. Full write-up, evidence and migratio
 | # | Change | Size | Depends on |
 |---|---|---|---|
 | R1 | A document model as the source of truth (persistent tree, snapshot undo, SVG as import/export), replacing the live DOM + command-diff undo (step a mostly done 2026-10-15: `core/model/`, see its status in the re-architecture file) | XL | R2, R3 helpful |
-| R2 | Canvas composition: modules export functions over an explicit context instead of attaching ~540 members to one object (facade typed 2026-10-16; members not yet moved off the canvas, see the status in the re-architecture file) | L | — |
-| R3 | TypeScript (`.ts`) for the engine, then the editor (toolchain done; engine converted 2026-10-17 (except the modules R1 deletes); the editor is next) | M toolchain + L conversion | — |
-| R4 | Built-in features are not extensions; the extension API shrinks to what third parties need | L | — |
-| R6 | Bundle size and startup (deferred evaluation, chunks if the plugin can ship them, a budget) | M | plugin change for chunks |
+| R2 | Canvas composition: modules export functions over an explicit context instead of attaching ~540 members to one object (facade typed 2026-10-16; members not yet moved off the canvas, see the status in the re-architecture file) (done 2026-10-17; narrowing the class is optional) | L | — |
+| R3 | TypeScript (`.ts`) for the engine, then the editor (done 2026-10-17, except the engine modules R1 deletes) | M toolchain + L conversion | — |
+| R4 | Built-in features are not extensions; the extension API shrinks to what third parties need (done 2026-12-23) | L | — |
+| R6 | Bundle size and startup (deferred evaluation, chunks if the plugin can ship them, a budget) (measured 2026-10-16, nothing needed) | M | plugin change for chunks |
 | R8 | A change to the drawing is announced once, from the history (`documentChanged`), not by 90 `call('changed')` sites | S, then M | — |
 | R9 | A gesture owns its state: select / resize / rotate / path edit on the begin → preview → commit contract (done 2026-11-24) | L | — |
 | R10 | One entry point per user intent: clipboard as commands, one pointer-intent classifier, shared tolerances, one target resolver (done 2026-11-24) | M | — |
 | R11 | The editor's own state (dimming, pointer-events, previews) stays out of the drawing (done 2026-11-25; previews still to move, see the file) | M | — |
 | R12 | One placement policy and one set of coordinate frames for every gesture and tool (done 2026-11-25) | L | R1 (matrix math on the model) |
 | R13 | Tests that run the host's conditions (two editors, view lifecycle, clipboard quirks) (done 2026-11-25) | S–M | — |
+| R14 | An `se:` attribute is declared once, and references in it follow a copy (done 2026-12-23) | M | — |
 
 **R1 stops at "the model owns state and undo, the DOM is the view and the measurer"** (2026-10-18); what is deliberately not
 being done is listed in [`roadmap/rearchitecture.md`](roadmap/rearchitecture.md#not-worth-doing-decided-2026-10-18).
@@ -126,8 +127,8 @@ this order, because it needed neither: what it learned about R2 and R3 is in the
 
 | File | Covers |
 |---|---|
-| [`roadmap/rearchitecture.md`](roadmap/rearchitecture.md) | R1–R4, R6, R8–R13 above (R5 and R7 are done) |
-| [`roadmap/infrastructure.md`](roadmap/infrastructure.md) | Tier 0 follow-ups (tool cursors, live-effects preview on transactions, precise `enabled`, puppet warp on `registerTool`, lazy transaction snapshot), round-trip corpus, `svgcanvas.d.ts` / host API, typing the `init` modules, TypeScript conversion steps |
+| [`roadmap/rearchitecture.md`](roadmap/rearchitecture.md) | R1–R4, R6, R8–R14 above (R5 and R7 are done) |
+| [`roadmap/infrastructure.md`](roadmap/infrastructure.md) | Tier 0 follow-ups (tool cursors, live-effects preview on transactions, precise `enabled`, lazy transaction snapshot), round-trip corpus, `svgcanvas.d.ts` / host API, typing the `init` modules, TypeScript conversion steps |
 | [`roadmap/drawing-tools.md`](roadmap/drawing-tools.md) | Measure, Distort, Gradient, Shaper, Pencil / Smooth Path fit, Pen continue / join, image trace, Pencil continue, Smooth tool, ruler guides, snapping while drawing, shape-family tools, Pathfinder / Shape Builder follow-ups (Outline, live compound shapes, Live Paint, edge erase) |
 | [`roadmap/appearance.md`](roadmap/appearance.md) | Recolor Artwork, paint layers / pattern paint / swatches / graphic styles (open: gradient along a stroke, knockout, swatch libraries), live effects, Live Corners, art / pattern brushes, Blend, the live stack, width profiles, arrowheads, fitted dashes, Eyedropper Copy style, glow and grayscale, mask editing, blend modes (open: default for new shapes, Blend tool, tablet, Knockout), Draw Inside (open: tablet, a moved art group, Layers display) |
 | [`roadmap/objects-layers-text.md`](roadmap/objects-layers-text.md) | Transform Each / Split Into Grid, group stretch and Size fields, Layers panel object rows and gestures, area text, scrubby labels, Select Same |

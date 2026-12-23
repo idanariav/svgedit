@@ -88,7 +88,7 @@ for *tool metadata and `se:` attributes* here, not for a schema-driven property 
 - [x] C4 One declaration per tool — M-L — deps: none (`src/editor/toolCatalog.ts`, `leftPanel.addTool`; the editor's own buttons stay in `LeftPanel.html`, listed in the catalog for their place only)
 - [x] C5 Built-in shape modes on `registerTool` — M — deps: C4 (`core/shape-tools.ts`; text stays with select and path; the dead `foreignObject` mode labels are gone; the drawn shape is now selected at once, not 200 ms later, as other tools' are)
 
-## Adjustments to the rearchitecture plan (proposed, not applied)
+## Adjustments to the rearchitecture plan (applied 2026-12-23; the R1 item-1 wording follows what C2 built: parsers stay with owners)
 
 | Where | Now | Change |
 |---|---|---|
