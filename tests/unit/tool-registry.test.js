@@ -573,6 +573,29 @@ describe('tool registry (registerTool)', () => {
       expect(canvas.getToolOptions()[0].value).toBe(7)
     })
 
+    it('checks a value against the control before the tool sees it', () => {
+      const sent = []
+      canvas.registerTool(makeTool({
+        options: () => [
+          { id: 'size', type: 'number', label: 'Size', value: 3, min: 1, max: 9 },
+          { id: 'on', type: 'checkbox', label: 'On', value: false },
+          { id: 'kind', type: 'select', label: 'Kind', value: 'a', choices: [{ value: 'a', label: 'A' }] },
+          { id: 'preset', type: 'buttons', label: 'Preset', value: '', choices: [{ value: '1', label: '1' }] },
+          { id: 'go', type: 'button', label: 'Go', value: '' }
+        ],
+        setOption: (id, value) => sent.push([id, value])
+      }).tool)
+      canvas.setMode('dragrect')
+      const taken = [['size', '4', 4], ['size', 40, 9], ['on', 'true', true], ['on', false, false], ['kind', 'a', 'a'],
+        ['preset', 'dblclick:1', 'dblclick:1'], ['go', 'true', true]]
+      for (const [id, value] of taken) expect(canvas.setToolOption(id, value)).toBe(true)
+      expect(sent).toEqual(taken.map(([id, , got]) => [id, got]))
+      for (const [id, value] of [['size', ''], ['size', 'big'], ['size', NaN], ['on', 1], ['kind', 'b'], ['preset', '2'], ['go', false], ['nope', 1]]) {
+        expect(canvas.setToolOption(id, value)).toBe(false)
+      }
+      expect(sent).toHaveLength(taken.length)
+    })
+
     it('a tool without options has an empty bar and takes no change', () => {
       canvas.registerTool(makeTool().tool)
       canvas.setMode('dragrect')

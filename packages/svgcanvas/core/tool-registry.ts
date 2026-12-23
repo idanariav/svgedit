@@ -171,6 +171,29 @@ export interface ToolOption {
   detail?: boolean
 }
 
+/**
+ * `value` as the control `o` takes it (a number clamped to its range), or undefined when it does not: what a command, a
+ * script or a test sends is checked against the same descriptor the bar is drawn from, before the tool sees it.
+ */
+export const toolOptionValue = (o: ToolOption, value: unknown): number | string | boolean | undefined => {
+  const listed = (v: unknown): v is string => !o.choices || o.choices.some((c) => c.value === v)
+  switch (o.type) {
+    case 'number': {
+      const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN
+      return Number.isFinite(n) ? Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, n)) : undefined
+    }
+    case 'checkbox':
+    case 'button':
+      if (value === true || value === 'true') return true
+      return o.type === 'checkbox' && (value === false || value === 'false') ? false : undefined
+    case 'select':
+      return typeof value === 'string' && listed(value) ? value : undefined
+    case 'buttons':
+      // a double click on a preset sends 'dblclick:<value>'
+      return typeof value === 'string' && listed(value.replace(/^dblclick:/, '')) ? value : undefined
+  }
+}
+
 /** A small picture drawn on a preset button (a brush's stroke): one filled path in the text colour. */
 export interface ToolOptionPreview {
   d: string
@@ -624,13 +647,19 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
 
   /**
    * Change one control of the current tool's (or tool `id`'s) options bar.
-   * @returns whether the tool took it
+   * @returns whether the tool took it: false for a control it does not have or a value the control does not take
    */
   const setToolOption = (optionId: string, value: number | string | boolean, id: string = svgCanvas.getMode()): boolean => {
     const tool = tools.get(id)
     if (!tool?.setOption) return false
     try {
-      tool.setOption(optionId, value)
+      const option = tool.options?.().find((o) => o.id === optionId)
+      const checked = option && toolOptionValue(option, value)
+      if (checked === undefined) {
+        warn(`Tool "${id}" option "${optionId}" does not take ${JSON.stringify(value)}`, undefined, LOG)
+        return false
+      }
+      tool.setOption(optionId, checked)
       return true
     } catch (err) {
       logError(`Tool "${id}" setOption() failed`, err, LOG)

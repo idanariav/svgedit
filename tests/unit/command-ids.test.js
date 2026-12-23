@@ -85,7 +85,7 @@ describe('command id stability', () => {
       'panel_align', 'panel_appearance', 'panel_arrange', 'panel_combine', 'panel_effects', 'panel_history', 'panel_layers',
       'panel_properties', 'panel_show',
       'paste', 'paste_in_back', 'paste_in_front', 'paste_in_place', 'path_edit_nodes', 'tool_clone', 'tool_delete', 'tool_group_elements',
-      'tool_redo', 'tool_undo', 'tool_ungroup', 'zoom_fit'
+      'tool_redo', 'tool_set_option', 'tool_undo', 'tool_ungroup', 'zoom_fit'
     ])
   })
 })

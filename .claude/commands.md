@@ -391,6 +391,7 @@
 | `tool_scissors` | Scissors |  |  |  |
 | `tool_search` | Command search |  |  | hidden |
 | `tool_select` | Select Tool | `v` |  |  |
+| `tool_set_option` | Set tool option |  | `option!: string`<br>`value: string = "true"` | hidden |
 | `tool_shape_builder` | Shape builder |  |  |  |
 | `tool_shapelib` | Shape library |  |  | dialog |
 | `tool_shaper` | Shaper | `shift+n` |  |  |

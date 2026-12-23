@@ -96,6 +96,8 @@ back). The choices are the `action_bar` pref (JSON). Short labels are `action_ba
 
 ---
 
+A tool's options bar is drawn from `ToolDef.options()`; `setToolOption` checks a value against that control (number clamped to its range, a listed choice, a boolean) before the tool sees it, and the `tool_set_option` command sets one from a script or a recording.
+
 ## Adding or changing a toolbar control
 
 A toolbar / menu action is a **command** (`editor.commands`, `commands.js`): register it with a stable id and point the button at it with `command="<id>"`. The hotkey, the favorites menu, the tablet shell and the host API then share one implementation, and the button's `disabled` state follows the command's `enabled` check (`refreshEnablement`). Buttons without `command=` still work through the transitional adapter. See `coreCommands.ts`, `panelCommands.ts` and `extensions.md` › Commands.
@@ -325,7 +327,7 @@ No button or mode of its own: it is the binding engine behind the core **Line to
 - **Draw flow:** `mouseDown` records the shape under the press; `mouseMove` highlights the end target; `mouseUp` reads `opts.element` (added to the core mouseUp payload in `event.js`) and, unless **Alt** is held, binds each endpoint that landed on a shape and routes. It returns `undefined`, so core keeps or culls the line as usual.
 - **Tracking:** `findConnectors` / `updateConnectors` re-route bound lines when their element moves, driven by `elementTransition`, `selectedChanged`, `elementChanged` and the overridden `moveSelectedElements`.
 - **Hover:** one overlay (`#se_conn_hover` with N/S/E/W snap dots), shown by a `#workarea` mousemove listener when `mode === 'line'` and idle.
-- **Legacy:** `<polyline se:connector="startId endId">` connectors (straight / elbow via `routeConnector` / `computeConnectorPoints`, `se:conn_mode`) are still recognised (`getBindIds`, `reset`, `IDsUpdated`) and keep tracking; there is no UI to make new ones. The `conn_` id prefix is reserved for them (`[id^="conn_"]`); the overlay uses `se_conn_`.
+- **Legacy:** `<polyline se:connector="startId endId">` connectors (straight / elbow via `routeConnector` / `computeConnectorPoints`, `se:conn_mode`) are still recognised (`getBindIds`, `reset`) and keep tracking; there is no UI to make new ones. The `conn_` id prefix is reserved for them (`[id^="conn_"]`); the overlay uses `se_conn_`.
 
 ### ext-grid — Grid Settings (`extensions/ext-grid/`)
 `grid_settings` (`<se-grid-settings>`) popover: show-grid and snap toggles, shape, colour, step. Shapes: `square` (a canvas → PNG `<pattern>` tile, zoom-adjusted), `isometric`, `triangle`, `perspective1`, `perspective2` (`<line>`s in `#gridLines` over the canvas extent, redrawn on zoom and resize by `svgEditor.updateGrid`), plus the composition guides. Snapping is shape-aware (`snapPointToGrid`, `dom-utils.js`): square and perspective per axis, isometric and triangle to lattice nodes; line spacing is `step·sin(60°)` so visible intersections are snap nodes. Settings persist as `grid_*` prefs (`ConfigObj.seedGridConfigFromPrefs`).

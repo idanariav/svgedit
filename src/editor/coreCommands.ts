@@ -14,7 +14,8 @@ import { alignBoxChild, canBeAlignBox, isAlignBoxMark } from '@svgedit/svgcanvas
 import type { GroupByMode } from '@svgedit/svgcanvas/core/group-by.ts'
 import { isExpandableGroup, OBJECT_SCOPES, type ObjectScope } from '@svgedit/svgcanvas/core/object-state.ts'
 import { parentContext } from './contextBreadcrumb.ts'
-import type { ParamSpec } from './commands.ts'
+import { CommandError, type ParamSpec } from './commands.ts'
+import { refreshToolOptions } from './panels/toolOptionsBar.ts'
 import { PANEL_IDS, type PanelId } from './panels/panelSections.ts'
 
 const hasSelection = (editor: EditorInstance): true | string => (editor.selectedElement || editor.multiselected) ? true : 'No selection'
@@ -231,6 +232,21 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
     run: (editor, params: { index: number }) => {
       editor.svgCanvas.undoMgr.jumpTo(params.index)
       editor.rightPanel.refreshAfterHistory()
+    }
+  })
+  commands.register({
+    id: 'tool_set_option',
+    label: 'Set tool option',
+    group: 'Tools',
+    palette: false,
+    // a control of the current tool's options bar (`svgCanvas.getToolOptions()` lists them), so a recording or a script sets it
+    params: { option: { type: 'string', required: true }, value: { type: 'string', default: 'true' } },
+    enabled: (editor, params) => (params?.option === undefined ? 'Needs an option' : true),
+    run: (editor, { option, value }: { option: string, value: string }) => {
+      if (!editor.svgCanvas.setToolOption(option, value)) {
+        throw new CommandError('badParams', 'tool_set_option', `tool_set_option: the ${editor.svgCanvas.getMode()} tool has no option "${option}" that takes "${value}"`)
+      }
+      refreshToolOptions(editor)
     }
   })
   commands.register({

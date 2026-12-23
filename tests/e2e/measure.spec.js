@@ -77,6 +77,15 @@ test.describe('Measure tool', () => {
     expect(await lineOf(page)).toEqual([100, 100, 140, 112])
   })
 
+  test('tool_set_option sets the same control, and refuses a value it does not take', async ({ page }) => {
+    await tool(page)
+    const set = (value) => page.evaluate((value) => window.svgEditor.commands.tryRun('tool_set_option', { option: 'angleSnap', value }), value)
+    expect(await set('true')).toBe(true)
+    await expect(page.locator('#tool_options_panel [data-option="angleSnap"] input')).toBeChecked()
+    expect(await set('sideways')).toBe(false)
+    await expect(page.locator('#tool_options_panel [data-option="angleSnap"] input')).toBeChecked()
+  })
+
   test('the next press replaces the readout; a click without a drag clears it', async ({ page }) => {
     await tool(page)
     await drag(page, { x: 100, y: 100 }, { x: 160, y: 100 })
