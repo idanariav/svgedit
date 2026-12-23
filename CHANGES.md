@@ -1,5 +1,15 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.48
+- Feat: export SVG; frame and whole-drawing exports, raster and SVG, start from one page composition. A failed export, or an image that could not be embedded, is reported.
+- Feat: text resizes proportionally, previewed as it is written.
+- Feat: tool option values are checked, and a `tool_set_option` command sets one.
+- Feat: a load says what it had to remove (`getLoadReport`, `contentRemoved`); a host can set `smart_snapping` through `setConfig`.
+- Fix: open and save keep foreign drawings as they looked: page origin and output size, `transform-origin`, hidden objects, `switch`, presentation and inherited overrides, unused definitions, other applications' attributes and metadata. Save leaves the open drawing untouched.
+- Fix: copies keep their own connector bindings and mirror links; arrow keys move what a drag moves, inside turned or scaled groups too; a move keeps the shown angle.
+- Fix: long pencil strokes are no longer fitted far from where they were drawn; Fit box ignores the room vertical alignment puts above the rows; the View menu stays open for the colour dialog.
+- Refactor: each left-column tool and each `se:` attribute is declared once; the drag-drawn shapes are registered tools.
+
 ## 7.4.1-fork.47
 - Feat: the debug log is about half the size (path nodes counted, no `seq` / `t`, repeated path data left out) and records how selected shapes are painted.
 - Feat: Pen construction angles run from the draft's last anchor; a hint says when a drawing outgrows the snap budgets or is missing a font.
