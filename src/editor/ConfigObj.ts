@@ -172,6 +172,8 @@ export default class ConfigObj {
       grid_color: '#000',
       grid_snapping_step: 10,
       grid_shape: 'square',
+      // SMART SNAPPING master switch ('on' | 'off'); a host passes it to `setConfig` to decide how each editor starts
+      smart_snapping: 'on',
       // SNAPPING (persisted mirror of the curConfig snap options; see seedSnapConfigFromPrefs)
       snap_tolerance: 8,
       snap_points: true,

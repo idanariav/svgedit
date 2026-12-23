@@ -71,6 +71,14 @@ describe('View menu', () => {
     expect(pressed).toHaveBeenCalledTimes(2)
   })
 
+  it('a press in a colour dialog opened from the menu leaves it open', () => {
+    const { wrap } = ctx
+    ctx.menu.toggle(true)
+    const dialog = document.body.appendChild(document.createElement('se-color-dialog'))
+    dialog.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    expect(wrap.classList.contains('open')).toBe(true)
+  })
+
   it('a press outside or Escape closes it; that Escape goes no further', () => {
     const { wrap } = ctx
     ctx.menu.toggle(true)

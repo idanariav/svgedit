@@ -56,3 +56,30 @@ test.describe('canvas page commands', () => {
     expect(r.bg).toBe('#112233')
   })
 })
+
+test('a colour applied from Canvas settings (View menu) returns to the popover with the typed size', async ({ page }) => {
+  await visitAndApproveStorage(page)
+  await page.locator('#view_menu_button').click()
+  const settings = page.locator('#tool_canvas_settings')
+  await settings.locator('.trigger').click()
+  await settings.locator('#canvas_w input').fill('1100')
+  await settings.locator('#canvas_w input').press('Tab')
+  await settings.locator('#bg_color #picker').click()
+  await page.locator('se-color-dialog .cp-btn-primary').click()
+  await expect(settings.locator('.apply').first()).toBeVisible()
+  await settings.locator('.apply').first().click()
+  const width = await page.evaluate(() => Math.round(window.svgEditor.svgCanvas.getResolution().w))
+  expect(width).toBe(1100)
+})
+
+test('a host decides how smart snapping starts, over the stored choice', async ({ page }) => {
+  await visitAndApproveStorage(page)
+  const r = await page.evaluate(() => {
+    const ed = window.svgEditor
+    ed.commands.run('tool_smart_snap')
+    const stored = localStorage.getItem('svg-edit-smart_snapping')
+    ed.setConfig({ smart_snapping: 'on' })
+    return { stored, pref: ed.configObj.pref('smart_snapping') }
+  })
+  expect(r).toEqual({ stored: 'off', pref: 'on' })
+})

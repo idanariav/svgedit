@@ -75,7 +75,10 @@ export const initViewMenu = (editor: EditorInstance): ViewMenu => {
   })
   const signal = editor.listenerAbort?.signal
   document.addEventListener('pointerdown', (e) => {
-    if (wrap.classList.contains('open') && !e.composedPath().includes(wrap)) toggle(false)
+    const path = e.composedPath()
+    // a colour dialog a control in the menu opened is part of using the menu: closing here would hide the popover it returns to
+    const inside = path.includes(wrap) || path.some((n) => (n as Element).localName === 'se-color-dialog')
+    if (wrap.classList.contains('open') && !inside) toggle(false)
   }, { capture: true, signal })
   wrap.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && wrap.classList.contains('open')) {
