@@ -115,7 +115,8 @@ test.describe('Top bar layout', () => {
   })
 
   test('a light-width pane keeps the selection box in the bar (no "⋯")', async ({ page }) => {
-    await desktop(page, 1024, 700)
+    // the full bar is about 890px wide in a Mac's fonts and 980px in a Linux runner's (DejaVu Sans); this pane gives it 1029
+    await desktop(page, 1100, 700)
     await addAndSelect(page, 1)
     await page.waitForTimeout(300)
     const s = await barState(page)

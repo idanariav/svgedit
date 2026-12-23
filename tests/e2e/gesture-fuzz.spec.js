@@ -41,6 +41,18 @@ const SUBJECTS = {
   'translated then turned group': '<g id="S" transform="translate(270 190) rotate(25)"><rect width="120" height="60" fill="#3a3"/><circle cx="30" cy="20" r="12" fill="#a33"/></g>'
 }
 
+/**
+ * A subject written as `rotate(a cx cy)` is in the editor's normal form only with that centre on its content, and a text's
+ * content is where this machine's font puts it: re-centre it on the measured box.
+ */
+const centreTurn = (page) => page.evaluate(() => {
+  const el = document.getElementById('S')
+  const turn = el.getAttribute('transform')?.match(/^rotate\((\S+) \S+ \S+\)$/)
+  if (!turn) return
+  const b = el.getBBox()
+  el.setAttribute('transform', `rotate(${turn[1]} ${b.x + b.width / 2} ${b.y + b.height / 2})`)
+})
+
 /** A subject's own `<defs>` go to the drawing's root, the rest into the layer. */
 const drawing = (subject) => {
   const defs = subject.match(/^<defs>.*?<\/defs>/)?.[0] ?? ''
@@ -281,6 +293,9 @@ const afterStep = async (page, s, before, after, fail) => {
 test.describe('gesture fuzz', () => {
   test.beforeEach(async ({ page }) => {
     await visitAndApproveStorage(page)
+    // the action bar and the side panel lie over the canvas, where a grown subject's grip or a long drag's end may be:
+    // the press would be the harness's miss
+    await page.addStyleTag({ content: '.action_bar, #sidepanels, #sidepanels * { visibility: hidden !important }' })
     await page.evaluate(() => {
       window.svgEditor.setConfig({ gridSnapping: false })
       window.svgEditor.svgCanvas.getCurConfig().smartSnapping = false
@@ -301,8 +316,9 @@ test.describe('gesture fuzz', () => {
           c.setSvgString(svg)
           c.setZoom(1)
           window.svgEditor.updateCanvas()
-          c.selectOnly([document.getElementById('S')], true)
         }, drawing(subject))
+        await centreTurn(page)
+        await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('S')], true))
         for (const s of ops) await step(page, s, tag)
       }), { numRuns: examples.length || RUNS, examples, ...(SEED === undefined ? {} : { seed: SEED }), endOnFailure: false })
       expect(true).toBe(true)
