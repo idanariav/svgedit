@@ -1,5 +1,8 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.49
+- Feat: the Curvature tool places a smooth stop with Shift-click: later points leave the segment into it as it was, with no corner.
+
 ## 7.4.1-fork.48
 - Feat: export SVG; frame and whole-drawing exports, raster and SVG, start from one page composition. A failed export, or an image that could not be embedded, is reported.
 - Feat: text resizes proportionally, previewed as it is written.
