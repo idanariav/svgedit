@@ -16,6 +16,7 @@
  * @license MIT
  */
 
+import { seNames } from './se-attrs.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import Layer from './layer.ts'
 import { nestingIssue } from './group-depth.ts'
@@ -32,7 +33,7 @@ const isLayer = (el: Element | null | undefined): boolean => Layer.isLayer(el)
 const NON_OBJECT_TAGS = new Set(['title', 'defs', 'desc', 'metadata', 'style', 'script', 'linearGradient', 'radialGradient', 'pattern', 'filter', 'marker', 'clipPath', 'mask', 'symbol'])
 
 /** Groups whose children are generated from a source: shown as one row, not expandable. */
-const LEAF_GROUP_ATTRS = ['se:blend', 'se:art-brush', 'se:repeat', 'se:layers']
+const LEAF_GROUP_ATTRS = seNames((a) => a.leaf)
 
 /**
  * Is `el` something the Layers panel lists as an object row? Excludes

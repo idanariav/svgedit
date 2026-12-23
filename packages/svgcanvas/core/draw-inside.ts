@@ -27,6 +27,7 @@
  * @license MIT
  */
 
+import { seNames } from './se-attrs.ts'
 import { element, getAt, getAttr, setAttr, updateAt, walk } from './model/node.ts'
 import type { Attr, ModelElement, ModelNode, NodePath } from './model/node.ts'
 import { addDefinition, pathOfId, removeIds, setAttrsById, withChildren } from './model/edit.ts'
@@ -45,7 +46,7 @@ export const STROKE_ATTR = 'se:draw-inside-stroke'
 const BASE_TAGS = new Set(['path', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'text'])
 
 /** Groups whose children are generated or held in place by their parent: their shapes are not wrapped. */
-const HELD_PARENTS = ['se:blend', 'se:art-brush', 'se:repeat', 'se:segment', 'se:layers']
+const HELD_PARENTS = seNames((a) => a.holds).filter((name) => name !== WRAP_ATTR)
 
 /** Paint and effect properties: left off the clip shape, and (but the stroke ones) off the outline copy. */
 const EFFECTS = ['filter', 'mask', 'clip-path', 'marker-start', 'marker-mid', 'marker-end', 'marker']

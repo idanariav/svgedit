@@ -34,6 +34,7 @@
  * @license MIT
  */
 
+import { seNames } from './se-attrs.ts'
 import { element, getAt, getAttr, setAttr, updateAt, walk } from './model/node.ts'
 import type { Attr, ModelElement, ModelNode } from './model/node.ts'
 import { addDefinition, findById, pathOfId, removeIds, setAttrsById, withChildren } from './model/edit.ts'
@@ -66,7 +67,7 @@ const BASE_TAGS = new Set(['path', 'rect', 'circle', 'ellipse', 'polygon', 'poly
 /** The shapes whose stroke has an inside and an outside (the path decides by its own closure). */
 const CLOSED_TAGS = new Set(['rect', 'circle', 'ellipse', 'polygon'])
 /** Groups whose children are generated or held in place by their parent: their shapes are not layered. */
-const HELD_PARENTS = ['se:blend', 'se:art-brush', 'se:repeat', 'se:segment', 'se:draw-inside']
+const HELD_PARENTS = seNames((a) => a.holds).filter((name) => name !== WRAP_ATTR)
 const UNRENDERED = new Set(['defs', 'clipPath', 'mask', 'symbol', 'pattern', 'marker'])
 
 /** The attributes that make up a shape's geometry: what a layer copies from the base. */

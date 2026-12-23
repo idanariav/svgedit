@@ -8,10 +8,11 @@
  * @license MIT
  */
 
-/** Attributes whose whole value is one element id. */
-const ID_ATTRS = new Set(['se:bind-start', 'se:bind-end', 'se:mirror-of', 'se:clip-for', 'se:brush-from'])
-/** Attributes whose value is a space-separated list of element ids. */
-const ID_LIST_ATTRS = new Set(['se:connector'])
+import { seNames } from './se-attrs.ts'
+
+/** `se:` attributes whose whole value is one element id, and those holding a space-separated list (`se-attrs.ts`). */
+const ID_ATTRS = new Set(seNames((a) => a.ref === 'id'))
+const ID_LIST_ATTRS = new Set(seNames((a) => a.ref === 'id-list'))
 /** `url(#id)`, quoted or not, anywhere in a value (a paint with a fallback, a `style`, a spec string). */
 const URL_REF = /url\(\s*(["']?)#([^)"'\s]+)\1\s*\)/g
 

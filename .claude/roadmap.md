@@ -67,6 +67,7 @@ short: details belong in the area files.
   leave out.
 - **Corruption fixes:** prevention + a `checkDrawing` rule + a narrow `scripts/repair-drawings.mjs` entry; never a
   sanitizer in `setSvgString()` (`CLAUDE.md` › Data-corruption bug fixes).
+- **A new `se:` attribute** gets a row in `core/se-attrs.ts` (owner, whether it references an element, is live source geometry, or marks a group that holds its children).
 - **Persisted `se:` state** needs a round-trip fixture saved by the real tool (`tests/e2e/fixtures/roundtrip/`); keep
   the command sweep green, `SWEEP=full` before closing a larger batch.
 - **Agent docs:** say what a thing is and why, not how it got there (history is in git). Give every source file a header comment (the file map is generated from it, `npm run file-map`); regenerate `commands.md` when a command changes; put user-facing behaviour in `tools.md` and construction notes in `extensions.md`, one fact in one place.

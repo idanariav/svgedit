@@ -50,6 +50,7 @@
   "core/coords.ts",
   "core/copy-elem.ts",
   "core/id-refs.ts",
+  "core/se-attrs.ts",
   "core/corner-radius.ts",
   "core/cutter.ts",
   "core/dash-fit.ts",

@@ -165,6 +165,7 @@
 | `rotation-first.ts` | Rotation-first transforms: restates a transform as `rotate(angle cx cy)` followed by what is left, so the turn stays the element's readable rotation |
 | `sanitize.ts` | Tools for SVG sanitization |
 | `scratch-bake.ts` | Bake a finished gesture's transform on a throwaway copy, and hand back what changed (R1: the gesture is stated on the model, the measuring stays where the browser can do it) |
+| `se-attrs.ts` | Every `se:` attribute the editor writes, declared once: the module that owns its grammar and what the rest of the editor has to know about it without asking that module |
 | `se-namespace.ts` | Helpers for the editor's `se:` attribute namespace |
 | `segment.ts` | Segment tool: divides a single selected shape into symmetric pieces using evenly-spaced dividing lines, in two generator modes: - radial: N lines radiating from a center point at 360/N apart (pie slices) - grid: N… |
 | `select-ops.ts` | Selection commands over the current editing scope (the entered group, or the layer, or every visible layer in All Layers mode): invert the selection, step to the next object above or below the selection in the stacking… |

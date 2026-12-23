@@ -12,12 +12,13 @@ import type SvgCanvas from '../svgcanvas.ts'
 import { parseAnchors, anchorsToD, CLOSE_TOL } from './anchor-path.ts'
 import { joinSubpaths } from './path-edit.ts'
 import { getTransformList, transformListToTransform, matrixMultiply, transformPoint } from './math.ts'
+import { seNames } from './se-attrs.ts'
 
 /** Endpoints closer than this (user units, at 100% zoom) merge into one anchor. */
 const JOIN_TOLERANCE = 0.5
 
 /** Source-geometry attributes of the live features: a path carrying one is not plain path data. */
-export const LIVE_ATTRS = ['se:fx-d', 'se:orig-d', 'se:taper-d', 'se:arrow-d']
+export const LIVE_ATTRS = seNames((a) => a.source)
 
 const isPlainPath = (elem: Element | null | undefined): boolean =>
   !!elem && elem.tagName === 'path' && !LIVE_ATTRS.some((a) => elem.hasAttribute(a))
