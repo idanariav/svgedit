@@ -38,7 +38,7 @@ export default defineFeature({
     // your own is registerTool, not these. They mix coordinate spaces (start_x unzoomed, mouse_x ZOOMED):
     svgCanvas.bind('gestureStarted', (_win: Window, { event, start_x, start_y, selectedElements }: GestureStartedPayload) => { })
     svgCanvas.bind('gestureMoved', (_win: Window, { event, mouse_x, mouse_y }: GestureMovedPayload) => { })
-    //   gestureReleased: the release was handled, the drawn `element` is not yet kept or discarded (not for select, resize, zoom, registerTool tools)
+    //   gestureReleased: a drag-drawn shape's release, the drawn `element` not yet kept or discarded (shape-tools.ts; no other mode announces it)
     svgCanvas.bind('gestureReleased', (_win: Window, { event, element }: GestureReleasedPayload) => { })
     //   gestureEnded: once after EVERY release in every mode (registerTool tools and select included), the result is in the document
     svgCanvas.bind('gestureEnded', (_win: Window, { mode, event }: GestureEndedDetail) => { })

@@ -184,7 +184,7 @@ export const finalizeBrushOutline = (d: string, svgCanvas: Pick<SvgCanvas, 'path
 /**
  * Per-stroke EMA low-pass filter on raw pointer samples ("smoothness
  * enforcement while drawing") — the same technique already used for the
- * pencil tool's `pencilStabX/Y` (`event-shape-draw.js`), reimplemented here
+ * pencil tool's `pencilStabX/Y` (`shape-tools.ts`), reimplemented here
  * as self-contained state so the brush and pencil tools never share mutable
  * fields.
  * @param smoothness - 0 (no smoothing, raw input) to 1 (heavy lag).

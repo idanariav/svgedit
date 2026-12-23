@@ -1,6 +1,6 @@
 /**
  * Group-editing coordinate helpers shared by `event.js`'s mouseDown/mouseMove
- * preludes and the select/shape-draw mode handlers.
+ * preludes the registered tools and the select mode handlers.
  *
  * When editing inside a group (after double-clicking in), the directly
  * selected children and any newly drawn shapes live in the group's local

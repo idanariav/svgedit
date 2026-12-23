@@ -280,27 +280,6 @@ describe('event', () => {
     errSpy.mockRestore()
   })
 
-  it("mouseUpEvent() announces 'gestureReleased' with the drawn element, before 'gestureEnded'", () => {
-    const order = []
-    canvas.call = vi.fn((name, detail) => order.push([name, detail]))
-    canvas.setCurrentMode('some-extension-mode')
-    canvas.setStarted(true)
-    canvas.textActions = { init () {}, mouseUp () {} }
-    canvas.getJustSelected = () => null
-    canvas.getId = () => 'svg_1'
-    canvas.getElement = () => null
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const evt = { clientX: 10, clientY: 20, button: 0, shiftKey: false, preventDefault () {}, target: contentGroup }
-
-    canvas.mouseUpEvent(evt)
-
-    const released = order.findIndex(([name]) => name === 'gestureReleased')
-    expect(released).toBeGreaterThanOrEqual(0)
-    expect(order[released][1]).toMatchObject({ event: evt, element: null })
-    expect(released).toBeLessThan(order.findIndex(([name]) => name === 'gestureEnded'))
-    errSpy.mockRestore()
-  })
-
   it("mouseMoveEvent() announces 'gestureMoved' with the canvas coordinates while a gesture runs", () => {
     const order = []
     canvas.call = vi.fn((name, detail) => order.push([name, detail]))
@@ -564,92 +543,6 @@ describe('event', () => {
       expect(clearCalls).toEqual(['clearSelection'])
       expect(canvas.getCurrentMode()).toBe('multiselect')
     })
-  })
-
-  it('mouseUpEvent() does not select a newly drawn shape when tool-locked', async () => {
-    const rectElement = /** @type {SVGRectElement} */ (createSvgElement('rect'))
-    contentGroup.append(rectElement)
-
-    canvas.textActions = { init () {}, mouseUp () {} }
-    canvas.getJustSelected = () => null
-    canvas.getId = () => 'svg_1'
-    canvas.getElement = () => null
-    canvas.getToolLocked = () => true
-    canvas.getElement = () => rectElement
-    canvas.getId = () => 'test-rect'
-    canvas.getCurConfig = () => ({ gridSnapping: false, showRulers: false, selectNew: true })
-    canvas.getCurrentDrawing = () => ({ releaseId () {} })
-    canvas.recordInserted = () => {}
-    canvas.call = () => {}
-
-    const modes = []
-    canvas.setMode = (mode) => { modes.push(mode) }
-    let selectOnlyCalled = false
-    canvas.selectOnly = () => { selectOnlyCalled = true }
-
-    canvas.setCurrentMode('rect')
-    canvas.setStarted(true)
-
-    canvas.mouseUpEvent({
-      button: 0,
-      clientX: 10,
-      clientY: 10,
-      preventDefault () {}
-    })
-
-    // The opacity-animation branch defers this by 0ms via setTimeout.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    expect(modes).not.toContain('select')
-    expect(selectOnlyCalled).toBe(false)
-  })
-
-  it('mouseUpEvent() fires elementInserted with the new element before recordInserted/changed', async () => {
-    // The editor layer (Editor.js#elementInserted) uses this event to stamp a
-    // per-object-type default class onto brand-new elements — see
-    // classLibrary.js#getDefaultClassForTag. It must fire once, with the
-    // freshly created element, before its creation is recorded.
-    const rectElement = /** @type {SVGRectElement} */ (createSvgElement('rect'))
-    rectElement.setAttribute('width', '10')
-    rectElement.setAttribute('height', '10')
-    contentGroup.append(rectElement)
-
-    canvas.textActions = { init () {}, mouseUp () {} }
-    canvas.getJustSelected = () => null
-    canvas.getId = () => 'svg_1'
-    canvas.getElement = () => null
-    canvas.getToolLocked = () => false
-    canvas.getElement = () => rectElement
-    canvas.getId = () => 'test-rect'
-    canvas.getCurConfig = () => ({ gridSnapping: false, showRulers: false, selectNew: true })
-    canvas.getCurrentDrawing = () => ({ releaseId () {} })
-    canvas.selectOnly = () => {}
-    canvas.setMode = () => {}
-
-    const calls = []
-    canvas.call = (name, args) => { calls.push([name, args]) }
-    let insertCommandCreated = false
-    canvas.recordInserted = () => { insertCommandCreated = true }
-
-    canvas.setCurrentMode('rect')
-    canvas.setStarted(true)
-
-    canvas.mouseUpEvent({
-      button: 0,
-      clientX: 10,
-      clientY: 10,
-      preventDefault () {}
-    })
-
-    // The opacity-animation branch defers this by 0ms via setTimeout.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    expect(insertCommandCreated).toBe(true)
-    const eventNames = calls.map(([name]) => name)
-    expect(eventNames.filter(n => n === 'elementInserted')).toHaveLength(1)
-    const insertedCall = calls.find(([name]) => name === 'elementInserted')
-    expect(insertedCall[1]).toEqual([rectElement])
-    expect(eventNames.indexOf('elementInserted')).toBeLessThan(eventNames.indexOf('changed'))
   })
 
   it('mouseUpEvent() defaults curProperties.stroke_width to 1 for a selected element with no stroke-width attribute', () => {

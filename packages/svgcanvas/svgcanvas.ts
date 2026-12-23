@@ -29,6 +29,7 @@ import type { GestureSessionApi } from './core/gesture-session.ts'
 import { createToolRegistry } from './core/tool-registry.ts'
 import { paramsOf, DEFAULT_BRUSH } from './core/brush-model.ts'
 import { registerPenTool } from './core/pen-tool.ts'
+import { registerShapeTools } from './core/shape-tools.ts'
 import { registerMarqueeTool } from './core/marquee-tool.ts'
 import { createKeyObject } from './core/key-object.ts'
 import { createSelectOps } from './core/select-ops.ts'
@@ -780,6 +781,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     attachApi(this, 'gestureSession', createGestureSession(this), initGuardRegistry)
     attachApi(this, 'toolRegistry', createToolRegistry(this), initGuardRegistry)
     registerPenTool(this) // the Pen is the registered tool of mode `path` (core/pen-tool.ts)
+    registerShapeTools(this) // the drag-drawn shapes (core/shape-tools.ts)
     /** Structural health check of the current drawing (empty = healthy); see core/drawing-invariants.js. */
     this.checkDrawing = () => checkDrawing(this.getSvgContent())
     this.gestureLeftovers = () => gestureLeftovers(this)

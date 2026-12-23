@@ -733,7 +733,7 @@ host restore) leave this false to avoid polluting history.
     const elem = elems?.[0]
     // A frame is a plain data-frame rect, not a user-facing "rect" object —
     // it always keeps its own fixed dashed-outline style (see
-    // event-shape-draw.js's 'frame' case), so it's excluded from defaults.
+    // shape-tools.ts's frame), so it's excluded from defaults.
     if (!elem || elem.hasAttribute('data-frame')) return
     const name = getDefaultClassForTag(elem.tagName.toLowerCase())
     if (!name) return

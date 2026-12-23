@@ -8,7 +8,6 @@ import {
   cleanupElement,
   releasePreviewPointer
 } from './dom-utils.ts'
-import { getUnits } from './units.ts'
 import {
   transformPoint,
   spaceHostOf
@@ -19,21 +18,17 @@ import { isDrawSnapMode } from './draw-snap.ts'
 import { isCreateInCurrentGroup, toCurrentGroupLocalPoint } from './event-group-context.ts'
 import Layer from './layer.ts'
 import { areaTextAtPoint } from './text-rows.ts'
-import { EPHEMERAL_ATTR } from './history.js'
-import { readDom } from './model-render.ts'
-import { withChildren } from './model/edit.ts'
-import type { ModelElement } from './model/node.ts'
 import { init as eventZoomInit } from './event-zoom.ts'
 import { init as eventTextEditInit } from './event-text-edit.ts'
 import { init as eventPathEditInit } from './event-path-edit.ts'
-import { init as eventShapeDrawInit } from './event-shape-draw.ts'
+import { init as eventTextCreateInit } from './event-text-create.ts'
 import { init as eventResizeInit } from './event-resize.ts'
 import { init as eventRotateInit } from './event-rotate.ts'
 import { init as eventSelectInit } from './event-select.ts'
 import { describeElement, describePointer } from './debug-events.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { DrawSnapOptions } from './draw-snap.ts'
-import type { GestureStartedPayload, GestureMovedPayload, GestureReleasedPayload } from './extension-hooks.ts'
+import type { GestureStartedPayload, GestureMovedPayload } from './extension-hooks.ts'
 import { HIT_PX, ROTATE_ZONE_PX } from './pointer-intent.ts'
 import { isOpenShape } from './select-ops.ts'
 import { resolvePressTarget, type PressTarget } from './press-target.ts'
@@ -41,8 +36,8 @@ import { resolvePressTarget, type PressTarget } from './press-target.ts'
 /**
  * The detail of the canvas event `gestureEnded`: a pointer gesture on the canvas has finished and its result (a move baked into the
  * geometry, a resize, a drawn shape) is in the document. Fires once per release, in every mode, after the mode's own handling
- * (`gestureReleased`, by contrast, comes before the keep-or-discard decision and is skipped for select, resize, zoom and
- * `registerTool` tools).
+ * (`gestureReleased`, by contrast, is announced by the drag-drawn shape tools only, before the keep-or-discard decision:
+ * `shape-tools.ts`).
  */
 export interface GestureEndedDetail {
   /** the mode the gesture ran in */
@@ -105,20 +100,15 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       }
     } catch { /* logging must never break input */ }
   }
-  const { convertAttrs } = getUnits(canvas)
   const eventZoom = eventZoomInit(svgCanvas)
   const eventTextEdit = eventTextEditInit(svgCanvas)
   const eventPathEdit = eventPathEditInit(svgCanvas)
-  const eventShapeDraw = eventShapeDrawInit(svgCanvas)
+  const eventTextCreate = eventTextCreateInit(svgCanvas)
   const eventResize = eventResizeInit(svgCanvas)
   const eventRotate = eventRotateInit(svgCanvas)
   const eventSelect = eventSelectInit(svgCanvas)
   // Snap a point being drawn to other objects (core/draw-snap.ts).
   const snapDraw = (x: number, y: number, opts?: DrawSnapOptions) => svgCanvas.drawSnap.snapDrawPoint(x, y, opts)
-  /** Where the line being dragged out leaves from, for construction angles (a line's start; the other modes have no such point). */
-  const drawFrom = (): { x: number, y: number } | null =>
-    svgCanvas.getCurrentMode() === 'line' && svgCanvas.getStarted() ? { x: svgCanvas.getStartX(), y: svgCanvas.getStartY() } : null
-
   /**
    * Show where a press would snap while the pointer only hovers (core/draw-snap.ts).
    */
@@ -158,6 +148,9 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     const svgRoot = svgCanvas.getSvgRoot()
     const selected = selectedElements[0]
 
+    // A registered tool (core/tool-registry.ts) owns the gesture: it gets normalised document-space events
+    if (svgCanvas.toolPointerMove?.(evt)) return
+
     const pt = transformPoint(evt.clientX, evt.clientY, svgCanvas.requireRootSctm())
     const mouseX = pt.x * zoom
     const mouseY = pt.y * zoom
@@ -180,12 +173,8 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       ({ x, y } = svgCanvas.snapPointToGrid(x, y))
     } else {
       // Drawing modes also snap to other objects (core/draw-snap.ts); the shape being drawn is not a target.
-      ({ x, y } = snapDraw(x, y, { exclude: shape ? [shape] : [], from: drawFrom() }))
+      ({ x, y } = snapDraw(x, y, { exclude: shape ? [shape] : [] }))
     }
-
-    // A registered tool (core/tool-registry.js) owns the gesture: it gets normalised
-    // document-space events and skips the mode switch and the extension hooks.
-    if (svgCanvas.toolPointerMove?.(evt)) return
 
     switch (svgCanvas.getCurrentMode()) {
       case 'select': {
@@ -204,18 +193,8 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         eventZoom.move(evt, { realX, realY, zoom })
         break
       }
-      case 'text':
-      case 'line':
-      case 'foreignObject':
-      case 'frame':
-      case 'square':
-      case 'rect':
-      case 'image':
-      case 'circle':
-      case 'ellipse':
-      case 'fhellipse':
-      case 'fhrect': {
-        eventShapeDraw.move(evt, { x, y, realX, realY, shape: shape as SVGElement })
+      case 'text': {
+        eventTextCreate.move(evt, { x, y })
         break
       }
       case 'pathedit': {
@@ -314,26 +293,6 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
   /** The mode the latest press began in (a finished path's release switches to select before the dblclick arrives). */
   let pressMode = 'select'
 
-  /**
-   * Make a shape that was drawn as a preview (an ephemeral element) part of the drawing: the model gets the element, one step
-   * is recorded, the renderer puts it in the DOM. Returns the live element.
-   */
-  const commitDrawn = (preview: Element): Element | null => {
-    const parent = preview.parentNode as Element | null
-    const at = parent && svgCanvas.snapshotHistory.pathOf(parent)
-    if (!parent || !at) return null
-    const loose = preview.cloneNode(true) as Element
-    loose.removeAttribute(EPHEMERAL_ATTR)
-    releasePreviewPointer(loose)
-    const model = readDom(loose) as ModelElement
-    const { id } = preview
-    preview.remove()
-    svgCanvas.snapshotHistory.edit(`Create ${loose.tagName}`, (root) => withChildren(root, at, (kids) => [...kids, model]))
-    // a path drawn by the Pen had its node editor built on the preview: the live element gets its own
-    svgCanvas.removePath_(id)
-    return svgCanvas.getElement(id) ?? null
-  }
-
   const mouseUpEventImpl = (evt: MouseEvent): void => {
     evt.preventDefault()
     // what the select-mode gesture (event-select.ts) knows about the press it began with
@@ -362,23 +321,20 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     const x = mouseX / zoom
     const y = mouseY / zoom
 
-    let element = svgCanvas.getElement(svgCanvas.getId())
-    let keep = false
-    /** the step was recorded when the drawn shape was committed through the model */
-    let recorded = false
-
     const realX = x
     const realY = y
 
-    // TODO: Make true when in multi-unit mode
-    const useUnit = false // (svgCanvas.getCurConfig().baseUnit !== 'px');
     svgCanvas.setStarted(false)
-    let t: Element | null = null
     // Capture the mode before the 'resize'/'multiselect' cases reset it to 'select'.
     // Resize must be flattened via recalculateDimensions (which bakes the scale into
     // real attributes like width/height/font-size), not consolidated into a matrix.
     const operationMode = svgCanvas.getCurrentMode()
-    if (svgCanvas.toolPointerUp?.(evt)) return
+    if (svgCanvas.toolPointerUp?.(evt)) {
+      // the release is read like any other point, snapped too: its guides go with the gesture
+      svgCanvas.drawSnap.clearDrawSnap()
+      svgCanvas.showSnapOverlay?.(null)
+      return
+    }
     switch (svgCanvas.getCurrentMode()) {
     // intentionally fall-through to select here (handled inside eventSelect.up)
       case 'resize':
@@ -402,140 +358,47 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       case 'zoom': {
         eventZoom.up(evt, { realX, realY })
         return
-      } case 'line':
-      case 'foreignObject':
-      case 'frame':
-      case 'square':
-      case 'rect':
-      case 'image':
-      case 'circle':
-      case 'ellipse':
-      case 'fhellipse':
-      case 'fhrect':
-      case 'text': {
-        ({ element, keep } = eventShapeDraw.up(evt, { element, keep }))
+      } case 'text':
+        finishNewText(eventTextCreate.up())
         break
-      }
       case 'pathedit':
-        ({ element, keep } = eventPathEdit.upPathEdit(evt))
+        eventPathEdit.upPathEdit(evt)
         break
       case 'textedit':
-        ({ element, keep } = eventTextEdit.up(evt, { mouseX, mouseY }))
+        eventTextEdit.up(evt, { mouseX, mouseY })
         break
-      case 'rotate': {
-        ({ element, keep } = eventRotate.up(evt, { selectedElements }))
+      case 'rotate':
+        eventRotate.up(evt, { selectedElements })
         break
-      } default:
+      default:
       // This could occur in an extension
         break
     }
+  }
 
-    /**
-* The main (left) mouse button is released (anywhere).
-* @event module:svgcanvas.SvgCanvas#event:gestureReleased
-* @type {PlainObject}
-* @property {MouseEvent} event The event object
-* @property {number} mouse_x x coordinate on canvas
-* @property {number} mouse_y y coordinate on canvas
-*/
-    svgCanvas.call('gestureReleased', {
-      event: evt,
-      mouse_x: mouseX,
-      mouse_y: mouseY,
-      element
-    } satisfies GestureReleasedPayload)
+  /**
+   * Settle a new text and record it at the release (every other shape is a registered tool): nothing changes it
+   * afterwards outside the history.
+   */
+  const finishNewText = (element: Element): void => {
+    element.setAttribute('opacity', String(svgCanvas.getStyle().opacity))
+    releasePreviewPointer(element)
+    cleanupElement(element)
+    // the editor stamps the object type's default class (Editor#elementInserted), before the step records it
+    svgCanvas.call('elementInserted', [element])
+    svgCanvas.recordInserted(element)
+    svgCanvas.call('changed', [element])
+    svgCanvas.gesture.addedNew = true
+    svgCanvas.gesture.pendingNewElement = element
 
-    if (!keep && element) {
-      svgCanvas.getCurrentDrawing().releaseId(svgCanvas.getId())
-      element.remove()
-      element = null
-
-      t = evt.target as Element | null
-
-      // if this element is in a group, go up until we reach the top-level group
-      // just below the layer groups
-      // TODO: once we implement links, we also would have to check for <a> elements
-      while ((t?.parentNode?.parentNode as Element | null | undefined)?.tagName === 'g') {
-        t = (t as Element).parentNode as Element
+    setTimeout(() => {
+      // Only if nothing else was made since: a stale selection would take the user off what they are drawing now.
+      if (svgCanvas.getCurConfig().selectNew && svgCanvas.gesture.pendingNewElement === element && element.isConnected && !svgCanvas.getToolLocked()) {
+        svgCanvas.selectOnly([element], true)
       }
-      // if we are not in the middle of creating a path, and we've clicked on some shape,
-      // then go to Select mode.
-      // WebKit returns <div> when the canvas is clicked, Firefox/Opera return <svg>
-      if (t &&
-      (t.parentNode as Element | null)?.id !== 'selectorParentGroup' &&
-      t.id !== 'svgcanvas' && t.id !== 'svgroot'
-      ) {
-      // switch into "select" mode if we've clicked on an element
-        svgCanvas.setMode('select')
-        svgCanvas.selectOnly([t], true)
-      }
-    } else if (element) {
-      // The shape is settled before it is recorded (its opacity, its default class, attributes left at their defaults
-      // dropped), and recorded here, at the release: nothing changes it afterwards outside the history. A press landing in
-      // between would otherwise fold a half-made shape into the step before it, and undoing its creation left it behind.
-      const curShape = svgCanvas.getStyle()
-      const shownOpacity = element.getAttribute('opacity')
-      // The brush stamps its own per-stroke opacity (from the brush popover); every other tool takes the shape style's
-      const brush = svgCanvas.getCurrentMode() === 'brush'
-      if (!brush) element.setAttribute('opacity', String(curShape.opacity))
-      releasePreviewPointer(element)
-      cleanupElement(element)
-      if (useUnit) { convertAttrs(element) }
-      // A precise "this element was just created" signal, distinct from 'changed' (which also fires for moves and
-      // edits): the editor stamps the object type's default class (Editor#elementInserted), before the step records it.
-      svgCanvas.call('elementInserted', [element])
-      // A shape drawn by dragging is a preview (ephemeral) until here: the release makes it part of the drawing, through the model
-      if (element.hasAttribute(EPHEMERAL_ATTR)) {
-        const committed = commitDrawn(element)
-        if (committed) { element = committed; recorded = true }
-      }
-      if (!recorded) svgCanvas.recordInserted(element)
-      svgCanvas.call('changed', [element])
-      /**
-* @name module:svgcanvas.SvgCanvas#addedNew
-* @type {boolean}
-*/
-      svgCanvas.gesture.addedNew = true
-
-      // Tracks which element this deferred (setTimeout below) selection belongs
-      // to, so that callback can tell whether it's still current by the time it
-      // fires — see the guard where it's read for why this matters.
-      svgCanvas.gesture.pendingNewElement = element
-
-      // The new shape fades in from its preview opacity: an animation of what is shown, never of the drawing's attributes
-      const aniDur = 0.2
-      const target = Number.parseFloat(element.getAttribute('opacity') ?? '1')
-      const from = Number.parseFloat(shownOpacity ?? '')
-      if (!brush && Number.isFinite(from) && from !== target) {
-        (element as SVGElement).animate?.([{ opacity: from }, { opacity: target }], { duration: aniDur * 1000 })
-      }
-
-      const created = element // the closure below runs later; `element` is reassigned by then
-      setTimeout(() => {
-        // This callback is scheduled aniDur (200ms) in the future. A fast
-        // double-click-to-finish workflow routinely starts and finishes the
-        // NEXT shape well inside that window — by the time this fires, `element`
-        // may no longer be what the user is looking at. Forcing setMode('select')
-        // would yank them out of an in-progress draw of a different shape, and
-        // selectOnly(element) would silently swap the current selection back to
-        // this stale one (symptom: finishing a path selects/edits an unrelated
-        // earlier path). Only touch mode/selection if nothing has been created
-        // since — i.e. this is still the most recent element.
-        if (svgCanvas.getCurConfig().selectNew && svgCanvas.gesture.pendingNewElement === created && created.isConnected) {
-          const modes = ['circle', 'ellipse', 'square', 'rect', 'line', 'fhellipse', 'fhrect', 'star', 'polygon', 'spiral', 'arc', 'rectgrid', 'polargrid', 'shapelib', 'frame', 'brush']
-          if (modes.indexOf(svgCanvas.getCurrentMode()) !== -1 && !evt.altKey && !svgCanvas.getToolLocked()) {
-            svgCanvas.setMode('select')
-          }
-          // Lock mode: skip selecting the newly created shape so its selection
-          // bbox/grips don't overlap the area where the next shape is drawn.
-          if (!svgCanvas.getToolLocked()) {
-            svgCanvas.selectOnly([created], true)
-          }
-        }
-        // the creation has settled (a test, or a host, can wait for this rather than for its undo step, which lands at once)
-        if (svgCanvas.gesture.pendingNewElement === created) svgCanvas.gesture.pendingNewElement = null
-      }, aniDur * 1000)
-    }
+      // the creation has settled (a test, or a host, can wait for this rather than for its undo step)
+      if (svgCanvas.gesture.pendingNewElement === element) svgCanvas.gesture.pendingNewElement = null
+    }, 200)
   }
 
   const dblClickEvent = (evt: MouseEvent): void => {
@@ -952,17 +815,6 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         eventResize.down(evt, { x, y, zoom, selectedElements, mouseTarget })
         break
       }
-      case 'fhellipse':
-      case 'fhrect':
-      case 'image':
-      case 'frame':
-      case 'square':
-      case 'rect':
-      case 'line':
-      case 'circle':
-      case 'ellipse':
-        eventShapeDraw.down(evt, { x, y, realX, realY, curShape })
-        break
       case 'text':
         // A press on an existing text edits it (caret at the press), as the Text tool does in other editors; on
         // touch it is the only way in, there is no double-click from Select.
@@ -985,7 +837,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
             break
           }
         }
-        eventShapeDraw.down(evt, { x, y, realX, realY, curShape })
+        eventTextCreate.down(evt, { x, y, curShape })
         break
       case 'pathedit':
         eventPathEdit.down(evt, { mouseTarget, zoom })

@@ -86,7 +86,7 @@ for *tool metadata and `se:` attributes* here, not for a schema-driven property 
 - [x] C2 `se:` attribute descriptor table — M — deps: C1 (`core/se-attrs.ts`; validators, parsers, remaps and `model/features` stay with their owners, since they need a DOM or their own grammar)
 - [x] C3 Tool option validation and `tool_set_option` — S — deps: none (`toolOptionValue` in `tool-registry.ts`)
 - [x] C4 One declaration per tool — M-L — deps: none (`src/editor/toolCatalog.ts`, `leftPanel.addTool`; the editor's own buttons stay in `LeftPanel.html`, listed in the catalog for their place only)
-- [ ] C5 Built-in shape modes on `registerTool` — M — deps: C4
+- [x] C5 Built-in shape modes on `registerTool` — M — deps: C4 (`core/shape-tools.ts`; text stays with select and path; the dead `foreignObject` mode labels are gone; the drawn shape is now selected at once, not 200 ms later, as other tools' are)
 
 ## Adjustments to the rearchitecture plan (proposed, not applied)
 

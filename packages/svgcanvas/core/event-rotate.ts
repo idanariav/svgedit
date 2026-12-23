@@ -93,7 +93,7 @@ const rotateGroup = (svgCanvas: SvgCanvas, state: RotateState, angle: number): v
 export const init = (canvas: SvgCanvas): {
   down: (evt: MouseEvent, ctx: { selectedElements: Element[], x?: number, y?: number }) => void
   move: (evt: MouseEvent, ctx: { selected: Element, x: number, y: number, selectedElements: Element[] }) => void
-  up: (evt: MouseEvent, ctx: { selectedElements: Element[] }) => { element: null, keep: true }
+  up: (evt: MouseEvent, ctx: { selectedElements: Element[] }) => void
 } => {
   const svgCanvas = canvas
 
@@ -230,15 +230,15 @@ export const init = (canvas: SvgCanvas): {
     svgCanvas.call('transition', selectedElements)
   }
 
-  const up = (_evt: MouseEvent, _ctx: { selectedElements: Element[] }): { element: null, keep: true } => {
+  const up = (_evt: MouseEvent, _ctx: { selectedElements: Element[] }): void => {
     svgCanvas.setCurrentMode('select')
     const gesture = current()
-    if (!gesture) return { element: null, keep: true as const }
+    if (!gesture) return
     const { state } = gesture
     // a press that never became a drag is a click: it rolls back (a transform the press restated included), no step
     if (!state.dragging) {
       gesture.cancel('click')
-      return { element: null, keep: true as const }
+      return
     }
     if ((state.plan || state.groupPlan) && svgCanvas.snapshotHistory.previewing) {
       // The renderer has been showing the rotation: that is the step
@@ -262,7 +262,6 @@ export const init = (canvas: SvgCanvas): {
     }
     gesture.commit()
     refreshSelectors(state)
-    return { element: null, keep: true as const }
   }
 
   return { down, move, up }

@@ -36,8 +36,8 @@ export interface GestureMovedPayload {
 }
 
 /**
- * `gestureReleased`: the button went up, the mode has handled it and the drawn element is not yet kept or discarded
- * (`gestureEnded` is the one that comes after, in every mode).
+ * `gestureReleased`: a drag-drawn shape's button went up and the shape is not yet kept or discarded (`shape-tools.ts`;
+ * `gestureEnded` is the one that comes after, in every mode).
  */
 export interface GestureReleasedPayload {
   event: MouseEvent

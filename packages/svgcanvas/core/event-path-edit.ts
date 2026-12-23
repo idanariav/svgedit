@@ -25,7 +25,7 @@ const KIND = 'pathNode'
 export const init = (canvas: SvgCanvas): {
   down: (evt: MouseEvent, ctx: { mouseTarget: Element, zoom: number }) => void
   move: (evt: MouseEvent, ctx: { x: number, y: number, realX: number, realY: number, zoom: number }) => void
-  upPathEdit: (evt: MouseEvent) => { element: null, keep: true }
+  upPathEdit: (evt: MouseEvent) => void
 } => {
   const svgCanvas = canvas
 
@@ -99,7 +99,7 @@ export const init = (canvas: SvgCanvas): {
     svgCanvas.pathActions.mouseMove(x, y, evt.shiftKey)
   }
 
-  const upPathEdit = (evt: MouseEvent): { element: null, keep: true } => {
+  const upPathEdit = (evt: MouseEvent): void => {
     // detached while pathActions ends the drag (it may switch modes), committed after: its step is the gesture's
     const gesture = current()
     gesture?.detach()
@@ -110,7 +110,6 @@ export const init = (canvas: SvgCanvas): {
       throw err
     }
     gesture?.commit()
-    return { element: null, keep: true as const }
   }
 
   return { down, move, upPathEdit }

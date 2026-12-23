@@ -44,7 +44,7 @@ test.describe('Draw Inside', () => {
     await visitAndApproveStorage(page)
   })
 
-  test('Shift+D on a shape: a drawn rect lands inside, clipped to it, under its outline; Escape twice ends it', async ({ page }) => {
+  test('Shift+D on a shape: a drawn rect lands inside, clipped to it, under its outline; Escape ends it', async ({ page }) => {
     await page.evaluate(base)
     const before = await page.evaluate(state)
     await page.keyboard.press('Shift+D')
@@ -67,8 +67,7 @@ test.describe('Draw Inside', () => {
     const [inArt, onOutline] = await page.evaluate(pixelsAt, [[200, 150], [240, 150]])
     expect(inArt).not.toEqual([255, 204, 0, 255])
     expect(onOutline).toEqual([0, 0, 0, 255])
-    await page.keyboard.press('Escape') // the rect tool → Select
-    expect((await page.evaluate(state)).active).toBe('base')
+    expect((await page.evaluate(state)).mode).toBe('select') // the drawn rect hands back to Select
     await page.keyboard.press('Escape') // Select → out of Draw Inside
     const out = await page.evaluate(state)
     expect(out.active).toBe(null)

@@ -68,12 +68,12 @@
 | `drawing-invariants.ts` | Structural invariants of a healthy drawing, as a pure DOM check |
 | `elem-get-set.ts` | `changeSelectedAttribute()` and attribute I/O |
 | `encoding-utils.ts` | String/XML/base64 encoding utilities |
-| `event-group-context.ts` | Group-editing coordinate helpers shared by `event.js`'s mouseDown/mouseMove preludes and the select/shape-draw mode handlers |
+| `event-group-context.ts` | Group-editing coordinate helpers shared by `event.js`'s mouseDown/mouseMove preludes the registered tools and the select mode handlers |
 | `event-path-edit.ts` | Path drawing/editing mode (`path`/`pathedit`) mouse handlers, extracted from the `path`/`pathedit` case of `event.js`'s mouseDown/mouseMove/mouseUp switches |
 | `event-resize.ts` | Resize mode (`resize`) mouse handlers, extracted from the `resize` case of `event.js`'s mouseDown/mouseMove switches |
 | `event-rotate.ts` | Rotate mode (`rotate`) mouse handlers, extracted from the `rotate` case of `event.js`'s mouseDown/mouseMove/mouseUp switches |
 | `event-select.ts` | Selection mode (`select`/`multiselect`) mouse handlers, extracted from the `select`/`multiselect` cases of `event.js`'s mouseDown/mouseMove/mouseUp switches |
-| `event-shape-draw.ts` | Shape-creation mode mouse handlers, extracted from the rect/square/frame/foreignObject/image/circle/ellipse/line/text/ fhellipse/fhrect cases of `event.js`'s mouseDown/mouseMove/mouseUp switches |
+| `event-text-create.ts` | The Text tool's press that makes a new text: point text where it was clicked, area text when the press was dragged into a box |
 | `event-text-edit.ts` | Text-editing mode (`textedit`) mouse handlers, extracted from the `textedit` case of `event.js`'s mouseDown/mouseMove/mouseUp switches |
 | `event-zoom.ts` | Zoom-mode (rubber-band marquee zoom) mouse handlers, extracted from the `zoom` case of `event.js`'s mouseDown/mouseMove/mouseUp switches |
 | `event.ts` | Pointer and wheel dispatch for the canvas: press, move, release and double-click are routed to the per-mode `event-*` handlers, with the debug log and the creation epilogue |
@@ -178,6 +178,7 @@
 | `shape-family.ts` | Generators for the "Line Segment family" shape tools: Spiral, Arc, Rectangular Grid and Polar Grid, plus the drag geometry (Shift = equal axes, Alt = from the centre) the tools share |
 | `shape-input.ts` | Drawn elements as the shapes of a planar map (`planar-map.ts`), shared by the Pathfinder operations (`boolean-ops.ts`) and the Shape Builder (`shape-builder.ts`): a path-convertible element, or a `<g>`/`<a>` whose… |
 | `shape-recognize.ts` | Shape recognition for the Shaper tool: a rough freehand stroke becomes a clean shape |
+| `shape-tools.ts` | The drag-drawn shapes as registered tools (`core/tool-registry.ts`): line, rect, square, circle, ellipse, frame, image and the two freehand shapes (fhrect, fhellipse) |
 | `smooth-brush.ts` | The smoothing brush: dragging over part of a path refits only that part with as few cubics as stay within a tolerance |
 | `snap-engine.ts` | The snap engine: pure geometry over `SnapTargets` (snap-targets.ts) and `SnapSettings` (snap-settings.ts) |
 | `snap-overlay.ts` | The snap overlay: what every kind of snap shows, as one list of marks in content space |

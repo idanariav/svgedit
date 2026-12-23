@@ -26,9 +26,8 @@
  * runs as before. Touch is converted to synthetic mouse events by `core/touch.js`,
  * so this is the single entry point; don't assume pointer capture.
  *
- * The built-in select / path / text / resize / rotate / zoom modes and the
- * built-in shape modes stay in `event.js`; the legacy extension hooks stay
- * supported.
+ * The drag-drawn shapes are tools too (`shape-tools.ts`). The built-in select /
+ * text / resize / rotate / zoom / node-edit modes stay in `event.ts`.
  *
  * Inspired by VectorCraft (https://github.com/storytold/vectorcraft),
  * `crates/tools/src/lib.rs` (`trait Tool`), MIT OR Apache-2.0.
@@ -46,6 +45,10 @@ import type { SVGElementJSON } from '../svgcanvas.ts'
 import { assignAttributes, cleanupElement, releasePreviewPointer } from './dom-utils.ts'
 import { transformPoint, getMatrixToContent } from './math.ts'
 import { NS } from './namespaces.ts'
+import { EPHEMERAL_ATTR } from './history.js'
+import { readDom } from './model-render.ts'
+import { withChildren } from './model/edit.ts'
+import type { ModelElement } from './model/node.ts'
 import { isCreateInCurrentGroup, toCurrentGroupLocalPoint, fromCurrentGroupLocalPoint } from './event-group-context.ts'
 import { isMac } from '../common/browser.ts'
 import { error as logError, warn } from '../common/logger.ts'
@@ -411,17 +414,21 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
   // ---- context ----------------------------------------------------------------
 
   /**
-   * Finish a newly created element the way the legacy mouse-up does, minus the
-   * history entry (the gesture's transaction already records the insertion).
-   * @param opts see {@link FinishOptions}
+   * Make a new element the shape it will stay (its opacity, attributes left at their defaults dropped, its type's default
+   * class through `elementInserted`) before the gesture's step closes: what is written after it is outside the history.
    */
-  const finishCreated = (el: Element, evt?: { altKey?: boolean }, opts?: FinishOptions): void => {
-    const style = svgCanvas.getStyle()
-    svgCanvas.gesture.addedNew = true
-    svgCanvas.gesture.pendingNewElement = el
-    if (!opts?.keepOpacity) el.setAttribute('opacity', String(style.opacity))
+  const settle = (el: Element, keepOpacity?: boolean): void => {
+    if (!keepOpacity) el.setAttribute('opacity', String(svgCanvas.getStyle().opacity))
     releasePreviewPointer(el)
     cleanupElement(el)
+    // A precise "this element was just created" signal, distinct from 'changed' (which also fires for moves and edits)
+    svgCanvas.call('elementInserted', [el])
+  }
+
+  /** Hand a finished element to the user: select it (which returns to Select, as every drawing tool does) and announce it. */
+  const adopt = (el: Element, evt?: { altKey?: boolean }, opts?: FinishOptions): void => {
+    svgCanvas.gesture.addedNew = true
+    svgCanvas.gesture.pendingNewElement = el
     if (svgCanvas.getCurConfig().selectNew) {
       const stay = opts?.stayInTool ?? Boolean(evt?.altKey)
       // A tool that creates an element hands control back to Select, like every drawing tool.
@@ -429,9 +436,40 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
       // Lock mode: leave the new shape unselected so its box/grips don't cover where the next one goes.
       if (opts?.select !== false && !svgCanvas.getToolLocked()) svgCanvas.selectOnly([el], true)
     }
-    svgCanvas.call('elementInserted', [el])
     svgCanvas.call('changed', [el])
   }
+
+  /**
+   * A shape drawn as a preview in the drawing (`data-se-ephemeral`) becomes part of it: the model gets the element, the
+   * renderer puts it in the DOM. Returns the live element.
+   */
+  const commitPreview = (preview: Element): Element | null => {
+    const parent = preview.parentNode as Element | null
+    const at = parent && svgCanvas.snapshotHistory.pathOf(parent)
+    if (!parent || !at) return null
+    const loose = preview.cloneNode(true) as Element
+    loose.removeAttribute(EPHEMERAL_ATTR)
+    releasePreviewPointer(loose)
+    const model = readDom(loose) as ModelElement
+    const { id } = preview
+    preview.remove()
+    svgCanvas.snapshotHistory.edit(`Create ${loose.tagName}`, (root) => withChildren(root, at, (kids) => [...kids, model]))
+    return svgCanvas.getElement(id) ?? null
+  }
+
+  /** The new shape fades in from its preview's opacity: an animation of what is shown, never of the drawing's attributes. */
+  const fadeIn = (el: Element, shown: string | null): void => {
+    const from = Number.parseFloat(shown ?? '')
+    const to = Number.parseFloat(el.getAttribute('opacity') ?? '1')
+    if (Number.isFinite(from) && from !== to) (el as SVGElement).animate?.([{ opacity: from }, { opacity: to }], { duration: 200 })
+  }
+
+  const finishCreated = (el: Element, evt?: { altKey?: boolean }, opts?: FinishOptions): void => {
+    settle(el, opts?.keepOpacity)
+    adopt(el, evt, opts)
+  }
+
+  // ---- context ----------------------------------------------------------------
 
   const ctx: ToolContext = {
     canvas: svgCanvas,
@@ -558,8 +596,23 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
         return true
       }
     }
+    let shown: string | null = null
+    if (created) {
+      shown = created.hasAttribute(EPHEMERAL_ATTR) ? created.getAttribute('opacity') : null
+      settle(created, tool.keepOpacity)
+      if (created.hasAttribute(EPHEMERAL_ATTR)) {
+        const committed = commitPreview(created)
+        if (!committed) {
+          created.remove()
+          gesture.cancel('the element could not be created')
+          return true
+        }
+        created = committed
+        fadeIn(created, shown)
+      }
+    }
     gesture.commit({ created: created?.id })
-    if (created) finishCreated(created, evt, { keepOpacity: tool.keepOpacity, select: finish.select, stayInTool: finish.stayInTool })
+    if (created) adopt(created, evt, { select: finish.select, stayInTool: finish.stayInTool })
     return true
   }
 

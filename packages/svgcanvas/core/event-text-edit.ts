@@ -14,7 +14,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 export const init = (canvas: SvgCanvas): {
   down: (evt: MouseEvent, ctx: { mouseTarget: Element, zoom: number }) => void
   move: (evt: MouseEvent, ctx: { mouseX: number, mouseY: number }) => void
-  up: (evt: MouseEvent, ctx: { mouseX: number, mouseY: number }) => { element: null, keep: false }
+  up: (evt: MouseEvent, ctx: { mouseX: number, mouseY: number }) => void
 } => {
   const svgCanvas = canvas
 
@@ -31,10 +31,9 @@ export const init = (canvas: SvgCanvas): {
     svgCanvas.textActions.mouseMove(mouseX, mouseY)
   }
 
-  const up = (evt: MouseEvent, ctx: { mouseX: number, mouseY: number }): { element: null, keep: false } => {
+  const up = (evt: MouseEvent, ctx: { mouseX: number, mouseY: number }): void => {
     const { mouseX, mouseY } = ctx
     svgCanvas.textActions.mouseUp(evt, mouseX, mouseY)
-    return { element: null, keep: false as const }
   }
 
   return { down, move, up }

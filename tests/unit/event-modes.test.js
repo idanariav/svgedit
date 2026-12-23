@@ -5,7 +5,7 @@ import {
 import { init as initEventSelect } from '../../packages/svgcanvas/core/event-select.ts'
 import { init as initEventResize } from '../../packages/svgcanvas/core/event-resize.ts'
 import { init as initEventRotate } from '../../packages/svgcanvas/core/event-rotate.ts'
-import { init as initEventShapeDraw } from '../../packages/svgcanvas/core/event-shape-draw.ts'
+import { init as initEventTextCreate } from '../../packages/svgcanvas/core/event-text-create.ts'
 import { init as initEventPathEdit } from '../../packages/svgcanvas/core/event-path-edit.ts'
 import { init as initEventTextEdit } from '../../packages/svgcanvas/core/event-text-edit.ts'
 import { init as initEventZoom } from '../../packages/svgcanvas/core/event-zoom.ts'
@@ -39,8 +39,8 @@ describe('event mode-family modules', () => {
     expect(typeof handlers.up).toBe('function')
   })
 
-  it('event-shape-draw.js exposes down/move/up', () => {
-    const handlers = initEventShapeDraw({})
+  it('event-text-create.ts exposes down/move/up', () => {
+    const handlers = initEventTextCreate({})
     expect(typeof handlers.down).toBe('function')
     expect(typeof handlers.move).toBe('function')
     expect(typeof handlers.up).toBe('function')
