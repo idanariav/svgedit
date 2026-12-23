@@ -4,6 +4,7 @@ import { CommandRegistry } from '../../src/editor/commands.ts'
 import { buildEditorShortcuts } from '../../src/editor/editorShortcuts.ts'
 import { registerCoreCommands } from '../../src/editor/coreCommands.ts'
 import { registerPanelCommands } from '../../src/editor/panelCommands.ts'
+import { SHAPE_TOOLS, TOOL_CATALOG } from '../../src/editor/toolCatalog.ts'
 import { CORNER_KINDS } from '../../packages/svgcanvas/core/corner-radius.ts'
 
 // Command ids are persisted user data: hotkey overrides (`svg-edit-hotkeys`) and
@@ -41,7 +42,8 @@ const markupIds = () => {
 // Buttons whose ids are built from a template literal at runtime (the markup regex
 // above only sees literal ids). Keep in step with the extensions that build them.
 const TEMPLATED_IDS = [
-  ...['spiral', 'arc', 'rectgrid', 'polargrid'].map((m) => `tool_${m}`), // ext-shape-family MODES
+  // the tools an extension adds from the catalog (`leftPanel.addTool`); tests/e2e/tool-catalog.spec.js checks they register
+  ...[...TOOL_CATALOG.flatMap((c) => c.slots.flat()), ...SHAPE_TOOLS.filter((t) => !t.tabletOnly)].filter((t) => t.icon).map((t) => t.id),
   ...CORNER_KINDS.map((k) => `corner_kind_${k}`), // ext-corner-radius
   'grayscale_toggle' // ext-glow registers it in code; its control is a checkbox, not an <se-button>
 ]
@@ -68,9 +70,6 @@ describe('command id stability', () => {
   })
 
   it('the templated ids still match the source that builds them', () => {
-    const shapes = fs.readFileSync(path.join(SRC, 'extensions/ext-shape-family/ext-shape-family.ts'), 'utf8')
-    expect(shapes).toContain("const MODES: Mode[] = ['spiral', 'arc', 'rectgrid', 'polargrid']")
-    expect(shapes).toContain('id="tool_$' + '{mode}"')
     const corners = fs.readFileSync(path.join(SRC, 'extensions/ext-corner-radius/ext-corner-radius.ts'), 'utf8')
     expect(corners).toContain('id="corner_kind_$' + '{k}"')
   })

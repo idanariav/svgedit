@@ -68,7 +68,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
     const tr = (key: string) => svgEditor.i18next.t(`${name}:${key}`)
 
@@ -261,13 +260,7 @@ export default defineFeature({
 
       callback () {
         const title = `${name}:buttons.0.title`
-        // Beside the Distort tool.
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_rotate3d" command="tool_rotate3d" title="${title}" src="rotate3d-tool.svg"></se-button>`,
-          6
-        )
-        svgEditor.leftPanel.addModeCommand('tool_rotate3d', 'rotate3d', { label: title, hint: 'hints.rotate3d' })
+        svgEditor.leftPanel.addTool('tool_rotate3d', { title })
       },
     }
   }

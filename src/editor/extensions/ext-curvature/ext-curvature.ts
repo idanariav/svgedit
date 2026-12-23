@@ -20,7 +20,7 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $id, $req } = svgCanvas
+    const { $id } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
     const tr = (key: string) => svgEditor.i18next.t(`${name}:${key}`)
 
@@ -46,12 +46,7 @@ export default defineFeature({
       name: svgEditor.i18next.t(`${name}:name`),
       callback () {
         const title = `${name}:buttons.0.title`
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_curvature" command="tool_curvature" title="${title}" src="curvature.svg" shortcut="Y"></se-button>`,
-          12
-        )
-        svgEditor.leftPanel.addModeCommand('tool_curvature', 'curvature', { label: title, hint: 'hints.curvature' })
+        svgEditor.leftPanel.addTool('tool_curvature', { title })
       }
     }
   }

@@ -43,6 +43,7 @@ import { getMatrixToContent, getMatrix, matrixMultiply, transformPoint } from '@
 import { getPaperScope } from '@svgedit/svgcanvas/core/paper-utils.ts'
 import { getPathDFromElement } from '@svgedit/svgcanvas/core/path-utils.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { toolInfo } from '../../toolCatalog.ts'
 
 const name = 'puppetwarp'
 const svgNS = 'http://www.w3.org/2000/svg'
@@ -257,7 +258,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $req } = svgCanvas
 
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
 
@@ -620,13 +620,8 @@ export default defineFeature({
 
       callback () {
         const title = `${name}:buttons.0.title`
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_puppet_warp" command="tool_puppet_warp" title="${title}" src="pin.svg" shortcut="X"></se-button>`,
-          13
-        )
-
-        svgEditor.toolHints?.set(name, 'hints.puppet_warp')
+        svgEditor.leftPanel.addToolButton('tool_puppet_warp', title)
+        svgEditor.toolHints?.set(name, toolInfo('tool_puppet_warp')?.hint as string)
         svgEditor.commands.register({
           id: 'tool_puppet_warp',
           label: title,

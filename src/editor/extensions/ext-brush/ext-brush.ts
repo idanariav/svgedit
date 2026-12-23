@@ -282,14 +282,9 @@ export default defineFeature({
     return {
       name,
       callback () {
-        const buttonTemplate = `
-          <se-button id="tool_brush" command="tool_brush" title="Brush" src="brush.svg" shortcut="W"></se-button>
-        `
-        svgCanvas.insertChildAtIndex($req('tools_left'), buttonTemplate, 11)
-        svgCanvas.insertChildAtIndex($req('tools_left'), '<se-button id="tool_blobbrush" command="tool_blobbrush" title="Blob Brush" src="brush.svg" shortcut="shift+B"></se-button>', 12)
-        svgEditor.leftPanel.addModeCommand('tool_blobbrush', 'blobbrush', { label: 'Blob Brush', hint: 'hints.blobbrush' })
+        svgEditor.leftPanel.addTool('tool_brush', { title: 'Brush' })
+        svgEditor.leftPanel.addTool('tool_blobbrush', { title: 'Blob Brush' })
         $req('tool_blobbrush').addEventListener('dblclick', () => svgEditor.leftPanel.lockTool($req('tool_blobbrush')))
-        svgEditor.leftPanel.addModeCommand('tool_brush', 'brush', { label: 'Brush', hint: 'hints.brush' })
         // Double-click to lock, matching the other drawing tools (LeftPanel.js's
         // `lockable` list) — added dynamically here since #tool_brush doesn't
         // exist yet when LeftPanel.js wires up its own static lockable buttons.

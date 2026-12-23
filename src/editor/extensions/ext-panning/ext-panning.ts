@@ -22,10 +22,6 @@ export default defineFeature({
     const {
       svgCanvas
     } = svgEditor
-    const { $req } = svgCanvas
-    const insertAfter = (referenceNode: HTMLElement, newNode: Node) => {
-      referenceNode.parentNode?.insertBefore(newNode, referenceNode.nextSibling)
-    }
     // The drag itself pans the workarea (editor.setPanning); nothing is drawn.
     svgCanvas.registerTool({
       id: 'ext-panning',
@@ -38,13 +34,7 @@ export default defineFeature({
       name: svgEditor.i18next.t(`${name}:name`),
       callback () {
         const btitle = `${svgEditor.i18next.t(`${name}:buttons.0.title`)} ${svgEditor.i18next.t(`${name}:buttons.0.key`)}`
-        // Add the button and its handler(s)
-        const buttonTemplate = document.createElement('template')
-        buttonTemplate.innerHTML = `
-        <se-button id="ext-panning" command="ext-panning" title="${btitle}" src="panning.svg"></se-button>
-        `
-        insertAfter($req('tool_select'), buttonTemplate.content.cloneNode(true))
-        svgEditor.leftPanel.addModeCommand('ext-panning', 'ext-panning', { label: btitle, hint: 'hints.panning' })
+        svgEditor.leftPanel.addTool('ext-panning', { title: btitle })
       }
     }
   }

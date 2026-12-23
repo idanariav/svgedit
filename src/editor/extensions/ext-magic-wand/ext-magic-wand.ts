@@ -27,7 +27,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $id, $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
     const tr = (key: string) => svgEditor.i18next.t(`${name}:${key}`)
 
@@ -118,11 +117,7 @@ export default defineFeature({
       name: tr('name'),
       callback () {
         const title = `${name}:toolTitle`
-        const button = `<se-button id="tool_wand" command="tool_wand" title="${title}" src="magic-wand.svg"></se-button>`
-        const anchor = $id('tool_measure') ?? $id('tool_eyedropper')
-        if (anchor) anchor.insertAdjacentHTML('afterend', button)
-        else svgCanvas.insertChildAtIndex($req('tools_left'), button, 13)
-        svgEditor.leftPanel.addModeCommand('tool_wand', MODE, { label: title, hint: 'hints.wand' })
+        svgEditor.leftPanel.addTool('tool_wand', { title })
       }
     }
   }

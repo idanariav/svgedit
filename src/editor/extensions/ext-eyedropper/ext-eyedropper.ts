@@ -30,7 +30,6 @@ export default defineFeature({
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
-    const { $req } = svgCanvas
 
     /** The click in the target's own coordinates, and its geometry box (what a gradient is laid out against). */
     const sampleAt = (e: MouseEvent, target: Element) => {
@@ -109,12 +108,7 @@ export default defineFeature({
       callback () {
         // Add the button and its handler(s)
         const title = `${name}:buttons.0.title`
-        const key = 'ctrl+I'
-        const buttonTemplate = `
-        <se-button id="tool_eyedropper" command="tool_eyedropper" title="${title}" src="eye_dropper.svg" shortcut=${key}></se-button>
-        `
-        svgCanvas.insertChildAtIndex($req('tools_left'), buttonTemplate, 12)
-        svgEditor.leftPanel.addModeCommand('tool_eyedropper', name, { label: title, hint: 'hints.eyedropper' })
+        svgEditor.leftPanel.addTool('tool_eyedropper', { title })
 
         // Escape while the tool is active (and no menu is capturing it)
         // returns to the Select tool.

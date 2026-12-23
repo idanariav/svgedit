@@ -8,6 +8,7 @@ import { t } from '../locale.ts'
 import { initToolDragReorder } from '../toolDragReorder.ts'
 import { initToolAutoFold, withoutFold } from '../toolAutoFold.ts'
 import { registerModeCommand } from '../panelCommands.ts'
+import { SHAPE_TOOLS, toolInfo, type ToolInfo } from '../toolCatalog.ts'
 
 const { $click } = SvgCanvas
 
@@ -162,6 +163,32 @@ or the se-flyingbutton host for a shape variant)
    */
   addModeCommand (id: string, mode: string, opts?: { label?: string, group?: string, onEnter?: () => void, enabled?: (editor: EditorInstance) => true | string, hint?: string }): void {
     registerModeCommand(this.editor, id, mode, opts)
+  }
+
+  /**
+   * Add the button of a tool the catalog declares (`toolCatalog.ts`): a shape into the Shapes flyout, any other into the
+   * column, which `finalizeToolOrder` then sorts into its category. The caller registers the command of the same id.
+   * @param title the button's locale key or text
+   */
+  addToolButton (id: string, title: string): void {
+    const info = toolInfo(id)
+    if (!info?.icon) throw new Error(`addToolButton: "${id}" is not a tool of the catalog`)
+    const container = this.editor.$req(SHAPE_TOOLS.some((t) => t.id === id) ? 'tools_shapes' : 'tools_left')
+    const button = container.ownerDocument.createElement('se-button')
+    for (const [name, value] of Object.entries({ id, command: id, title, src: info.icon, shortcut: info.keys })) {
+      if (value) button.setAttribute(name, value)
+    }
+    container.append(button)
+  }
+
+  /**
+   * A drawing tool of the catalog: its button, and the command that arms its mode (with the catalog's hint).
+   * @param title the button's locale key or text, and the command's label
+   */
+  addTool (id: string, { title, onEnter, enabled }: { title: string, onEnter?: () => void, enabled?: (editor: EditorInstance) => true | string }): void {
+    this.addToolButton(id, title)
+    const { mode, hint } = toolInfo(id) as ToolInfo
+    this.addModeCommand(id, mode as string, { label: title, hint, onEnter, enabled })
   }
 
   add (id: string, handler: () => void) {

@@ -330,6 +330,7 @@
 | `styleCopy.ts` | Copy the look of one element onto others (the eyedropper's "Apply style" actions) |
 | `themeUtil.ts` | `applyTheme(theme, rootEl)` — canonical theme helper |
 | `toolAutoFold.ts` | Fold the left column's last tools into "Additional tools" while the pane is too short to show them all, and bring them back when it grows |
+| `toolCatalog.ts` | Every left-column tool, declared once: where it sits, its command id, mode, icon, key, hint and place in the tablet shell |
 | `toolCategories.ts` | The left tool column's categories and flyout slots, and the step that builds the slots |
 | `toolCursors.ts` | The canvas cursor of each tool (mode) |
 | `toolDragReorder.ts` | Drag-to-reorder for the left panel's tools |

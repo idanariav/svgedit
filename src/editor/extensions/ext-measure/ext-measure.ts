@@ -29,7 +29,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $id, $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
 
     /** The line being measured, or the last one (it stays until the next press). */
@@ -130,11 +129,7 @@ export default defineFeature({
       name: svgEditor.i18next.t(`${name}:name`),
       callback () {
         const title = `${name}:buttons.0.title`
-        const button = `<se-button id="tool_measure" command="tool_measure" title="${title}" src="measure.svg"></se-button>`
-        const anchor = $id('tool_eyedropper')
-        if (anchor) anchor.insertAdjacentHTML('afterend', button)
-        else svgCanvas.insertChildAtIndex($req('tools_left'), button, 13)
-        svgEditor.leftPanel.addModeCommand('tool_measure', name, { label: title, hint: 'hints.measure' })
+        svgEditor.leftPanel.addTool('tool_measure', { title })
       }
     }
   }

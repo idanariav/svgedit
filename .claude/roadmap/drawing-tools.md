@@ -55,7 +55,6 @@ curvature comb (View). G2 continuity was given up on purpose. Follow-ups still o
 ## Shaper (ext-shaper): follow-ups from T1.6
 
 Done: line / rectangle / ellipse / regular polygon recognition, scribble-to-delete, one undo step per stroke (`core/shape-recognize.js`, `ext-shaper`). Remaining:
-- **In the tablet shell's More tools flyout** (`TabletShell.ts` `MORE_TOOLS`).
 - **Shaper Groups** (VectorCraft's live compound results that re-recognise when a stroke is added) are deliberately skipped; results are plain shapes.
 - **Polygons are plain `<polygon>`s**, not polystar polygons. Making them editable with the polystar sides field means teaching `ext-polystar` to keep an orientation instead of rebuilding from angle 0.
 - **Returns to Select after a created shape**, like every drawing tool (Alt at release or tool lock keeps it). A Shaper-specific "stay in the tool" preference would suit sketching several shapes in a row.

@@ -46,7 +46,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $req } = svgCanvas
 
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
 
@@ -317,13 +316,7 @@ export default defineFeature({
        */
       callback () {
         const title = `${name}:buttons.0.title`
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_cutter" command="tool_cutter" title="${title}" src="cutter.svg" shortcut="C"></se-button>`,
-          11
-        )
-
-        svgEditor.leftPanel.addModeCommand('tool_cutter', 'cutter', { label: title, hint: 'hints.cutter' })
+        svgEditor.leftPanel.addTool('tool_cutter', { title })
 
         // Finish a multi-point line via double-click.
         svgEditor.workarea?.addEventListener('dblclick', () => {

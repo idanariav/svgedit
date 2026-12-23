@@ -159,7 +159,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
 
     /** In-progress stroke: document points, the preview polyline and the last client point kept. */
@@ -261,13 +260,7 @@ export default defineFeature({
 
       callback () {
         const title = `${name}:buttons.0.title`
-        // Beside the other freehand tools: right after the pencil.
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_shaper" command="tool_shaper" title="${title}" src="shaper.svg" shortcut="shift+N"></se-button>`,
-          2
-        )
-        svgEditor.leftPanel.addModeCommand('tool_shaper', 'shaper', { label: title, hint: 'hints.shaper' })
+        svgEditor.leftPanel.addTool('tool_shaper', { title })
       }
     }
   }

@@ -47,7 +47,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
     const tr = (key: string) => svgEditor.i18next.t(`${name}:${key}`)
 
@@ -299,13 +298,7 @@ export default defineFeature({
 
       callback () {
         const title = `${name}:buttons.0.title`
-        // Beside the other path-reshaping tools: after the Width tool.
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_distort" command="tool_distort" title="${title}" src="distort-tool.svg"></se-button>`,
-          5
-        )
-        svgEditor.leftPanel.addModeCommand('tool_distort', 'distort', { label: title, hint: 'hints.distort' })
+        svgEditor.leftPanel.addTool('tool_distort', { title })
       },
     }
   }

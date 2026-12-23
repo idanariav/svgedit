@@ -33,7 +33,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
     const tr = (key: string) => svgEditor.i18next.t(`${name}:${key}`)
     const space = toolSpace(svgCanvas)
@@ -135,13 +134,7 @@ export default defineFeature({
 
       callback () {
         const title = `${name}:buttons.0.title`
-        // In the Cutter's flyout: both take a path or a shape apart.
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_scissors" command="tool_scissors" title="${title}" src="scissors.svg"></se-button>`,
-          12
-        )
-        svgEditor.leftPanel.addModeCommand('tool_scissors', 'scissors', { label: title, hint: 'hints.scissors' })
+        svgEditor.leftPanel.addTool('tool_scissors', { title })
       }
     }
   }

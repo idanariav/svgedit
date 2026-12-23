@@ -42,7 +42,6 @@ export type Field = { key: string, type: 'number' | 'checkbox', min?: number, ma
 const MODES: Mode[] = ['spiral', 'arc', 'rectgrid', 'polargrid']
 const UNDO_LABEL: Record<Mode, string> = { spiral: 'Draw spiral', arc: 'Draw arc', rectgrid: 'Draw rectangular grid', polargrid: 'Draw polar grid' }
 const MODE_TITLE: Record<Mode, number> = { spiral: 0, arc: 1, rectgrid: 2, polargrid: 3 }
-const BUTTON_ICON: Record<Mode, string> = { spiral: 'spiral.svg', arc: 'arc.svg', rectgrid: 'grid_rect.svg', polargrid: 'grid_polar.svg' }
 
 /** Which option an arrow key steps, per mode. `vertical` = ↑/↓, `horizontal` = ←/→. */
 const ARROW_OPTION: Record<string, { vertical?: string, horizontal?: string }> = {
@@ -87,7 +86,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
     const t = (key: string) => svgEditor.i18next.t(`${name}:${key}`)
 
@@ -391,13 +389,8 @@ export default defineFeature({
       name: t('name'),
 
       callback () {
-        const template = document.createElement('template')
-        template.innerHTML = MODES.map((mode) =>
-          `<se-button id="tool_${mode}" command="tool_${mode}" title="${name}:buttons.${MODE_TITLE[mode]}.title" src="${BUTTON_ICON[mode]}"></se-button>`
-        ).join('')
-        $req('tools_shapes').append(template.content.cloneNode(true))
         for (const mode of MODES) {
-          svgEditor.leftPanel.addModeCommand(`tool_${mode}`, mode, { label: `${name}:buttons.${MODE_TITLE[mode]}.title`, hint: 'hints.shape_family' })
+          svgEditor.leftPanel.addTool(`tool_${mode}`, { title: `${name}:buttons.${MODE_TITLE[mode]}.title` })
         }
         // Space is read here, not from keyDown's payload alone: the editor's own
         // keyup handler only knows about its pan mode.

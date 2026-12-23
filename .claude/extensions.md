@@ -175,12 +175,12 @@ User-facing behaviour (what a control does, its keys) is in [`tools.md`](tools.m
 
 Register the tool from `init()`; its `id` is the mode name `setMode(id)` switches to
 (the toolbar button keeps calling `setMode`, and stays a command — see below).
-**Its button's place:** insert it anywhere in `#tools_left`, then list its id in a slot of `TOOL_CATEGORIES`
-(`src/editor/toolCategories.ts`): beside the tools it is a variant of (a flyout), or as a slot of its own in the right
-category. An unlisted tool gets its own button under "Other" at the end of the column.
-**Its hint:** pass `hint` to `addModeCommand` (a locale key or text, `**…**` around keys and gestures: `'**Drag** to spin ·
-**Shift** snaps to 15°'`), shown on the hint line while the mode is on (tools.md › Hint line); a tool on its own command
-calls `svgEditor.toolHints.set(mode, hint)`. The e2e suite fails for a column tool without one.
+**Its button:** declare the tool once in `src/editor/toolCatalog.ts` (command id, mode, icon, default key, hint, and the
+tablet shell's "More tools" entry), in a slot of its category: beside the tools it is a variant of (a flyout), or a slot
+of its own. Then, in the extension's `callback()`, `svgEditor.leftPanel.addTool('tool_spiral', { title, onEnter })` makes
+the button and the command that arms the mode; a tool with a command of its own calls `addToolButton(id, title)` and
+registers it. `tests/e2e/tool-catalog.spec.js` fails on a column tool the catalog does not list, and on one without a
+command or a hint.
 
 ```js
 svgCanvas.registerTool({

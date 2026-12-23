@@ -39,7 +39,7 @@ switch to the plugin repo instead.
 | `src/editor/images/` | SVG toolbar icons (source of truth — `dist/` is gitignored) |
 | `src/editor/svgedit.css` | Editor base stylesheet |
 | `src/editor/Editor.ts` | Main editor entry point |
-| `src/editor/commands.js`, `coreCommands.ts` | **Command registry** (`editor.commands`): every user-visible action is a command with a stable id (never rename one — hotkey overrides and favorites store them). New toolbar action = register a command (panel buttons: `panelCommands.ts`; extensions: `svgEditor.commands.register`, drawing tools: `leftPanel.addModeCommand`) + `command="<id>"` on the button, no `$click` |
+| `src/editor/commands.js`, `coreCommands.ts` | **Command registry** (`editor.commands`): every user-visible action is a command with a stable id (never rename one — hotkey overrides and favorites store them). New toolbar action = register a command (panel buttons: `panelCommands.ts`; extensions: `svgEditor.commands.register`, a left-column tool: an entry in `src/editor/toolCatalog.ts` + `leftPanel.addTool`) + `command="<id>"` on the button, no `$click` |
 | `src/editor/automation.ts` | `editor.automation`: `inspect()`, `pointer()` (document coordinates), `key()` |
 | `packages/svgcanvas/core/transaction.js` | `svgCanvas.transact(label, fn)` — prefer it over hand-built `BatchCommand`s (one undo step, rolls back on throw). Never construct a `ChangeElementCommand` *before* the mutation |
 | `packages/svgcanvas/core/tool-registry.js` | `svgCanvas.registerTool` — the contract for new drawing tools (document-space events, automatic undo; `options()/setOption()` give a tool an options bar, drawn by `src/editor/panels/toolOptionsBar.ts`) |

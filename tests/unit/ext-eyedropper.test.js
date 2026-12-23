@@ -12,12 +12,12 @@ describe('ext-eyedropper', () => {
 
   beforeEach(async () => {
     toolsLeft = document.createElement('div')
+    toolsLeft.id = 'tools_left'
     document.body.append(toolsLeft)
 
     svgCanvas = {
       $id: vi.fn((id) => (id === 'tools_left' ? toolsLeft : document.getElementById(id))),
       $req: vi.fn((id) => (id === 'tools_left' ? toolsLeft : document.getElementById(id))),
-      insertChildAtIndex: vi.fn((parent, html) => { parent.innerHTML = html }),
       getMode: vi.fn(() => 'eyedropper'),
       getSelectedElements: vi.fn(() => []),
       transact: vi.fn((label, fn) => fn()),
@@ -62,7 +62,9 @@ describe('ext-eyedropper', () => {
   }
 
   it('injects the toolbar button as a view of the tool_eyedropper command', () => {
-    expect(svgCanvas.insertChildAtIndex).toHaveBeenCalledWith(toolsLeft, expect.stringContaining('command="tool_eyedropper"'), 12)
+    const button = toolsLeft.querySelector('#tool_eyedropper')
+    expect(button.getAttribute('command')).toBe('tool_eyedropper')
+    expect(button.getAttribute('src')).toBe('eye_dropper.svg')
     expect(svgEditor.commands.get('tool_eyedropper').adapter).toBe(false)
   })
 

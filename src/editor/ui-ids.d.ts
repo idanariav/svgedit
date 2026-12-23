@@ -163,7 +163,6 @@ interface ElementIdMap {
   'ext-live-effects-note': HTMLParagraphElement
   'ext-live-effects-panel': HTMLDivElement
   'ext-live-effects-rows': HTMLDivElement
-  'ext-panning': HTMLElementTagNameMap['se-button']
   fav_close: HTMLButtonElement
   fav_container: HTMLDivElement
   fav_done: HTMLButtonElement
@@ -493,8 +492,6 @@ interface ElementIdMap {
   title_panel: HTMLDivElement
   tool_add_subpath: HTMLElementTagNameMap['se-button']
   tool_align_relative: HTMLElementTagNameMap['se-list']
-  tool_blend: HTMLElementTagNameMap['se-button']
-  tool_blobbrush: HTMLElementTagNameMap['se-button']
   tool_bold: HTMLElementTagNameMap['se-button']
   tool_bool_crop: HTMLElementTagNameMap['se-list-item']
   tool_bool_divide: HTMLElementTagNameMap['se-list-item']
@@ -506,7 +503,6 @@ interface ElementIdMap {
   tool_bool_subtract: HTMLElementTagNameMap['se-list-item']
   tool_bool_trim: HTMLElementTagNameMap['se-list-item']
   tool_bool_union: HTMLElementTagNameMap['se-list-item']
-  tool_brush: HTMLElementTagNameMap['se-button']
   tool_canvas_settings: HTMLElementTagNameMap['se-canvas-settings']
   tool_char_style: HTMLElementTagNameMap['se-select']
   tool_char_style_clear: HTMLElementTagNameMap['se-button']
@@ -515,11 +511,7 @@ interface ElementIdMap {
   tool_clear: HTMLElementTagNameMap['se-menu-item']
   tool_clip_set: HTMLElementTagNameMap['se-button']
   tool_command_search: HTMLElementTagNameMap['se-menu-item']
-  tool_corners: HTMLElementTagNameMap['se-button']
-  tool_curvature: HTMLElementTagNameMap['se-button']
-  tool_cutter: HTMLElementTagNameMap['se-button']
   tool_dash_fit: HTMLElementTagNameMap['se-button']
-  tool_distort: HTMLElementTagNameMap['se-button']
   tool_distribute_spacing: HTMLElementTagNameMap['se-spin-input']
   tool_docprops_back: HTMLDivElement
   tool_docprops_cancel: HTMLButtonElement
@@ -527,7 +519,6 @@ interface ElementIdMap {
   tool_editor_prefs: HTMLElementTagNameMap['se-menu-item']
   tool_ellipse: HTMLElementTagNameMap['se-button']
   tool_export: HTMLElementTagNameMap['se-menu-item']
-  tool_eyedropper: HTMLElementTagNameMap['se-button']
   tool_favorites: HTMLElementTagNameMap['se-menu-item']
   tool_fhpath: HTMLElementTagNameMap['se-button']
   tool_flip_h: HTMLElementTagNameMap['se-button']
@@ -538,7 +529,6 @@ interface ElementIdMap {
   tool_font_variations: HTMLElementTagNameMap['se-input']
   tool_font_weight: HTMLElementTagNameMap['se-select']
   tool_frame: HTMLElementTagNameMap['se-button']
-  tool_gradient: HTMLElementTagNameMap['se-button']
   tool_grayscale_view: HTMLElementTagNameMap['se-button']
   tool_group_elements: HTMLElementTagNameMap['se-button']
   tool_hints_view: HTMLElementTagNameMap['se-button']
@@ -558,7 +548,6 @@ interface ElementIdMap {
   tool_make_link_multi: HTMLElementTagNameMap['se-button']
   tool_mask_set: HTMLElementTagNameMap['se-button']
   tool_match_strokes: HTMLElementTagNameMap['se-button']
-  tool_measure: HTMLElementTagNameMap['se-button']
   tool_mobile_mode: HTMLElementTagNameMap['se-menu-item']
   tool_node_clone: HTMLElementTagNameMap['se-button']
   tool_node_corner: HTMLElementTagNameMap['se-button']
@@ -576,19 +565,15 @@ interface ElementIdMap {
   tool_path_offset: HTMLElementTagNameMap['se-offset-settings']
   tool_perspective_x: HTMLElementTagNameMap['se-spin-input']
   tool_perspective_y: HTMLElementTagNameMap['se-spin-input']
-  tool_polygon: HTMLElementTagNameMap['se-button']
   tool_prefs_back: HTMLDivElement
   tool_prefs_cancel: HTMLButtonElement
   tool_prefs_save: HTMLButtonElement
-  tool_puppet_warp: HTMLElementTagNameMap['se-button']
   tool_ratio_lock: HTMLElementTagNameMap['se-button']
   tool_recolor: HTMLElementTagNameMap['se-button']
   tool_rect: HTMLElementTagNameMap['se-button']
   tool_redo: HTMLElementTagNameMap['se-button']
-  tool_rotate3d: HTMLElementTagNameMap['se-button']
   tool_save: HTMLElementTagNameMap['se-menu-item']
   tool_save_as: HTMLElementTagNameMap['se-menu-item']
-  tool_scissors: HTMLElementTagNameMap['se-button']
   tool_search: HTMLElementTagNameMap['se-button']
   tool_select: HTMLElementTagNameMap['se-button']
   tool_select_same: HTMLElementTagNameMap['se-list']
@@ -600,9 +585,7 @@ interface ElementIdMap {
   tool_select_same_strokeweight: HTMLElementTagNameMap['se-list-item']
   tool_select_same_type: HTMLElementTagNameMap['se-list-item']
   tool_shapelib: HTMLElementTagNameMap['se-shape-library']
-  tool_shaper: HTMLElementTagNameMap['se-button']
   tool_smart_snap: HTMLElementTagNameMap['se-button']
-  tool_smooth: HTMLElementTagNameMap['se-button']
   tool_smooth_path: HTMLElementTagNameMap['se-smooth-path-settings']
   tool_smooth_path_multi: HTMLElementTagNameMap['se-smooth-path-settings']
   tool_source_back: HTMLDivElement
@@ -610,7 +593,6 @@ interface ElementIdMap {
   tool_source_dynamic: HTMLInputElement
   tool_source_save: HTMLButtonElement
   tool_split_grid: HTMLElementTagNameMap['se-button']
-  tool_star: HTMLElementTagNameMap['se-button']
   tool_stroke_to_path: HTMLElementTagNameMap['se-button']
   tool_tablet_mode: HTMLElementTagNameMap['se-menu-item']
   tool_text: HTMLElementTagNameMap['se-button']
@@ -646,8 +628,6 @@ interface ElementIdMap {
   tool_undo: HTMLElementTagNameMap['se-button']
   tool_ungroup: HTMLElementTagNameMap['se-button']
   tool_unlink_use: HTMLElementTagNameMap['se-button']
-  tool_wand: HTMLElementTagNameMap['se-button']
-  tool_width: HTMLElementTagNameMap['se-button']
   tool_wireframe: HTMLElementTagNameMap['se-button']
   tool_word_spacing: HTMLElementTagNameMap['se-spin-input']
   'tool-wrapper': HTMLDivElement

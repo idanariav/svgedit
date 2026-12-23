@@ -85,7 +85,7 @@ for *tool metadata and `se:` attributes* here, not for a schema-driven property 
 - [x] C1 Remap `se:` id references on every copy path — S — deps: none (`core/id-refs.ts`; also duplicate / release layer, which had the same fault; the `IDsUpdated` hook is gone; `tests/e2e/copy-references.spec.js`)
 - [x] C2 `se:` attribute descriptor table — M — deps: C1 (`core/se-attrs.ts`; validators, parsers, remaps and `model/features` stay with their owners, since they need a DOM or their own grammar)
 - [x] C3 Tool option validation and `tool_set_option` — S — deps: none (`toolOptionValue` in `tool-registry.ts`)
-- [ ] C4 One declaration per tool — M-L — deps: none
+- [x] C4 One declaration per tool — M-L — deps: none (`src/editor/toolCatalog.ts`, `leftPanel.addTool`; the editor's own buttons stay in `LeftPanel.html`, listed in the catalog for their place only)
 - [ ] C5 Built-in shape modes on `registerTool` — M — deps: C4
 
 ## Adjustments to the rearchitecture plan (proposed, not applied)

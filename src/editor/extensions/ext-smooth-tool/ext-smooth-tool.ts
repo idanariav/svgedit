@@ -44,7 +44,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
     const tr = (key: string) => svgEditor.i18next.t(`${name}:${key}`)
     const numberPref = (key: string, fallback: number, min: number): number => {
@@ -154,13 +153,7 @@ export default defineFeature({
 
       callback () {
         const title = `${name}:buttons.0.title`
-        // Beside the other freehand tools: after the pencil and the Shaper.
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_smooth" command="tool_smooth" title="${title}" src="smooth-tool.svg"></se-button>`,
-          3
-        )
-        svgEditor.leftPanel.addModeCommand('tool_smooth', 'smooth', { label: title, hint: 'hints.smooth' })
+        svgEditor.leftPanel.addTool('tool_smooth', { title })
       }
     }
   }

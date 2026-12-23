@@ -44,7 +44,6 @@ export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
-    const { $req } = svgCanvas
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
 
     interface Target {
@@ -412,13 +411,7 @@ export default defineFeature({
 
       callback () {
         const title = `${name}:buttons.0.title`
-        // Beside the other stroke tools: after the Smooth tool.
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_width" command="tool_width" title="${title}" src="width-tool.svg"></se-button>`,
-          4
-        )
-        svgEditor.leftPanel.addModeCommand('tool_width', 'width', { label: title, hint: 'hints.width' })
+        svgEditor.leftPanel.addTool('tool_width', { title })
       }
     }
   }

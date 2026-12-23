@@ -657,13 +657,7 @@ export default defineFeature({
 
       callback () {
         const title = `${name}:buttons.0.title`
-        // Beside the other on-canvas editors: after the Distort tool.
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_gradient" command="tool_gradient" title="${title}" src="gradient-tool.svg"></se-button>`,
-          6
-        )
-        svgEditor.leftPanel.addModeCommand('tool_gradient', 'gradient', { label: title, hint: 'hints.gradient' })
+        svgEditor.leftPanel.addTool('tool_gradient', { title })
 
         // The stops of the selected shape's gradient, as commands (the tool does not have to be active)
         const editStops = (label: string, op: StopOp) => () => {

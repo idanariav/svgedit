@@ -222,10 +222,11 @@ describe('ext-shaper', () => {
     vi.restoreAllMocks()
   })
 
-  it('adds one button right after the pencil and arms the shaper mode', () => {
-    const ids = [...document.querySelectorAll('#tools_left > se-button')].map((b) => b.id)
-    assert.deepEqual(ids, ['tool_select', 'tool_fhpath', 'tool_shaper', 'tool_line'])
-    assert.equal(document.getElementById('tool_shaper').getAttribute('command'), 'tool_shaper')
+  it('adds one button, as the catalog declares it, and arms the shaper mode', () => {
+    const buttons = document.querySelectorAll('#tools_left > #tool_shaper')
+    assert.equal(buttons.length, 1) // where it sits is the catalog's category, applied by finalizeToolOrder
+    assert.equal(buttons[0].getAttribute('command'), 'tool_shaper')
+    assert.equal(buttons[0].getAttribute('shortcut'), 'shift+N')
     document.getElementById('tool_shaper').click()
     assert.equal(svgEditor.leftPanel.updateLeftPanel.mock.calls.at(-1)[0], 'tool_shaper')
     assert.equal(setMode.mock.calls.at(-1)[0], 'shaper')

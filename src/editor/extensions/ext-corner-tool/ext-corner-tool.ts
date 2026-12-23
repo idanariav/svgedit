@@ -74,7 +74,6 @@ export default defineFeature({
     }
 
     const { svgCanvas } = svgEditor
-    const { $req } = svgCanvas
 
     type Matrix = { a: number, b: number, c: number, d: number, e: number, f: number }
 
@@ -410,13 +409,7 @@ export default defineFeature({
       name: svgEditor.i18next.t(`${name}:name`),
       callback () {
         const title = `${name}:tool`
-        // After the Gradient tool, the last of the on-canvas shape editors.
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_corners" command="tool_corners" title="${title}" src="corner-tool.svg"></se-button>`,
-          7
-        )
-        svgEditor.leftPanel.addModeCommand('tool_corners', 'corners', { label: title, hint: 'hints.corners' })
+        svgEditor.leftPanel.addTool('tool_corners', { title })
       },
     }
   }

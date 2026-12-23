@@ -240,13 +240,7 @@ export default defineFeature({
       name: tr('name'),
       callback () {
         const title = `${name}:toolTitle`
-        // Beside the other stroke tools: after the Width tool.
-        svgCanvas.insertChildAtIndex(
-          $req('tools_left'),
-          `<se-button id="tool_blend" command="tool_blend" title="${title}" src="blend-tool.svg"></se-button>`,
-          5
-        )
-        svgEditor.leftPanel.addModeCommand('tool_blend', 'blend', { label: title, hint: 'hints.blend' })
+        svgEditor.leftPanel.addTool('tool_blend', { title })
 
         const template = document.createElement('template')
         template.innerHTML = `

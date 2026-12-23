@@ -1,5 +1,6 @@
 // TabletShell.ts — Tablet mode shell: builds the touch command bar + contextual bottom sheet, binds directly to the `selected`/`changed`/`zoomed` `svgCanvas` events (`svgCanvas.bind` is backed by a native…
 import tabletShellHTML from './TabletShell.html'
+import { SHAPE_TOOLS, TOOL_CATALOG } from '../toolCatalog.ts'
 import { fetchSvgEl } from '../components/svgIconLoader.ts'
 import type { PaletteEntry } from '../components/sePalette.ts'
 
@@ -21,42 +22,20 @@ const TOOLS: Array<ToolEntry | null> = [
   null
 ]
 
-const SHAPES: ToolEntry[] = [
-  ['rect', 'rect.svg', 'Rectangle'],
-  ['square', 'square.svg', 'Square'],
-  ['ellipse', 'ellipse.svg', 'Ellipse'],
-  ['circle', 'circle.svg', 'Circle'],
-  ['star', 'star.svg', 'Star'],
-  ['polygon', 'polygon.svg', 'Polygon'],
-  // From ext-shape-family; an entry is left out when its extension is not loaded.
-  ['spiral', 'spiral.svg', 'Spiral'],
-  ['arc', 'arc.svg', 'Arc'],
-  ['rectgrid', 'grid_rect.svg', 'Rectangular grid'],
-  ['polargrid', 'grid_polar.svg', 'Polar grid']
-]
+const SHAPES: ToolEntry[] = SHAPE_TOOLS.map((t) => [t.mode, t.icon, t.tablet])
 const SHAPE_MODES = new Set(SHAPES.map((s) => s[0]))
 
-// The "More tools" flyout: the editing tools that have no button of their own on the bar. Each is a default
-// extension's mode; [mode, iconFile, label]. A tool is listed only when its `tool_<mode>` command exists, so a
-// build without that extension just has a shorter menu. Tools with an options bar on the desktop (Blend, Magic
-// Wand) run on their defaults here, and Shift / Alt (the wand's add / subtract) are not available on touch.
-const MORE_TOOLS: ToolEntry[] = [
-  ['shaper', 'shaper.svg', 'Shaper'],
-  ['scissors', 'scissors.svg', 'Scissors'],
-  ['smooth', 'smooth-tool.svg', 'Smooth'],
-  ['width', 'width-tool.svg', 'Width'],
-  ['blend', 'blend-tool.svg', 'Blend'],
-  ['distort', 'distort-tool.svg', 'Distort'],
-  ['rotate3d', 'rotate3d-tool.svg', '3D Rotate'],
-  ['gradient', 'gradient-tool.svg', 'Gradient'],
-  ['corners', 'corner-tool.svg', 'Corners'],
-  ['measure', 'measure.svg', 'Measure'],
-  ['wand', 'magic-wand.svg', 'Magic Wand'],
-  ['lasso', 'lasso.svg', 'Lasso']
-]
+// The "More tools" flyout: the editing tools that have no button of their own on the bar (`toolCatalog.ts` `more`). A
+// tool is listed only when its command exists, so a build without that extension just has a shorter menu. Tools with an
+// options bar on the desktop (Blend, Magic Wand) run on their defaults here, and Shift / Alt (the wand's add / subtract)
+// are not available on touch.
+const MORE_TOOLS: ToolEntry[] = TOOL_CATALOG.flatMap((c) => c.slots.flat())
+  .filter((t) => t.more)
+  .sort((a, b) => (a.more?.rank ?? 0) - (b.more?.rank ?? 0))
+  .map((t) => [t.mode as string, t.icon as string, t.more?.label as string])
 const MORE_MODES = new Set(MORE_TOOLS.map((t) => t[0]))
-// Modes that come from an extension, so their `tool_<mode>` command may be missing.
-const EXTENSION_MODES = new Set(['spiral', 'arc', 'rectgrid', 'polargrid', ...MORE_MODES])
+// Modes whose command an extension registers, so it may be missing: every tool here but the editor's own shapes.
+const EXTENSION_MODES = new Set([...SHAPE_TOOLS.filter((t) => t.hint).map((t) => t.mode), ...MORE_MODES])
 
 /**
  * The touch-first tablet shell: a slim command bar + a contextual bottom sheet

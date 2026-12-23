@@ -5,7 +5,7 @@
  * named categories, each a short run of **slots**; a slot of several tools is one flyout button whose face shows the
  * tool picked from it last, so ~25 tools fit in ~17 buttons and their place says what kind of tool each one is.
  *
- * The tools are still added by their extensions, anywhere in `#tools_left`; `buildToolSlots` runs once they all
+ * Which tool is in which slot is declared in `toolCatalog.ts`. The tools are added by their extensions, anywhere in `#tools_left`; `buildToolSlots` runs once they all
  * have (`LeftPanel.finalizeToolOrder`) and moves the members of each slot into a generated `se-flyingbutton`
  * (`id="slot-<first tool>"`, `data-tool-slot`). A slot whose tools are all missing is not built, one with a single
  * tool present stays that plain button, and a tool no slot lists (a third-party extension) keeps its own button in
@@ -14,22 +14,10 @@
  * @module toolCategories
  */
 
-export interface ToolCategory {
-  /** stable key: the drawer's slot name (`cat-<key>`) and the locale key `tools.categories.<key>` */
-  key: string
-  /** each slot lists its tools, the default face first */
-  slots: string[][]
-}
+import { TOOL_CATALOG } from './toolCatalog.ts'
 
-export const TOOL_CATEGORIES: ToolCategory[] = [
-  { key: 'select', slots: [['tool_select'], ['tool_wand', 'tool_lasso']] },
-  { key: 'draw', slots: [['tool_fhpath', 'tool_smooth'], ['tool_brush', 'tool_blobbrush'], ['tool_path', 'tool_curvature'], ['tool_cutter', 'tool_scissors']] },
-  { key: 'shapes', slots: [['tools_shapes'], ['tool_line'], ['tool_shaper'], ['tool_shapelib']] },
-  { key: 'modify', slots: [['tool_width', 'tool_distort', 'tool_puppet_warp', 'tool_rotate3d'], ['tool_blend'], ['tool_corners']] },
-  { key: 'insert', slots: [['tool_text'], ['tool_image']] },
-  { key: 'color', slots: [['tool_gradient', 'tool_eyedropper']] },
-  { key: 'view', slots: [['ext-panning', 'tool_measure']] }
-]
+/** The catalog's categories as ids: each slot lists its tools, the default face first. */
+export const TOOL_CATEGORIES = TOOL_CATALOG.map(({ key, slots }) => ({ key, slots: slots.map((slot) => slot.map((t) => t.id)) }))
 
 /** The category of tools no slot lists. */
 export const OTHER_CATEGORY = 'other'

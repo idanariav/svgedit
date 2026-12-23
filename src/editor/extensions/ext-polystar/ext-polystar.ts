@@ -356,28 +356,15 @@ export default defineFeature({
       callback () {
         // Add the button and its handler(s)
         // Note: the star extension needs to be loaded before the polygon extension
-        // Star/polygon join the core "shapes" flyout (tools_shapes, built in
-        // LeftPanel.html) as two more sub-tools rather than a separate flyout —
-        // its <slot> picks up light-DOM children added after it has connected.
+        // Star and polygon join the Shapes flyout (toolCatalog.ts `SHAPE_TOOLS`).
         const titleStar = `${name}:buttons.0.title`
         const titlePolygon = `${name}:buttons.1.title`
-        const buttonTemplate = document.createElement('template')
-        buttonTemplate.innerHTML = `
-            <se-button id="tool_star" command="tool_star" title="${titleStar}" src="star.svg">
-            </se-button>
-            <se-button id="tool_polygon" command="tool_polygon" title="${titlePolygon}" src="polygon.svg">
-            </se-button>
-          `
-        $req('tools_shapes').append(buttonTemplate.content.cloneNode(true))
-        // handler
-        svgEditor.leftPanel.addModeCommand('tool_star', 'star', {
-          label: titleStar,
-          hint: 'hints.star',
+        svgEditor.leftPanel.addTool('tool_star', {
+          title: titleStar,
           onEnter: () => { showPanel(true, 'star'); showPanel(false, 'polygon') }
         })
-        svgEditor.leftPanel.addModeCommand('tool_polygon', 'polygon', {
-          label: titlePolygon,
-          hint: 'hints.polygon',
+        svgEditor.leftPanel.addTool('tool_polygon', {
+          title: titlePolygon,
           onEnter: () => { showPanel(true, 'polygon'); showPanel(false, 'star') }
         })
         // Hide each context panel when the canvas leaves its drawing mode.
