@@ -13,6 +13,7 @@ import { createLayerBatch } from './layer-batch.ts'
 import { NS } from './namespaces.ts'
 import { spaceHostOf } from './math.ts'
 import { copyElem as utilCopyElem } from './copy-elem.ts'
+import { remapReferences } from './dom-utils.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
 const visElems =
@@ -722,6 +723,7 @@ export class Drawing {
     const group = layer.getGroup()
 
     // Clone children
+    const idMap: Record<string, string> = {}
     const children = [...currentGroup.childNodes] as Element[]
     children.forEach(child => {
       if (child.nodeType !== 1) {
@@ -731,8 +733,9 @@ export class Drawing {
       if (child.localName === 'title') {
         return
       }
-      group.append(this.copyElem(child))
+      group.append(this.copyElem(child, idMap))
     })
+    remapReferences([group], idMap)
 
     // Update layer containers and current_layer.
     const index = this.indexCurrentLayer()
@@ -961,10 +964,21 @@ export class Drawing {
   }
 
   /**
+   * Copy a set of elements (with `copyElem`); a reference from one of them to another follows the copy.
+   */
+  copyElems (els: Element[]): Element[] {
+    const idMap: Record<string, string> = {}
+    const copies = els.map((el) => this.copyElem(el, idMap))
+    remapReferences(copies, idMap)
+    return copies
+  }
+
+  /**
    * Create a clone of an element, updating its ID and its children's IDs when needed.
    * @param el DOM element to clone
+   * @param idMap collects old id → new id, for `copyElems` and for callers copying with defs of their own
    */
-  copyElem (el: Element): Element {
+  copyElem (el: Element, idMap?: Record<string, string>): Element {
     // Preserve each source element's own id prefix (e.g. `ellipse_1` →
     // `ellipse_2`) instead of forcing the default `svg_`, matching paste.
     const getNextIdClosure = (srcEl: Element) => {
@@ -973,7 +987,7 @@ export class Drawing {
       const prefix = String(srcId).replace(/\d+$/, '') || this.idPrefix
       return this.getNextIdWithPrefix(prefix)
     }
-    return utilCopyElem(el, getNextIdClosure)
+    return utilCopyElem(el, getNextIdClosure, idMap)
   }
 }
 

@@ -6,7 +6,7 @@
  * @copyright 2010 Alexis Deveria, 2010 Jeff Schiller
  */
 
-import { assignAttributes, consolidateTransformList, getRotationAngle, getUrlFromAttr } from './dom-utils.ts'
+import { assignAttributes, consolidateTransformList, getRotationAngle, remapReferences } from './dom-utils.ts'
 import { matrixMultiply, transformListToTransform, getTransformList } from './math.ts'
 import { rotationFirst } from './rotation-first.ts'
 import { planPlacement, moveEdit, moveElement } from './placement.ts'
@@ -230,23 +230,8 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
       const defs = svgCanvas.findDefs()
       defEntries = clonedDefs.map((def) => ({ parent: defs, el: def }))
     }
-    // Rewrite an element's (and its descendants') url(#…)/href references from
-    // the originals' def ids to the freshly cloned ones above.
-    const remapToClonedDefs = (el: Element): void => {
-      Array.from(el.attributes).forEach((attr) => {
-        if ((attr.name === 'href' || attr.name === 'xlink:href') && attr.value.startsWith('#')) {
-          const refId = attr.value.slice(1)
-          if (refId in defIdMap) el.setAttribute(attr.name, `#${defIdMap[refId]}`)
-          return
-        }
-        const url = getUrlFromAttr(attr.value)
-        if (url) {
-          const refId = url[0] === '#' ? url.slice(1) : url
-          if (refId in defIdMap) el.setAttribute(attr.name, attr.value.replace(url, `#${defIdMap[refId]}`))
-        }
-      })
-      Array.from(el.children).forEach(remapToClonedDefs)
-    }
+    // old id → new id of everything copied here (the defs above, then the elements)
+    const idMap: Record<string, string> = { ...defIdMap }
 
     const clones: Array<{ parent: Element, el: Element }> = []
     const detach = new Map<string, ReturnType<typeof getGroupDetachTarget>['matrix']>()
@@ -263,12 +248,14 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
     // detach the clone all the way out to the layer, baking in the groups'
     // combined transform so it stays in the same visual spot.
       const original = copiedElements[i]
-      elem = copiedElements[i] = drawing.copyElem(original)
-      if (Object.keys(defIdMap).length) remapToClonedDefs(elem)
+      elem = copiedElements[i] = drawing.copyElem(original, idMap)
       const { targetParent, matrix } = getGroupDetachTarget(original.parentNode as Element)
       clones.push({ parent: targetParent, el: elem })
       if (targetParent !== original.parentNode) detach.set(elem.id, matrix)
     }
+
+    // once all are copied: a connector, mirror twin or textPath copied with what it points at follows the copy
+    remapReferences([...defEntries.map((d) => d.el), ...copiedElements as Element[]], idMap)
 
     if (clones.length) {
       svgCanvas.transact('Clone Elements', () => {

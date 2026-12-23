@@ -99,6 +99,7 @@
 | `history.js` | The undo stack and the entries on it |
 | `hit.ts` | Geometric hit testing: what a rectangle (the marquee, a lasso's box) reaches, by the shapes themselves rather than by their boxes |
 | `hoist-resources.ts` | Takes the resources of an imported document out of the group it became, into the drawing's `<defs>` (a model edit) |
+| `id-refs.ts` | How an attribute names another element, and what a reference becomes when elements are copied under new ids |
 | `image-crop.ts` | Destructive crop for imported raster `<image>` elements |
 | `interaction-style.ts` | The editor's interaction state on the drawing, as CSS rather than attributes on its elements (roadmap R11): which layers take presses, and the dimming of what lies outside the group being edited |
 | `json.ts` | Tools for SVG handle on JSON format |

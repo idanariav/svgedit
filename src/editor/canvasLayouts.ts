@@ -21,6 +21,7 @@
  * (the popover offers no overwrite/delete for them), and `saveCanvasLayout`
  * receives each newly saved layout instead of the whole array.
  */
+import { remapJsonReferences } from '@svgedit/svgcanvas/core/id-refs.ts'
 import { getUserDataAdapter } from './userDataAdapter.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 
@@ -191,27 +192,9 @@ export const applyLayout = (editor: EditorInstance, layout: CanvasLayout): void 
     }
     elem?.children?.forEach(checkIDs)
   }
-  const remapReferences = (elem: import('@svgedit/svgcanvas').SVGElementJSON) => {
-    const attrs = elem?.attr
-    if (attrs) {
-      for (const [attrName, attrVal] of Object.entries(attrs)) {
-        if (typeof attrVal !== 'string' || !attrVal) continue
-        if ((attrName === 'href' || attrName === 'xlink:href') && attrVal.startsWith('#')) {
-          const refId = attrVal.slice(1)
-          if (refId in changedIDs) attrs[attrName] = `#${changedIDs[refId]}`
-          continue
-        }
-        const m = /url\(#([^)]+)\)/.exec(attrVal)
-        if (m && m[1] in changedIDs) {
-          attrs[attrName] = attrVal.replace(`#${m[1]}`, `#${changedIDs[m[1]]}`)
-        }
-      }
-    }
-    elem?.children?.forEach(remapReferences)
-  }
   const all = [...defsJson, ...drawJson]
   all.forEach(checkIDs)
-  all.forEach(remapReferences)
+  all.forEach((elem) => remapJsonReferences(elem, changedIDs))
 
   // 4. Replace any same-named layer from a previous apply, then create fresh.
   const layerName = LAYER_PREFIX + layout.name

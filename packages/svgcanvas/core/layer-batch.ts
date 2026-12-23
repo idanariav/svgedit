@@ -168,7 +168,7 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
     const xml = new XMLSerializer()
     // each new layer is parsed from its markup (nothing is written on a live element); a build layer carries copies of the objects so far
     const made = objects.map((_, i) => {
-      const copies = build ? objects.slice(0, i + 1).map((o) => xml.serializeToString(drawing().copyElem(o))).join('') : ''
+      const copies = build ? drawing().copyElems(objects.slice(0, i + 1)).map((o) => xml.serializeToString(o)).join('') : ''
       const markup = `<g xmlns="${NS.SVG}" class="${Layer.CLASS_NAME}" id="${svgCanvas.getNextId('layer')}"><title>${toXml(nextName())}</title>${copies}</g>`
       return doc.importNode(new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement, true) as unknown as SVGGElement
     })

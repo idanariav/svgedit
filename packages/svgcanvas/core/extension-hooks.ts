@@ -16,8 +16,6 @@
  * @license MIT
  */
 
-import type { SVGElementJSON } from '../svgcanvas.ts'
-
 /** `gestureStarted`: the main button went down on the canvas (after the mode's own handling). */
 export interface GestureStartedPayload {
   event: MouseEvent
@@ -61,14 +59,6 @@ export interface KeyDownPayload {
 /** `zoomChanged` receives the new zoom factor (1 = 100%) as a bare number. */
 export type ZoomChangedPayload = number
 
-export interface IDsUpdatedPayload {
-  /** the pasted elements, as the clipboard's JSON (not yet in the document) */
-  elems: SVGElementJSON[]
-  /** maps old id to new id */
-  changes: Record<string, string>
-  // Return `{ remove: string[] }` to drop elements by id.
-}
-
 export interface CanvasUpdatedPayload {
   new_x: number
   new_y: number
@@ -101,11 +91,10 @@ export interface OpenedDocumentPayload {
  */
 export interface ExtensionHookPayloads {
   keyDown: KeyDownPayload
-  IDsUpdated: IDsUpdatedPayload
 }
 
 export const EXTENSION_HOOKS: ReadonlyArray<keyof ExtensionHookPayloads> = Object.freeze([
-  'keyDown', 'IDsUpdated'
+  'keyDown'
 ] as const)
 
 export const isExtensionHook = (name: string): boolean => (EXTENSION_HOOKS as readonly string[]).includes(name)

@@ -78,3 +78,9 @@ Found while implementing the comparison; none has a file in `tests/e2e/fixtures/
 - **HTML inside `<foreignObject>` loses its `style`** (reported by the load, still a visible change). Keeping it verbatim
   lets CSS `url()` fetch from outside.
 - **The page scale cannot be changed or reset in the editor** (`data-se-page-scale`): canvas settings only say it.
+
+## A duplicated repeat source keeps the original's repeat key (2026-12-23, not reproduced)
+
+`se:repeat-source` / `se:repeat-copy` hold a shared key, not an element id, so copying a source leaves both under one
+key and `resolveUnit` (`ext-repeat.ts`) would take them as one repeat's sources. Found by reading; reproduce first. A copy
+would need a fresh key for the copied set. Small.

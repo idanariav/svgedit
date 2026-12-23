@@ -6,9 +6,11 @@ import dataStorage from './dataStorage.ts'
  * Create a clone of an element, updating its ID and its children's IDs when needed.
  * @param el - DOM element to clone
  * @param getNextId - The getter of the next unique ID. Receives the source element so callers can preserve its id prefix.
+ * @param idMap - Collects old id → new id. References are not rewritten here: once every element of the set is copied,
+ *   `remapReferences(copies, idMap)`, so a reference between two of them follows the copies
  * @returns The cloned element
  */
-export const copyElem = (el: Element, getNextId: (el: Element) => string): Element => {
+export const copyElem = (el: Element, getNextId: (el: Element) => string, idMap?: Record<string, string>): Element => {
   const ownerDocument = el?.ownerDocument || document
   // manually create a copy of the element
   const newEl = ownerDocument.createElementNS(el.namespaceURI, el.nodeName)
@@ -22,12 +24,14 @@ export const copyElem = (el: Element, getNextId: (el: Element) => string): Eleme
   // set the copied element's new id
   newEl.removeAttribute('id')
   newEl.id = getNextId(el)
+  const oldId = el.getAttribute('id')
+  if (idMap && oldId) idMap[oldId] = newEl.id
 
   // now create copies of all children
   el.childNodes.forEach((child) => {
     switch (child.nodeType) {
       case 1: // element node
-        newEl.append(copyElem(child as Element, getNextId))
+        newEl.append(copyElem(child as Element, getNextId, idMap))
         break
       case 3: // text node
       case 4: // cdata section node

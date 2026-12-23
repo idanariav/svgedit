@@ -47,7 +47,6 @@ export default defineFeature({
       // Hooks, all optional, each typed with its payload (core/extension-hooks.ts):
       keyDown ({ event }) { },                  // an Editor-owned keydown; return { preventDefault: true } to swallow it
 
-      // IDsUpdated ({ elems, changes }) { }   // a paste re-numbered ids; return { remove: ids } to drop elements
 
       // Runs once, after every extension has been added
       callback () { }

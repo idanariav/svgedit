@@ -831,32 +831,6 @@ export default defineFeature({
           if (hovered) showHoverHighlight(hovered, e.clientX, e.clientY)
           else hideHoverHighlight()
         })
-      },
-      IDsUpdated (input) {
-        const remove: string[] = []
-        input.elems.forEach(function (clipElem) {
-          const elem = { attr: clipElem.attr as Record<string, string> }
-          // Legacy both-ends connector attribute.
-          if ('se:connector' in elem.attr) {
-            elem.attr['se:connector'] = elem.attr['se:connector']
-              .split(' ')
-              .map(function (oldID: string | number) {
-                return input.changes[oldID]
-              })
-              .join(' ')
-            // Drop the connector if one end failed to remap (e.g. 'svg_21 ').
-            if (!/. ./.test(elem.attr['se:connector'])) {
-              remove.push(elem.attr.id)
-            }
-          }
-          // New per-endpoint bindings: remap each independently; leave free ends.
-          for (const a of ['se:bind-start', 'se:bind-end']) {
-            if (a in elem.attr && input.changes[elem.attr[a]]) {
-              elem.attr[a] = input.changes[elem.attr[a]]
-            }
-          }
-        })
-        return { remove }
       }
     }
   }

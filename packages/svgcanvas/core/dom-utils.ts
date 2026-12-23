@@ -12,6 +12,8 @@ import { getTransformList, transformListToTransform } from './math.ts'
 import { hidesRotation, rotationDrift, rotationFirst } from './rotation-first.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { XY } from './canvas-state.ts'
+import { remapRefValue } from './id-refs.ts'
+import type { IdMap } from './id-refs.ts'
 
 /** The members `dom-utils.ts` gives its canvas. */
 export interface DomUtilsApi {
@@ -305,6 +307,21 @@ const REF_ATTRS: string[] = [
 ]
 
 /**
+ * Point every reference in `rootEls` (and their descendants) to a key of `idMap` at its new id (`id-refs.ts`).
+ */
+export const remapReferences = (rootEls: Element[], idMap: IdMap): void => {
+  const visit = (el: Element): void => {
+    for (const attr of Array.from(el.attributes)) {
+      const next = remapRefValue(attr.name, attr.value, idMap)
+      // the Attr's own value, so a namespaced attribute keeps its namespace
+      if (next !== attr.value) attr.value = next
+    }
+    Array.from(el.children).forEach(visit)
+  }
+  rootEls.forEach((root) => { if (root) visit(root) })
+}
+
+/**
  * Rewrite every `id` on the given root elements (and their descendants) to a
  * fresh id, then update any internal `url(#…)` / `href="#…"` references so they
  * keep pointing at the renamed elements. Used when inserting a stored shape so
@@ -331,23 +348,7 @@ export const remapElementIdsAndRefs = (rootEls: Element[], getNewId: () => strin
     }
   })
   // Second pass: rewrite references to the renamed ids.
-  allEls.forEach((el) => {
-    REF_ATTRS.forEach((name) => {
-      const val = el.getAttribute?.(name) as string
-      const url = getUrlFromAttr(val)
-      if (!url) return
-      const refId = url[0] === '#' ? url.slice(1) : url
-      if (refId in idMap) el.setAttribute(name, val.replace(`#${refId}`, `#${idMap[refId]}`))
-    })
-    const plainHref = el.getAttribute?.('href')
-    if (plainHref?.startsWith('#') && plainHref.slice(1) in idMap) {
-      el.setAttribute('href', `#${idMap[plainHref.slice(1)]}`)
-    }
-    const xlinkHref = el.getAttributeNS?.(NS.XLINK, 'href')
-    if (xlinkHref?.startsWith('#') && xlinkHref.slice(1) in idMap) {
-      el.setAttributeNS(NS.XLINK, 'href', `#${idMap[xlinkHref.slice(1)]}`)
-    }
-  })
+  remapReferences(rootEls, idMap)
   return idMap
 }
 /** The `feGaussianBlur` of a filter element: its first child, else the first one among its children. */

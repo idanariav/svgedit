@@ -1,5 +1,5 @@
 // paste-elem.js — Paste handler
-import { getUrlFromAttr } from './dom-utils.ts'
+import { remapJsonReferences } from './id-refs.ts'
 import { getGroupDetachTarget, applyGroupDetachTransform } from './group-detach.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { SVGElementJSON } from '../svgcanvas.ts'
@@ -77,45 +77,7 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
     clipb.forEach((elem) => checkIDs(elem))
 
     // Update any internal references in the clipboard to match the new IDs.
-    const remapReferences = (elem: SVGElementJSON): void => {
-      const attrs = elem?.attr
-      if (attrs) {
-        for (const [attrName, attrVal] of Object.entries(attrs)) {
-          if (typeof attrVal !== 'string' || !attrVal) continue
-          if ((attrName === 'href' || attrName === 'xlink:href') && attrVal.startsWith('#')) {
-            const refId = attrVal.slice(1)
-            if (refId in changedIDs) {
-              attrs[attrName] = `#${changedIDs[refId]}`
-            }
-          }
-          const url = getUrlFromAttr(attrVal)
-          if (url) {
-            const refId = url.slice(1)
-            if (refId in changedIDs) {
-              attrs[attrName] = attrVal.replace(url, `#${changedIDs[refId]}`)
-            }
-          }
-        }
-      }
-      if (elem.children) elem.children.forEach((child) => remapReferences(child))
-    }
-    clipb.forEach((elem) => remapReferences(elem))
-
-    // Give extensions like the connector extension a chance to reflect new IDs and remove invalid elements
-    // Triggered when `pasteElements` is called from a paste action (context menu or key).
-    svgCanvas.runExtensions(
-      'IDsUpdated',
-      { elems: clipb, changes: changedIDs },
-      true
-    ).forEach(function (extChanges) {
-      if (!extChanges || !('remove' in extChanges)) return
-
-      ;(extChanges.remove as string[]).forEach(function (removeID) {
-        clipb = (clipb as SVGElementJSON[]).filter(function (clipBoardItem) {
-          return clipBoardItem?.attr?.id !== removeID
-        })
-      })
-    })
+    clipb.forEach((elem) => remapJsonReferences(elem, changedIDs))
 
     // Referenced paint servers (gradients/filters/…) carried alongside the copy.
     // Recreate them in <defs> *first* so the pasted shapes' url(#…) references
