@@ -1,5 +1,8 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.50
+- Fix: a paste or key made elsewhere on the page (a note beside the drawing) no longer reaches a drawing, and a drawing on a background tab takes no input. With two drawings on screen and neither clicked, shortcuts wait for a click.
+
 ## 7.4.1-fork.49
 - Feat: the Curvature tool places a smooth stop with Shift-click: later points leave the segment into it as it was, with no corner.
 
