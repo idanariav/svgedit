@@ -1,5 +1,10 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.51
+- Feat: the frame tool has its own cursor.
+- Fix: undo no longer rewinds the text typed in panel fields (which wrote the old value onto the selection and wiped redo); what is typed into a number field in one visit is one undo step.
+- Fix: text put on a path lands on its path and stays with it: moving, turning, resizing, copying or duplicating the text takes the path along.
+
 ## 7.4.1-fork.50
 - Fix: a paste or key made elsewhere on the page (a note beside the drawing) no longer reaches a drawing, and a drawing on a background tab takes no input. With two drawings on screen and neither clicked, shortcuts wait for a click.
 
