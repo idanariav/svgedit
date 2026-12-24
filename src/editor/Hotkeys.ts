@@ -550,6 +550,8 @@ export default class HotkeyManager {
       if (!id) return
       const a = this.actions.get(id)
       if (!a) return
+      // The browser's own undo would rewind text typed in some panel field, unfocused too: its key never reaches it.
+      if (a.ownsKey) e.preventDefault()
       // A disabled command does nothing and leaves the key to the browser.
       if (this.editor.commands.isEnabled(id) !== true) return
       // Text selected in the page beside the drawing is what Cmd/Ctrl+C / X copies: leave the key to the browser.

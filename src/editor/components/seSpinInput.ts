@@ -165,6 +165,8 @@ export class SESpinInput extends HTMLElement {
   _holdTimer: ReturnType<typeof setTimeout> | null
   /** the steps in a row being taken: when the burst ends (see `_joinBurst`) */
   _burst: { timer: ReturnType<typeof setTimeout> | null } | null = null
+  /** which visit to the field this is: what is typed during one is one undo step */
+  _typingSeq = 0
   /** which burst this field is in: the undo history folds the steps of one burst into one (`undoMgr.coalesce`) */
   _burstSeq = 0
   /** a label drag in progress */ _scrub: { id: number, startX: number, lastX: number, acc: number, start: number, original: string, tx: { commit(): unknown, cancel(): void } | null, active: boolean } | null
@@ -355,6 +357,14 @@ export class SESpinInput extends HTMLElement {
     clearTimeout(burst.timer ?? undefined)
     window.removeEventListener('pointerdown', this._onBurstInput, true)
     window.removeEventListener('keydown', this._onBurstInput, true)
+  }
+
+  /** Every keystroke reports, so that the drawing follows the typing; the history keeps the value, not "1", "10", "100". */
+  _reportTyped (): void {
+    const undoMgr = ownerEditor(this)?.svgCanvas?.undoMgr
+    const run = () => this.dispatchEvent(this.$event)
+    if (undoMgr?.coalesce) undoMgr.coalesce(`type:${this.id || this.getAttribute('label') || ''}:${this._typingSeq}`, run)
+    else run()
   }
 
   /** @param digits decimals to keep */
@@ -573,9 +583,10 @@ export class SESpinInput extends HTMLElement {
       const typed = (e.target as HTMLInputElement).value
       if (typed !== this._settled && typed.trim() !== '' && !isNaN(Number(typed))) {
         this.value = (e.target as HTMLInputElement).value
-        this.dispatchEvent(this.$event)
+        this._reportTyped()
       }
     })
+    this.$input.addEventListener('focus', () => { this._typingSeq++ })
     this.$input.addEventListener('change', (e) => {
       e.preventDefault()
       // The browser's change (a blur after typing) repeats what the keyup already reported. By then the selection may be
@@ -584,7 +595,7 @@ export class SESpinInput extends HTMLElement {
       if (typed === this._settled) return
       this.value = typed
       if (this.value.trim() === '') return
-      this.dispatchEvent(this.$event)
+      this._reportTyped()
     })
     // Release focus after a short idle period so tool shortcuts / Delete reach
     // the canvas instead of being swallowed by this field.

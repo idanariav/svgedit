@@ -566,6 +566,25 @@ describe('se-spin-input steps in a row are one undo step', () => {
     expect(new Set(keys).size).toBe(2)
   })
 
+  it('folds the keystrokes typed during one visit into one step', () => {
+    const el = document.createElement('se-spin-input')
+    el.id = 'opacity'
+    document.body.appendChild(el)
+    const input = el.shadowRoot.querySelector('input')
+    const type = (text) => {
+      input.value = text
+      input.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }))
+    }
+    input.dispatchEvent(new FocusEvent('focus'))
+    type('1')
+    type('10')
+    input.dispatchEvent(new FocusEvent('focus'))
+    type('5')
+    expect(keys).toHaveLength(3)
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
+  })
+
   it('still steps when the canvas has no history to coalesce into', () => {
     mock.svgCanvas.undoMgr = {}
     const el = field()

@@ -58,6 +58,8 @@ export interface CommandSpec {
   palette?: boolean
   /** a second button for another command (e.g. the multi-selection toolbar's clone): it owns no keys, so a key can't end up bound twice and rebinding the real command frees it; not listed in palettes or the shortcut manager */
   alias?: boolean
+  /** its key never reaches the browser, even when the command is disabled: the browser's action for it would be wrong here */
+  ownsKey?: boolean
   /** run inside `svgCanvas.transact()` so a throw rolls the drawing back and the whole command is one undo step. Only for synchronous, document-only commands. */
   atomic?: boolean
   /** Steps this command records, taken in a row on the same selection, are one undo step (`undoMgr.coalesce`): arrow-key nudges. */

@@ -19,7 +19,7 @@ import { applyTheme } from './themeUtil.ts'
 import { applyUiMode } from './uiMode.ts'
 import { cursorForMode } from './toolCursors.ts'
 import { getExtension } from './extensions/extensionRegistry.ts'
-import { setActiveEditor, ownsInput, pageTextSelectedOutside, registerEditorRoot } from './domScope.ts'
+import { setActiveEditor, ownsInput, deepActiveElement, pageTextSelectedOutside, registerEditorRoot } from './domScope.ts'
 import { createPasteFallbackArmer } from './pasteFallbackArmer.ts'
 import { classifyClipboardText } from './pasteClipboardText.ts'
 import { NEW_LAYER_OPTION_VALUE } from './panels/RightPanel.ts'
@@ -780,6 +780,13 @@ class EditorStartup {
       }
       // plain wheel falls through to the browser's native vertical scroll
     }, { passive: false })
+
+    // The browser undoes typed text in any field, focused or not (the Edit menu, a chord nothing is bound to). A field
+    // rewound behind the user's back reports that old text and writes it onto the selection, so only the field being
+    // typed in keeps its text history.
+    this.$container.addEventListener('beforeinput', (e) => {
+      if ((e as InputEvent).inputType.startsWith('history') && e.composedPath()[0] !== deepActiveElement()) e.preventDefault()
+    }, { capture: true, signal: this.listenerAbort.signal })
 
     document.addEventListener('keyup', (e) => {
       if (!ownsInput(this, e.target)) return

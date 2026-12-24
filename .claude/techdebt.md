@@ -84,3 +84,9 @@ Found while implementing the comparison; none has a file in `tests/e2e/fixtures/
 `se:repeat-source` / `se:repeat-copy` hold a shared key, not an element id, so copying a source leaves both under one
 key and `resolveUnit` (`ext-repeat.ts`) would take them as one repeat's sources. Found by reading; reproduce first. A copy
 would need a fresh key for the copied set. Small.
+
+## A typed text field is one undo step per keystroke (2026-12-24)
+
+`se-input` (element id, layer / group title, frame name, image URL, font features) reports on every keyup, so each
+keystroke is its own step. `se-spin-input` folds a visit's keystrokes (`undoMgr.coalesce`); the text field cannot reuse
+that for an id, because the key holds the selected ids and a rename changes them. Small.
