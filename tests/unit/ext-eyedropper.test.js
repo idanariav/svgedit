@@ -258,13 +258,13 @@ describe('ext-eyedropper', () => {
   })
 
   it('Escape returns to the select tool while eyedropper mode is active', () => {
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(svgEditor.leftPanel.clickSelect).toHaveBeenCalledTimes(1)
   })
 
   it('Escape is a no-op when eyedropper mode is not active', () => {
     svgCanvas.getMode.mockReturnValue('select')
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(svgEditor.leftPanel.clickSelect).not.toHaveBeenCalled()
   })
 })

@@ -202,7 +202,7 @@ describe('ext-layer_view', () => {
     document.getElementById('tool_layerView').click()
 
     const pressBracket = () =>
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true, cancelable: true }))
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true, cancelable: true }))
 
     pressBracket()
     expect(svgCanvas.setCurrentLayer).toHaveBeenCalledTimes(1)

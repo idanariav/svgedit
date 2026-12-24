@@ -43,6 +43,7 @@ import { getMatrixToContent, getMatrix, matrixMultiply, transformPoint } from '@
 import { getPaperScope } from '@svgedit/svgcanvas/core/paper-utils.ts'
 import { getPathDFromElement } from '@svgedit/svgcanvas/core/path-utils.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { ownsInput } from '../../domScope.ts'
 import { toolInfo } from '../../toolCatalog.ts'
 
 const name = 'puppetwarp'
@@ -551,7 +552,7 @@ export default defineFeature({
     // hotkey dispatcher may already have switched tools on Escape — which would
     // commit the pose instead of cancelling it. Capture runs first.
     window.addEventListener('keydown', (evt) => {
-      if (svgCanvas.getMode() !== name) return
+      if (svgCanvas.getMode() !== name || !ownsInput(svgEditor, evt.target)) return
       if (evt.key === 'Escape') {
         evt.preventDefault()
         cancel()

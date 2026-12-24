@@ -19,7 +19,7 @@ import { applyTheme } from './themeUtil.ts'
 import { applyUiMode } from './uiMode.ts'
 import { cursorForMode } from './toolCursors.ts'
 import { getExtension } from './extensions/extensionRegistry.ts'
-import { setActiveEditor, isActiveEditor, ownsKeyEvent, pageTextSelectedOutside, registerEditorRoot } from './domScope.ts'
+import { setActiveEditor, ownsInput, pageTextSelectedOutside, registerEditorRoot } from './domScope.ts'
 import { createPasteFallbackArmer } from './pasteFallbackArmer.ts'
 import { classifyClipboardText } from './pasteClipboardText.ts'
 import { NEW_LAYER_OPTION_VALUE } from './panels/RightPanel.ts'
@@ -187,7 +187,13 @@ class EditorStartup {
       // landed on a non-focusable canvas child (e.g. an SVG shape).
       this.$container.focus?.({ preventScroll: true })
     }
-    this.$container.addEventListener('pointerdown', activate, true)
+    this.$container.addEventListener('pointerdown', () => {
+      // A press in the drawing takes the page's selection with it, as a press anywhere else does (the canvas prevents
+      // the browser's own). Left in a note beside the drawing, it would aim the next paste at that note.
+      const selection = document.getSelection()
+      if (selection?.anchorNode && !this.$container.contains(selection.anchorNode)) selection.removeAllRanges()
+      activate()
+    }, true)
     // Only track — do NOT call container.focus() here. focusin fires *after*
     // a descendant (an input, a dialog control) already has real focus; the
     // live-focus check already resolves that back to this container, so
@@ -617,15 +623,14 @@ class EditorStartup {
       }
     })
 
-    // ownsKeyEvent (domScope.js) replaces a bare `e.target.nodeName === 'BODY'`
+    // ownsKeyEvent (domScope.js, part of ownsInput) replaces a bare `e.target.nodeName === 'BODY'`
     // check: once activate() (constructor) started focusing $container on every
     // pointerdown, e.target stopped being <body> after the first click, which
     // silently killed the Cmd/Ctrl+V paste-fallback armer below on hosts that
     // never dispatch a native `paste` event (e.g. Obsidian/Electron) — see
     // domScope.js's ownsKeyEvent doc for the full history.
     document.addEventListener('keydown', (e) => {
-      if (!ownsKeyEvent(this.$container, e.target)) return
-      if (!isActiveEditor(this)) return // only the focused editor handles shortcuts
+      if (!ownsInput(this, e.target)) return
       // A registered tool (core/tool-registry.js) sees the key first; Escape rolls its gesture back.
       if (this.svgCanvas.toolKeyDown?.(e)) {
         e.preventDefault()
@@ -711,11 +716,14 @@ class EditorStartup {
       })
     }
     this.pasteHandler = (e) => {
-      if (!isActiveEditor(this)) return // only the focused editor handles paste
       // A real native paste event arrived, so the keydown fallback above (armed
       // for Cmd/Ctrl+V) must stand down — otherwise it would fire again ~80ms
-      // later and double-paste.
+      // later and double-paste, or paste what was aimed somewhere else.
       this.pasteFallbackArmer?.disarm()
+      // The paste is this drawing's when focus is in it, or when nothing is focused and the event was aimed at the page
+      // itself: not at a note or the text selected in one beside the drawing.
+      const focused = document.activeElement
+      if (!ownsInput(this, this.$container.contains(focused) ? focused : e.target)) return
       // Let editable fields (inputs, text areas) keep their native paste. `e.target` is retargeted to the shadow host at
       // `document` (a dialog's field, e.g. the image dialog's URL input, would read as `se-image-import-dialog`), so take
       // the event's real origin.
@@ -738,7 +746,7 @@ class EditorStartup {
     // only the async `writeText` in `copySelectedElements` did it, and the browser's own copy of whatever text happened to be
     // selected in the page could take the clipboard instead — so a paste in another drawing found no shapes.
     const onNativeCopy = (e: ClipboardEvent): void => {
-      if (!e.clipboardData || !isActiveEditor(this) || !ownsKeyEvent(this.$container, e.target)) return
+      if (!e.clipboardData || !ownsInput(this, e.target)) return
       // this editor's own Cmd/Ctrl+C / X keydown just ran the copy / cut command (and a cut has already removed the selection)
       const fromKey = performance.now() - this.clipboardKeyAt < 1000
       this.clipboardKeyAt = -Infinity
@@ -774,8 +782,7 @@ class EditorStartup {
     }, { passive: false })
 
     document.addEventListener('keyup', (e) => {
-      if (!ownsKeyEvent(this.$container, e.target)) return
-      if (!isActiveEditor(this)) return // only the focused editor handles shortcuts
+      if (!ownsInput(this, e.target)) return
       if (e.code.toLowerCase() === 'space') {
         // A Space press an extension claimed in its keyDown hook (the shape-family
         // tools use it to move the shape being drawn) never armed pan, so there

@@ -38,26 +38,30 @@ export const clearActiveEditor = (editor: EditorInstance): void => {
   if (activeEditor === editor) activeEditor = null
 }
 
+/** Containers of the editors that are mounted now: added by `registerEditorRoot`, removed by `unregisterEditorRoot`. */
+const mountedRoots: Set<Element> = new Set()
+
+/** Whether the container is on screen: not under `display: none` (a host's background tab) and not detached. */
+const isShown = (container: Element): boolean => container.checkVisibility?.() ?? true
+
 /**
- * Whether the given editor should handle a document-level shortcut: true if it
- * is the active editor, or if no editor has been activated yet.
- * Live focus is checked first: if `document.activeElement` currently sits
- * inside some editor's container, that's authoritative and the answer is
- * decided right there, regardless of `activeEditor`. The cached pointer above
- * is only set on pointerdown/focusin *within* a container (see EditorStartup's
- * `activate()`), so it can go stale — e.g. a host that moves focus into a
- * different editor by other means (switching panes/leaves without a click
- * landing inside the target container, a background instance that was never
- * torn down cleanly and squats the pointer) would otherwise leave document
- * shortcuts/paste targeting the wrong instance until the intended editor's
- * container is clicked/focused again. `activeEditor` is only consulted when
- * nothing is focused inside *any* editor (e.g. focus sits on `document.body`,
- * the common case right after a plain click on the canvas).
+ * Whether the given editor should handle a document-level shortcut or clipboard event. A drawing that is not on screen
+ * never does. Otherwise live focus is checked first: if `document.activeElement` sits inside some editor's container,
+ * that editor is the one. The cached `activeEditor` pointer is only set on pointerdown/focusin *within* a container (see
+ * EditorStartup's `activate()`), so it can go stale — e.g. a host that moves focus into a different editor by other means
+ * (switching panes/leaves without a click landing inside the target container) — and is only consulted when nothing is
+ * focused inside *any* editor (focus on `document.body`, the common case right after a plain click on the canvas).
+ * With no active editor (none touched yet, or the active one destroyed) an editor handles the event only if no other
+ * drawing is on screen with it: every mounted editor hears every document event, so "all of them" would edit drawings
+ * the user is not looking at.
  */
 export const isActiveEditor = (editor: EditorInstance | null): boolean => {
+  const container = editor?.$container
+  if (container && !isShown(container)) return false
   const focusedRoot = closestRoot(document.activeElement)
-  if (focusedRoot !== document) return focusedRoot === editor?.$container
-  return activeEditor === null || activeEditor === editor
+  if (focusedRoot !== document) return focusedRoot === container
+  if (activeEditor !== null) return activeEditor === editor
+  return [...mountedRoots].every((root) => root === container || !isShown(root))
 }
 
 /**
@@ -116,6 +120,13 @@ export const pageTextSelectedOutside = (container: Element): boolean => {
 }
 
 /**
+ * Whether a document-level key or clipboard event aimed at `target` is input to `editor`: it is the active editor and the
+ * event was made in it, or on the page with nothing focused. Every document listener that acts on a drawing asks this.
+ */
+export const ownsInput = (editor: EditorInstance, target: EventTarget | null): boolean =>
+  isActiveEditor(editor) && ownsKeyEvent(editor.$container, target)
+
+/**
  * Resolve the `.svg_editor` root of the currently active editor, for helpers
  * that operate on "the" editor when no explicit instance is given (see
  * `themeUtil.applyTheme` / `uiMode.applyUiMode`). With 2+ editors mounted, a
@@ -137,7 +148,13 @@ const editorsByRoot: WeakMap<Element, EditorInstance> = new WeakMap()
  * Record which editor owns `container` (called once from the editor
  * constructor, next to the `data-svgedit-root` tagging).
  */
-export const registerEditorRoot = (container: Element, editor: EditorInstance): void => { editorsByRoot.set(container, editor) }
+export const registerEditorRoot = (container: Element, editor: EditorInstance): void => {
+  editorsByRoot.set(container, editor)
+  mountedRoots.add(container)
+}
+
+/** The editor in `container` was destroyed: it no longer counts as a drawing on screen. */
+export const unregisterEditorRoot = (container: Element): void => { mountedRoots.delete(container) }
 
 /**
  * The editor that owns `el`, found by walking up to its `data-svgedit-root`

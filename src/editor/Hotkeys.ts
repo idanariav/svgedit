@@ -20,7 +20,7 @@
  * @module Hotkeys
  */
 import { isMac } from '@svgedit/svgcanvas/common/browser'
-import { isActiveEditor, ownsKeyEvent, pageTextSelectedOutside } from './domScope.ts'
+import { ownsInput, pageTextSelectedOutside } from './domScope.ts'
 import { getUserDataAdapter } from './userDataAdapter.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 
@@ -526,13 +526,12 @@ export default class HotkeyManager {
     this._load()
     if (this._handler) document.removeEventListener('keydown', this._handler)
     this._handler = (e: KeyboardEvent) => {
-      if (!isActiveEditor(this.editor)) return
       // Fire only when this editor owns the keystroke. In the standalone editor a
       // canvas click drops focus to `<body>`; when embedded (e.g. the Obsidian
       // plugin) the editor lives inside a container and `<body>` is the host's,
       // so accept either the page body or anything inside this editor's own
       // container. Never steal keystrokes aimed at a focused text field.
-      if (!ownsKeyEvent(this.editor?.$container, e.target)) return
+      if (!ownsInput(this.editor, e.target)) return
       // A registered tool (core/tool-registry.js) sees the key before any shortcut, so that a tool's own
       // Delete (a width point, say) is not also "delete the selected shape".
       const combo = pressedCombo(e)

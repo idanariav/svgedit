@@ -128,7 +128,7 @@ describe('ext-cutter', () => {
     expect(svgCanvas.clearSelection).toHaveBeenCalledTimes(1)
 
     click(150, 80)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
 
     expect(svgCanvas.selectOnly).toHaveBeenCalledWith([shape], true)
     // Must be restored before cutShapes runs, since cutShapes scopes to the selection.
@@ -140,7 +140,7 @@ describe('ext-cutter', () => {
     click(100, 100)
     click(150, 80)
     click(200, 130)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
 
     expect(svgCanvas.cutShapes).toHaveBeenCalledTimes(1)
     expect(svgCanvas.cutShapes).toHaveBeenCalledWith([
@@ -179,7 +179,7 @@ describe('ext-cutter', () => {
     expect(previewD()).toBe('M100,100 C100,100 160,130 200,100')
 
     click(300, 100)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(svgCanvas.cutShapes).toHaveBeenCalledWith([
       { x: 100, y: 100 },
       { x: 200, y: 100, handleIn: { x: -40, y: 30 }, handleOut: { x: 40, y: -30 } },
@@ -215,10 +215,10 @@ describe('ext-cutter', () => {
 
     click(300, 100) // a corner becomes the last vertex
     expect(shown()).toBe(false)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' })) // the curved vertex is last again
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true })) // the curved vertex is last again
     expect(shown()).toBe(true)
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(guide()).toBeNull()
   })
 
@@ -228,7 +228,7 @@ describe('ext-cutter', () => {
     tool.pointerMove(ctx, ev(240, 70))
     tool.pointerMove(ctx, ev(200.5, 100))
     tool.pointerUp(ctx, ev(200.5, 100))
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(svgCanvas.cutShapes).toHaveBeenCalledWith([{ x: 100, y: 100 }, { x: 200, y: 100 }])
   })
 
@@ -237,7 +237,7 @@ describe('ext-cutter', () => {
     tool.pointerDown(ctx, ev(200, 100))
     tool.pointerMove(ctx, ev(250, 103, true))
     tool.pointerUp(ctx, ev(250, 103, true))
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     const [, curved] = svgCanvas.cutShapes.mock.calls[0][0]
     expect(curved.handleOut.y).toBeCloseTo(0)
     expect(curved.handleIn.x).toBeCloseTo(-curved.handleOut.x)
@@ -247,12 +247,12 @@ describe('ext-cutter', () => {
     click(100, 100)
     click(150, 80)
     click(200, 130)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
 
     expect(svgCanvas.cutShapes).not.toHaveBeenCalled()
     expect(previewD()).toBe('M100,100 L150,80')
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(svgCanvas.cutShapes).toHaveBeenCalledWith([
       { x: 100, y: 100 },
       { x: 150, y: 80 }
@@ -269,7 +269,7 @@ describe('ext-cutter', () => {
     expect(overlay.querySelector('#cutter_preview_line')).toBeNull()
 
     // A stray Enter afterwards must not resurrect the cancelled line.
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(svgCanvas.cutShapes).not.toHaveBeenCalled()
   })
 
@@ -279,7 +279,7 @@ describe('ext-cutter', () => {
     tool.cancel(ctx)
 
     expect(overlay.querySelector('#cutter_preview_line')).toBeNull()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(svgCanvas.cutShapes).not.toHaveBeenCalled()
   })
 

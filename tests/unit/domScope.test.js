@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { setActiveEditor, clearActiveEditor, isActiveEditor, getActiveRoot, registerEditorRoot, ownerEditor, requireOwnerEditor } from '../../src/editor/domScope.ts'
+import { setActiveEditor, clearActiveEditor, isActiveEditor, ownsInput, unregisterEditorRoot, getActiveRoot, registerEditorRoot, ownerEditor, requireOwnerEditor } from '../../src/editor/domScope.ts'
 
 describe('domScope active-editor tracking', () => {
   afterEach(() => {
@@ -42,6 +42,59 @@ describe('domScope active-editor tracking', () => {
     clearActiveEditor(editorA) // destroying the actual active editor...
     expect(isActiveEditor(editorB)).toBe(true) // ...correctly reopens "no one is active"
     expect(isActiveEditor(editorC)).toBe(true)
+  })
+
+  describe('only a drawing on screen takes input', () => {
+    const mounted = []
+    const mount = ({ shown = true } = {}) => {
+      const container = document.createElement('div')
+      container.setAttribute('data-svgedit-root', '')
+      container.checkVisibility = () => shown
+      document.body.append(container)
+      const editor = { $container: container }
+      registerEditorRoot(container, editor)
+      mounted.push(container)
+      return editor
+    }
+    afterEach(() => {
+      mounted.splice(0).forEach((c) => { unregisterEditorRoot(c); c.remove() })
+    })
+
+    it('a drawing that is not on screen takes none, even as the active one', () => {
+      const hidden = mount({ shown: false })
+      setActiveEditor(hidden)
+      expect(isActiveEditor(hidden)).toBe(false)
+      expect(ownsInput(hidden, document.body)).toBe(false)
+    })
+
+    it('with no editor active, the one drawing on screen takes it and hidden ones do not', () => {
+      const hidden = mount({ shown: false })
+      const shown = mount()
+      expect(ownsInput(shown, document.body)).toBe(true)
+      expect(ownsInput(hidden, document.body)).toBe(false)
+    })
+
+    it('with no editor active and two drawings on screen, neither takes it', () => {
+      const a = mount()
+      const b = mount()
+      expect(isActiveEditor(a)).toBe(false)
+      expect(isActiveEditor(b)).toBe(false)
+    })
+
+    it('a destroyed drawing no longer counts as one on screen', () => {
+      const a = mount()
+      const b = mount()
+      unregisterEditorRoot(b.$container)
+      expect(isActiveEditor(a)).toBe(true)
+    })
+
+    it('an event made outside the drawing is not its input', () => {
+      const a = mount()
+      const note = document.body.appendChild(document.createElement('p'))
+      expect(ownsInput(a, note)).toBe(false)
+      expect(ownsInput(a, a.$container)).toBe(true)
+      note.remove()
+    })
   })
 
   describe('live focus overrides a stale activeEditor pointer', () => {

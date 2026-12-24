@@ -23,7 +23,7 @@ import ConfigObj from './ConfigObj.ts'
 import DebugSnapshotLogger from './DebugSnapshotLogger.ts'
 import { attachDebugActionStream } from './DebugActionStream.ts'
 import EditorStartup from './EditorStartup.ts'
-import { clearActiveEditor } from './domScope.ts'
+import { clearActiveEditor, unregisterEditorRoot } from './domScope.ts'
 import LeftPanel from './panels/LeftPanel.ts'
 import TopPanel from './panels/TopPanel.ts'
 import BottomPanel from './panels/BottomPanel.ts'
@@ -299,6 +299,7 @@ class Editor extends EditorStartup {
     this._debugSnapshotLogger?.stop()
     this.svgCanvas?.destroy()
     clearActiveEditor(this)
+    if (this.$container) unregisterEditorRoot(this.$container)
   }
 
   /**

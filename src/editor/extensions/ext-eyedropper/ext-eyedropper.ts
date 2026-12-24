@@ -18,7 +18,7 @@
 
 import '../../components/eyedropper/EyedropperActionMenu.ts'
 import '../../components/palette/PaletteDialog.ts'
-import { closestRoot } from '../../domScope.ts'
+import { closestRoot, ownsInput } from '../../domScope.ts'
 import { sampleColor } from '@svgedit/svgcanvas/core/paint-sample.ts'
 import { copyStyle } from '../../styleCopy.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
@@ -113,7 +113,7 @@ export default defineFeature({
         // Escape while the tool is active (and no menu is capturing it)
         // returns to the Select tool.
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && svgCanvas.getMode() === name) {
+          if (e.key === 'Escape' && svgCanvas.getMode() === name && ownsInput(svgEditor, e.target)) {
             svgEditor.leftPanel.clickSelect()
           }
         }, { signal: svgEditor.listenerAbort.signal })

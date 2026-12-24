@@ -209,3 +209,101 @@ test.describe('a host clipboard', () => {
     expect(await countFill(page, 'a')).toBe(2)
   })
 })
+
+// A drawing was overwritten by a paste the user made in a note (2026-12-24): two background tabs of drawings were still
+// mounted, no editor was marked active (the last active one had been closed), and every one of them took the paste.
+test.describe('input that was not made in a drawing', () => {
+  test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
+
+  /** leaf `a` on a background tab, `b` on screen, a shape copied, and no editor marked active */
+  async function setUp (page) {
+    await mountHost(page)
+    await openLeaf(page, 'b', drawing('b'))
+    await selectIn(page, 'b', 'b_r')
+    await page.evaluate(() => window.host.editor('b').commands.run('copy'))
+    await openLeaf(page, 'c', drawing('c'))
+    await page.evaluate(() => window.host.close('c')) // closing the active leaf leaves none active
+    await page.evaluate(() => window.host.hide('a'))
+    // the system clipboard holds another app's text, so a drawing falls back to its stored copy
+    await page.evaluate(() => navigator.clipboard.writeText('text of a note'))
+  }
+
+  /** what sits beside the drawings: a note whose editor redraws its line on paste (as CodeMirror does), and plain text */
+  const addNote = (page) => page.evaluate(() => {
+    const pane = document.createElement('div')
+    pane.style.cssText = 'position:fixed;right:0;top:0;width:200px;z-index:10000;background:#fff;color:#000'
+    pane.innerHTML = '<div id="note" contenteditable="true"><div id="line">a line</div></div><p id="reading">read only</p>'
+    document.body.append(pane)
+    const note = pane.querySelector('#note')
+    note.addEventListener('paste', (e) => {
+      e.preventDefault()
+      const line = document.createElement('div')
+      line.textContent = e.clipboardData.getData('text/plain')
+      note.replaceChildren(line)
+    })
+  })
+
+  const shapes = (page) => page.evaluate(() => Object.fromEntries(['a', 'b'].map((id) =>
+    [id, window.host.canvas(id).getSvgContent().querySelectorAll('rect').length])))
+  const paste = async (page) => {
+    await page.keyboard.press(`${mod}+v`)
+    await page.waitForTimeout(300) // past the keydown fallback's delay
+  }
+
+  test('a paste in a note beside the drawings changes none of them', async ({ page }) => {
+    await setUp(page)
+    await addNote(page)
+    await page.locator('#line').click()
+    await paste(page)
+    await expect(page.locator('#note')).toHaveText('text of a note')
+    expect(await shapes(page)).toEqual({ a: 1, b: 1 })
+  })
+
+  test('a paste on selected page text beside the drawings changes none of them', async ({ page }) => {
+    await setUp(page)
+    await addNote(page)
+    await page.locator('#reading').click({ clickCount: 3 })
+    await paste(page)
+    expect(await shapes(page)).toEqual({ a: 1, b: 1 })
+  })
+
+  // a canvas press leaves the focus on the page and prevents the browser's own change of selection
+  for (const [what, clickCount] of [['text selected', 3], ['a caret left', 1]]) {
+    test(`a paste after clicking back into a drawing lands in it, with ${what} in the note`, async ({ page }) => {
+      await setUp(page)
+      await addNote(page)
+      await page.locator('#reading').click({ clickCount })
+      await clickInto(page, 'b')
+      await paste(page)
+      expect(await shapes(page)).toEqual({ a: 1, b: 2 })
+    })
+  }
+
+  test('with no editor active, a paste or key on the page goes to the one drawing on screen only', async ({ page }) => {
+    await setUp(page)
+    await selectIn(page, 'a', 'a_r')
+    await page.evaluate(() => document.activeElement?.blur())
+    await paste(page)
+    expect(await shapes(page)).toEqual({ a: 1, b: 2 })
+    await selectIn(page, 'b', 'b_r')
+    await page.evaluate(() => document.activeElement?.blur())
+    await page.keyboard.press('Delete')
+    expect(await shapes(page)).toEqual({ a: 1, b: 1 })
+  })
+
+  test('a drawing on a background tab keeps its unfinished cut when Enter is pressed elsewhere', async ({ page }) => {
+    await mountHost(page)
+    await page.evaluate(async () => {
+      const a = window.host.editor('a')
+      await a.commands.run('tool_cutter')
+      await a.automation.pointer([{ kind: 'click', x: 140, y: 60 }, { kind: 'click', x: 140, y: 220 }])
+      window.host.hide('a')
+      document.activeElement?.blur()
+    })
+    await page.keyboard.press('Enter')
+    expect(await page.evaluate(() => window.host.canvas('a').getSvgContent().querySelectorAll('rect').length)).toBe(1)
+    expect(await undoSize(page, 'a')).toBe(0)
+    // end the gesture for the fixture's rest checks
+    await page.evaluate(() => { window.host.show('a'); window.host.editor('a').commands.run('tool_select') })
+  })
+})

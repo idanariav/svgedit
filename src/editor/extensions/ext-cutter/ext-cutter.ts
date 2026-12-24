@@ -33,6 +33,7 @@ import { snapToAngle } from '@svgedit/svgcanvas/core/math.ts'
 import type { CutPoint } from '@svgedit/svgcanvas/core/cutter.ts'
 import type { ToolContext } from '@svgedit/svgcanvas/core/tool-registry.ts'
 import { overlayElement as mk } from '../../toolSpace.ts'
+import { ownsInput } from '../../domScope.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
 const name = 'cutter'
@@ -326,7 +327,7 @@ export default defineFeature({
 
         // Finish via Enter, undo the last vertex via Backspace/Delete.
         document.addEventListener('keydown', (evt) => {
-          if (svgCanvas.getMode() !== 'cutter' || !drawing) return
+          if (svgCanvas.getMode() !== 'cutter' || !drawing || !ownsInput(svgEditor, evt.target)) return
           if (evt.key === 'Enter') {
             evt.preventDefault()
             finish()

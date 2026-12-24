@@ -29,7 +29,7 @@
  * @license MIT
  */
 
-import { isActiveEditor } from '../../domScope.ts'
+import { ownsInput } from '../../domScope.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
 const name = 'layer_view'
@@ -273,19 +273,10 @@ export default defineFeature({
       syncPanelHighlight()
     }
 
-    // The deepest focused element (piercing shadow roots) is a text field, so
-    // navigation keys belong to the field, not to us.
-    const isTyping = () => {
-      let el = document.activeElement
-      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
-      const tag = el?.nodeName
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el as HTMLElement | null)?.isContentEditable === true
-    }
-
     const onKey = (e: KeyboardEvent) => {
       // Focused-layer navigation doesn't apply in All Layers mode — there's
       // no single focused layer to switch away from.
-      if (!isActiveEditor(svgEditor) || isTyping() || subMode === 'all') return
+      if (!ownsInput(svgEditor, e.target) || subMode === 'all') return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       switch (e.key) {
         case ']': switchLayer(1); break
