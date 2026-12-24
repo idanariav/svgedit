@@ -203,6 +203,8 @@ for (const file of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg')).so
               // a connector follows the shapes it is bound to, by design
               const bindings = ['se:bind-start', 'se:bind-end'].map((a) => bound?.getAttribute(a)).concat((bound?.getAttribute('se:connector') ?? '').split(/\s+/))
               if (!strict && bindings.some((b) => b && touched.has(b))) continue
+              // and a text on a path follows its path
+              if (!strict && touched.has(bound?.querySelector?.(':scope > textPath')?.getAttribute('href')?.slice(1))) continue
               const a = after.get(rid)
               if (a && ['x', 'y', 'width', 'height'].some((k) => Math.abs(a[k] - b[k]) > 0.6)) {
                 problems.push(`${label}: ${id} ${strict ? 'moved' : 'moved the bystander'} ${rid} on screen (${[b.x, b.y].map(Math.round)} -> ${[a.x, a.y].map(Math.round)})`)

@@ -14,6 +14,7 @@
  * @module snapshot-history
  * @license MIT
  */
+import { followRails } from './text-path-follow.ts'
 import { readDom, reconcile } from './model-render.ts'
 import type { NodePool } from './model-render.ts'
 import { EPHEMERAL_ATTR } from './history.js'
@@ -242,7 +243,13 @@ export class SnapshotHistory {
     this.watch(this.target.content())
     this.states.length = count
     const prev = this.states[count - 1]
-    const next = this.staged ?? this.read(prev)
+    let next = this.staged ?? this.read(prev)
+    // a text on a path and its path are one object, whatever wrote the step (text-path-follow.ts)
+    const together = prev ? followRails(prev, next) : next
+    if (together !== next) {
+      this.render(next, together)
+      next = together
+    }
     this.states.push(next)
     this.staged = null
     this.at = count
@@ -393,7 +400,7 @@ export class SnapshotHistory {
       this.previewBase = this.current()
       this.previewShown = this.previewBase
     }
-    const next = fn(this.previewBase)
+    const next = followRails(this.previewBase, fn(this.previewBase))
     if (next === this.previewShown) return
     for (const el of this.render(this.previewShown as ModelElement, next)) this.previewTouched.add(el)
     this.previewShown = next

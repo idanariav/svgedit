@@ -198,6 +198,7 @@
 | `text-attrs.ts` | Text attribute operations (bold/italic/decoration, anchor and spacing, perspective, font family/size/colour, text content), split out of elem-get-set.js |
 | `text-frame.ts` | The frame of a `<text>`: the `se:` attributes that say how its rows are spaced and boxed, and the geometry that ties an area text's box to the `x` / `y` anchor the rest of the editor moves it by |
 | `text-measure.ts` | The renderer's half of the text-metrics cache: measure the `<text>` elements of a drawing the DOM is showing and record their boxes against the model elements that describe them (`model/text-metrics.ts`) |
+| `text-path-follow.ts` | A text on a path and the path beside it are one object: whatever transform a change puts on the text is applied to the path, which the text follows |
 | `text-path-handle.ts` | The handle on a selected text-on-path that slides where the text starts along its path: a small diamond at the first glyph, dragged along the rail |
 | `text-path.ts` | Text on path — attach a `<text>` element's content to a path so the text flows along it, and detach it back to plain text |
 | `text-rows.ts` | How a `<text>` element's rows are stored, read and laid out |

@@ -10,6 +10,7 @@ import { assignAttributes, consolidateTransformList, getRotationAngle, remapRefe
 import { matrixMultiply, transformListToTransform, getTransformList } from './math.ts'
 import { rotationFirst } from './rotation-first.ts'
 import { planPlacement, moveEdit, moveElement } from './placement.ts'
+import { withRails } from './text-path-follow.ts'
 import { getGroupDetachTarget, applyGroupDetachTransform } from './group-detach.ts'
 import { createGroupOps } from './group-ops.ts'
 import { getAlignBox } from './align-box.ts'
@@ -86,9 +87,13 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
     // model, one step. Only what the policy cannot place goes through the DOM below.
     const shifts: Array<{ id: string, entry: NonNullable<ReturnType<typeof planPlacement>>, mx: number, my: number }> = []
     const bySelf = new Set<Element>()
+    // a text whose rail is moving too follows it: moved as well, it would go twice as far (text-path-follow.ts)
+    for (const el of selectedElements) {
+      if (el && withRails([el]).some((other) => other !== el && selectedElements.includes(other))) bySelf.add(el)
+    }
     if (undoable || svgCanvas.inTransaction()) {
       selectedElements.forEach((selected, i) => {
-        if (!selected?.id) return
+        if (!selected?.id || bySelf.has(selected)) return
         // (callers that pass undoable=false are mid-way through something that placed a transform on purpose: clone, paste)
         if (!undoable && selected.hasAttribute('transform')) return
         const mx = Array.isArray(dx) ? dx[i] : dx
@@ -203,8 +208,9 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
         break
       }
     }
-    // use slice to quickly get the subset of elements we need
-    const copiedElements = selectedElements.slice(0, i)
+    // use slice to quickly get the subset of elements we need; a text on a path is copied with its path
+    const copiedElements = withRails(selectedElements.slice(0, i)).sort(sortfunction)
+    const railsAlong = new Set(copiedElements.filter((el) => !selectedElements.includes(el)))
     svgCanvas.clearSelection(true)
     // note that we loop in the reverse way because of the way elements are added
     // to the selectedElements array (top-first)
@@ -266,6 +272,9 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
         for (const el of live) { const m = detach.get(el.id); if (m) applyGroupDetachTransform(el, m) }
         svgCanvas.addToSelection(live.reverse(), true) // Need to reverse for correct selection-adding; show grips so the clone is ready to resize
         moveSelectedElements(x, y, false)
+        // the paths that came along stay unselected, as they were
+        const extra = [...railsAlong].map((el) => svgCanvas.getElement(idMap[el.id]) as Element)
+        if (extra.length) svgCanvas.removeFromSelection(extra)
       })
     }
   }
@@ -429,9 +438,11 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
   /**
  * Remembers the current selected elements on the clipboard.
  */
+  const documentOrder = (a: Element, b: Element): number => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+
   const copySelectedElements = (): void => {
     const selectedElements = svgCanvas.getSelectedElements().filter(Boolean)
-    const elemsJson = selectedElements.map((x) => svgCanvas.getJsonFromSvgElements(x))
+    const elemsJson = withRails(selectedElements).sort(documentOrder).map((x) => svgCanvas.getJsonFromSvgElements(x))
     // Carry the referenced paint servers (gradients, filters, markers, …) on the
     // clipboard, tagged `_defs`, so a paste into another drawing recreates them
     // instead of leaving dangling url(#…) references and a corrupted <defs>.

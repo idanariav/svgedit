@@ -6,6 +6,7 @@
  * @license MIT
  */
 
+import { anchorPercent, setStartOffset } from './text-path.ts'
 import { getTextWithNewlines, setMultilineText } from './dom-utils.ts'
 import { isBoldWeight } from './text-style.ts'
 import { NS } from './namespaces.ts'
@@ -273,7 +274,20 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
           svgCanvas.changeSelectedAttribute('text-anchor', value, changedTextElements)
         })
       } else {
-        svgCanvas.changeSelectedAttribute('text-anchor', value, changedTextElements)
+        // A text still at its alignment's own place on its path goes to the new one's (a slid one stays put).
+        const followers = changedTextElements.flatMap((el) => {
+          const tp = el.querySelector('textPath')
+          const was = anchorPercent(el.getAttribute('text-anchor'))
+          return tp && (parseFloat(tp.getAttribute('startOffset') ?? '') || 0) === was ? [tp] : []
+        })
+        if (followers.length) {
+          svgCanvas.transact('Text alignment', () => {
+            followers.forEach((tp) => setStartOffset(tp, anchorPercent(value)))
+            svgCanvas.changeSelectedAttribute('text-anchor', value, changedTextElements)
+          })
+        } else {
+          svgCanvas.changeSelectedAttribute('text-anchor', value, changedTextElements)
+        }
       }
     }
     // Alignment shifts every glyph's x, so re-measure the caret while editing.

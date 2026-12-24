@@ -123,3 +123,12 @@ After a group rotation the selection box is the axis-aligned union again (it is 
 
 Done: leading / paragraph space / indent, weight 100–900, features and variations, caps, super/subscript, stroke-behind, runs (mixed styles by range), word / paragraph selection by press count, Enter preference, area text overflow mark / fit / auto-size / inset / columns, polygon flow in `planText` (`se:wrap-poly`), missing-font note, text on path (flip, Text-tool press on a path, start-offset handle), Create outlines (fontkit), character and paragraph styles.
 Left: UI to make text *in* a shape (the layout takes `se:wrap-poly` already); wrap-around offsets on closed paths; typing style at a collapsed caret; right-to-left text in outlines; embedding style definitions in the drawing; delete / rename for text styles in the Paragraph & Type section (the class library dialog lists them as plain presets); a "pick a font file" path (file picker, validation, storage in the font store) for fonts that are neither library nor embeddable system fonts; a per-text marker for a missing font (the hint line only names the fonts on open); a pref to embed fonts on every plain save (`getSvgString` embeds only on export today, a size tradeoff for the host to decide). Details in `techdebt.md` › "Text parity: what is left".
+
+## Text on path: left over (2026-12-24)
+
+The text and its sibling path act as one object (`core/text-path-follow.ts`). Not covered:
+
+- Delete and cut remove the text alone; its path stays as artwork (cut's paste still brings a copy of both).
+- The angle field reads 0 after a turn: the turn goes into the path's `d`, so there is no angle to read.
+- A path with feature data (`se:*`) keeps a `transform`, and the text is laid out again only on reload.
+- A clipped or masked text or path is left to the old behaviour (the transform stays on the text).

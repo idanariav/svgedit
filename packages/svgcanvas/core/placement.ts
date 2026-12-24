@@ -310,11 +310,16 @@ const TEXT_LENGTHS = new Set(['dx', 'dy', 'font-size', 'letter-spacing', 'word-s
 /** A number that no relative unit follows. */
 const ABSOLUTE = /-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?(?!\d|\.|em|ex|%)/gi
 
+/** A length attribute's value scaled by `s` (its relative units are left alone), or null for an attribute that is no text length. */
+export const scaledTextLength = (name: string, value: string, s: number): string | null =>
+  TEXT_LENGTHS.has(name) ? value.replace(ABSOLUTE, (v) => String(round6(Number(v) * s))) : null
+
 /** A text (or a row of it) scaled by `s`, its positions then shifted by (e, f). */
 const scaledText = (node: ModelElement, s: number, e: number, f: number, fontSize: number | null): ModelElement => {
   let out = node
   for (const { name, value } of node.attrs) {
-    if (TEXT_LENGTHS.has(name)) out = setAttr(out, name, value.replace(ABSOLUTE, (v) => String(round6(Number(v) * s))))
+    const scaled = scaledTextLength(name, value, s)
+    if (scaled !== null) out = setAttr(out, name, scaled)
   }
   for (const [name, by] of [['x', e], ['y', f]] as const) {
     const was = node.attrs.find((a) => a.name === name)?.value

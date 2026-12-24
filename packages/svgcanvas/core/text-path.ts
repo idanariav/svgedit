@@ -10,6 +10,10 @@
  * `<path>`. Structural rebuilds use Remove+Insert command pairs
  * (boolean-ops precedent) so undo/redo restores the exact original nodes.
  *
+ * A rail is read in its text's user space, so a text's `transform` would move the rail with it: an attached text takes
+ * no transform and sits beside its rail (its size on screen kept by scaling its lengths), and `startOffset` follows its
+ * `text-anchor`, or half of a centred line would fall off the start of the path.
+ *
  * Caveats (v1): multi-line text is flattened to one line (SVG text-on-path is
  * single-line by nature); glyphs past the end of an open rail are clipped by
  * the renderer. Deleting or replacing (Stroke to Path, Offset) the rail turns
@@ -22,6 +26,8 @@
 import { NS } from './namespaces.ts'
 import { getPathDFromElement } from './path-utils.ts'
 import { getTextWithNewlines } from './text-rows.ts'
+import { getMatrix } from './math.ts'
+import { scaledTextLength } from './placement.ts'
 import { parseAnchors, anchorsToD } from './anchor-path.ts'
 import { reversedSubpath } from './path-edit.ts'
 import { warn } from '../common/logger.ts'
@@ -42,6 +48,27 @@ export interface TextPathApi {
   createTextOnPath(rail: Element, x: number, y: number): Element | null
   /** Put the selected text-on-path on the other side of its rail (the rail's direction is reversed). */
   flipTextPathSide(): boolean
+}
+
+/** How far along its rail (%), and along its own length, a text's anchor point sits. */
+export const anchorPercent = (anchor: string | null): number =>
+  anchor === 'middle' ? 50 : anchor === 'end' ? 100 : 0
+
+/** The one writer of `startOffset`: a percentage (`changeSelectedAttribute` would drop the `%`). */
+export const setStartOffset = (textPath: Element, pct: number): void => textPath.setAttribute('startOffset', `${pct}%`)
+
+/** The `text-anchor` an element is drawn with, inherited ones included. */
+const anchorOf = (el: Element): string | null => el.closest('[text-anchor]')?.getAttribute('text-anchor') ?? null
+
+/** How much the transforms of `el` and everything above it (below `root`) enlarge what they draw. */
+const scaleOf = (el: Element | null, root: Element): number => {
+  let scale = 1
+  for (let n = el; n && n !== root; n = n.parentElement) {
+    if (!n.hasAttribute('transform')) continue
+    const { a, b, c, d } = getMatrix(n)
+    scale *= Math.sqrt(Math.abs(a * d - b * c))
+  }
+  return scale
 }
 
 /** Percent of `rail`'s length at the point nearest (x, y) (sampled; the rail's own coordinates). */
@@ -115,20 +142,30 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     // line, joined by spaces.
     const content = getTextWithNewlines(text).replace(/\n/g, ' ')
     const newText = doc.createElementNS(NS.SVG, 'text')
-    for (const attr of text.attributes) {
-      if (['x', 'y'].includes(attr.name)) continue
-      // The box of an area text means nothing along a path.
-      if (attr.name.startsWith('se:wrap-') || attr.name === 'se:valign') continue
-      newText.setAttribute(attr.name, attr.value)
+    // The glyphs keep the size they are drawn at, without the transform that drew them so (see the module header).
+    const root = svgCanvas.getSvgContent()
+    const scale = scaleOf(text, root) / (scaleOf(rail.parentElement, root) || 1)
+    const resized = scale > 0 && Math.abs(scale - 1) > 1e-6
+    // The box of an area text means nothing along a path.
+    const kept = new Map(Array.from(text.attributes)
+      .filter(({ name }) => !['x', 'y', 'transform', 'se:valign'].includes(name) && !name.startsWith('se:wrap-'))
+      .map(({ name, value }) => [name, (resized && scaledTextLength(name, value, scale)) || value]))
+    if (resized) {
+      // also a size or a stroke it inherited, which scaled with it
+      const style = getComputedStyle(text)
+      kept.set('font-size', String((parseFloat(style.fontSize) || 16) * scale))
+      if (style.stroke && style.stroke !== 'none') kept.set('stroke-width', String((parseFloat(style.strokeWidth) || 1) * scale))
     }
+    for (const [name, value] of kept) newText.setAttribute(name, value)
     newText.id = svgCanvas.getNextId()
     const tp = doc.createElementNS(NS.SVG, 'textPath')
     tp.setAttribute('href', `#${rail.id}`)
     tp.setAttributeNS(NS.XLINK, 'xlink:href', `#${rail.id}`)
-    tp.setAttribute('startOffset', '0%')
+    setStartOffset(tp, anchorPercent(anchorOf(text)))
     tp.textContent = content
     newText.append(tp)
-    text.before(newText)
+    // beside the rail, so both are drawn in the same frame
+    rail.after(newText)
     text.remove()
 
     svgCanvas.undoMgr.record('Text on path')
@@ -152,8 +189,10 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     let x = 0
     let y = 0
     try {
-      const pt = (elem as SVGTextContentElement).getStartPositionOfChar(0)
-      x = pt.x
+      const chars = elem as SVGTextContentElement
+      const pt = chars.getStartPositionOfChar(0)
+      // `x` is the anchor point: the middle or the end of the line for a centred or end-aligned text
+      x = pt.x + chars.getComputedTextLength() * anchorPercent(anchorOf(elem)) / 100
       y = pt.y
     } catch {
       try {
@@ -231,7 +270,7 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     const clamped = Math.max(0, Math.min(100, pct))
     const old = tp.getAttribute('startOffset')
     if (clamped === (parseFloat(old ?? '') || 0)) return clamped
-    tp.setAttribute('startOffset', `${clamped}%`)
+    setStartOffset(tp, clamped)
     svgCanvas.undoMgr.record('Text path offset')
     const text = tp.closest('text')
     svgCanvas.selectorManager.requestSelector(text)?.resize()
@@ -271,7 +310,7 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     const tp = doc.createElementNS(NS.SVG, 'textPath')
     tp.setAttribute('href', `#${rail.id}`)
     tp.setAttributeNS(NS.XLINK, 'xlink:href', `#${rail.id}`)
-    tp.setAttribute('startOffset', `${offsetNear(rail as SVGPathElement, x, y)}%`)
+    setStartOffset(tp, offsetNear(rail as SVGPathElement, x, y))
     text.append(tp)
     rail.after(text)
     svgCanvas.undoMgr.record('Text on path')
