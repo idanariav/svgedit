@@ -166,7 +166,7 @@ export const commitPlan = (elem: Element, plan: StackPlan): void => {
  * commands rounded to 2 decimals, so the error adds up along a long path (a dense outline drifts by about
  * 0.003 per point, as a random walk): the tolerance grows with the square root of the anchor count.
  */
-const sameShape = (a: string, b: string): boolean => {
+export const sameShape = (a: string, b: string): boolean => {
   const pa = parseAnchors(a, CLOSE_TOL)
   const count = pa.reduce((n, sp) => n + sp.anchors.length, 0)
   const tol = TOL + 0.01 * Math.sqrt(count)

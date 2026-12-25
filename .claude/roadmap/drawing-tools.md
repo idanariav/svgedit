@@ -71,9 +71,9 @@ Done: the pencil commit and Smooth Path run on the corner-keeping fit (no paper.
 - **Closed pencil strokes:** a stroke whose last point lands within 2 × fidelity of its first, and that encloses some area (not an out-and-back line), is committed as a closed path (`fitFreehand(pts, tol, { closeLoops: true })`; the seam is smooth unless it turns more than a corner). Only the plain pencil commit asks for it: continuing a path (`continueFreehand`) and centerline tracing still get open results, so a traced ring is two ends, not a closed path. Fill stays `none`. The stabiliser's lag applies (the last captured point trails the pointer), so end the loop with a short pause on the start.
 - `simplifyWith` has no "straight lines only" mode (VectorCraft's Convert to Straight Lines); add it with the first caller.
 - **Smooth Path on many paths and live paths** (2026-12-12): it takes a group (a tracing) or a multi-selection in one step,
-  smooths a live path at its source (corners, effects, width), and the popover shows the anchors before and after. Open: a
-  puppet-warped path (`se:puppet-rest-d`) is smoothed in its warped `d`, so its rest pose no longer matches (as before);
-  an arrow-aligned path is not offered; no "whole layer" entry besides Select All; not in the tablet shell.
+  smooths a live path at its source (corners, effects, width), and the popover shows the anchors before and after. A
+  puppet-warped path is smoothed in its warped `d`; its rig then starts again from the smoothed shape (`se:puppet-d`).
+  Open: an arrow-aligned path is not offered; no "whole layer" entry besides Select All; not in the tablet shell.
 
 ## Pen (`core/pen-tool.ts`, `core/pen-draft.ts`): follow-ups from the VectorCraft behaviour review (2026-12-15)
 
@@ -196,3 +196,8 @@ Done: Pencil and Brush are registered tools; live fit preview, options bar, Shif
 - **Brush strokes under node editing**: editing a stroke's nodes edits the outline, not the centerline; use `brush_stroke_release` first or re-draw. A node-edit of the centerline (`se:taper-d`) is not offered.
 - **Blob Brush** merges only plain filled paths with the same fill / opacity and no transform; it has no eraser counterpart.
 - **Pen pressure velocity simulation** for mouse input is not provided (a mouse draws at full width).
+- **Puppet Warp follow-ups** (2026-12-25, rig freshness fix). A multi-shape session still persists no rig. A non-similar
+  *bake* (stretch, skew) restarts the pins instead of following. Pins dropped without a drag are discarded on exit.
+  Leaving the tool logs "leftPanel.clickSelect … already being dispatched": `tx.cancel()`/`commit()` re-selects, which
+  calls `setMode` while the shared `modeEvent` is still dispatching. Harmless today; if that event is ever made fresh
+  per dispatch, make `commit()` re-entrant-safe first.

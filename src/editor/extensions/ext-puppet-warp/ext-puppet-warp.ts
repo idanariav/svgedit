@@ -18,10 +18,17 @@
  * are cached as `se:puppet-rest-d`/`se:puppet-pins` on the element (same
  * `se:`-attribute idiom as `core/corner-radius.js`'s `se:orig-d`) and
  * re-hydrated on re-entry, so every session warps from the same canonical
- * rest and pin positions carry over. `geometry-remap-registry.js` hooks
- * (`remapPuppetRestD`/`remapPuppetPins` below) keep that cache in sync when a
- * transform is baked into the shape outside the tool. For a multi-shape
- * selection, the rig stays session-only (per-shape `d` is baked and the pin
+ * rest and pin positions carry over. The rig is a cache: `se:puppet-d` records
+ * the `d` the last warp left, and once anything else has edited the path the pins
+ * start again from the shape as it is (VectorCraft's `PuppetPins::holds`), so
+ * entering the tool never changes the drawing. A single-shape session runs in the
+ * element's own coordinates (rest, pins and warp), so the rig follows the
+ * element's transform and its groups', stretched or skewed included.
+ * `geometry-remap-registry.js` hooks (`remapPuppetPathData`/`remapPuppetPins`
+ * below) keep the cache in sync when a transform is baked into the shape; a bake
+ * that stretches or skews cannot be followed and restarts the rig.
+ *
+ * For a multi-shape selection, the rig stays session-only (per-shape `d` is baked and the pin
  * layout is discarded on exit) — the remap registry only fires for `<path>`
  * elements (`coords.js`'s `case 'g':` never calls it), so a group's rig
  * can't be kept in sync and isn't persisted.
@@ -42,6 +49,7 @@ import { deformPoint } from './mls.ts'
 import { getMatrixToContent, getMatrix, matrixMultiply, transformPoint } from '@svgedit/svgcanvas/core/math.ts'
 import { getPaperScope } from '@svgedit/svgcanvas/core/paper-utils.ts'
 import { getPathDFromElement } from '@svgedit/svgcanvas/core/path-utils.ts'
+import { sameShape } from '@svgedit/svgcanvas/core/live-stack.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { ownsInput } from '../../domScope.ts'
 import { toolInfo } from '../../toolCatalog.ts'
@@ -50,6 +58,7 @@ const name = 'puppetwarp'
 const svgNS = 'http://www.w3.org/2000/svg'
 const REST_D_ATTR = 'se:puppet-rest-d'
 const PINS_ATTR = 'se:puppet-pins'
+const RESULT_D_ATTR = 'se:puppet-d'
 
 const fmt = (n: number) => Math.round(n * 100) / 100
 
@@ -84,12 +93,12 @@ export const remapAffine = (remap: (x: number, y: number) => { x: number, y: num
   return { a: x.x - o.x, b: x.y - o.y, c: y.x - o.x, d: y.y - o.y, e: o.x, f: o.y }
 }
 
-/** a pin in content coordinates: rest (p) and current (q) position */
+/** a pin, in the session's frame (`frame` below): rest (p) and current (q) position */
 export type Pin = { px: number, py: number, qx: number, qy: number }
 /** one sampled subpath of a rest pose */
 export type RestSubpath = { pts: Array<{ x: number, y: number }>, closed: boolean }
 /** one shape in the session */
-export type WarpTarget = { el: SVGPathElement, inv: SVGMatrix, m: SVGMatrix, diag: number, rest: RestSubpath[], origD: string }
+export type WarpTarget = { el: SVGPathElement, inv: SVGMatrix, m: SVGMatrix, diag: number, rest: RestSubpath[], origD: string, held: boolean }
 
 /** Serialize pins to the `se:puppet-pins` JSON form (rounded, compact). */
 export const serializePins = (pinList: Pin[]) =>
@@ -112,6 +121,18 @@ export const parsePins = (json: string | null): Array<{ px: number, py: number, 
 }
 
 /**
+ * The stored rig as the element is now. `held`: the path is still what the last warp left, so its rest pose and pins
+ * stand. Else the pins start again where they were dragged to, from the current shape. A rig without `se:puppet-d`
+ * (saved before it existed) cannot be checked, and its pins are in an unknown frame: it is ignored.
+ */
+export const readRig = (elem: Element): { held: boolean, pins: Pin[] } => {
+  const result = elem.getAttribute(RESULT_D_ATTR)
+  const stored = result ? parsePins(elem.getAttribute(PINS_ATTR)) ?? [] : []
+  const held = !!result && sameShape(result, elem.getAttribute('d') ?? '')
+  return { held, pins: held ? stored : stored.map((p) => ({ px: p.qx, py: p.qy, qx: p.qx, qy: p.qy })) }
+}
+
+/**
  * `geometry-remap-registry.js` hook for `se:puppet-pins`: remap every pin's
  * rest/current point through an external transform bake.
  */
@@ -126,23 +147,28 @@ export const remapPuppetPins = (elem: Element, remap: (x: number, y: number) => 
   elem.setAttribute(PINS_ATTR, serializePins(remapped))
 }
 
+/** Whether an affine map only moves, turns, mirrors and scales evenly: the warp of the mapped rest is the mapped warp. */
+export const isSimilarity = ({ a, b, c, d }: { a: number, b: number, c: number, d: number }): boolean => {
+  const tol = 1e-6 * (Math.hypot(a, b) || 1)
+  return (Math.abs(a - d) <= tol && Math.abs(b + c) <= tol) || (Math.abs(a + d) <= tol && Math.abs(b - c) <= tol)
+}
+
 /**
- * `geometry-remap-registry.js` hook for `se:puppet-rest-d`: remap the stored
- * canonical rest-pose geometry through an external transform bake. Rest-d can
- * contain curves (unlike corner-radius's straight-segment-only source), so
- * this reuses paper.js (already a dependency here) to transform exact
- * control points losslessly rather than resampling into a polyline — see
- * `paper-utils.js`'s `svgToPaper` for the same `item.transform(scope.Matrix)`
- * pattern against an SVGMatrix-shaped object.
+ * `geometry-remap-registry.js` hook for the rig's path data (`se:puppet-rest-d`, `se:puppet-d`): remap it through an
+ * external transform bake. It can contain curves (unlike corner-radius's straight-segment-only source), so this reuses
+ * paper.js to transform exact control points losslessly. A bake that stretches or skews leaves `se:puppet-d` as it
+ * was, so it no longer matches and the rig restarts: warping the stretched rest would not give the stretched shape.
  */
-export const remapPuppetRestD = (elem: Element, remap: (x: number, y: number) => { x: number, y: number }): void => {
-  const restD = elem.getAttribute(REST_D_ATTR)
-  if (!restD) return
+export const remapPuppetPathData = (attr: string) => (elem: Element, remap: (x: number, y: number) => { x: number, y: number }): void => {
+  const data = elem.getAttribute(attr)
+  if (!data) return
+  const matrix = remapAffine(remap)
+  if (attr === RESULT_D_ATTR && !isSimilarity(matrix)) return
   const scope = getPaperScope()
-  const path = new scope.CompoundPath(restD)
-  const { a, b, c, d, e, f } = remapAffine(remap)
+  const path = new scope.CompoundPath(data)
+  const { a, b, c, d, e, f } = matrix
   path.transform(new scope.Matrix(a, b, c, d, e, f))
-  elem.setAttribute(REST_D_ATTR, path.pathData)
+  elem.setAttribute(attr, path.pathData)
   path.remove()
 }
 
@@ -236,23 +262,24 @@ export const resolveWarpableShapes = (selected: Element[]): Element[] => {
 /**
  * Decide which persistent-rig attributes `commit()` writes for one target.
  * Pure — takes plain values/flags rather than touching the DOM — so the
- * persistable-only rest-d/pins handling is unit-testable on its own. (Which
+ * persistable-only rig handling is unit-testable on its own. (Which
  * attributes *changed* is the transaction's business, not ours.)
  * @returns `null` when that attribute shouldn't be written.
  */
-export const computeCommitPatch = ({ origD, hasRestD, oldPinsJson, newPinsJson, persistRig }: { origD: string, hasRestD: boolean, oldPinsJson: (string | null), newPinsJson: string, persistRig: boolean }): { newRestD: (string | null), newPins: (string | null) } => {
+export const computeCommitPatch = ({ origD, newD, held, oldPinsJson, newPinsJson, persistRig }: { origD: string, newD: string, held: boolean, oldPinsJson: (string | null), newPinsJson: string, persistRig: boolean }): { newRestD: (string | null), newPins: (string | null), newResultD: (string | null) } => {
   let newRestD = null
   let newPins = null
+  let newResultD = null
 
   if (persistRig) {
-    // Rest-d is the canonical, never-warped rest pose — written once, at rig
-    // creation, and never overwritten so every future session keeps warping
-    // from the same rest (see file header).
-    if (!hasRestD) newRestD = origD
+    // Rest-d is the rest pose every session warps from — kept while the rig holds,
+    // taken anew from the path as it was found once it does not (see file header).
+    if (!held) newRestD = origD
     if (oldPinsJson !== newPinsJson) newPins = newPinsJson
+    newResultD = newD
   }
 
-  return { newRestD, newPins }
+  return { newRestD, newPins, newResultD }
 }
 
 export default defineFeature({
@@ -271,14 +298,21 @@ export default defineFeature({
     // same object coords.js itself holds) reaches the one registry that
     // matters. Idempotent across multiple editor instances (the registry is a
     // shared attrName→fn map; re-registering the same functions is harmless).
-    svgCanvas.registerGeometryRemap(REST_D_ATTR, remapPuppetRestD)
+    svgCanvas.registerGeometryRemap(REST_D_ATTR, remapPuppetPathData(REST_D_ATTR))
+    svgCanvas.registerGeometryRemap(RESULT_D_ATTR, remapPuppetPathData(RESULT_D_ATTR))
     svgCanvas.registerGeometryRemap(PINS_ATTR, remapPuppetPins)
 
     // ── Session state ──────────────────────────────────────────────────────
-    // targets: [{ el, inv, m, diag, rest: [{ pts:[{x,y}…contentSpace], closed }], origD }]
+    // targets: [{ el, inv, m, diag, rest: [{ pts:[{x,y}…in the session frame], closed }], origD }]
     let targets: WarpTarget[] = []
-    // pins in CONTENT coordinates: { px,py (rest), qx,qy (current) }
+    // pins in the SESSION FRAME: { px,py (rest), qx,qy (current) }
     let pins: Pin[] = []
+    // Session frame → content. The warp does not commute with a stretch or skew,
+    // so a persistent rig is computed in its element's own coordinates; a
+    // multi-shape session shares content coordinates.
+    let frame = svgCanvas.getSvgRoot().createSVGMatrix()
+    const inFrame = (x: number, y: number) => transformPoint(x, y, frame.inverse())
+    const inContent = (x: number, y: number) => transformPoint(x, y, frame)
     let dragIndex = -1
     let dirty = false
     // Only a single-target session can persist its rig (see file header —
@@ -379,8 +413,9 @@ export default defineFeature({
       const zoom = svgCanvas.getZoom()
       const p = pins[i]
       const dot = document.createElementNS(svgNS, 'circle')
-      dot.setAttribute('cx', String(p.qx))
-      dot.setAttribute('cy', String(p.qy))
+      const at = inContent(p.qx, p.qy)
+      dot.setAttribute('cx', String(at.x))
+      dot.setAttribute('cy', String(at.y))
       dot.setAttribute('r', String(5 / zoom))
       // Dragged pin: solid accent. Anchors: hollow. Use the theme accent token
       // via `style` (SVG presentation attributes don't resolve var()); the
@@ -410,7 +445,8 @@ export default defineFeature({
     const hitTestPin = (x: number, y: number) => {
       const r = 8 / svgCanvas.getZoom()
       for (let i = 0; i < pins.length; i++) {
-        if (dist(x, y, pins[i].qx, pins[i].qy) <= r) return i
+        const at = inContent(pins[i].qx, pins[i].qy)
+        if (dist(x, y, at.x, at.y) <= r) return i
       }
       return -1
     }
@@ -448,25 +484,29 @@ export default defineFeature({
           let inv
           try { inv = m.inverse() } catch { return null }
           const diag = bboxDiagonal(el, m)
-          return { el, inv, m, diag, rest: sampleRest(el, m, diag), origD: (el.getAttribute('d') as string) }
+          return { el, inv, m, diag, rest: sampleRest(el, m, diag), origD: (el.getAttribute('d') as string), held: false }
         })
         .filter(Boolean) as WarpTarget[])
 
       // A persistent rig only exists (and can only be kept in sync — see file
-      // header) for a single-target session. Rehydrate its canonical rest
-      // pose and last pin layout if present; a fresh/multi-target session
-      // starts empty exactly as before.
+      // header) for a single-target session. A rig that still holds brings back
+      // its rest pose; else only its pins carry over (readRig). Nothing is
+      // redrawn until a pin is dragged.
       persistable = targets.length === 1
       pins = []
+      frame = svgCanvas.getSvgRoot().createSVGMatrix()
       if (persistable) {
         const t = targets[0]
-        const storedRestD = t.el.getAttribute(REST_D_ATTR)
-        if (storedRestD) {
-          const rest = sampleRest(t.el, t.m, t.diag, storedRestD)
-          if (rest.length) t.rest = rest
-        }
-        const storedPins = parsePins(t.el.getAttribute(PINS_ATTR))
-        if (storedPins) pins = storedPins
+        const identity = svgCanvas.getSvgRoot().createSVGMatrix()
+        const rig = readRig(t.el)
+        const stored = rig.held ? sampleRest(t.el, t.m, t.diag, t.el.getAttribute(REST_D_ATTR)) : []
+        t.held = stored.length > 0
+        // from here the target's own coordinates are the frame: rest there, `d` written as is
+        frame = t.m
+        const { inv } = t
+        t.rest = (t.held ? stored : t.rest).map((sp) => ({ pts: sp.pts.map((p) => transformPoint(p.x, p.y, inv)), closed: sp.closed }))
+        t.inv = identity
+        pins = rig.pins
       }
 
       if (!targets.length) {
@@ -478,10 +518,7 @@ export default defineFeature({
       dragIndex = -1
       dirty = false
       removePins()
-      if (pins.length) {
-        redrawPins()
-        applyWarp()
-      }
+      if (pins.length) redrawPins()
       return targets.length
     }
 
@@ -501,13 +538,15 @@ export default defineFeature({
           // the same undo step as `d`.
           const patch = computeCommitPatch({
             origD: t.origD,
-            hasRestD: t.el.hasAttribute(REST_D_ATTR),
+            newD: t.el.getAttribute('d') ?? '',
+            held: t.held,
             oldPinsJson: t.el.getAttribute(PINS_ATTR),
             newPinsJson: serializePins(pins),
             persistRig: persistable && i === 0
           })
-          if (patch.newRestD !== null) t.el.setAttribute(REST_D_ATTR, patch.newRestD)
-          if (patch.newPins !== null) t.el.setAttribute(PINS_ATTR, patch.newPins)
+          for (const [attr, value] of [[REST_D_ATTR, patch.newRestD], [PINS_ATTR, patch.newPins], [RESULT_D_ATTR, patch.newResultD]] as const) {
+            if (value !== null) t.el.setAttribute(attr, value)
+          }
         })
         tx?.commit()
       } else {
@@ -575,9 +614,7 @@ export default defineFeature({
       ownsUndo: true,
       pointerDown (_ctx, ev) {
         if (!targets.length) return false
-        const { x, y } = ev
-
-        const hit = hitTestPin(x, y)
+        const hit = hitTestPin(ev.x, ev.y)
         if (hit !== -1) {
           dragIndex = hit
           svgCanvas.setCursorHint('grabbing')
@@ -589,6 +626,7 @@ export default defineFeature({
         // the nearest rest-pose sample (see attachPinToRest) rather than the
         // raw click, so it stays mesh-attached instead of drifting off the
         // limb it was placed on once other pins warp the shape further.
+        const { x, y } = inFrame(ev.x, ev.y)
         const anchor = attachPinToRest(targets.map((t) => t.rest), pins, x, y)
         pins.push({ px: anchor.x, py: anchor.y, qx: x, qy: y })
         syncPinOverlay()
@@ -597,8 +635,9 @@ export default defineFeature({
       },
       pointerMove (_ctx, ev) {
         if (dragIndex < 0) return
-        pins[dragIndex].qx = ev.rawX
-        pins[dragIndex].qy = ev.rawY
+        const to = inFrame(ev.rawX, ev.rawY)
+        pins[dragIndex].qx = to.x
+        pins[dragIndex].qy = to.y
         dirty = true
         applyWarp()
         redrawPins()

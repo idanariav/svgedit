@@ -78,6 +78,7 @@ export const SE_ATTRS: Readonly<Record<string, SeAttr>> = {
   'se:orig-d': { owner: 'corner-radius.ts', source: true },
   'se:para-space': { owner: 'text-frame.ts' },
   'se:pattern-params': { owner: 'pattern-paint.ts' },
+  'se:puppet-d': { owner: 'ext-puppet-warp' },
   'se:puppet-pins': { owner: 'ext-puppet-warp' },
   'se:puppet-rest-d': { owner: 'ext-puppet-warp' },
   'se:repeat': { owner: 'ext-repeat', holds: true, leaf: true },

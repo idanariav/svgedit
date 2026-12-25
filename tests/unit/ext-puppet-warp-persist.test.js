@@ -3,14 +3,16 @@ import {
   remapAffine,
   serializePins,
   parsePins,
-  remapPuppetPins
+  remapPuppetPins,
+  readRig,
+  isSimilarity
 } from '../../src/editor/extensions/ext-puppet-warp/ext-puppet-warp.ts'
 
 const NS_SVG = 'http://www.w3.org/2000/svg'
 
 /**
  * Persistent-rig helpers for `se:puppet-rest-d`/`se:puppet-pins` (see
- * ext-puppet-warp.js's file-header comment). `remapPuppetRestD` isn't covered
+ * ext-puppet-warp.js's file-header comment). `remapPuppetPathData` isn't covered
  * here — like the rest of this file's paper.js-dependent geometry, it needs a
  * working 2D canvas context that `tests/unit/mocks/paper-core-stub.js` stubs
  * out under jsdom (see that file's own comment) — verified manually instead.
@@ -89,6 +91,36 @@ describe('ext-puppet-warp persistent-rig helpers', () => {
       elem.setAttribute('se:puppet-pins', 'not json')
       expect(() => remapPuppetPins(elem, (x, y) => ({ x, y }))).not.toThrow()
       expect(elem.getAttribute('se:puppet-pins')).toBe('not json')
+    })
+  })
+
+  describe('readRig', () => {
+    const rigged = (d, result) => {
+      const elem = document.createElementNS(NS_SVG, 'path')
+      elem.setAttribute('d', d)
+      if (result) elem.setAttribute('se:puppet-d', result)
+      elem.setAttribute('se:puppet-pins', '[[0,0,5,5]]')
+      return elem
+    }
+
+    it('holds while the path is what the last warp left, however it is written', () => {
+      expect(readRig(rigged('m0,0l10,0', 'M0,0 L10,0'))).toEqual({ held: true, pins: [{ px: 0, py: 0, qx: 5, qy: 5 }] })
+    })
+
+    it('restarts the pins where they were dragged to once the path was edited', () => {
+      expect(readRig(rigged('M0,0 L30,0', 'M0,0 L10,0'))).toEqual({ held: false, pins: [{ px: 5, py: 5, qx: 5, qy: 5 }] })
+    })
+
+    it('ignores a rig saved without se:puppet-d', () => {
+      expect(readRig(rigged('M0,0 L10,0', null))).toEqual({ held: false, pins: [] })
+    })
+  })
+
+  describe('isSimilarity', () => {
+    it('accepts moves, turns, mirrors and even scales, not stretches or skews', () => {
+      const m = (a, b, c, d) => ({ a, b, c, d })
+      expect([m(1, 0, 0, 1), m(0, 2, -2, 0), m(-3, 0, 0, 3)].every(isSimilarity)).toBe(true)
+      expect([m(2, 0, 0, 1), m(1, 0, 0.5, 1)].some(isSimilarity)).toBe(false)
     })
   })
 })

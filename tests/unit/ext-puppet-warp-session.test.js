@@ -62,51 +62,28 @@ describe('ext-puppet-warp session-lifecycle helpers', () => {
   describe('computeCommitPatch', () => {
     const base = {
       origD: 'M0,0 L10,10',
-      hasRestD: false,
+      newD: 'M0,0 L12,12',
+      held: false,
       oldPinsJson: null,
       newPinsJson: '[]',
       persistRig: false
     }
 
-    it('writes nothing when the rig is not persisted', () => {
-      expect(computeCommitPatch(base)).toEqual({ newRestD: null, newPins: null })
+    it('writes nothing for a non-persisted (multi-target) session', () => {
+      expect(computeCommitPatch({ ...base, newPinsJson: '[[1,1,2,2]]' })).toEqual({ newRestD: null, newPins: null, newResultD: null })
     })
 
-    it('initializes rest-d to the pre-warp d on first persist (rig creation)', () => {
-      const patch = computeCommitPatch({ ...base, persistRig: true, hasRestD: false })
-      expect(patch.newRestD).toBe(base.origD)
+    it('takes the path as found for the rest pose when no rig holds, and records what it left', () => {
+      expect(computeCommitPatch({ ...base, persistRig: true, newPinsJson: '[[0,0,5,5]]' }))
+        .toEqual({ newRestD: base.origD, newPins: '[[0,0,5,5]]', newResultD: base.newD })
     })
 
-    it('never rewrites rest-d once it exists', () => {
-      const patch = computeCommitPatch({ ...base, persistRig: true, hasRestD: true })
-      expect(patch.newRestD).toBeNull()
+    it('keeps the rest pose of a rig that holds', () => {
+      expect(computeCommitPatch({ ...base, persistRig: true, held: true }).newRestD).toBeNull()
     })
 
-    it('writes pins when they changed and the rig is persisted', () => {
-      const patch = computeCommitPatch({
-        ...base, persistRig: true, hasRestD: true, oldPinsJson: '[[0,0,0,0]]', newPinsJson: '[[0,0,5,5]]'
-      })
-      expect(patch.newPins).toBe('[[0,0,5,5]]')
-    })
-
-    it('skips pins when unchanged even if the rig is persisted', () => {
-      const patch = computeCommitPatch({
-        ...base, persistRig: true, hasRestD: true, oldPinsJson: '[[0,0,0,0]]', newPinsJson: '[[0,0,0,0]]'
-      })
-      expect(patch.newPins).toBeNull()
-    })
-
-    it('never touches rest-d/pins for a non-persisted (multi-target) session', () => {
-      const patch = computeCommitPatch({ ...base, oldPinsJson: null, newPinsJson: '[[1,1,2,2]]' })
-      expect(patch).toEqual({ newRestD: null, newPins: null })
-    })
-
-    it('writes both rest-d and pins on rig creation', () => {
-      const patch = computeCommitPatch({
-        origD: 'M0,0 L0,0', hasRestD: false, oldPinsJson: null, newPinsJson: '[[0,0,5,5]]', persistRig: true
-      })
-      expect(patch.newRestD).toBe('M0,0 L0,0')
-      expect(patch.newPins).toBe('[[0,0,5,5]]')
+    it('skips pins when unchanged', () => {
+      expect(computeCommitPatch({ ...base, persistRig: true, oldPinsJson: '[]' }).newPins).toBeNull()
     })
   })
 })
