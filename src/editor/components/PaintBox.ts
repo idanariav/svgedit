@@ -1,6 +1,6 @@
 // PaintBox.ts — `<se-paint-box>` — Fill/stroke paint control
 import Paint from '@svgedit/svgcanvas/core/paint.ts'
-import { normalizeOpaque } from '@svgedit/svgcanvas/core/color.ts'
+import { parseCss, toHex } from '@svgedit/svgcanvas/core/color.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 const readOpacity = (el: Element, type: string): number => {
   const value = Number.parseFloat(el.getAttribute(type + '-opacity') ?? '')
@@ -91,8 +91,12 @@ class PaintBox {
         opts[refElem.tagName] = refElem
       }
     } else {
-      // any CSS syntax an imported drawing uses (`red`, `#f00`, `rgb()`); `none` and `currentColor` stay unpainted
-      opts.solidColor = normalizeOpaque(color)?.slice(1)
+      // any CSS colour (`red`, `#f00`, `rgb()`), as the six digits the dialog edits; its own alpha goes into the opacity
+      const css = parseCss(color)
+      if (css) {
+        opts.solidColor = toHex([css.r, css.g, css.b]).slice(1)
+        opts.alpha = opac * css.a
+      }
     }
     return new Paint((opts as import('@svgedit/svgcanvas/core/paint.ts').PaintOptions))
   }

@@ -147,6 +147,26 @@ const IDENTITY_ITEM_RE = new RegExp(String.raw`\b(?:matrix\(\s*${ONE}${SEP}${ZER
  */
 export const withoutIdentityItems = (transform: string): string => transform.replace(IDENTITY_ITEM_RE, '').trim()
 
+/**
+ * The colour dialog once read a loaded gradient's stops by pattern and wrote them back broken: a `#` in front of a colour name or
+ * function (`#blue`, `#rgb(0,0,0)`), and a percent offset as a whole number (`50%` became `50`). These two give the value that was
+ * meant, or null for one that is fine. Shared with `scripts/repair-drawings.mjs`.
+ */
+export const unhashedColor = (color: string): string | null => {
+  const rest = /^\s*#(.*\S)\s*$/.exec(color)?.[1]
+  if (!rest || /^(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(rest)) return null
+  return /^(?:[a-z]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(.*\))$/i.test(rest) ? rest : null
+}
+/**
+ * Offsets above 1 are legal SVG (they clamp), so only a gradient that says what the dialog's gradients say is read as broken.
+ * @param attr reads an attribute of the gradient
+ */
+export const unscaledOffset = (offset: string | null, attr: (name: string) => string | null): number | null => {
+  const n = Number(offset)
+  const dialogMade = attr('gradientUnits') === 'objectBoundingBox' && attr('spreadMethod') !== null
+  return dialogMade && Number.isInteger(n) && n > 1 && n <= 100 ? n / 100 : null
+}
+
 const URL_RE = /url\(\s*['"]?#([^'")\s]+)/g
 const STACKED_TRANSLATE_RE = /translate\([^)]*\)[\s,]*translate\(/
 const BAD_NUMBER_RE = /(?:^|[^A-Za-z])(NaN|undefined|Infinity)(?![A-Za-z])/
@@ -312,6 +332,17 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
       const holder = mask?.children.length === 1 && mask.firstElementChild?.hasAttribute('data-mask-invert') ? mask.firstElementChild : mask
       if (holder && Array.from(holder.children).some((child) => !/blur\(/.test(`${child.getAttribute('style') ?? ''} ${child.getAttribute('filter') ?? ''}`))) {
         add('mask-feather-lost', `<${tag}> has data-feather="${feather}" but its mask silhouette is not blurred`, el)
+      }
+    }
+
+    // gradient-stop-value: stops the colour dialog wrote back broken
+    if (tag === 'linearGradient' || tag === 'radialGradient') {
+      for (const stop of Array.from(el.children)) {
+        const color = /(?:^|;)\s*stop-color\s*:\s*([^;]+)/i.exec(stop.getAttribute('style') ?? '')?.[1] ?? stop.getAttribute('stop-color') ?? ''
+        if (unhashedColor(color) !== null) add('gradient-stop-value', `<stop> colour "${color}" is not a colour`, el)
+        if (unscaledOffset(stop.getAttribute('offset'), (n) => el.getAttribute(n)) !== null) {
+          add('gradient-stop-value', `<stop> offset "${stop.getAttribute('offset')}" is a percentage written as a fraction`, el)
+        }
       }
     }
 

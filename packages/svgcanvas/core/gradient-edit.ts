@@ -179,7 +179,8 @@ const readStop = (node: Element): Stop => ({
   node,
   offset: parseOffset(node.getAttribute('offset')),
   color: stopProp(node, 'stop-color') ?? '#000000',
-  opacity: Math.min(1, Math.max(0, Number(stopProp(node, 'stop-opacity') ?? 1)))
+  // an opacity is spelled as an offset is: a number or a percentage
+  opacity: parseOffset(stopProp(node, 'stop-opacity') ?? '1')
 })
 
 /** The gradient's effective stops, in document order. */

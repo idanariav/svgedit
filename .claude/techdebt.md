@@ -125,3 +125,14 @@ Such a base reads `style="stroke: none"` while a `base-stroke` layer paints it (
 `paintValue` / `paintOf` (`gradient-edit.ts`, `gradient-stops.ts`) let `style` win, so the gradient tool and Reverse /
 Space stops find no stroke gradient on it. The fix is one reader of a shape's *own* paint that looks past the
 delegation; it changes what the tool offers on such shapes.
+
+## The colour dialog rebuilds a gradient from a few settings (2026-12-25)
+
+`stateToPaint` (`colorPicker/PaintModel.ts`) makes a new gradient from the dialog's controls, so Apply loses what has no control:
+
+- **A linear gradient keeps only its angle**: endpoints placed with the Gradient tool (`x1 0.2 → x2 0.8`) become the full-box vector, even when only a stop colour changed. `gradientTransform` and `color-interpolation` are dropped too.
+- **The radial Ellipse and Angle sliders change nothing on the drawing**: they are written as `data-ellip` / `data-angle`, which nothing renders. They need a `gradientTransform` (read back by the dialog), or removal.
+- **Stop positions are rounded to whole percents** on reopening (33.33 becomes 33).
+- **The live preview of a gradient ignores the dialog's opacity** (`seColorPicker.ts`); Apply does set it.
+
+The proper fix is to edit the loaded gradient's model (replace only what a control changed). Medium.

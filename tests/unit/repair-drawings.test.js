@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import LZString from 'lz-string'
 import { REPAIRS, repairSvg, repairMarkdown } from '../../scripts/repair-drawings.mjs'
+import { checkDrawing } from '../../packages/svgcanvas/core/drawing-invariants.ts'
 import { computeFxD, parseFxStack } from '../../packages/svgcanvas/core/live-effects.ts'
 
 const doc = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" id="svgcontent"><g class="layer"><title>L</title>${inner}</g></svg>`
@@ -12,7 +13,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -239,5 +240,38 @@ describe('repair-drawings: layer-name-escaped', () => {
   it('leaves a name escaped once, as the serializer writes it', () => {
     const clean = titled('R&amp;D &lt;1&gt;')
     expect(repairSvg(clean)).toEqual({ source: clean, applied: [] })
+  })
+})
+
+describe('repair-drawings: gradient-stop-value', () => {
+  const repair = REPAIRS.find((r) => r.name === 'gradient-stop-value')
+  const gradient = (attrs, stops) => doc(`<defs><linearGradient id="g" ${attrs}>${stops}</linearGradient></defs><rect fill="url(#g)"/>`)
+  const DIALOG = 'gradientUnits="objectBoundingBox" spreadMethod="pad"'
+  const codes = (source) => checkDrawing(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement).map((f) => f.code).filter((c) => c === 'gradient-stop-value')
+
+  it('restores the colours and offsets the dialog broke, both as applied and as re-saved', () => {
+    const bad = gradient(DIALOG,
+      '<stop offset="0.0000" style="stop-color:#white;stop-opacity:1.0000"/>' +
+      '<stop offset="50.0000" stop-color="#rgb(0, 0, 255)"/>' +
+      '<stop offset="100" stop-color="#transparent"/>')
+    const fixed = gradient(DIALOG,
+      '<stop offset="0.0000" style="stop-color:white;stop-opacity:1.0000"/>' +
+      '<stop offset="0.5" stop-color="rgb(0, 0, 255)"/>' +
+      '<stop offset="1" stop-color="transparent"/>')
+    expect(codes(bad)).toContain('gradient-stop-value')
+    expect(repair.run(bad)).toBe(fixed)
+    expect(codes(fixed)).toEqual([])
+    expect(repair.run(fixed)).toBe(fixed)
+  })
+
+  it('leaves what another program may write alone', () => {
+    for (const source of [
+      gradient('', '<stop offset="50" stop-color="#f00"/><stop offset="100%" stop-color="#0f0a"/>'),
+      gradient(DIALOG, '<stop offset="50%" stop-color="#aabbcc"/><stop offset="1.5" stop-color="blue"/><stop offset="200" style="stop-color: #AABBCCDD"/>'),
+      doc('<defs><linearGradient id="a"/><linearGradient id="b" ' + DIALOG + '><stop offset="1" stop-color="#000000"/></linearGradient></defs>')
+    ]) {
+      expect(repair.run(source)).toBe(source)
+      expect(codes(source)).toEqual([])
+    }
   })
 })

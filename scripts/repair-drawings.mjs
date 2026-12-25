@@ -17,7 +17,7 @@ import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import LZString from 'lz-string'
-import { retracedLine, withoutIdentityItems, EDITOR_CURSOR_RE } from '../packages/svgcanvas/core/drawing-invariants.ts'
+import { retracedLine, withoutIdentityItems, unhashedColor, unscaledOffset, EDITOR_CURSOR_RE } from '../packages/svgcanvas/core/drawing-invariants.ts'
 import { fxRoundingDrift } from '../packages/svgcanvas/core/live-effects.ts'
 import { init as liveEffectsDistortInit } from '../packages/svgcanvas/core/live-effects-distort.ts'
 import { init as warpInit } from '../packages/svgcanvas/core/warp.ts'
@@ -183,6 +183,19 @@ export const REPAIRS = [
         out = out.replace(/&amp;(amp|lt|gt|quot|#x27);/g, '&$1;')
       }
       return open + out + close
+    })
+  },
+  {
+    // The colour dialog read only six-digit hex colours and fractional offsets, so applying a loaded gradient saved `#blue`
+    // (which paints black) and turned `offset="50%"` into `50` (checkDrawing's `gradient-stop-value`). Takes the `#` off a
+    // name or function, and divides such an offset by 100 again. A stop opacity written as a percentage was lost for good.
+    name: 'gradient-stop-value',
+    run: (source) => source.replace(/<(linearGradient|radialGradient)\b((?:[^>]*[^/>])?)>([\s\S]*?)<\/\1>/g, (whole, tag, attrs, content) => {
+      const attr = (name) => new RegExp(`\\s${name}="([^"]*)"`).exec(attrs)?.[1] ?? null
+      const stops = content.replace(/<stop\b[^>]*>/g, (stop) => stop
+        .replace(/(stop-color(?:="|\s*:\s*))([^";]+)/g, (m, head, color) => head + (unhashedColor(color) ?? color))
+        .replace(/(\soffset=")([^"]*)/, (m, head, offset) => head + (unscaledOffset(offset, attr) ?? offset)))
+      return `<${tag}${attrs}>${stops}</${tag}>`
     })
   }
 ]
