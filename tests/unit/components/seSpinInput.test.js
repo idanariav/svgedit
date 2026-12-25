@@ -20,8 +20,57 @@ describe('se-spin-input', () => {
     expect(el.$downBtn.tagName).toBe('BUTTON')
   })
 
-  it('defaults min=1, step=1 and disables the down button at/below the default min', () => {
+  it('has no limits by default: a negative value steps both ways', () => {
     const el = mountElement('se-spin-input')
+    el.value = '-50'
+    expect(el.$downBtn.disabled).toBe(false)
+    el.$upBtn.dispatchEvent(new MouseEvent('mousedown'))
+    window.dispatchEvent(new Event('mouseup'))
+    expect(el.value).toBe('-49')
+  })
+
+  it('a step keeps the fraction of the value, fine steps add up, and float noise is dropped', () => {
+    const el = mountElement('se-spin-input')
+    const key = (k) => el.$input.dispatchEvent(new KeyboardEvent('keydown', { key: k }))
+    el.value = '10.5'
+    key('ArrowDown')
+    expect(el.value).toBe('9.5')
+    el.value = '56.99999999999999'
+    key('ArrowUp')
+    expect(el.value).toBe('58')
+    el.value = '10'
+    el.$input.focus()
+    for (let i = 0; i < 2; i++) el.$input.dispatchEvent(new WheelEvent('wheel', { deltaY: -1, ctrlKey: true }))
+    expect(el.value).toBe('10.2')
+  })
+
+  it('a step on a value already past a limit never moves it the other way', () => {
+    const el = mountElement('se-spin-input', { min: '1', max: '10' })
+    const key = (k) => el.$input.dispatchEvent(new KeyboardEvent('keydown', { key: k }))
+    el.value = '0.5'
+    key('ArrowDown')
+    expect(el.value).toBe('0.5')
+    key('ArrowUp')
+    expect(el.value).toBe('1.5')
+    el.value = '12'
+    key('ArrowUp')
+    expect(el.value).toBe('12')
+  })
+
+  it('a right or middle press on an arrow steps nothing, and a context menu ends a hold', () => {
+    vi.useFakeTimers()
+    const el = mountElement('se-spin-input')
+    el.value = '5'
+    for (const button of [1, 2]) el.$upBtn.dispatchEvent(new MouseEvent('mousedown', { button }))
+    expect(el.value).toBe('5')
+    el.$upBtn.dispatchEvent(new MouseEvent('mousedown'))
+    window.dispatchEvent(new MouseEvent('contextmenu'))
+    vi.advanceTimersByTime(1000)
+    expect(el.value).toBe('6')
+  })
+
+  it('disables the down button at/below its min', () => {
+    const el = mountElement('se-spin-input', { min: '1' })
     el.value = '2'
     expect(el.$downBtn.disabled).toBe(false)
     el.value = '1'
@@ -93,13 +142,13 @@ describe('se-spin-input', () => {
     el.setAttribute('step', '1')
     el.value = '10'
 
-    el.$upBtn.dispatchEvent(new Event('mousedown'))
+    el.$upBtn.dispatchEvent(new MouseEvent('mousedown'))
     expect(el.value).toBe('10') // clamped at max
     // sitting exactly at the bound disables further stepping in that direction
     expect(el.$upBtn.disabled).toBe(true)
 
     el.value = '0'
-    el.$downBtn.dispatchEvent(new Event('mousedown'))
+    el.$downBtn.dispatchEvent(new MouseEvent('mousedown'))
     expect(el.value).toBe('0') // clamped at min
     expect(el.$downBtn.disabled).toBe(true)
   })
@@ -132,11 +181,11 @@ describe('se-spin-input', () => {
     const handler = vi.fn()
     el.addEventListener('change', handler)
 
-    el.$upBtn.dispatchEvent(new Event('mousedown'))
+    el.$upBtn.dispatchEvent(new MouseEvent('mousedown'))
     expect(el.value).toBe('6')
     expect(handler).toHaveBeenCalledTimes(1)
 
-    el.$downBtn.dispatchEvent(new Event('mousedown'))
+    el.$downBtn.dispatchEvent(new MouseEvent('mousedown'))
     expect(el.value).toBe('4')
     expect(handler).toHaveBeenCalledTimes(2)
   })
@@ -148,7 +197,7 @@ describe('se-spin-input', () => {
     el.setAttribute('step', '0.5')
     el.value = '1'
 
-    el.$upBtn.dispatchEvent(new Event('mousedown'))
+    el.$upBtn.dispatchEvent(new MouseEvent('mousedown'))
     expect(el.value).toBe('1.5')
   })
 
@@ -160,7 +209,7 @@ describe('se-spin-input', () => {
     el.value = '1'
 
     for (let i = 0; i < 5; i++) {
-      el.$downBtn.dispatchEvent(new Event('mousedown'))
+      el.$downBtn.dispatchEvent(new MouseEvent('mousedown'))
     }
     expect(el.value).toBe('0.75')
   })
@@ -181,7 +230,7 @@ describe('se-spin-input', () => {
       const handler = vi.fn()
       el.addEventListener('change', handler)
 
-      el.$upBtn.dispatchEvent(new Event('mousedown'))
+      el.$upBtn.dispatchEvent(new MouseEvent('mousedown'))
       expect(el.value).toBe('6') // immediate step
       vi.advanceTimersByTime(300)
       expect(el.value).toBe('6') // still inside the initial hold delay
@@ -197,7 +246,7 @@ describe('se-spin-input', () => {
 
     it('repeats downward and stops by itself at the min limit', () => {
       const el = setup()
-      el.$downBtn.dispatchEvent(new Event('mousedown'))
+      el.$downBtn.dispatchEvent(new MouseEvent('mousedown'))
       vi.advanceTimersByTime(5000)
       expect(el.value).toBe('0')
       expect(el.$downBtn.disabled).toBe(true)
@@ -206,7 +255,7 @@ describe('se-spin-input', () => {
 
     it('stops repeating when removed from the DOM', () => {
       const el = setup()
-      el.$upBtn.dispatchEvent(new Event('mousedown'))
+      el.$upBtn.dispatchEvent(new MouseEvent('mousedown'))
       el.remove()
       expect(vi.getTimerCount()).toBe(0)
     })
@@ -418,6 +467,13 @@ describe('se-spin-input scrubby labels and wheel stepping', () => {
     // the drag is over: further moves change nothing
     el.$label.dispatchEvent(pointer('pointermove', 300))
     expect(el.value).toBe('5')
+  })
+
+  it('a field removed under a drag closes its transaction', () => {
+    const el = field()
+    drag(el, 100, 120)
+    el.remove()
+    expect(tx.commit).toHaveBeenCalledTimes(1)
   })
 
   it('a press that does not move past the threshold is a click: it focuses the field and changes nothing', () => {

@@ -37,9 +37,9 @@
             <div data-order="20" class="size_panel sidepanel_section" data-fold="size" style="display:none">
                 <div class="sidepanel_section_label">Size</div>
                 <div class="sidepanel_section_grid size_grid">
-                    <se-spin-input id="size_width" size="4" type="text" label="properties.w_label"
+                    <se-spin-input id="size_width" min="1" size="4" type="text" label="properties.w_label"
                         title="properties.size_width"></se-spin-input>
-                    <se-spin-input id="size_height" size="4" type="text" label="properties.h_label"
+                    <se-spin-input id="size_height" min="1" size="4" type="text" label="properties.h_label"
                         title="properties.size_height"></se-spin-input>
                     <se-button id="tool_ratio_lock" command="tool_ratio_lock" size="small" title="properties.ratio_lock"
                         src="ratio_lock.svg"></se-button>
@@ -57,9 +57,9 @@
             <div data-order="20" class="rect_panel sidepanel_section" data-fold="rect" style="display:none">
                 <div class="sidepanel_section_label">Rectangle</div>
                 <div class="sidepanel_section_grid">
-                    <se-spin-input id="rect_width" data-attr="width" size="4" label="properties.w_label"
+                    <se-spin-input id="rect_width" min="1" data-attr="width" size="4" label="properties.w_label"
                         title="properties.rect_width"></se-spin-input>
-                    <se-spin-input id="rect_height" data-attr="height" size="4" label="properties.h_label"
+                    <se-spin-input id="rect_height" min="1" data-attr="height" size="4" label="properties.h_label"
                         title="properties.rect_height"></se-spin-input>
                     <se-spin-input id="rect_rx" min=0 max=1000 step=1 size="3" label="Corner radius"
                         title="properties.corner_radius" data-attr="Corner Radius"></se-spin-input>
@@ -68,9 +68,9 @@
             <div data-order="20" class="image_panel sidepanel_section" data-fold="image" style="display:none">
                 <div class="sidepanel_section_label">Image</div>
                 <div class="sidepanel_section_grid">
-                    <se-spin-input id="image_width" data-attr="width" size="4" type="text" label="properties.w_label"
+                    <se-spin-input id="image_width" min="1" data-attr="width" size="4" type="text" label="properties.w_label"
                         title="properties.image_width"></se-spin-input>
-                    <se-spin-input id="image_height" data-attr="height" size="4" type="text" label="properties.h_label"
+                    <se-spin-input id="image_height" min="1" data-attr="height" size="4" type="text" label="properties.h_label"
                         title="properties.image_height"></se-spin-input>
                     <se-input id="image_url" class="span2 image_url" data-attr="image_url" size="15"
                         label="properties.image_url"></se-input>
@@ -85,7 +85,7 @@
                 <div class="sidepanel_section_grid">
                     <se-spin-input id="circle_cx" data-attr="cx" size="4" label="properties.cx_label"></se-spin-input>
                     <se-spin-input id="circle_cy" data-attr="cy" size="4" label="properties.cy_label"></se-spin-input>
-                    <se-spin-input id="circle_r" data-attr="r" size="4" label="properties.r_label"></se-spin-input>
+                    <se-spin-input id="circle_r" min="1" data-attr="r" size="4" label="properties.r_label"></se-spin-input>
                     <div class="arc_field">
                         <se-spin-input id="circle_arc" min="1" max="360" step="1" size="4"
                             label="properties.arc_label"></se-spin-input>
@@ -104,9 +104,9 @@
                         label="properties.cx_label"></se-spin-input>
                     <se-spin-input id="ellipse_cy" data-attr="cy" size="4" title="properties.ellipse_cy"
                         label="properties.cy_label"></se-spin-input>
-                    <se-spin-input id="ellipse_rx" data-attr="rx" size="4" title="properties.ellipse_rx"
+                    <se-spin-input id="ellipse_rx" min="1" data-attr="rx" size="4" title="properties.ellipse_rx"
                         label="properties.rx_label"></se-spin-input>
-                    <se-spin-input id="ellipse_ry" data-attr="ry" size="4" title="properties.ellipse_ry"
+                    <se-spin-input id="ellipse_ry" min="1" data-attr="ry" size="4" title="properties.ellipse_ry"
                         label="properties.ry_label"></se-spin-input>
                     <div class="arc_field">
                         <se-spin-input id="ellipse_arc" min="1" max="360" step="1" size="4"

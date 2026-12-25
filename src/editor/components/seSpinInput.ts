@@ -169,7 +169,7 @@ export class SESpinInput extends HTMLElement {
   _typingSeq = 0
   /** which burst this field is in: the undo history folds the steps of one burst into one (`undoMgr.coalesce`) */
   _burstSeq = 0
-  /** a label drag in progress */ _scrub: { id: number, startX: number, lastX: number, acc: number, start: number, original: string, tx: { commit(): unknown, cancel(): void } | null, active: boolean } | null
+  /** a label drag in progress */ _scrub: { id: number, startX: number, lastX: number, acc: number, start: number, original: string, from: number, tx: { commit(): unknown, cancel(): void } | null, active: boolean } | null
 
   /**
     * @function constructor
@@ -189,10 +189,8 @@ export class SESpinInput extends HTMLElement {
     this.$downBtn = (this._shadowRoot.querySelector('.spin-down') as HTMLButtonElement)
     this.imgPath = requireOwnerEditor(this).configObj.curConfig.imgPath
 
-    // Matches the previous spin-box template's hardcoded defaults
-    // (min="1" step="1") for consumers that don't set their own
-    // min/max/step attributes.
-    this._min = 1
+    // No limits unless the field declares them: a position is negative as often as not, so a field over a size says min="1".
+    this._min = null
     this._max = null
     this._stepValue = 1
     this._holdTimer = null
@@ -209,11 +207,11 @@ export class SESpinInput extends HTMLElement {
     // bound here, not on connect: the toolbars move their controls, and each move would add the listeners again
     this.$upBtn.addEventListener('mousedown', (e) => {
       e.preventDefault() // keep focus on the input, not the button
-      this._startHold(1, this.$upBtn)
+      if (e.button === 0) this._startHold(1, this.$upBtn)
     })
     this.$downBtn.addEventListener('mousedown', (e) => {
       e.preventDefault()
-      this._startHold(-1, this.$downBtn)
+      if (e.button === 0) this._startHold(-1, this.$downBtn)
     })
     this.$input.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowUp') {
@@ -328,10 +326,13 @@ export class SESpinInput extends HTMLElement {
     return match && match[1] ? match[1].length : 0
   }
 
-  // Mirrors NumberSpinBox.parseValue: whole steps parse as integers, else float.
-  _parseValue (value: string, precision: number) {
-    const parsed = precision === 0 ? parseInt(value) : parseFloat(value)
-    return isNaN(parsed) ? 0 : parsed
+  /**
+   * Decimals a step from `value` is written with: the step's own (one more for fine stepping), or the value's if it has
+   * more, so that a step moves by the step and keeps the fraction. Four at most: a computed value carries float noise.
+   */
+  _digits (value: number, scale: number): number {
+    const own = String(Number(value.toFixed(4))).split('.')[1]?.length ?? 0
+    return Math.max(this._precision + (scale < 1 ? 1 : 0), own)
   }
 
   _updateButtonState () {
@@ -363,9 +364,9 @@ export class SESpinInput extends HTMLElement {
       const stepEvent = new CustomEvent('step', { detail: { delta }, cancelable: true })
       if (!this.dispatchEvent(stepEvent)) return
     }
-    const precision = this._precision
-    const current = this._parseValue(this.$input.value, precision)
-    this._setClamped(current + direction * this._stepValue * scale, precision + (scale < 1 ? 1 : 0))
+    const shown = parseFloat(this.$input.value)
+    const current = isNaN(shown) ? 0 : shown
+    this._setClamped(current + direction * this._stepValue * scale, this._digits(current, scale), shown)
     this.dispatchEvent(this.$event)
   }
 
@@ -409,10 +410,14 @@ export class SESpinInput extends HTMLElement {
     else run()
   }
 
-  /** @param digits decimals to keep */
-  _setClamped (result: number, digits: number): void {
-    if (this._max !== null) result = Math.min(result, this._max)
-    if (this._min !== null) result = Math.max(result, this._min)
+  /**
+   * @param digits decimals to keep
+   * @param from the value the step or drag started at (NaN: none). One already past a limit is never pulled back to it,
+   * which would move against the step (a 0.5 wide shape stepped down would grow to the minimum).
+   */
+  _setClamped (result: number, digits: number, from: number): void {
+    if (this._max !== null) result = Math.min(result, isNaN(from) ? this._max : Math.max(this._max, from))
+    if (this._min !== null) result = Math.max(result, isNaN(from) ? this._min : Math.min(this._min, from))
     this.value = Number(result).toFixed(digits)
   }
 
@@ -460,6 +465,7 @@ export class SESpinInput extends HTMLElement {
       lastX: e.clientX,
       acc: 0,
       start: isNaN(start) ? 0 : start,
+      from: start,
       original: this.$input.value,
       tx: null,
       active: false
@@ -485,7 +491,7 @@ export class SESpinInput extends HTMLElement {
     s.acc += (e.clientX - s.lastX) / SCRUB_PX_PER_STEP * scale
     s.lastX = e.clientX
     const before = this.$input.value
-    this._setClamped(s.start + s.acc * this._stepValue, this._precision + (scale < 1 ? 1 : 0))
+    this._setClamped(s.start + s.acc * this._stepValue, this._digits(s.start, scale), s.from)
     if (this.$input.value !== before) this.dispatchEvent(this.$event)
   }
 
@@ -539,12 +545,15 @@ export class SESpinInput extends HTMLElement {
     }
     this._holdTimer = setTimeout(repeat, HOLD_DELAY_MS)
     window.addEventListener('mouseup', this._stopHold)
+    // a context menu (Ctrl+click on a Mac) takes the mouseup with it
+    window.addEventListener('contextmenu', this._stopHold)
   }
 
   _stopHold () {
     clearTimeout(this._holdTimer ?? undefined)
     this._holdTimer = null
     window.removeEventListener('mouseup', this._stopHold)
+    window.removeEventListener('contextmenu', this._stopHold)
   }
 
   /** @function get */
@@ -603,6 +612,8 @@ export class SESpinInput extends HTMLElement {
   disconnectedCallback (): void {
     this._stopHold()
     this._endBurst()
+    // a field removed under a drag gets no pointerup: left open, its transaction would swallow every later edit
+    this._endScrub(true)
   }
 }
 
