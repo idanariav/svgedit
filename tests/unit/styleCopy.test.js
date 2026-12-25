@@ -75,7 +75,8 @@ describe('styleCopy', () => {
   })
 
   it('reads a tapered source through se:taper-style and leaves tapered targets alone', () => {
-    const tapered = make('path', { fill: '#ff0000', 'se:taper': '30,30', 'se:taper-style': '6|#0000ff' })
+    // recoloured since it was tapered: the fill is the paint, the recorded one is stale
+    const tapered = make('path', { fill: '#0000ff', 'se:taper': '30,30', 'se:taper-style': '6|#000000' })
     expect(Object.fromEntries(readStyle(tapered))).toMatchObject({ fill: 'none', stroke: '#0000ff', 'stroke-width': '6' })
     const plain = make('path', { fill: '#000000' })
     const otherTapered = make('path', { fill: '#ff00ff', 'se:taper': '10,10', 'se:taper-style': '2|#00ff00' })
@@ -85,6 +86,11 @@ describe('styleCopy', () => {
     expect(plain.getAttribute('fill')).toBe('none')
     expect(otherTapered.getAttribute('fill')).toBe('#ff00ff')
     expect(otherTapered.getAttribute('se:taper-style')).toBe('2|#00ff00')
+  })
+
+  it('reads the opacity of a tapered source as its stroke opacity', () => {
+    const tapered = make('path', { fill: '#0000ff', 'fill-opacity': '0.3', stroke: 'none', 'se:taper': '30,30', 'se:taper-style': '6|#0000ff' })
+    expect(Object.fromEntries(readStyle(tapered))).toMatchObject({ 'stroke-opacity': '0.3', 'fill-opacity': null })
   })
 
   it('uses the first shape of a group as the source and restyles the shapes inside a group target', () => {

@@ -65,6 +65,22 @@ export const parseTaperStyle = (str: string | null | undefined): { width: number
   return m && Number.isFinite(Number(m[1])) ? { width: Number(m[1]), paint: m[2] } : null
 }
 
+/**
+ * The stroke a width-stage outline stands for. The width is what `se:taper-style` recorded; the paint and its opacity are
+ * what the outline is filled with **now** (`fill`, `fill-opacity`), since a recolour writes those and knows nothing of the
+ * style. The recorded paint is only the fallback for an outline with no fill. A stroke tapered before the opacity moved to
+ * `fill-opacity` still has it on `stroke-opacity`, unless the outline was given a border of its own, which then owns it.
+ * Every reader of the paint goes through here.
+ */
+export const taperStyleOf = (el: { getAttribute: (name: string) => string | null }): { width: number, paint: string, opacity?: string } | null => {
+  const style = parseTaperStyle(el.getAttribute(TAPER_STYLE_ATTR))
+  if (!style) return null
+  const fill = el.getAttribute('fill')
+  const bordered = (el.getAttribute('stroke') || 'none') !== 'none'
+  const opacity = el.getAttribute('fill-opacity') ?? (bordered ? null : el.getAttribute('stroke-opacity'))
+  return { width: style.width, paint: fill && fill !== 'none' ? fill : style.paint, ...(opacity === null ? {} : { opacity }) }
+}
+
 /** Points this close in `t` are at the same place (the two sides of a discontinuous point). */
 export const SAME_T = 1e-6
 

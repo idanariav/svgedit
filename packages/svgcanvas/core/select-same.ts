@@ -16,6 +16,7 @@
 // (hex, names, rgb(), hsl()), not all of culori.
 import type SvgCanvas from '../svgcanvas.ts'
 import { blendModeOf } from './transparency.ts'
+import { taperStyleOf } from './width-profile.ts'
 import { useMode, useParser, parse, modeRgb, modeOklab, modeHsl, parseHex, parseNamed, parseRgb, parseHsl, parseTransparent } from 'culori/fn'
 
 useMode(modeRgb)
@@ -41,8 +42,7 @@ export const colorDistance = (a: string, b: string): number => {
 
 /**
  * The attributes a viewer sees. A tapered stroke is drawn as a filled outline,
- * so its colour is `fill` and its width and stroke paint are in `se:taper-style`
- * ("width|paint"): read it as the stroked line it stands for.
+ * so read it as the stroked line it stands for (`taperStyleOf`).
  */
 export const appearanceOf = (el: Element): { fill: string, stroke: string, strokeWidth: number, opacity: number } => {
   const norm = (attr: string, def: string): string => {
@@ -53,13 +53,12 @@ export const appearanceOf = (el: Element): { fill: string, stroke: string, strok
     const n = parseFloat(el.getAttribute(attr) ?? '')
     return Number.isFinite(n) ? n : def
   }
-  const taper = el.getAttribute('se:taper-style')
+  const taper = taperStyleOf(el)
   if (taper) {
-    const sep = taper.indexOf('|')
     return {
       fill: 'none',
-      stroke: taper.slice(sep + 1).trim().toLowerCase(),
-      strokeWidth: parseFloat(taper.slice(0, sep)) || 1,
+      stroke: taper.paint.trim().toLowerCase(),
+      strokeWidth: taper.width || 1,
       opacity: num('opacity', 1)
     }
   }

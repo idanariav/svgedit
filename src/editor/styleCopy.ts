@@ -9,14 +9,15 @@
  * fills are shared by reference.
  *
  * Not copied: geometry, the Blur slider (a separate filter), live-effect /
- * corner-radius state. Tapered strokes keep their colour in `fill` and their
- * width in `se:taper-style`, so a tapered *source* is read through that style
+ * corner-radius state. Tapered strokes are filled outlines, so a tapered
+ * *source* is read as the stroke it stands for (`taperStyleOf`)
  * and a tapered *target* is skipped (writing `fill`/`stroke` would break it).
  *
  * @module styleCopy
  */
 
-import { TAPER_ATTR, TAPER_STYLE_ATTR } from '@svgedit/svgcanvas/core/taper-stroke.ts'
+import { TAPER_ATTR } from '@svgedit/svgcanvas/core/taper-stroke.ts'
+import { taperStyleOf } from '@svgedit/svgcanvas/core/width-profile.ts'
 import { blendModeOf, styleWithBlendMode } from '@svgedit/svgcanvas/core/transparency.ts'
 
 /** Paint and stroke attributes copied between any two shapes. */
@@ -70,13 +71,14 @@ export const readStyle = (source: Element): Map<string, string | null> => {
   const values = new Map()
   const attrs = [...PAINT_ATTRS, ...(TEXT_TAGS.has(tag(source)) ? TEXT_STYLE_ATTRS : [])]
   for (const attr of attrs) values.set(attr, source.getAttribute(attr))
-  const taper = source.getAttribute(TAPER_STYLE_ATTR)
+  const taper = taperStyleOf(source)
   if (taper) {
-    // A tapered path is drawn as a filled outline: its colour is `fill`, its width and original stroke paint are in the style.
-    const sep = taper.indexOf('|')
-    values.set('stroke', taper.slice(sep + 1))
-    values.set('stroke-width', taper.slice(0, sep))
+    // A tapered path is drawn as a filled outline: read it as the stroke it stands for.
+    values.set('stroke', taper.paint)
+    values.set('stroke-width', String(taper.width))
+    values.set('stroke-opacity', taper.opacity ?? null)
     values.set('fill', 'none')
+    values.set('fill-opacity', null)
   }
   return values
 }

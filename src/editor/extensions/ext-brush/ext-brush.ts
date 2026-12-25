@@ -116,6 +116,7 @@ export default defineFeature({
     const hasStrokes = (): boolean => svgCanvas.getSelectedElements().some((el) => Boolean(el) && el.hasAttribute(BRUSH_ATTR))
     /** The live brush's settings as the spec fields a stroke keeps (`toSpec` of the tool's own, minus the seed: a stroke keeps its). */
     const applyToSelected = (): void => {
+      if (kind() === 'art') return // `toSpec` has no art kind: it would turn the strokes calligraphic
       const spec: Partial<ReturnType<typeof toSpec>> = toSpec(params())
       delete spec.seed
       svgCanvas.setBrushSpec(spec)
@@ -131,7 +132,7 @@ export default defineFeature({
       renameSlot: renameBrushSlot,
       askName: (i, current) => window.sePrompt(`Name for brush ${i + 1}`, current, {}, svgEditor.$container),
       artChoices: () => svgCanvas.getArtBrushLibrary().map((b) => ({ value: b.id, label: b.name })),
-      canApply: hasStrokes,
+      canApply: () => kind() !== 'art' && hasStrokes(),
       apply: applyToSelected
     })
 
@@ -296,7 +297,7 @@ export default defineFeature({
           label: 'Brush: apply the current brush to the selected strokes',
           group: 'Tools',
           pd: true,
-          enabled: needStrokes,
+          enabled: () => (kind() === 'art' ? 'The art brush cannot be put on a brush stroke' : needStrokes()),
           run: applyToSelected
         })
         svgEditor.commands.register({

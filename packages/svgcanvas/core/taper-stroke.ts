@@ -45,13 +45,13 @@ import { warn } from '../common/logger.ts'
 import { getPaperScope, toAbsolutePathData } from './paper-utils.ts'
 import { registerGeometryRemap } from './geometry-remap-registry.ts'
 import type { RemapPoint, RemapScale } from './geometry-remap-registry.ts'
-import { registerLiveStage, canAddStage } from './live-stack.ts'
+import { registerLiveStage, canAddStage, commitPlan } from './live-stack.ts'
 import type { AttrView } from './live-stack.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
 import { widthOutline, outlineOptionsOf } from './width-outline.ts'
 import type { OutlineOptions } from './width-outline.ts'
 import { parseDashes } from './dash-fit.ts'
-import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR, WIDTH_PROFILE_ATTR, parseProfile, parseTaperStyle, parseTaperDash, formatTaperDash, validateTaperDash, formatProfile, validateProfile, endPercents, isProfile } from './width-profile.ts'
+import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR, WIDTH_PROFILE_ATTR, parseProfile, taperStyleOf, parseTaperDash, formatTaperDash, validateTaperDash, formatProfile, validateProfile, endPercents, isProfile } from './width-profile.ts'
 import type { WidthPoint } from './width-profile.ts'
 
 export { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR } from './width-profile.ts'
@@ -349,17 +349,10 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       elem = path
     }
 
-    let width: number
-    let paint: string | null
-    const style = elem.getAttribute(TAPER_STYLE_ATTR)
-    if (style) {
-      const sep = style.indexOf('|')
-      width = parseFloat(style.slice(0, sep)) || 1
-      paint = style.slice(sep + 1)
-    } else {
-      width = parseFloat(elem.getAttribute('stroke-width') ?? '') || 1
-      paint = elem.getAttribute('stroke')
-    }
+    const style = taperStyleOf(elem)
+    const width = (style ? style.width : parseFloat(elem.getAttribute('stroke-width') ?? '')) || 1
+    const paint = style ? style.paint : elem.getAttribute('stroke')
+    const opacity = style ? style.opacity ?? null : elem.getAttribute('stroke-opacity')
     const srcD = (elem.getAttribute(TAPER_SOURCE_ATTR) || elem.getAttribute('se:arrow-d') || elem.getAttribute('d')) as string
     const outline = buildTaperOutline(srcD, width, start, end)
     if (!outline) {
@@ -372,7 +365,9 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       [TAPER_DASH_ATTR]: null, // and the three-point taper has no dashes
       d: toAbsolutePathData(outline, svgCanvas),
       fill: paint as string,
+      'fill-opacity': opacity,
       stroke: 'none',
+      'stroke-opacity': null,
       [TAPER_ATTR]: `${start},${end}`,
       [TAPER_SOURCE_ATTR]: srcD,
       [TAPER_STYLE_ATTR]: `${width}|${paint}`
@@ -382,10 +377,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       svgCanvas.selectOnly([elem], true)
       return elem
     }
-    for (const [name, value] of Object.entries(tapered)) {
-      if (value === null) elem.removeAttribute(name)
-      else elem.setAttribute(name, value)
-    }
+    commitPlan(elem, { attrs: tapered, d: null })
     svgCanvas.undoMgr.record('Taper stroke')
     svgCanvas.selectOnly([elem], true)
     return elem
@@ -397,11 +389,10 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
   const removeTaperStroke = (): Element | null => {
     const [elem] = svgCanvas.getSelectedElements().filter(Boolean)
     const srcD = elem?.getAttribute(TAPER_SOURCE_ATTR)
-    const style = elem?.getAttribute(TAPER_STYLE_ATTR)
+    const style = elem ? taperStyleOf(elem) : null
     if (!elem || !srcD || !style) return null
-    const sep = style.indexOf('|')
-    const width = parseFloat(style.slice(0, sep)) || 1
-    const paint = style.slice(sep + 1)
+    const width = style.width || 1
+    const paint = style.paint
 
     const dash = parseTaperDash(elem.getAttribute(TAPER_DASH_ATTR))
     const restored: Record<string, string | null> = {
@@ -412,7 +403,9 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       [BRUSH_CONTROLS_ATTR]: null,
       d: srcD,
       fill: 'none',
+      'fill-opacity': null,
       stroke: paint,
+      'stroke-opacity': style.opacity ?? null,
       'stroke-width': String(width),
       [TAPER_ATTR]: null,
       [TAPER_SOURCE_ATTR]: null,
@@ -422,10 +415,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       svgCanvas.selectOnly([elem], true)
       return elem
     }
-    for (const [name, value] of Object.entries(restored)) {
-      if (value === null) elem.removeAttribute(name)
-      else elem.setAttribute(name, value)
-    }
+    commitPlan(elem, { attrs: restored, d: null })
     svgCanvas.undoMgr.record('Remove taper')
     svgCanvas.selectOnly([elem], true)
     return elem
@@ -484,17 +474,10 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
   const drawWidthProfile = (elem: Element, points: WidthPoint[]): boolean => {
     if (!isProfile(points)) return false
     if (svgCanvas.getArrowAlign(elem)) svgCanvas.setArrowAlign(elem, null) // the centerline is the real, untrimmed one
-    const style = elem.getAttribute(TAPER_STYLE_ATTR)
-    let width: number
-    let paint: string | null
-    if (style) {
-      const sep = style.indexOf('|')
-      width = parseFloat(style.slice(0, sep)) || 1
-      paint = style.slice(sep + 1)
-    } else {
-      width = parseFloat(elem.getAttribute('stroke-width') ?? '') || 1
-      paint = elem.getAttribute('stroke')
-    }
+    const style = taperStyleOf(elem)
+    const width = (style ? style.width : parseFloat(elem.getAttribute('stroke-width') ?? '')) || 1
+    const paint = style ? style.paint : elem.getAttribute('stroke')
+    const opacity = style ? style.opacity ?? null : elem.getAttribute('stroke-opacity')
     const srcD = (elem.getAttribute(TAPER_SOURCE_ATTR) || elem.getAttribute('d')) as string
     // A stroke that was dashed keeps its dashes: they move into the outline's source, as the stroke's width and paint do.
     const dashed = !elem.hasAttribute(TAPER_SOURCE_ATTR) ? parseDashes(elem.getAttribute('stroke-dasharray')) : null
@@ -505,13 +488,19 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     }
     const outline = widthOutline(srcD, width, points, outlineOptions(elem))
     if (!outline) return false
-    elem.setAttribute('d', outline)
-    elem.setAttribute('fill', paint as string)
-    elem.setAttribute('stroke', 'none')
-    elem.setAttribute(WIDTH_PROFILE_ATTR, formatProfile(points))
-    elem.setAttribute(TAPER_ATTR, endPercents(points).join(','))
-    elem.setAttribute(TAPER_SOURCE_ATTR, srcD)
-    elem.setAttribute(TAPER_STYLE_ATTR, `${width}|${paint}`)
+    commitPlan(elem, {
+      attrs: {
+        fill: paint as string,
+        'fill-opacity': opacity,
+        stroke: 'none',
+        'stroke-opacity': null,
+        [WIDTH_PROFILE_ATTR]: formatProfile(points),
+        [TAPER_ATTR]: endPercents(points).join(','),
+        [TAPER_SOURCE_ATTR]: srcD,
+        [TAPER_STYLE_ATTR]: `${width}|${paint}`
+      },
+      d: outline
+    })
     return true
   }
 
@@ -541,7 +530,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
   /** Write a brush's outline from the centerline the element keeps (no history). */
   const rebrush = (elem: Element, spec: BrushSpec): boolean => {
     const srcD = elem.getAttribute(TAPER_SOURCE_ATTR)
-    const style = parseTaperStyle(elem.getAttribute(TAPER_STYLE_ATTR))
+    const style = taperStyleOf(elem)
     if (!srcD || !style) return false
     const outline = brushOutline(srcD, spec, parseControls(elem.getAttribute(BRUSH_CONTROLS_ATTR)), buildBrushOutline)
     if (!outline) return false

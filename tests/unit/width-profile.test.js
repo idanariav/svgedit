@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   parseProfile, formatProfile, validateProfile, isProfile, profileAt, profileAround, presetId, presetPoints, PRESETS,
-  withPoint, withoutPoint, movedPoint, endPercents, editPoint, adjustAdjoining, parseTaperDash, formatTaperDash, validateTaperDash
+  withPoint, withoutPoint, movedPoint, endPercents, editPoint, adjustAdjoining, parseTaperDash, formatTaperDash, validateTaperDash, taperStyleOf
 } from '../../packages/svgcanvas/core/width-profile.ts'
 
 describe('profile text', () => {
@@ -168,5 +168,24 @@ describe('se:taper-dash', () => {
     for (const bad of [null, undefined, '', '5,5', '|1', '5,5|', '0,0|0', '-1,2|0', 'a,2|0', '5,,5|0', '5,5|x']) expect(parseTaperDash(bad)).toBeNull()
     expect(validateTaperDash('5,5|0')).toBe(true)
     expect(validateTaperDash('oops')).toMatch(/is not/)
+  })
+})
+
+describe('taperStyleOf', () => {
+  const el = (attrs) => ({ getAttribute: (n) => attrs[n] ?? null })
+  it('takes the paint the outline is filled with, over the recorded one', () => {
+    expect(taperStyleOf(el({ 'se:taper-style': '6|#000000', fill: '#ff0000' }))).toEqual({ width: 6, paint: '#ff0000' })
+  })
+  it('falls back to the recorded paint without a fill, and is null without a style', () => {
+    expect(taperStyleOf(el({ 'se:taper-style': '6|#000000', fill: 'none' }))).toEqual({ width: 6, paint: '#000000' })
+    expect(taperStyleOf(el({ fill: '#ff0000' }))).toBeNull()
+  })
+  it('reads the opacity the outline is painted with', () => {
+    const style = { 'se:taper-style': '6|#000000', fill: '#000000', stroke: 'none' }
+    expect(taperStyleOf(el({ ...style, 'fill-opacity': '0.3' })).opacity).toBe('0.3')
+    // a stroke tapered before the opacity moved with it still has it on stroke-opacity
+    expect(taperStyleOf(el({ ...style, 'stroke-opacity': '0.4' })).opacity).toBe('0.4')
+    // but a border added to the outline owns its stroke-opacity
+    expect(taperStyleOf(el({ ...style, stroke: '#ff0000', 'stroke-opacity': '0.4' })).opacity).toBeUndefined()
   })
 })

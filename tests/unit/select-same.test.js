@@ -45,7 +45,7 @@ describe('appearanceOf', () => {
   })
 
   it('reads a tapered path as the stroked line it stands for', () => {
-    const tapered = make('path', { fill: '#ff0000', 'se:taper': '30,30', 'se:taper-style': '6|#0000FF' })
+    const tapered = make('path', { fill: '#0000FF', 'se:taper': '30,30', 'se:taper-style': '6|#000000' })
     expect(appearanceOf(tapered)).toEqual({ fill: 'none', stroke: '#0000ff', strokeWidth: 6, opacity: 1 })
   })
 })

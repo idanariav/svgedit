@@ -57,6 +57,68 @@ test.describe('Brush live strokes and Blob Brush', () => {
     })
   }
 
+  test('a recoloured stroke keeps its colour when released', async ({ page }) => {
+    await run(page, 'tool_brush')
+    await gesture(page, wave())
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.setMode('select')
+      c.selectOnly([[...document.querySelectorAll('#svgcontent path')].pop()], true)
+      c.setColor('fill', '#ff0000')
+    })
+    await run(page, 'brush_stroke_release')
+    expect(await page.evaluate(() => [...document.querySelectorAll('#svgcontent path')].pop().getAttribute('stroke'))).toBe('#ff0000')
+  })
+
+  test('a recoloured tapered stroke keeps its colour when re-tapered or given a width profile', async ({ page }) => {
+    const fills = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const el = c.addSVGElementsFromJson({ element: 'path', attr: { id: c.getNextId(), d: 'M50,300 L250,320', stroke: '#000000', 'stroke-width': 10, fill: 'none' } })
+      c.selectOnly([el], true)
+      c.applyTaperStroke({ start: 100, end: 0 })
+      c.setColor('fill', '#00ff00')
+      c.applyTaperStroke({ start: 0, end: 100 })
+      const retapered = el.getAttribute('fill')
+      c.applyWidthProfile([[0, 2, 2], [1, 8, 8]])
+      return [retapered, el.getAttribute('fill')]
+    })
+    expect(fills).toEqual(['#00ff00', '#00ff00'])
+  })
+
+  test('a half-transparent stroke stays so through taper, width profile and release', async ({ page }) => {
+    const seen = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const el = c.addSVGElementsFromJson({ element: 'path', attr: { id: c.getNextId(), d: 'M50,300 L250,320', stroke: '#000000', 'stroke-width': 10, 'stroke-opacity': 0.3, fill: 'none' } })
+      const read = () => [el.getAttribute('fill-opacity'), el.getAttribute('stroke-opacity')]
+      c.selectOnly([el], true)
+      const out = {}
+      c.applyTaperStroke({ start: 100, end: 0 })
+      out.tapered = read()
+      c.applyWidthProfile([[0, 2, 2], [1, 8, 8]])
+      out.widthed = read()
+      c.removeTaperStroke()
+      out.released = read()
+      c.undoMgr.undo()
+      out.undone = read()
+      return out
+    })
+    expect(seen).toEqual({ tapered: ['0.3', null], widthed: ['0.3', null], released: [null, '0.3'], undone: ['0.3', null] })
+  })
+
+  test('Apply is refused while the art brush is picked: it cannot be put on a live stroke', async ({ page }) => {
+    await run(page, 'tool_brush')
+    await page.evaluate(() => window.svgEditor.svgCanvas.setBrushParams({ kind: 'scatter' }))
+    await gesture(page, wave())
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.setBrushParams({ kind: 'art' })
+      c.setMode('select')
+      c.selectOnly([[...document.querySelectorAll('#svgcontent path')].pop()], true)
+    })
+    await expect(run(page, 'brush_stroke_apply')).rejects.toThrow('The art brush cannot be put on a brush stroke')
+    expect((await last(page)).brush).toContain('kind=scatter')
+  })
+
   test('undo removes a stroke in one step', async ({ page }) => {
     await run(page, 'tool_brush')
     await gesture(page, wave())
