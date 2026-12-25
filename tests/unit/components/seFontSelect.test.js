@@ -176,4 +176,32 @@ describe('se-font-select', () => {
     // After disconnect, an outside click should not throw and listeners are gone.
     expect(() => document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))).not.toThrow()
   })
+
+  it('takes its own Escape, so no other key listener acts on it', () => {
+    const el = mountElement('se-font-select')
+    const other = vi.fn()
+    document.addEventListener('keydown', other)
+    el._trigger.click()
+    const press = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    press()
+    expect(el._open).toBe(false)
+    expect(other).not.toHaveBeenCalled()
+    press()
+    expect(other).toHaveBeenCalledTimes(1)
+    document.removeEventListener('keydown', other)
+  })
+
+  it('a search typed just before closing does not filter the next opening', () => {
+    vi.useFakeTimers()
+    const el = mountElement('se-font-select', { options: 'a,b', values: 'Arial::Georgia' })
+    el._trigger.click()
+    const input = el._popover.querySelector('.fl-search input')
+    input.value = 'geo'
+    input.dispatchEvent(new Event('input'))
+    el._trigger.click()
+    el._trigger.click()
+    vi.advanceTimersByTime(500)
+    expect(el._popover.querySelectorAll('.fl-item').length).toBe(2)
+    vi.useRealTimers()
+  })
 })

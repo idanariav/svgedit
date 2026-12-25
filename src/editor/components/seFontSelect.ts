@@ -20,6 +20,7 @@ import { closestRoot, ownerEditor } from '../domScope.ts'
  */
 
 import { t } from '../locale.ts'
+import { escapeCloses } from './popoverPlacement.ts'
 import { fetchSvgEl } from './svgIconLoader.ts'
 
 const SEARCH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-3.5-3.5"/></svg>'
@@ -67,7 +68,7 @@ const CSS = `
 
 .fl-popover {
   position: fixed; z-index: 9999;
-  width: 268px; max-height: 380px;
+  width: 268px; max-height: 380px; box-sizing: border-box;
   background: var(--chrome-bg, #FFF);
   border: 1px solid var(--chrome-border, #E6E8EC);
   border-radius: 14px;
@@ -249,8 +250,12 @@ export class SeFontSelect extends HTMLElement {
 
   _close () {
     this._open = false
+    clearTimeout(this._searchTimer)
     this._trigger.classList.remove('is-open')
     this._trigger.setAttribute('aria-expanded', 'false')
+    // Chromium keeps a field that was just hidden focused until the next frame: the next key would be typed into it
+    const focused = this._shadow.activeElement as HTMLElement | null
+    if (focused && this._popover.contains(focused)) focused.blur()
     this._popover.style.display = 'none'
     this._removeListeners()
   }
@@ -263,8 +268,12 @@ export class SeFontSelect extends HTMLElement {
 
   _position () {
     const btn = this.getBoundingClientRect()
-    const rect = this._popover.getBoundingClientRect()
     const gap = 8
+    // no taller than the roomier side of the trigger, so that the list never covers the button that opened it
+    this._popover.style.maxHeight = ''
+    const room = Math.max(window.innerHeight - btn.bottom, btn.top) - 2 * gap
+    if (room > 0 && this._popover.getBoundingClientRect().height > room) this._popover.style.maxHeight = `${room}px`
+    const rect = this._popover.getBoundingClientRect()
     let left = btn.left
     if (left + rect.width > window.innerWidth - gap) left = Math.max(gap, window.innerWidth - gap - rect.width)
     let top = btn.bottom + gap
@@ -359,13 +368,13 @@ export class SeFontSelect extends HTMLElement {
       if (!path.includes(this)) this._close()
     }
     setTimeout(() => { if (this._outsideClick) document.addEventListener('click', this._outsideClick, true) }, 0)
-    this._keyHandler = (e: KeyboardEvent) => { if (e.key === 'Escape') this._close() }
-    document.addEventListener('keydown', this._keyHandler)
+    this._keyHandler = escapeCloses(this, () => this._close())
+    document.addEventListener('keydown', this._keyHandler, true)
   }
 
   _removeListeners () {
     if (this._outsideClick) { document.removeEventListener('click', this._outsideClick, true); this._outsideClick = null }
-    if (this._keyHandler) { document.removeEventListener('keydown', this._keyHandler); this._keyHandler = null }
+    if (this._keyHandler) { document.removeEventListener('keydown', this._keyHandler, true); this._keyHandler = null }
   }
 
   async _loadIcon (src: string | null) {

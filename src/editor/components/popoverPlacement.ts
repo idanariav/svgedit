@@ -57,3 +57,19 @@ export const dismissOnOutsidePress = (host: Element, close: () => void, signal: 
   document.addEventListener('click', onPress, { capture: true, signal })
   document.addEventListener('contextmenu', onPress, { capture: true, signal })
 }
+
+/**
+ * The keydown handler of an open popover's Escape, for `document` in the capture phase: it closes the popover and takes
+ * the key, so the same press does not also leave the entered group, a mask or the tool. A popover that is not on screen
+ * (its panel was hidden under it) is closed without taking the key.
+ * @param host the component that holds the popover
+ * @param close closes it
+ */
+export const escapeCloses = (host: Element, close: () => void) => (e: KeyboardEvent): void => {
+  if (e.key !== 'Escape') return
+  if (host.checkVisibility?.() ?? true) {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  close()
+}

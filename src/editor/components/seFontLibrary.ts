@@ -14,6 +14,7 @@
  *   font-pick — { detail: { family } } after the font is downloaded + registered
  */
 
+import { escapeCloses } from './popoverPlacement.ts'
 import { ensureFont, isCached, restoreAll } from '../extensions/ext-fonts/fontStore.ts'
 import { closestRoot, ownerEditor } from '../domScope.ts'
 // Inlined Google-fonts catalog (bundled at build time) — removes the runtime
@@ -237,8 +238,12 @@ export class SeFontLibrary extends HTMLElement {
 
   _close () {
     this._open = false
+    clearTimeout(this._searchTimer)
     this._query = ''
     ;(this._shadow.querySelector('.fl-tool') as HTMLButtonElement).classList.remove('pressed')
+    // Chromium keeps a field that was just hidden focused until the next frame: the next key would be typed into it
+    const focused = this._shadow.activeElement as HTMLElement | null
+    if (focused && (this._shadow.querySelector('.fl-popover') as HTMLDivElement).contains(focused)) focused.blur()
     ;(this._shadow.querySelector('.fl-popover') as HTMLDivElement).style.display = 'none'
     this._removeListeners()
   }
@@ -391,13 +396,13 @@ export class SeFontLibrary extends HTMLElement {
       if (!path.includes(this) && !path.some(el => (el as Element).classList?.contains('fl-popover'))) this._close()
     }
     setTimeout(() => { if (this._outsideClick) document.addEventListener('click', this._outsideClick, true) }, 0)
-    this._keyHandler = (e: KeyboardEvent) => { if (e.key === 'Escape') this._close() }
-    document.addEventListener('keydown', this._keyHandler)
+    this._keyHandler = escapeCloses(this, () => this._close())
+    document.addEventListener('keydown', this._keyHandler, true)
   }
 
   _removeListeners () {
     if (this._outsideClick) { document.removeEventListener('click', this._outsideClick, true); this._outsideClick = null }
-    if (this._keyHandler) { document.removeEventListener('keydown', this._keyHandler); this._keyHandler = null }
+    if (this._keyHandler) { document.removeEventListener('keydown', this._keyHandler, true); this._keyHandler = null }
   }
 
   _esc (s: string) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }

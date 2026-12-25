@@ -298,6 +298,11 @@ export const isFocusControl = (target: EventTarget | null): boolean => {
   return !!el?.matches && (el.localName.startsWith('se-') || el.matches(FOCUS_CONTROL))
 }
 
+// Keys that edit a text: a character (Shift included), or one that removes or walks over one.
+const TEXT_EDIT_KEYS = new Set(['backspace', 'delete', 'arrowleft', 'arrowright'])
+const editsText = (e: KeyboardEvent): boolean =>
+  !e.metaKey && !e.ctrlKey && (TEXT_EDIT_KEYS.has(e.key.toLowerCase()) || ([...e.key].length === 1 && !e.altKey))
+
 /**
  * Central hotkey registry.
  */
@@ -307,6 +312,7 @@ export default class HotkeyManager {
   overrides: Record<string, string[]>
   _loaded: boolean
   _handler: ((e: KeyboardEvent) => void) | null
+  _textFocus: ((e: KeyboardEvent) => void) | null
   _listeners: Set<() => void>
 
   /** @param editor the SVGEditor instance */
@@ -321,6 +327,7 @@ export default class HotkeyManager {
     this.overrides = {}
     this._loaded = false
     this._handler = null
+    this._textFocus = null
     /** called after a binding changed (see `onChange`) */
     this._listeners = new Set()
   }
@@ -562,6 +569,16 @@ export default class HotkeyManager {
     // An already-aborted signal makes this a no-op, so a late register() on a
     // destroyed editor (e.g. extensions finishing after destroy) can't leak.
     document.addEventListener('keydown', this._handler, { signal: this.editor?.listenerAbort?.signal })
+    // While a text is edited, typing belongs to the text. A panel control or a popover can have taken the focus from its
+    // hidden input: focusing it here sends this very key there. In the capture phase, so that no shortcut listener sees
+    // the key first (they all stand down once a field has the focus). A focused control keeps Space and the arrows.
+    if (this._textFocus) document.removeEventListener('keydown', this._textFocus, true)
+    this._textFocus = (e: KeyboardEvent) => {
+      if (this.editor.svgCanvas?.getMode?.() !== 'textedit' || !editsText(e) || !ownsInput(this.editor, e.target)) return
+      if ((e.key === ' ' || e.key.startsWith('Arrow')) && isFocusControl(e.target)) return
+      this.editor.$id('text')?.focus({ preventScroll: true })
+    }
+    document.addEventListener('keydown', this._textFocus, { capture: true, signal: this.editor?.listenerAbort?.signal })
   }
 
   /** Remove the document keydown dispatcher (call before discarding the editor). */
@@ -569,6 +586,10 @@ export default class HotkeyManager {
     if (this._handler) {
       document.removeEventListener('keydown', this._handler)
       this._handler = null
+    }
+    if (this._textFocus) {
+      document.removeEventListener('keydown', this._textFocus, true)
+      this._textFocus = null
     }
   }
 

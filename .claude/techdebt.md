@@ -148,3 +148,17 @@ takes the DOM route), then retiring the DOM bake's branches that nothing else re
 
 `recalculate.ts` exports it on the canvas (`RecalculateApi`); nothing in `packages/` or `src/` calls it, and its
 `translatePoints` reads only comma-separated `points`. Delete it once it is confirmed no host uses it.
+
+## Popovers with their own Escape listener do not all take the key
+
+`escapeCloses` (`components/popoverPlacement.ts`) closes a popover and stops the Escape, so it does not also leave the
+entered group, a mask or the tool. Only `se-font-select` and `se-font-library` use it. `se-shape-library`,
+`se-class-select`, `se-canvas-settings`, `se-tool-overflow`, the color and palette dialogs and the eyedropper menu listen
+for keydown on their own; check each one for the same leak and move it to the helper. `se-font-library` also places its
+popover with its own code: check that it cannot cover its button in a short window (`se-font-select` caps its height).
+
+## Restyling a whole text ends the text edit
+
+With only a caret (no range), Bold, font, size and the like go through `changeSelectedAttribute`, which calls
+`textActions.toSelectMode` (`undo.ts`, inherited from upstream). The next letter typed is then a tool shortcut. With a
+range selected the edit goes on (`setTextRangeStyle`). Keeping the edit open for the whole text is a behaviour decision.
