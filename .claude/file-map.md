@@ -125,6 +125,7 @@
 | `object-highlight.ts` | The object highlight: an outline of one object drawn above everything on the canvas, so an object can be found while it is covered (the Layers panel outlines the object of the row under the pointer) |
 | `object-state.ts` | Per-object state for the Layers panel's object rows: hidden (`display="none"`, the same mechanism as a hidden layer), locked (`se:locked="true"`, the same attribute a locked layer carries) and moving objects between… |
 | `page-frame.ts` | The page a file describes: where its viewBox starts and how large it is shown |
+| `paint-followers.ts` | Which generated copies paint what a shape paints: the outline a Draw Inside group keeps over its art (core/draw-inside.ts) and the layer that draws a shape's aligned or blended stroke (core/paint-layers.ts) |
 | `paint-layers.ts` | Paint layers: an object with more than one fill or stroke, a stroke aligned inside or outside its shape, a stroke with a blend mode of its own, and a live Outline Stroke |
 | `paint-preview.ts` | What a fill or stroke colour reaches, and how a colour being picked is shown before it is applied |
 | `paint-sample.ts` | Paint sampling: the solid colour an element shows at a point, for the eyedropper |

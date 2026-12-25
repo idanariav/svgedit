@@ -107,3 +107,10 @@ Needs a decision: draw the square grid at the step (thinned when dense), or keep
 `seedGridConfigFromPrefs` reads `pref()`, which answers with the default when nothing is stored, so `showGrid`,
 `gridSnapping`, `gridColor`, `gridShape` and `snappingStep` passed to `setConfig` before `load()` are overwritten.
 The Obsidian plugin passes none of them. Needs a decision on precedence (stored preference, host, default).
+
+## The gradient tools cannot reach an aligned or blended stroke (2026-12-25, found by reading)
+
+Such a base reads `style="stroke: none"` while a `base-stroke` layer paints it (`core/paint-layers.ts`), and
+`paintValue` / `paintOf` (`gradient-edit.ts`, `gradient-stops.ts`) let `style` win, so the gradient tool and Reverse /
+Space stops find no stroke gradient on it. The fix is one reader of a shape's *own* paint that looks past the
+delegation; it changes what the tool offers on such shapes.

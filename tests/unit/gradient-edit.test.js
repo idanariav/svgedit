@@ -148,6 +148,25 @@ describe('gradient-edit', function () {
       assert.equal(a.getAttribute('stroke'), 'url(#g1)')
     })
 
+    for (const [name, mark] of [['a Draw Inside outline', 'se:draw-inside-stroke="1"'], ['the layer drawing an aligned stroke', 'se:layer="base-stroke"']]) {
+      const followed = (others = '') => {
+        const svg = drawing(LINEAR, `<g><rect id="a" stroke="url(#g1)"/><g/><rect id="copy" stroke="url(#g1)"/></g>${others}`)
+        const [key, value] = mark.split('=')
+        svg.querySelector('#copy').setAttribute(key, value.replaceAll('"', ''))
+        return { svg, a: svg.querySelector('#a'), copy: svg.querySelector('#copy') }
+      }
+      it(`${name} follows its shape: it does not make the gradient shared`, function () {
+        const { svg, a } = followed()
+        assert.equal(ensureOwnGradient(svg, a, 'stroke', gradientOf(svg, a, 'stroke'), () => 'g9').id, 'g1')
+      })
+      it(`${name} moves to the shape's copy of a shared gradient`, function () {
+        const { svg, a, copy } = followed('<rect id="b" stroke="url(#g1)"/>')
+        ensureOwnGradient(svg, a, 'stroke', gradientOf(svg, a, 'stroke'), () => 'g9')
+        assert.equal(copy.getAttribute('stroke'), 'url(#g9)')
+        assert.equal(svg.querySelector('#b').getAttribute('stroke'), 'url(#g1)')
+      })
+    }
+
     it('a paint set in style is repointed in style', function () {
       const svg = drawing(LINEAR, '<rect id="a" style="fill:url(#g1);opacity:1"/><rect id="b" fill="url(#g1)"/>')
       const a = svg.querySelector('#a')

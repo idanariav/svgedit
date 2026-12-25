@@ -30,6 +30,7 @@ import {
   addStop, copyStop, placeStop, removeStop, setStopColor, gradientToLocal, paintValue, findById, defaultStopColors, linearGradientNode, radialGradientNode
 } from '@svgedit/svgcanvas/core/gradient-edit.ts'
 import { addDefinition, setPaintById } from '@svgedit/svgcanvas/core/model/edit.ts'
+import { paintFollowers } from '@svgedit/svgcanvas/core/paint-followers.ts'
 import Paint from '@svgedit/svgcanvas/core/paint.ts'
 import { closestRoot } from '../../domScope.ts'
 import { toolSpace } from '../../toolSpace.ts'
@@ -213,7 +214,9 @@ export default defineFeature({
       } else {
         node = linearGradientNode(id, from ? applyMatrix(Tinv, from) : { x: 0, y: 0 }, to ? applyMatrix(Tinv, to) : { x: 1, y: 0 }, colors)
       }
-      svgCanvas.snapshotHistory.edit('Create gradient', (root) => setPaintById(addDefinition(root, node), el.id, prop, `url(#${id})`))
+      // a stroke's generated copies follow on commit only, and this is the middle of a gesture
+      const painted = [el, ...(prop === 'stroke' ? paintFollowers(el) : [])]
+      svgCanvas.snapshotHistory.edit('Create gradient', (root) => painted.reduce((r, p) => setPaintById(r, p.id, prop, `url(#${id})`), addDefinition(root, node)))
       return findById(scope(), id)
     }
 

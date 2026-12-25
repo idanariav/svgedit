@@ -52,6 +52,15 @@ describe('editGradientStops', () => {
     expect(getAttr(findById(out, 'r2'), 'fill')).toBe('url(#g1)')
   })
 
+  it('a generated copy that follows the shape\'s stroke does not make the gradient shared', () => {
+    for (const mark of [{ 'se:draw-inside-stroke': '1' }, { 'se:layer': 'base-stroke' }]) {
+      const root = drawing([G()], [element('rect', a({ id: 'r1', stroke: 'url(#g1)' })), element('rect', a({ id: 'c1', stroke: 'url(#g1)', ...mark }))])
+      const out = editGradientStops(root, 'r1', 'stroke', reverseStopNodes, nextId)
+      expect(getAttr(findById(out, 'r1'), 'stroke')).toBe('url(#g1)')
+      expect(offsets(findById(out, 'g1'))[0]).toEqual(['0', '#00f'])
+    }
+  })
+
   it('works on a stroke, and through a style declaration', () => {
     const root = drawing([G()], [element('rect', a({ id: 'r1', style: 'stroke:url(#g1)', fill: '#fff' }))])
     const out = editGradientStops(root, 'r1', 'stroke', distributeStopNodes, nextId)

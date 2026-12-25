@@ -10,7 +10,8 @@
  *
  * Gradients are shared (the colour dialog reuses an identical one, copy and paste keeps the
  * reference), so an edit goes through {@link ensureOwnGradient} first: if anything else uses the
- * gradient the element gets a copy with a new id.
+ * gradient the element gets a copy with a new id. The generated copies that follow the element's paint
+ * (core/paint-followers.ts) are not another use: they go where the element goes.
  *
  * Attributes and stops are read through the `href` chain (a gradient may take its stops, units and
  * transform from another), but written on the gradient itself.
@@ -25,6 +26,7 @@ import { NS } from './namespaces.ts'
 import { element } from './model/node.ts'
 import type { ModelElement } from './model/node.ts'
 import { parseOpaque } from './color.ts'
+import { paintFollowers } from './paint-followers.ts'
 
 export interface Matrix { a: number, b: number, c: number, d: number, e: number, f: number }
 export interface Point { x: number, y: number }
@@ -264,8 +266,9 @@ export const gradientOf = (scope: ParentNode, el: Element, prop: 'fill' | 'strok
 /** Whether anything but `(el, prop)` uses the gradient (a paint, or a gradient that inherits from it). */
 const isShared = (scope: ParentNode, grad: Element, el: Element, prop: string): boolean => {
   const id = grad.getAttribute('id')
+  const followers = paintFollowers(el)
   for (const other of scope.querySelectorAll('*')) {
-    if (other === grad || other.hasAttribute('data-se-ephemeral')) continue
+    if (other === grad || other.hasAttribute('data-se-ephemeral') || followers.includes(other)) continue
     if (/gradient$/i.test(other.tagName)) {
       if (hrefId(other) === id) return true
       continue
@@ -276,6 +279,17 @@ const isShared = (scope: ParentNode, grad: Element, el: Element, prop: string): 
     }
   }
   return false
+}
+
+/** Point `el`'s paint at `ref`, where it keeps it (`style` wins). */
+const writePaint = (el: Element, prop: 'fill' | 'stroke', ref: string): void => {
+  if (el.hasAttribute(prop)) el.setAttribute(prop, ref)
+  const style = el.getAttribute('style')
+  if (style && new RegExp(`(?:^|;)\\s*${prop}\\s*:`, 'i').test(style)) {
+    el.setAttribute('style', style.replace(new RegExp(`((?:^|;)\\s*${prop}\\s*:\\s*)[^;]+`, 'i'), `$1${ref}`))
+  } else if (!el.hasAttribute(prop)) {
+    el.setAttribute(prop, ref)
+  }
 }
 
 /**
@@ -291,13 +305,8 @@ export const ensureOwnGradient = (scope: ParentNode, el: Element, prop: 'fill' |
   const id = nextId()
   copy.setAttribute('id', id)
   grad.after(copy)
-  const ref = `url(#${id})`
-  if (el.hasAttribute(prop)) el.setAttribute(prop, ref)
-  const style = el.getAttribute('style')
-  if (style && new RegExp(`(?:^|;)\\s*${prop}\\s*:`, 'i').test(style)) {
-    el.setAttribute('style', style.replace(new RegExp(`((?:^|;)\\s*${prop}\\s*:\\s*)[^;]+`, 'i'), `$1${ref}`))
-  } else if (!el.hasAttribute(prop)) {
-    el.setAttribute(prop, ref)
+  for (const painted of [el, ...paintFollowers(el).filter((f) => urlId(paintValue(f, prop)) === grad.getAttribute('id'))]) {
+    writePaint(painted, prop, `url(#${id})`)
   }
   return copy
 }

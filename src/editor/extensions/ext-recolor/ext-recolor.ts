@@ -13,6 +13,7 @@
  * @license Apache-2.0
  */
 import { collectColors, applyColors } from '@svgedit/svgcanvas/core/recolor.ts'
+import { paintFollowers } from '@svgedit/svgcanvas/core/paint-followers.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { placeSection } from '../../panels/panelSections.ts'
 
@@ -34,8 +35,8 @@ export default defineFeature({
     /** What a recolor reaches: the selection, or with nothing selected the whole drawing (its layers). */
     const targets = (): Element[] => {
       const sel = selection()
-      // a preview writes the DOM, so the layer that draws an aligned stroke is painted with its shape
-      if (sel.length) return sel.flatMap((el) => [el, svgCanvas.paintLayers.strokeLayerOf(el) ?? []].flat())
+      // a preview writes the DOM, so the generated copies of a shape's stroke are recoloured with it
+      if (sel.length) return sel.flatMap((el) => [el, ...paintFollowers(el)])
       return Array.from(svgCanvas.getSvgContent().children).filter((c) => c.tagName === 'g' && c.classList.contains('layer'))
     }
 

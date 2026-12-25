@@ -240,6 +240,82 @@ test.describe('Draw Inside', () => {
       expect(Math.abs(box.y1 - 200)).toBeLessThan(slack)
     })
   }
+
+  // The outline copy lies over the base's stroke and is only regenerated on commit, so whatever is shown of that stroke
+  // before then has to reach the copy too.
+  const outlineStroke = () => {
+    const copy = [...document.querySelectorAll('#svgcontent *')].find((el) => el.hasAttribute('se:draw-inside-stroke'))
+    return { copy: copy.getAttribute('stroke'), computed: getComputedStyle(copy).stroke, base: document.getElementById('base').getAttribute('stroke') }
+  }
+
+  test('a gradient drag on the base stroke is seen under the pointer and edits the gradient in place', async ({ page }) => {
+    await page.evaluate(base)
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient')
+      g.id = 'lg'
+      g.innerHTML = '<stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/>'
+      c.findDefs().append(g)
+      document.getElementById('base').setAttribute('stroke', 'url(#lg)')
+      c.drawInside.enter(document.getElementById('base'))
+      window.svgEditor.commands.run('tool_rect')
+      return window.svgEditor.automation.pointer([{ kind: 'drag', x: 100, y: 80, to: { x: 160, y: 130 } }])
+    })
+    const snapshot = () => page.evaluate(() => ({ drawing: document.querySelector('#svgcontent').innerHTML, steps: window.svgEditor.svgCanvas.undoMgr.getUndoStackSize() }))
+    const before = await snapshot()
+    await page.evaluate(() => {
+      window.svgEditor.svgCanvas.selectOnly([document.getElementById('base')], true)
+      window.svgEditor.commands.run('tool_gradient')
+      // the end handle of the default gradient over the rect at 40,40 200x160
+      return window.svgEditor.automation.pointer([{ kind: 'down', x: 240, y: 40 }, { kind: 'move', x: 200, y: 100 }])
+    })
+    expect(await page.evaluate(outlineStroke)).toMatchObject({ copy: 'url(#lg)', base: 'url(#lg)' })
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'up', x: 200, y: 100 }]))
+    expect(await page.evaluate(outlineStroke)).toMatchObject({ copy: 'url(#lg)', base: 'url(#lg)' })
+    expect((await snapshot()).steps).toBe(before.steps + 1)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect((await snapshot()).drawing).toBe(before.drawing)
+  })
+
+  test('a stroke gradient being dragged out on the base is seen on the outline over it', async ({ page }) => {
+    await page.evaluate(base)
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.drawInside.enter(document.getElementById('base'))
+      window.svgEditor.commands.run('tool_rect')
+      return window.svgEditor.automation.pointer([{ kind: 'drag', x: 100, y: 80, to: { x: 160, y: 130 } }])
+    })
+    await page.evaluate(() => {
+      window.svgEditor.svgCanvas.selectOnly([document.getElementById('base')], true)
+      window.svgEditor.commands.run('tool_gradient')
+      window.svgEditor.commands.run('tool_set_option', { option: 'paint', value: 'stroke' })
+      return window.svgEditor.automation.pointer([{ kind: 'down', x: 60, y: 100 }, { kind: 'move', x: 200, y: 100 }])
+    })
+    const mid = await page.evaluate(outlineStroke)
+    expect(mid.base).toMatch(/^url\(#/)
+    expect(mid.copy).toBe(mid.base)
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'up', x: 200, y: 100 }]))
+    expect((await page.evaluate(outlineStroke)).copy).toBe(mid.base)
+  })
+
+  test('the colour picker previews the base stroke on the outline over it', async ({ page }) => {
+    await page.evaluate(base)
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.drawInside.enter(document.getElementById('base'))
+      window.svgEditor.commands.run('tool_rect')
+      return window.svgEditor.automation.pointer([{ kind: 'drag', x: 100, y: 80, to: { x: 160, y: 130 } }])
+    })
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([document.getElementById('base')], true)
+      document.getElementById('stroke_color').openColorDialog()
+      document.querySelector('se-color-dialog').dispatchEvent(new CustomEvent('preview', { detail: { paint: { type: 'solidColor', solidColor: '0000ff', alpha: 100 } } }))
+    })
+    expect((await page.evaluate(outlineStroke)).computed).toBe('rgb(0, 0, 255)')
+    await page.evaluate(() => document.querySelector('se-color-dialog').dispatchEvent(new CustomEvent('cancel', { detail: {} })))
+    expect((await page.evaluate(outlineStroke)).computed).toBe('rgb(0, 0, 0)')
+  })
 })
 
 test.describe('Grayscale', () => {

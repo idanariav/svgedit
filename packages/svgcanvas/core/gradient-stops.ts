@@ -9,9 +9,10 @@
  * @license MIT
  */
 
-import { element, getAttr, setAttr, walk } from './model/node.ts'
+import { element, getAt, getAttr, setAttr, walk } from './model/node.ts'
 import type { ModelElement } from './model/node.ts'
 import { addDefinition, findById, setPaintById, withChildren, pathOfId } from './model/edit.ts'
+import { followsPaint } from './paint-followers.ts'
 
 export type StopOp = (stops: readonly ModelElement[]) => readonly ModelElement[]
 
@@ -54,8 +55,12 @@ const stopsOf = (root: ModelElement, grad: ModelElement): ModelElement[] => {
 /** Whether anything but the paint `(elId, prop)` refers to the gradient: another shape's paint, or a gradient that takes its stops from it. */
 const sharedWith = (root: ModelElement, gid: string, elId: string, prop: string): boolean => {
   let shared = false
+  // the generated copies beside the element follow its paint (core/paint-followers.ts)
+  const path = pathOfId(root, elId)
+  const wrap = path?.length ? getAt(root, path.slice(0, -1)) : undefined
+  const followers = new Set(wrap?.kind === 'element' ? wrap.children.filter((c) => c.kind === 'element' && followsPaint((name) => getAttr(c, name))) : [])
   walk(root, (n) => {
-    if (n.kind !== 'element' || shared) return
+    if (n.kind !== 'element' || shared || followers.has(n)) return
     if (/gradient$/i.test(n.name)) {
       if (hrefOf(n) === gid) shared = true
       return false

@@ -14,6 +14,7 @@
 
 import { walkTree } from './dom-utils.ts'
 import { NS } from './namespaces.ts'
+import { paintFollowers } from './paint-followers.ts'
 import type Paint from './paint.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
@@ -74,16 +75,10 @@ export const createPaintPreview = (canvas: SvgCanvas): PaintPreview => {
     return `url("#${copy.id}")`
   }
 
-  /** The shapes selected themselves, with the layer that draws an aligned or blended stroke. */
+  /** The shapes selected themselves, with the generated copies that paint their stroke. */
   const shown = (type: PaintProperty): Element[] => {
     const out = paintTargets(selected().filter((el) => el.tagName !== 'g'), type)
-    if (type === 'stroke') {
-      for (const el of [...out]) {
-        const drawn = canvas.paintLayers.strokeLayerOf(el)
-        if (drawn) out.push(drawn)
-      }
-    }
-    return out
+    return type === 'stroke' ? [...out, ...out.flatMap(paintFollowers)] : out
   }
 
   const clear = (type: PaintProperty) => {
