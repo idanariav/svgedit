@@ -668,6 +668,7 @@ export default {
       change_link_url: 'Change Link URL',
       change_source: 'Change Source',
       change_text_perspective: 'Change text perspective',
+      change_value: 'Change value',
       clear_alignment_box: 'Clear alignment box',
       clone_elements: 'Clone Elements',
       collect_in_new_layer: 'Collect in New Layer',

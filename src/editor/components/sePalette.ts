@@ -98,7 +98,7 @@ const gradientElFromXml = (xml: string) => {
 }
 
 // Build a CSS gradient string so a swatch can preview the stored gradient.
-const gradientToCss = (el: Element | null) => {
+export const gradientToCss = (el: Element | null) => {
   if (!el) return null
   const stops = Array.from(el.querySelectorAll('stop')).map((stop) => {
     const offset = parseFloat(stop.getAttribute('offset') || '0')

@@ -17,8 +17,6 @@ class PaintBox {
   /** the swatch's gradient (a placeholder until a gradient is set) */ grad: SVGGradientElement
   /** `'fill'`, `'stroke'` or `'background'` */ type: string
   paint: Paint | null = null
-  _paintColor: string | null = null
-  _paintOpacity: number = 1
 
   constructor (container: HTMLDivElement, type: string) {
     // set up gradients to be used for the buttons
@@ -101,10 +99,15 @@ class PaintBox {
     return new Paint((opts as import('@svgedit/svgcanvas/core/paint.ts').PaintOptions))
   }
 
-  update (svgcanvas: import('@svgedit/svgcanvas').default, selectedElement: Element | null | undefined): Paint | null {
+  /**
+   * The paint `selectedElement` shows for `type`, or null when it has none of its own to show (a `<use>` or image, a
+   * group whose shapes differ). Also the tablet shell's reader.
+   */
+  static read (svgcanvas: import('@svgedit/svgcanvas').default, selectedElement: Element | null | undefined, type: string): Paint | null {
     if (!selectedElement) { return null }
 
-    const { type } = this
+    let color: string
+    let opacity: number
     switch (selectedElement.tagName) {
       case 'use':
       case 'image':
@@ -131,28 +134,29 @@ class PaintBox {
 
         if (gPaint === null) {
         // No common color, don't update anything
-          this._paintColor = null
           return null
         }
-        this._paintColor = gPaint
+        color = gPaint
         // the opacity they all share, else opaque
         const opacities = new Set(childs.map((c) => readOpacity(c, type)))
-        this._paintOpacity = opacities.size === 1 ? [...opacities][0] : 1
+        opacity = opacities.size === 1 ? [...opacities][0] : 1
         break
       } default: {
-        this._paintOpacity = readOpacity(selectedElement, type)
+        opacity = readOpacity(selectedElement, type)
 
         const defColor = type === 'fill' ? 'black' : 'none'
-        this._paintColor = selectedElement.getAttribute(type) || defColor
+        color = selectedElement.getAttribute(type) || defColor
       }
     }
 
-    this._paintOpacity *= 100
+    return PaintBox.getPaint(svgcanvas, color, opacity * 100, type)
+  }
 
-    const paint = PaintBox.getPaint(svgcanvas, this._paintColor, this._paintOpacity, type)
+  update (svgcanvas: import('@svgedit/svgcanvas').default, selectedElement: Element | null | undefined): Paint | null {
+    const paint = PaintBox.read(svgcanvas, selectedElement, this.type)
     // update the rect inside #fill_color/#stroke_color
-    this.setPaint(paint)
-    return (paint)
+    if (paint) this.setPaint(paint)
+    return paint
   }
 }
 

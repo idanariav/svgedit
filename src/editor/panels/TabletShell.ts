@@ -2,7 +2,16 @@
 import tabletShellHTML from './TabletShell.html'
 import { SHAPE_TOOLS, TOOL_CATALOG } from '../toolCatalog.ts'
 import { fetchSvgEl } from '../components/svgIconLoader.ts'
-import type { PaletteEntry } from '../components/sePalette.ts'
+import PaintBox from '../components/PaintBox.ts'
+import { gradientToCss, type PaletteEntry } from '../components/sePalette.ts'
+import { selectionStrokeWidth } from './BottomPanel.ts'
+
+/** A swatch's paint: `css` draws it, `color` is what the palette calls it (`#rrggbb`, `'none'` or `'gradient'`). */
+type SheetPaint = { css: string, color: string }
+
+/** The value every selected shape has, or null when they differ. */
+const shared = <T>(values: T[], same: (a: T, b: T) => boolean = Object.is): T | null =>
+  values.every((v) => same(v, values[0])) ? values[0] : null
 
 /** `[mode, iconFile, label]` */
 export type ToolEntry = [string, string, string]
@@ -61,8 +70,11 @@ class TabletShell {
   bRedo: HTMLButtonElement
   zLabel: HTMLElement
   shapeLib: HTMLElement
+  _swatches: { fill: HTMLElement, stroke: HTMLElement } | undefined
   _swSlider: HTMLElement | undefined
   _opSlider: HTMLElement | undefined
+  /** the undo step of the slider drag under way */
+  _slide: { commit: () => unknown } | null = null
 
   /** @param editor svgedit handler */
   constructor (editor: EditorInstance) {
@@ -269,9 +281,42 @@ class TabletShell {
 
   /** @param css a colour, a CSS gradient or `'none'` */
   swatchEl (css: string) {
-    const s = this.el('div', 'swatch' + (css === 'none' ? ' none' : ''))
-    if (css !== 'none') s.style.background = css
+    const s = this.el('div', 'swatch')
+    this.drawSwatch(s, css)
     return s
+  }
+
+  /** @param css as `swatchEl`, or null for a selection with no one paint to show */
+  drawSwatch (s: HTMLElement, css: string | null) {
+    s.classList.toggle('none', css === 'none')
+    s.classList.toggle('mixed', css === null)
+    s.style.background = css === null || css === 'none' ? '' : css
+  }
+
+  /** What `elem` is painted with, read from the element as the desktop pickers do. */
+  paintOf (elem: Element, type: 'fill' | 'stroke'): SheetPaint | null {
+    const paint = PaintBox.read(this.svgCanvas, elem, type)
+    if (!paint) return null
+    if (paint.type === 'linearGradient' || paint.type === 'radialGradient') {
+      const css = gradientToCss(paint[paint.type] as Element)
+      return css ? { css, color: 'gradient' } : null
+    }
+    if (paint.type === 'pattern') return null
+    const color = paint.solidColor && paint.solidColor !== 'none' ? '#' + paint.solidColor : 'none'
+    return { css: color, color }
+  }
+
+  /** The selection's own values (not the canvas's defaults for the next shape); null where its shapes differ. */
+  sheetValues () {
+    const elems = this.selectedElems
+    const paint = (type: 'fill' | 'stroke') => shared(elems.map((e) => this.paintOf(e, type)), (a, b) => a?.css === b?.css)
+    return {
+      fill: paint('fill'),
+      stroke: paint('stroke'),
+      // '' is a group of mixed widths
+      width: shared(elems.map(selectionStrokeWidth)) || null,
+      opacity: shared(elems.map((e) => Math.round(Number(e.getAttribute('opacity') ?? 1) * 100)))
+    }
   }
 
   /** Apply a swatch the way the bottom palette does (it also keeps the hidden Fill / Stroke pickers in step). */
@@ -323,9 +368,21 @@ class TabletShell {
     const input = this.el('input', 'te-range') as HTMLInputElement
     input.type = 'range'; input.min = String(min); input.max = String(max); input.value = String(val)
     const v = this.el('span', 'val', val + unit)
-    input.addEventListener('input', () => { v.textContent = input.value + unit; onInput(+input.value) })
+    // The whole drag is one undo step, as a scrub of a desktop field is. `change` does not fire for a drag that ends on
+    // the value it began with, so the release itself ends the step too.
+    input.addEventListener('input', () => {
+      this._slide ??= this.svgCanvas.beginTransaction('Change value', { onAbort: () => { this._slide = null } })
+      v.textContent = input.value + unit
+      onInput(+input.value)
+    })
+    ;['change', 'pointerup', 'pointercancel', 'blur'].forEach((type) => input.addEventListener(type, () => this.endSlide()))
     wrap.append(this.el('span', 'lab', label), input, v)
     return wrap
+  }
+
+  endSlide () {
+    this._slide?.commit()
+    this._slide = null
   }
 
   /* ─────────────────── bottom sheet ─────────────────── */
@@ -336,18 +393,18 @@ class TabletShell {
     return c
   }
 
-  colorCol (label: string, current: string, type: 'fill' | 'stroke') {
-    const sw = this.swatchEl(current)
+  colorCol (label: string, type: 'fill' | 'stroke') {
+    const sw = this.swatchEl('none')
     sw.style.cursor = 'pointer'
     sw.addEventListener('click', (e: { stopPropagation: () => void; }) => {
       e.stopPropagation()
-      this.popover(sw, this.swatchRow(current, (c) => {
+      this.popover(sw, this.swatchRow(this.sheetValues()[type]?.color ?? '', (c) => {
         this.pick(type, c)
-        if (c.css === 'none') { sw.classList.add('none'); sw.style.background = '' } else { sw.classList.remove('none'); sw.style.background = c.css }
+        this.syncSheetValues()
         this.closePop()
       }, type), { title: label, place: 'top' })
     })
-    return this.col(label, sw)
+    return { col: this.col(label, sw), sw }
   }
 
   buildSheet () {
@@ -358,19 +415,16 @@ class TabletShell {
     if (!elem) return
     $req('ts_sheet_kind').textContent = (elem.tagName || 'shape').toLowerCase()
 
-    const fill = this.svgCanvas.getColor('fill')
-    const stroke = this.svgCanvas.getColor('stroke')
-    const sw = Number(this.svgCanvas.getStrokeWidth() || 0)
-    const op = Math.round((this.svgCanvas.getOpacity() ?? 1) * 100)
-
-    row.append(this.colorCol('Fill', fill, 'fill'))
-    row.append(this.colorCol('Stroke', stroke, 'stroke'))
+    const fill = this.colorCol('Fill', 'fill')
+    const stroke = this.colorCol('Stroke', 'stroke')
+    this._swatches = { fill: fill.sw, stroke: stroke.sw }
+    row.append(fill.col, stroke.col)
     row.append(this.el('div', 'sheet-sep'))
 
     const sliders = this.el('div')
     sliders.style.cssText = 'display:flex;flex-direction:column;gap:12px'
-    const swS = this.slider('Width', 0, 24, sw, (n) => this.svgCanvas.setStrokeWidth(n)); swS.classList.add('slider-mini')
-    const opS = this.slider('Opacity', 0, 100, op, (n: number) => this.svgCanvas.setOpacity(n / 100), '%'); opS.classList.add('slider-mini')
+    const swS = this.slider('Width', 0, 24, 0, (n) => this.svgCanvas.setStrokeWidth(n)); swS.classList.add('slider-mini')
+    const opS = this.slider('Opacity', 0, 100, 100, (n: number) => this.svgCanvas.setOpacity(n / 100), '%'); opS.classList.add('slider-mini')
     this._swSlider = swS; this._opSlider = opS
     sliders.append(swS, opS)
     row.append(this.col('Stroke & opacity', sliders))
@@ -416,25 +470,29 @@ class TabletShell {
       this.makeBtn('clone.svg', { cls: 'sm', title: 'Duplicate', tap: () => this.editor.commands.tryRun('tool_clone', {}, 'tablet') }),
       this.makeBtn('delete.svg', { cls: 'sm', title: 'Delete', tap: () => this.editor.commands.tryRun('tool_delete', {}, 'tablet') }))
     row.append(this.col('Object', acts))
+    this.syncSheetValues()
   }
 
   syncSheetValues () {
-    if (!this.sheet.classList.contains('show')) return
-    if (this._swSlider) {
-      const sw = this.svgCanvas.getStrokeWidth() || 0
-      ;(this._swSlider.querySelector('input') as HTMLInputElement).value = String(sw)
-      ;(this._swSlider.querySelector('.val') as Element).textContent = String(sw)
+    if (!this.selectedElems.length || !this._swatches || !this._swSlider || !this._opSlider) return
+    const { fill, stroke, width, opacity } = this.sheetValues()
+    this.drawSwatch(this._swatches.fill, fill?.css ?? null)
+    this.drawSwatch(this._swatches.stroke, stroke?.css ?? null)
+    const show = (row: HTMLElement, value: string | number | null, max: number, unit: string = '') => {
+      const input = row.querySelector('input') as HTMLInputElement
+      // a width past the slider's usual end still shows where it is, and is not cut down by touching it
+      input.max = String(Math.max(max, Number(value ?? 0)))
+      input.value = String(value ?? 0)
+      ;(row.querySelector('.val') as Element).textContent = value === null ? '–' : value + unit
     }
-    if (this._opSlider) {
-      const op = Math.round((this.svgCanvas.getOpacity() ?? 1) * 100)
-      ;(this._opSlider.querySelector('input') as HTMLInputElement).value = String(op)
-      ;(this._opSlider.querySelector('.val') as Element).textContent = op + '%'
-    }
+    show(this._swSlider, width, 24)
+    show(this._opSlider, opacity, 100, '%')
   }
 
   /* ─────────────────── popover ─────────────────── */
 
   closePop () {
+    this.endSlide()
     if (this._pop) { this._pop.remove(); this._pop = null }
     if (this._onDoc) { document.removeEventListener('pointerdown', this._onDoc, true); this._onDoc = null }
   }
@@ -487,6 +545,7 @@ class TabletShell {
 
   bindEvents () {
     this.svgCanvas.bind('selected', (_win, elems: Element[] | undefined) => {
+      this.endSlide() // the sheet is rebuilt, and a slider under the finger goes with it
       this.selectedElems = (elems || []).filter(Boolean)
       if (this.selectedElems.length) {
         this.buildSheet()
