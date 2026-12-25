@@ -942,8 +942,7 @@ contents to paste, bypassing the sessionStorage snapshot (see
     if (this.selectedElement || this.multiselected) {
       if (this.configObj.curConfig.gridSnapping) {
         // Use grid snap value regardless of zoom level
-        const multi =
-          this.svgCanvas.getZoom() * this.configObj.curConfig.snappingStep
+        const multi = this.svgCanvas.getZoom() * this.svgCanvas.getSnapStepSize()
         dx *= multi
         dy *= multi
       }

@@ -43,6 +43,14 @@ describe('utilities extra coverage', () => {
     expect(rect.getAttribute('height')).toBe('5')
   })
 
+  it('reports the grid step in user units, whatever unit it is set in', () => {
+    canvas.getBaseUnit = () => 'px'
+    canvas.getSnappingStep = () => 25
+    expect(canvas.getSnapStepSize()).toBe(25)
+    canvas.getSnappingStep = () => 0
+    expect(canvas.getSnapStepSize()).toBe(10)
+  })
+
   it('snaps to grid with unit conversion and handles href helpers', () => {
     const value = canvas.snapToGrid(2.3)
     expect(value).toBe(0)

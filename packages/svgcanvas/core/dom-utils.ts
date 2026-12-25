@@ -21,6 +21,8 @@ export interface DomUtilsApi {
   findDefs(): Element
   getRefElem(attrVal: string | null): Element | null
   getReferencedDefElements(elems: Element[]): Element[]
+  /** The grid step in user units. */
+  getSnapStepSize(): number
   /** Round a value to the grid step. */
   snapToGrid(value: number): number
   snapPointToGrid(x: number, y: number): XY
@@ -116,10 +118,13 @@ export const createDomUtils = (canvas: SvgCanvas): DomUtilsApi => {
     return ordered
   }
 
-  /** Snapping step size in px (snappingStep converted from the current base unit). */
+  /**
+   * The grid step in user units: `snappingStep` is a length in the base unit. What the grid draws, what snaps and how
+   * far a nudge goes all read this, never the raw setting.
+   */
   const getSnapStepSize = (): number => {
     const unit = svgCanvas.getBaseUnit() ?? 'px'
-    let stepSize = Number(svgCanvas.getSnappingStep())
+    let stepSize = Number(svgCanvas.getSnappingStep()) || 10
     if (unit !== 'px') {
       stepSize *= getTypeMap()[unit]
     }
@@ -169,6 +174,7 @@ export const createDomUtils = (canvas: SvgCanvas): DomUtilsApi => {
     findDefs,
     getRefElem,
     getReferencedDefElements,
+    getSnapStepSize,
     snapToGrid,
     snapPointToGrid,
     // getRotationAngle stays a bare, pure (elem-required) export below — every

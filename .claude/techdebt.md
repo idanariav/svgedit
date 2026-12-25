@@ -95,3 +95,15 @@ that for an id, because the key holds the selected ids and a rename changes them
 
 `pairPaths` (`core/blend.ts`) asks for more than two anchors before it matches winding and start point, so two lenses or
 two one-curve petals (parsed as two anchors) may twist between their keys. Found by reading; reproduce first. Small.
+
+## The square grid does not show the snap step (2026-12-25)
+
+The square grid is an adaptive ruler-style tile (ten divisions of a zoom-dependent interval, `updateSquareGrid`,
+ext-grid); every other line grid is drawn at the snap step. With a step of 25, a press snaps to places with no line.
+Needs a decision: draw the square grid at the step (thinned when dense), or keep it matching the rulers.
+
+## Stored grid defaults override a host's grid config (2026-12-25, found by reading)
+
+`seedGridConfigFromPrefs` reads `pref()`, which answers with the default when nothing is stored, so `showGrid`,
+`gridSnapping`, `gridColor`, `gridShape` and `snappingStep` passed to `setConfig` before `load()` are overwritten.
+The Obsidian plugin passes none of them. Needs a decision on precedence (stored preference, host, default).

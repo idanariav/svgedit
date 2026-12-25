@@ -186,19 +186,16 @@ export default defineFeature({
       const res = svgCanvas.getResolution()
       const w = res.w * zoom
       const h = res.h * zoom
-      const stepPx = (curConfig.snappingStep || 10) * zoom
-      let d
-      if (shape === 'isometric' || shape === 'triangle') {
-        // Perpendicular line spacing chosen so the line intersections coincide
-        // exactly with the snapToGrid lattice nodes (which are `step` apart along
-        // each ±30°/60° axis). Must NOT be rescaled, or snapping won't match.
-        d = stepPx * Math.sin(Math.PI / 3) // step · sin(60°)
-      } else {
-        // Perspective grids are visual-only (square-step snapping); keep the
-        // radiating-line density sane when zoomed far out.
-        d = stepPx
-        while (d > 0 && d < 8) { d *= 2 }
-      }
+      const stepPx = svgCanvas.getSnapStepSize() * zoom
+      // Isometric / triangle: the perpendicular line spacing that puts the line intersections on the snap lattice nodes
+      // (`step` apart along each ±30°/60° axis). Perspective grids are visual only (square-step snapping).
+      const lattice = shape === 'isometric' || shape === 'triangle'
+      let d = lattice ? stepPx * Math.sin(Math.PI / 3) : stepPx
+      // Too dense to read (and tens of thousands of lines to build): draw every 2nd, 4th, … line. Doubling keeps every
+      // line that is drawn on the lattice, so what shows is still where a press lands.
+      // Radiating lines crowd sooner than parallel ones, so a perspective grid thins earlier.
+      const minGap = lattice ? 4 : 8
+      while (d > 0 && d < minGap) { d *= 2 }
       gridClipRect.setAttribute('width', String(w))
       gridClipRect.setAttribute('height', String(h))
       const segs = buildShapeLines(shape, w, h, d)
