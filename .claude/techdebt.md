@@ -90,3 +90,8 @@ would need a fresh key for the copied set. Small.
 `se-input` (element id, layer / group title, frame name, image URL, font features) reports on every keyup, so each
 keystroke is its own step. `se-spin-input` folds a visit's keystrokes (`undoMgr.coalesce`); the text field cannot reuse
 that for an id, because the key holds the selected ids and a rename changes them. Small.
+
+## Blend treats a closed two-anchor path as open when pairing (2026-12-25, not reproduced)
+
+`pairPaths` (`core/blend.ts`) asks for more than two anchors before it matches winding and start point, so two lenses or
+two one-curve petals (parsed as two anchors) may twist between their keys. Found by reading; reproduce first. Small.

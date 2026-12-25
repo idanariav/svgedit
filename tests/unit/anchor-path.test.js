@@ -1,6 +1,6 @@
 import {
   parseAnchors, anchorsToD, segCubic, evalCubic, splitCubic, normalAt,
-  mapNonlinear, catmullRom, seededNoise, anchorBBox, sameAnchorGeometry, sameInk
+  mapNonlinear, catmullRom, seededNoise, anchorBBox, sameAnchorGeometry, sameInk, CLOSE_TOL, cubicLength
 } from '../../packages/svgcanvas/core/anchor-path.ts'
 
 const close = (a, b, eps = 1e-9) => assert.isBelow(Math.abs(a - b), eps, `${a} vs ${b}`)
@@ -243,5 +243,49 @@ describe('sameInk', function () {
     assert.ok(!sameInk(sq(10), sq(10.5)))
     assert.ok(!sameInk(sq(10), parseAnchors('M0,0 L10,0 L10,10 L0,10')))
     assert.ok(!sameInk(sq(10), [...sq(10), ...sq(10)]))
+  })
+})
+
+// A loop made of one curve (a petal, a teardrop): it starts and ends on the same point, so folding its closing point
+// into the start would leave one anchor, no segment, and the loop gone from every path that is parsed and written back.
+describe('a closed loop of one curve', function () {
+  const loop = 'M50,0 C150,100 -50,100 50,0'
+  const box = (d) => anchorBBox(parseAnchors(d, CLOSE_TOL))
+  const forms = {
+    'closed by Z': `${loop} Z`,
+    'as anchorsToD writes it': `${loop} L50,0 Z`,
+    'as the saver writes it': 'm50,0c100,100 -100,100 0,0l0,0z',
+    'ending a hair short of its start': 'M50,0 C150,100 -50,100 50.02,0.01 Z',
+    'with a zero-length line first': 'M50,0 L50,0 C150,100 -50,100 50,0 Z'
+  }
+
+  for (const [name, d] of Object.entries(forms)) {
+    it(`keeps its ink, ${name}`, function () {
+      const [sp, ...rest] = parseAnchors(d, CLOSE_TOL)
+      assert.equal(rest.length, 0)
+      assert.ok(sp.closed)
+      close(box(d).height, 75, 0.5)
+      // two real segments: nothing of zero length for a point effect to bend or a cut to leave behind
+      assert.equal(sp.anchors.length, 2)
+      assert.ok(cubicLength(segCubic(sp, 0)) > 50 && cubicLength(segCubic(sp, 1)) > 50)
+      // writing it and reading it back changes nothing
+      const written = anchorsToD(parseAnchors(d, CLOSE_TOL))
+      assert.equal(anchorsToD(parseAnchors(written, CLOSE_TOL)), written)
+      assert.ok(sameAnchorGeometry(parseAnchors(d, CLOSE_TOL), parseAnchors(written, CLOSE_TOL)))
+    })
+  }
+
+  it('keeps both loops of a figure of eight through its start', function () {
+    const [sp] = parseAnchors('M0,0 C-50,-50 -50,50 0,0 C50,-50 50,50 0,0 Z')
+    assert.equal(sp.anchors.length, 2)
+    close(anchorBBox([sp]).width, 75, 0.5)
+  })
+
+  it('survives beside other subpaths of a compound path', function () {
+    assert.equal(parseAnchors(`M0,0 L10,0 10,10 Z ${loop} Z`).length, 2)
+  })
+
+  it('leaves nothing for a subpath with no length', function () {
+    for (const d of ['M5,5 Z', 'M5,5 L5,5 Z', 'M5,5 C5,5 5,5 5,5 Z']) assert.equal(parseAnchors(d).length, 0, d)
   })
 })

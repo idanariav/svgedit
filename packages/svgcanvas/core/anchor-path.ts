@@ -45,11 +45,35 @@ const dist = (a: Pt, b: Pt): number => Math.hypot(b.x - a.x, b.y - a.y)
 const makeAnchor = (x: number, y: number): Anchor => ({ p: { x, y }, hIn: { x, y }, hOut: { x, y } })
 
 /**
+ * A closed loop of one curve (a petal) has one end, and one anchor cannot hold a segment: cut the curve in the middle,
+ * so both of its segments are real ones. A zero-length closing segment instead would be bent into a spur by the point
+ * effects and left behind by a cut.
+ * @param sp a closed subpath, changed in place when it is such a loop
+ */
+const splitLoop = (sp: SubPath, closeTol: number): void => {
+  if (sp.anchors.length !== 2) return
+  const [a, b] = sp.anchors
+  if (Math.abs(a.p.x - b.p.x) > closeTol || Math.abs(a.p.y - b.p.y) > closeTol) return
+  // the segment that is the loop is the one opposite the empty one (neither empty: two loops, both already whole)
+  const empty = [0, 1].find((i) => isLineSegment(sp.anchors[i], sp.anchors[1 - i]))
+  if (empty === undefined) return
+  const loop = segCubic(sp, 1 - empty)
+  const whole = { ...loop, p3: loop.p0 }
+  const head = splitCubic(whole, 0, 0.5)
+  const tail = splitCubic(whole, 0.5, 1)
+  sp.anchors = [
+    { p: head.p0, hIn: tail.p2, hOut: head.p1 },
+    { p: head.p3, hIn: head.p2, hOut: tail.p1 }
+  ]
+}
+
+/**
  * Parse path data into anchor subpaths. Relative commands, `H`/`V`, shorthand
  * curves, arcs and quadratics are normalised to absolute lines and cubics.
  * Subpaths with fewer than two anchors (a lone `M`) are dropped. A closing
  * segment that returns to the first anchor (explicit `L`/`C` before `Z`) is
- * folded into the closed subpath instead of producing a duplicate anchor.
+ * folded into the closed subpath instead of producing a duplicate anchor. A loop of
+ * one curve is never folded away (VectorCraft, `from_bezpath`): it comes back as two.
  * @param closeTol - How close the closing segment's end must be to
  *   the start to count as "returns to the first anchor" (default: exact).
  *   Path data re-serialised with rounding, or drawn by hand, needs `CLOSE_TOL`.
@@ -131,11 +155,14 @@ export const parseAnchors = (d: string, closeTol = EPS): SubPath[] => {
           const first = cur.anchors[0]
           let handle: Pt | null = null
           while (cur.anchors.length > 1 &&
-            Math.abs(first.p.x - last().p.x) <= closeTol && Math.abs(first.p.y - last().p.y) <= closeTol) {
+            Math.abs(first.p.x - last().p.x) <= closeTol && Math.abs(first.p.y - last().p.y) <= closeTol &&
+            // two ends with handles on one point are a loop, not a duplicate: folding them would erase it
+            (cur.anchors.length > 2 || !cur.anchors.some((a) => hasIn(a) || hasOut(a)))) {
             const a = cur.anchors.pop() as Anchor
             if (!handle && !same(a.hIn, a.p)) handle = a.hIn
           }
           if (handle) first.hIn = handle
+          splitLoop(cur, closeTol)
         }
         cx = sx
         cy = sy
