@@ -10,6 +10,7 @@ import { NS } from './namespaces.ts'
 import { clearAlignBoxMarks } from './align-box.ts'
 import { reparentEdit } from './object-state.ts'
 import { hoistResources } from './hoist-resources.ts'
+import { inheritFromGroup, paintHandedDown, UNPAINTED } from './inherited-paint.ts'
 import { nestingIssue } from './group-depth.ts'
 import { element } from './model/node.ts'
 import { wrapIds, unwrapId } from './model/edit.ts'
@@ -102,6 +103,33 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
   }
 
   /**
+   * The group's filter, down to one child: a child with none gets a copy of its own; a plain blur of its own takes the
+   * group's on top; any other filter (an effect) is its own and stays.
+   */
+  const pushFilter = (g: Element, elem: Element, url: string): void => {
+    const own = elem.getAttribute('filter')
+    if (!own) {
+      const source = svgCanvas.getRefElem(url)
+      if (!source) return
+      const copy = svgCanvas.getDrawing().copyElem(source)
+      // guarded: append() would coerce a failed copy into an "undefined" text node in <defs>
+      if (!copy) return
+      const id = `${elem.id}_${getFeGaussianBlur(copy) ? 'blur' : 'filter'}`
+      if (!svgCanvas.getElement(id)) copy.id = id
+      svgCanvas.findDefs().append(copy)
+      svgCanvas.changeSelectedAttribute('filter', `url(#${copy.id})`, [elem])
+      return
+    }
+    const filter = svgCanvas.getRefElem(own)
+    const blur = filter?.children.length === 1 ? getFeGaussianBlur(filter) : null
+    const groupBlur = Number(svgCanvas.getBlur(g))
+    if (!filter || !blur || !groupBlur) return
+    const sum = groupBlur + Number(svgCanvas.getBlur(elem))
+    svgCanvas.changeSelectedAttribute('stdDeviation', sum, [blur])
+    svgCanvas.setBlurOffsets(filter, sum)
+  }
+
+  /**
  * Pushes all appropriate parent group properties down to its children, then
  * removes them from the group.
  */
@@ -113,27 +141,17 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     const glist = getTransformList(g) as SVGTransformList
     const m = transformListToTransform(glist).matrix
 
-    // TODO: get all fill/stroke properties from the group that we are about to destroy
-    // "fill", "fill-opacity", "fill-rule", "stroke", "stroke-dasharray", "stroke-dashoffset",
-    // "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity",
-    // "stroke-width"
-    // and then for each child, if they do not have the attribute (or the value is 'inherit')
-    // then set the child's attribute
-
     const gangle = getRotationAngle(g)
 
     const gattrs: { filter: string | null, opacity: string | null } = {
       filter: g.getAttribute('filter'),
       opacity: g.getAttribute('opacity')
     }
-    let gfilter: Element | null | undefined
-    let gblur: number | string | undefined
-    const drawing = svgCanvas.getDrawing()
 
     for (let i = 0; i < len; i++) {
       const elem = children[i] as Element
 
-      if (elem.nodeType !== 1) {
+      if (elem.nodeType !== 1 || UNPAINTED.has(elem.localName)) {
         continue
       }
 
@@ -145,64 +163,7 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
         svgCanvas.changeSelectedAttribute('opacity', newOpac, [elem])
       }
 
-      if (gattrs.filter) {
-        let cblur: number | string = svgCanvas.getBlur(elem)
-        const origCblur = cblur
-        if (!gblur) {
-          gblur = svgCanvas.getBlur(g)
-        }
-        if (cblur) {
-        // Is this formula correct?
-          cblur = Number(gblur) + Number(cblur)
-        } else if (cblur === 0) {
-          cblur = gblur
-        }
-
-        // If child has no current filter, get group's filter or clone it.
-        if (!origCblur) {
-        // Set group's filter to use first child's ID
-          if (!gfilter) {
-            gfilter = svgCanvas.getRefElem(gattrs.filter)
-          } else {
-          // Clone the group's filter
-            gfilter = drawing.copyElem(gfilter)
-            // copyElem() always returns a real Element today, but this call
-            // (Ungroup cloning a shared blur/filter onto each child) is exactly
-            // the historical shape of a legacy bug where a filter clone that
-            // came back falsy got appended into <defs> anyway, silently
-            // inserting a literal "undefined" text node (Element.append()
-            // coerces non-Node args via ToString() instead of throwing). Guard
-            // explicitly so a future change to copyElem's contract can't
-            // reintroduce that silently. `continue`, not `return`: this is the
-            // body of pushGroupProperty's own child loop, and one child failing
-            // to clone a filter shouldn't abort processing the rest.
-            if (!gfilter) continue
-            svgCanvas.findDefs().append(gfilter)
-
-            // const filterElem = getRefElem(gfilter);
-            const blurElem = getFeGaussianBlur(gfilter)
-            // Change this in future for different filters
-            const suffix =
-            blurElem?.tagName === 'feGaussianBlur' ? 'blur' : 'filter'
-            gfilter.id = `${elem.id}_${suffix}`
-            svgCanvas.changeSelectedAttribute(
-              'filter',
-            `url(#${gfilter.id})`,
-            [elem]
-            )
-          }
-        } else {
-          gfilter = svgCanvas.getRefElem(elem.getAttribute('filter'))
-        }
-        // const filterElem = getRefElem(gfilter);
-        const blurElem = getFeGaussianBlur(gfilter)
-
-        // Update blur value
-        if (cblur) {
-          svgCanvas.changeSelectedAttribute('stdDeviation', cblur, [blurElem as Element])
-          svgCanvas.setBlurOffsets(gfilter as Element, Number(cblur))
-        }
-      }
+      if (gattrs.filter) pushFilter(g, elem, gattrs.filter)
 
       let chtlist: SVGTransformList | null | undefined = getTransformList(elem)
 
@@ -213,11 +174,6 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
 
       // Hopefully not a problem to add this. Necessary for elements like <desc/>
       if (!chtlist) {
-        continue
-      }
-
-      // Apparently <defs> can get get a transformlist, but we don't want it to have one!
-      if (elem.tagName === 'defs') {
         continue
       }
 
@@ -434,6 +390,10 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       for (i = 0; i < childs.length; i++) {
         g.append(childs[i].cloneNode(true))
       }
+      // the <symbol> (an imported file's <svg> root) and the <use> go away: what they painted the shapes with goes to the
+      // group, before the ids in it are made unique
+      svgCanvas.assignAttributes(g, paintHandedDown(elem, $elem))
+      const opacity = [elem, $elem].reduce((o, el) => o * Number((el as SVGElement).style.opacity || el.getAttribute('opacity') || 1), 1)
 
       // Duplicate the gradients for Gecko, since they weren't included in the <symbol>
       if (isGecko()) {
@@ -508,6 +468,8 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       svgCanvas.selectOnly([g])
 
       pushGroupProperty(g)
+      // after the push-down, which would leave it on the group and on each child too
+      if (opacity < 1) svgCanvas.assignAttributes(g, { opacity: String(Math.round(opacity * 100) / 100) })
 
       svgCanvas.undoMgr.record('Convert to Group')
       return g
@@ -529,7 +491,8 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     svgCanvas.transact('Ungroup Elements', () => {
       pushGroupProperty(group as SVGGElement)
       // the children leave the group: an alignment box mark would mean nothing (or the wrong thing in a later group)
-      svgCanvas.snapshotHistory.edit('Ungroup Elements', (root) => unwrapId(clearAlignBoxMarks(group)(root), group.id))
+      svgCanvas.snapshotHistory.edit('Ungroup Elements', (root) =>
+        unwrapId(inheritFromGroup(group.id)(clearAlignBoxMarks(group)(root)), group.id))
       children = kids.map((c) => svgCanvas.getElement(c.id)).filter((c): c is Element => Boolean(c))
     })
     return children

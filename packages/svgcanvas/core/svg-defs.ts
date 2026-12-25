@@ -138,6 +138,10 @@ export const createSvgDefs = (canvas: SvgCanvas): SvgDefsApi => {
             }
           }
         }
+        // A container's paint is inherited: each shape under it would read bounding-box units against its own box,
+        // so only user space paints them as one
+        if (Array.from(fillStrokeElems).some((el) => ['g', 'a', 'symbol', 'svg'].includes(el.localName))) return
+
         // get object's bounding box
         const bb = utilsGetBBox(fillStrokeElems[0])
 
