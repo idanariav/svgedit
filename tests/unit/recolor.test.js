@@ -387,3 +387,14 @@ describe('recolor: generated blend steps', () => {
     expect(step.getAttribute('fill')).toBe('#800080')
   })
 })
+
+describe('recolor: a copied gradient and filter repeat no id', () => {
+  it('drops the stop and primitive ids from the copies', () => {
+    const svg = drawing(
+      '<linearGradient id="g1"><stop id="s1" offset="0" stop-color="#ff0000"/></linearGradient><filter id="f1"><feFlood id="x1" flood-color="#ff0000"/></filter>',
+      '<rect id="a" fill="url(#g1)" filter="url(#f1)"/><rect id="b" fill="url(#g1)" filter="url(#f1)"/>')
+    applyColors(svg, [svg.querySelector('#a')], new Map([['#ff0000', '#00ff00']]), nextIdFrom())
+    expect(svg.querySelectorAll('linearGradient, filter')).toHaveLength(4)
+    expect(svg.querySelectorAll('#s1, #x1')).toHaveLength(2)
+  })
+})

@@ -27,6 +27,7 @@ import { findById, ownStops, readStops, urlId } from './gradient-edit.ts'
 import { STEPS_ATTR } from './blend-canvas.ts'
 import { parseOpaque, normalizeOpaque, toHex, rgbToHsb, hsbToRgb, rgbToLab, nearestColor } from './color.ts'
 import type { Rgb } from './color.ts'
+import { dropInnerIds } from './copy-elem.ts'
 
 export type { Rgb }
 export interface ColorUse { hex: string, count: number }
@@ -485,6 +486,7 @@ const copyShared = (scope: ParentNode, els: Set<Element>, changes: (hex: string)
   for (const ref of serversOf(scope, els)) {
     if (!copies.has(ref.id) && serverSlots(scope, ref.node, false).some((s) => changes(s.hex)) && usedOutside(scope, els, ref.id)) {
       const copy = ref.node.cloneNode(true) as Element
+      dropInnerIds(copy)
       copy.setAttribute('id', nextId())
       ref.node.after(copy)
       copies.set(ref.id, copy)

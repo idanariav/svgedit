@@ -3,6 +3,14 @@ import { preventClickDefault } from './dom-utils.ts'
 import dataStorage from './dataStorage.ts'
 
 /**
+ * Make `copy`, a clone of a gradient or filter, carry no ids but its own root's: nothing refers to a `<stop>` or a
+ * filter primitive, which are values of their parent, so every copier calls this rather than repeat their ids.
+ */
+export const dropInnerIds = (copy: Element): void => {
+  copy.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'))
+}
+
+/**
  * Create a clone of an element, updating its ID and its children's IDs when needed.
  * @param el - DOM element to clone
  * @param getNextId - The getter of the next unique ID. Receives the source element so callers can preserve its id prefix.
@@ -22,7 +30,6 @@ export const copyElem = (el: Element, getNextId: (el: Element) => string, idMap?
     }
   })
   // set the copied element's new id
-  newEl.removeAttribute('id')
   newEl.id = getNextId(el)
   const oldId = el.getAttribute('id')
   if (idMap && oldId) idMap[oldId] = newEl.id

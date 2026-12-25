@@ -86,9 +86,12 @@ export const editGradientStops = (root: ModelElement, elId: string, prop: 'fill'
   if (!gid || !grad || !/^(linear|radial)Gradient$/.test(grad.name)) return root
   const stops = stopsOf(root, grad)
   if (stops.length < 2) return root
-  const next = op(stops)
+  const shared = sharedWith(root, gid, elId, prop)
+  // stops copied to another gradient (the shape's own copy, or inherited through `href`) leave their ids behind
+  const copied = shared || !grad.children.some((c) => c.kind === 'element' && c.name === 'stop')
+  const next = op(copied ? stops.map((s) => ({ ...s, attrs: s.attrs.filter((a) => a.name !== 'id') })) : stops)
   const others = grad.children.filter((c) => !(c.kind === 'element' && c.name === 'stop'))
-  if (sharedWith(root, gid, elId, prop)) {
+  if (shared) {
     const id = nextId()
     const copy = element(grad.name, grad.attrs.map((a) => (a.name === 'id' ? { name: 'id', value: id } : a)), [...others, ...next])
     return setPaintById(addDefinition(root, copy), elId, prop, `url(#${id})`)

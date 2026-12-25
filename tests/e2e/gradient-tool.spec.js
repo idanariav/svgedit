@@ -213,6 +213,103 @@ test.describe('Gradient tool', () => {
     expect(await attr(page, '#lg stop:last-child', 'stop-opacity')).toBe('0.5')
     expect(await undoSize(page)).toBe(undo0 + 1)
   })
+  test.describe('airtight: copies, stray clicks, CSS colours', () => {
+    const giveStopIds = (page) => page.evaluate(() => document.querySelectorAll('#lg stop').forEach((s, i) => { s.id = `stop${i}` }))
+
+    test('a gradient copied for one shape does not repeat its stops\' ids, nor does an Alt-dragged stop', async ({ page }) => {
+      await giveStopIds(page)
+      await select(page, 'a')
+      await tool(page)
+      await drag(page, { x: 300, y: 100 }, { x: 250, y: 180 })
+      expect(await gradOf(page, 'a')).not.toBe('lg')
+      // the checkDrawing afterEach is the other half of this assertion
+      expect(await page.evaluate(() => document.querySelectorAll('#stop0').length)).toBe(1)
+    })
+
+    test('baking a mirror into such a shape\'s geometry does not repeat them either', async ({ page }) => {
+      await giveStopIds(page)
+      await select(page, 'a')
+      await page.evaluate(() => {
+        const c = window.svgEditor.svgCanvas
+        const m = c.getSvgRoot().createSVGMatrix()
+        m.a = -1
+        m.e = 400
+        c.remapElement(document.getElementById('a'), { x: 100, y: 100, width: 200, height: 100 }, m)
+      })
+      expect(await gradOf(page, 'a')).not.toBe('lg')
+      expect(await page.evaluate(() => document.querySelectorAll('#stop0').length)).toBe(1)
+    })
+
+    test('a click off the selected plain shape leaves its paint alone; a drag from there still makes one', async ({ page }) => {
+      await page.evaluate(() => document.getElementById('a').setAttribute('fill', '#00ff00'))
+      await select(page, 'a')
+      await tool(page)
+      const undo0 = await undoSize(page)
+      await pointer(page, [{ kind: 'click', x: 600, y: 450 }])
+      expect(await fillOf(page, 'a')).toBe('#00ff00')
+      expect(await undoSize(page)).toBe(undo0)
+      await drag(page, { x: 40, y: 40 }, { x: 250, y: 180 })
+      expect(await fillOf(page, 'a')).toMatch(/^url/)
+    })
+
+    test('applying a loaded gradient with another angle repeats no id', async ({ page }) => {
+      await giveStopIds(page)
+      await select(page, 'a')
+      await page.evaluate(() => {
+        const copy = document.getElementById('lg').cloneNode(true)
+        copy.setAttribute('y2', '1')
+        window.svgEditor.svgCanvas.setPaint('fill', { alpha: 100, linearGradient: copy })
+      })
+      expect(await gradOf(page, 'a')).not.toBe('lg')
+      expect(await page.evaluate(() => document.querySelectorAll('#stop0').length)).toBe(1)
+    })
+
+    test('an explicit Paint choice makes the gradient there, when only the other paint has one', async ({ page }) => {
+      // `a` has a gradient stroke and a plain fill; `b` the other way round
+      await page.evaluate(() => {
+        for (const [id, grad, plain] of [['a', 'stroke', 'fill'], ['b', 'fill', 'stroke']]) {
+          const el = document.getElementById(id)
+          el.setAttribute(grad, 'url(#lg)')
+          el.setAttribute(plain, '#00ff00')
+          el.setAttribute('stroke-width', '10')
+        }
+      })
+      const choose = (paint) => page.evaluate((p) => window.svgEditor.svgCanvas.setToolOption('paint', p), paint)
+      const shown = () => page.evaluate(() => window.svgEditor.svgCanvas.getToolOptions().find((o) => o.id === 'paint').value)
+      const chips = () => page.evaluate(() => document.getElementById('toolOverlay')?.querySelectorAll('rect').length ?? 0)
+
+      // nothing chosen: the tool edits the gradient the shape has, and a drag on its body makes none
+      await select(page, 'a')
+      await tool(page)
+      expect(await shown()).toBe('stroke')
+      await drag(page, { x: 150, y: 150 }, { x: 250, y: 180 })
+      expect(await fillOf(page, 'a')).toBe('#00ff00')
+
+      await choose('fill')
+      expect(await shown()).toBe('fill')
+      expect(await chips()).toBe(0)
+      await drag(page, { x: 150, y: 150 }, { x: 250, y: 180 })
+      expect(await fillOf(page, 'a')).toMatch(/^url/)
+      expect(await attr(page, '#a', 'stroke')).toBe('url(#lg)')
+
+      await choose('stroke')
+      await select(page, 'b')
+      expect(await shown()).toBe('stroke')
+      await drag(page, { x: 150, y: 350 }, { x: 250, y: 380 })
+      expect(await attr(page, '#b', 'stroke')).toMatch(/^url/)
+      expect(await fillOf(page, 'b')).toBe('url(#lg)')
+    })
+
+    test('a new gradient starts from an rgba() paint\'s colour and opacity', async ({ page }) => {
+      await page.evaluate(() => document.getElementById('a').setAttribute('fill', 'rgba(255, 0, 0, 0.5)'))
+      await select(page, 'a')
+      await tool(page)
+      await pointer(page, [{ kind: 'click', x: 200, y: 150 }])
+      const grad = await gradOf(page, 'a')
+      expect(await page.evaluate((g) => [...document.getElementById(g).querySelectorAll('stop')].map((s) => [s.getAttribute('stop-color'), s.getAttribute('stop-opacity')]), grad))
+        .toEqual([['#ff0000', '0.5'], ['#ffffff', '1']])
+    })
+  })
 })
 
 // Creating a gradient: a drag on a shape whose paint is a plain colour makes a linear gradient along the drag (through the model),

@@ -18,6 +18,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import type { PathObject } from './path-types.ts'
 import { createPathMethod } from './path-method.ts'
 import { createPathActions } from './path-actions.ts'
+import { dropInnerIds } from './copy-elem.ts'
 
 const segData: Record<number, string[]> = {
   2: ['x', 'y'], // PATHSEG_MOVETO_ABS
@@ -241,6 +242,7 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
           }
 
           const newgrad = grad.cloneNode(true) as Element
+          dropInnerIds(newgrad)
           for (const [key, value] of Object.entries(gCoords)) {
             newgrad.setAttribute(key, String(value))
           }

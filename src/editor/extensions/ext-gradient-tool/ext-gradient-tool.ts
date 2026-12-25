@@ -13,10 +13,12 @@
  * elements share is copied for this one first (clone-on-write). Every gesture is one undo step (the tool
  * registry's transaction).
  *
- * Works on the fill, or the stroke when only that is a gradient (the options bar chooses). A press-and-drag on a
+ * Works on the fill, or the stroke when only that is a gradient. Choosing Fill or Stroke on the options bar holds the
+ * tool to that paint: a shape whose chosen paint can take a gradient but has none shows no annotator. A press-and-drag on a
  * shape whose chosen paint is a plain colour (or none) makes a linear gradient along the drag (a radial one centred on the press, with the options bar's New set to Radial), in the same gesture: the
  * shape's colour fading to white (black for a light colour; white to black for no paint), written through the model
- * (`model/edit.ts`), then the end handle follows the pointer; a click makes the default left-to-right one. Not yet:
+ * (`model/edit.ts`), then the end handle follows the pointer; a click on the shape makes the default left-to-right one (a click off it
+ * changes nothing). Not yet:
  * snapping, rotating or squashing a radial gradient (its `gradientTransform`), groups — see `roadmap.md`.
  *
  * Ported from VectorCraft (https://github.com/storytold/vectorcraft), `crates/tools/src/xform/gradient.rs`
@@ -32,6 +34,7 @@ import {
 import { addDefinition, setPaintById } from '@svgedit/svgcanvas/core/model/edit.ts'
 import { paintFollowers } from '@svgedit/svgcanvas/core/paint-followers.ts'
 import Paint from '@svgedit/svgcanvas/core/paint.ts'
+import { parseCss, toHex } from '@svgedit/svgcanvas/core/color.ts'
 import { closestRoot } from '../../domScope.ts'
 import { toolSpace } from '../../toolSpace.ts'
 import { editGradientStops, reverseStopNodes, distributeStopNodes } from '@svgedit/svgcanvas/core/gradient-stops.ts'
@@ -64,14 +67,10 @@ const sub = (p: import('@svgedit/svgcanvas/core/gradient-edit.ts').Point, q: imp
 const add = (p: import('@svgedit/svgcanvas/core/gradient-edit.ts').Point, q: import('@svgedit/svgcanvas/core/gradient-edit.ts').Point) => ({ x: p.x + q.x, y: p.y + q.y })
 const dist = (p: import('@svgedit/svgcanvas/core/gradient-edit.ts').Point, q: import('@svgedit/svgcanvas/core/gradient-edit.ts').Point) => Math.hypot(p.x - q.x, p.y - q.y)
 
-/** `#rrggbb` for any CSS colour (named, rgb(), …); black when the browser cannot parse it. */
-const toHex = (color: string | CanvasGradient | CanvasPattern) => {
-  const ctx = document.createElement('canvas').getContext('2d')
-  if (!ctx) return '#000000'
-  ctx.fillStyle = '#000000'
-  ctx.fillStyle = color
-  const parsed = ctx.fillStyle
-  return typeof parsed === 'string' && /^#[0-9a-f]{6}$/i.test(parsed) ? parsed : '#000000'
+/** `#rrggbb` and alpha of any CSS colour (core/color.ts); opaque black for what is not one (`currentColor`). */
+const readColor = (color: string) => {
+  const c = parseCss(color)
+  return c ? { hex: toHex([c.r, c.g, c.b]), alpha: c.a } : { hex: '#000000', alpha: 1 }
 }
 
 export default defineFeature({
@@ -121,8 +120,10 @@ export default defineFeature({
     }
     /** A drag in progress. */
 
-    /** Which paint the tool edits when both are gradients. */
-    let preferred: 'fill' | 'stroke' = 'fill'
+    /** The paint chosen on the options bar; null until one is: then the tool edits the gradient the shape has, fill first. */
+    let chosen: 'fill' | 'stroke' | null = null
+    /** The paint a new gradient goes on, and the one edited when both are gradients. */
+    const preferred = () => chosen ?? 'fill'
     /** What a new gradient is: a press-and-drag sets its start and end (linear) or its centre and radius (radial). */
     let creating: 'linear' | 'radial' = 'linear'
     let target: Target | null = null
@@ -130,7 +131,7 @@ export default defineFeature({
     let selectedStop: Element | null = null
     let drag: Drag | null = null
     /** A press on a shape with no gradient: a drag past the click threshold gives it one, a click gives it the default. */
-    let pending: { el: Element, prop: 'fill' | 'stroke', press: import('@svgedit/svgcanvas/core/gradient-edit.ts').Point, screen: import('@svgedit/svgcanvas/core/gradient-edit.ts').Point } | null = null
+    let pending: { el: Element, onShape: boolean, prop: 'fill' | 'stroke', press: import('@svgedit/svgcanvas/core/gradient-edit.ts').Point, screen: import('@svgedit/svgcanvas/core/gradient-edit.ts').Point } | null = null
     let hover: string | null = null
     let toolCtx: import('@svgedit/svgcanvas').ToolContext | null = null
 
@@ -145,9 +146,9 @@ export default defineFeature({
 
     // ---- target ------------------------------------------------------------------
 
-    const targetFor = (el: Element, wanted = preferred): Target | null => {
+    const targetFor = (el: Element): Target | null => {
       if (!el || !SHAPES.includes(el.tagName.toLowerCase())) return null
-      const order: Array<'fill' | 'stroke'> = wanted === 'stroke' ? ['stroke', 'fill'] : ['fill', 'stroke']
+      const order: Array<'fill' | 'stroke'> = preferred() === 'stroke' ? ['stroke', 'fill'] : ['fill', 'stroke']
       const prop = order.find((p) => gradientOf(scope(), el, p))
       if (!prop) return null
       return read(el, prop, (gradientOf(scope(), el, prop) as Element))
@@ -170,6 +171,16 @@ export default defineFeature({
     const selectedTarget = () => {
       const elems = svgCanvas.getSelectedElements().filter(Boolean)
       return elems.length === 1 ? targetFor(elems[0]) : null
+    }
+
+    /** What the tool itself works on: not the other paint's gradient while the chosen one is waiting for its own. */
+    const toolTarget = (el: Element | null | undefined) => {
+      const t = el ? targetFor(el) : null
+      return t && chosen && t.prop !== chosen && creatable(el, chosen) ? null : t
+    }
+    const selectedToolTarget = () => {
+      const elems = svgCanvas.getSelectedElements().filter(Boolean)
+      return elems.length === 1 ? toolTarget(elems[0]) : null
     }
 
     /** Re-read the target's gradient after an edit. */
@@ -205,14 +216,15 @@ export default defineFeature({
       if (!Tinv) return null
       const paint = paintValue(el, prop)
       const id = svgCanvas.getNextId()
-      const colors = defaultStopColors(paint && paint !== 'none' ? toHex(paint) : null)
+      const from0 = paint && paint !== 'none' ? readColor(paint) : null
+      const colors = defaultStopColors(from0?.hex ?? null)
       let node
       if (creating === 'radial') {
         const c = from ? applyMatrix(Tinv, from) : { x: 0.5, y: 0.5 }
         const edge = to ? applyMatrix(Tinv, to) : { x: 1, y: 0.5 }
-        node = radialGradientNode(id, c, Math.hypot(edge.x - c.x, edge.y - c.y), colors)
+        node = radialGradientNode(id, c, Math.hypot(edge.x - c.x, edge.y - c.y), colors, from0?.alpha)
       } else {
-        node = linearGradientNode(id, from ? applyMatrix(Tinv, from) : { x: 0, y: 0 }, to ? applyMatrix(Tinv, to) : { x: 1, y: 0 }, colors)
+        node = linearGradientNode(id, from ? applyMatrix(Tinv, from) : { x: 0, y: 0 }, to ? applyMatrix(Tinv, to) : { x: 1, y: 0 }, colors, from0?.alpha)
       }
       // a stroke's generated copies follow on commit only, and this is the middle of a gesture
       const painted = [el, ...(prop === 'stroke' ? paintFollowers(el) : [])]
@@ -313,7 +325,7 @@ export default defineFeature({
 
     const redrawIdle = () => {
       if (!toolCtx || drag || svgCanvas.getMode() !== 'gradient') return
-      target = selectedTarget()
+      target = selectedToolTarget()
       if (!target || !target.model.stops.some((s) => s.node === selectedStop)) selectedStop = null
       hover = null
       draw(toolCtx)
@@ -414,7 +426,8 @@ export default defineFeature({
       if (!stop) return
       const root = closestRoot($req('svgcanvas'))
       const dialog = document.createElement('se-color-dialog')
-      dialog.paint = new Paint({ alpha: Math.round(stop.opacity * 100), solidColor: toHex(stop.color).slice(1) })
+      const color = readColor(stop.color)
+      dialog.paint = new Paint({ alpha: Math.round(stop.opacity * color.alpha * 100), solidColor: color.hex.slice(1) })
       dialog.type = 'fill'
       dialog.i18next = svgEditor.i18next
       dialog.addEventListener('change', (evt) => {
@@ -442,7 +455,7 @@ export default defineFeature({
         drag = null
         hover = null
         selectedStop = null
-        target = selectedTarget()
+        target = selectedToolTarget()
         draw(ctx)
       },
 
@@ -457,11 +470,11 @@ export default defineFeature({
 
       pointerDown (ctx, ev) {
         drag = null
-        let t = selectedTarget()
+        let t = selectedToolTarget()
         let part = t ? hit(t, docPoint(ev), ctx.zoom) : null
         if (!part) {
           // Not on the annotator of the selection: a pressed shape with a gradient becomes the target.
-          const other = targetFor(svgCanvas.getMouseTarget(ev.event))
+          const other = toolTarget(svgCanvas.getMouseTarget(ev.event))
           if (other) {
             t = other
             part = hit(t, docPoint(ev), ctx.zoom)
@@ -471,9 +484,12 @@ export default defineFeature({
         if (!part) {
           // Nothing of an annotator was hit: a shape with no gradient yet (the pressed one, else the one selected) can get one
           const selected = svgCanvas.getSelectedElements().filter(Boolean)
-          const candidate = [svgCanvas.getMouseTarget(ev.event), selected.length === 1 ? selected[0] : null].find((e) => creatable(e, preferred))
+          const pressed = svgCanvas.getMouseTarget(ev.event)
+          const candidate = [pressed, selected.length === 1 ? selected[0] : null].find((e) => creatable(e, preferred()))
           if (candidate && candidate !== t?.el) {
-            pending = { el: candidate, prop: preferred, press: docPoint(ev), screen: { x: ev.screenX, y: ev.screenY } }
+            // a drag from anywhere gives the selected shape its gradient; a bare click must land on the shape
+            const onShape = candidate === pressed || candidate.contains(ev.event.target as Node)
+            pending = { el: candidate, onShape, prop: preferred(), press: docPoint(ev), screen: { x: ev.screenX, y: ev.screenY } }
           }
         }
         target = t
@@ -563,7 +579,7 @@ export default defineFeature({
           const p = pending
           pending = null
           svgCanvas.setCursorHint(null)
-          const grad = createGradient(p.el, p.prop, null, null)
+          const grad = p.onShape ? createGradient(p.el, p.prop, null, null) : null
           const fresh = grad && read(p.el, p.prop, grad)
           if (fresh) {
             svgCanvas.selectOnly([p.el], true)
@@ -635,7 +651,7 @@ export default defineFeature({
         type: 'select',
         label: tr('paint'),
         title: tr('paintTitle'),
-        value: target ? target.prop : preferred,
+        value: target ? target.prop : preferred(),
         choices: [{ value: 'fill', label: tr('fill') }, { value: 'stroke', label: tr('stroke') }]
       }],
 
@@ -645,7 +661,7 @@ export default defineFeature({
           return
         }
         if (id !== 'paint') return
-        preferred = value === 'stroke' ? 'stroke' : 'fill'
+        chosen = value === 'stroke' ? 'stroke' : 'fill'
         selectedStop = null
         redrawIdle()
       }

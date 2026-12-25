@@ -197,6 +197,19 @@ export const REPAIRS = [
         .replace(/(\soffset=")([^"]*)/, (m, head, offset) => head + (unscaledOffset(offset, attr) ?? offset)))
       return `<${tag}${attrs}>${stops}</${tag}>`
     })
+  },
+  {
+    // Copying a gradient or filter (the gradient tool, flip, recolor, the colour dialog) kept the ids of its stops and
+    // primitives (checkDrawing's `duplicate-id`). The first element keeps the id, later ones drop it.
+    name: 'duplicate-inner-id',
+    run: (source) => {
+      const seen = new Set()
+      return source.replace(/<(?:stop|fe[A-Z]\w*)\b[^>]*>/g, (tag) => tag.replace(/\sid="([^"]*)"/, (attr, id) => {
+        if (seen.has(id)) return ''
+        seen.add(id)
+        return attr
+      }))
+    }
   }
 ]
 

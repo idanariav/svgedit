@@ -19,6 +19,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import type { BBoxObject } from './bbox-utils.ts'
 import type { Resolution } from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
+import { dropInnerIds } from './copy-elem.ts'
 
 /** A bounding box to zoom to, optionally with the zoom/factor to use when the box is empty. */
 type ZoomBox = BBoxObject & { zoom?: number, factor?: number }
@@ -378,6 +379,8 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     if (!duplicateGrad) {
     // const origGrad = grad;
       grad = svgCanvas.getDOMDocument().importNode(grad, true)
+      // the dialog resolves a loaded gradient's stops with their ids; the original keeps those
+      dropInnerIds(grad)
       defs.append(grad)
       // get next id and set it on the grad
       grad.id = svgCanvas.getNextId()

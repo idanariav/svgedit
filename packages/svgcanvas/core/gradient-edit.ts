@@ -27,6 +27,7 @@ import { element } from './model/node.ts'
 import type { ModelElement } from './model/node.ts'
 import { parseOpaque } from './color.ts'
 import { paintFollowers } from './paint-followers.ts'
+import { dropInnerIds } from './copy-elem.ts'
 
 export interface Matrix { a: number, b: number, c: number, d: number, e: number, f: number }
 export interface Point { x: number, y: number }
@@ -303,6 +304,7 @@ const writePaint = (el: Element, prop: 'fill' | 'stroke', ref: string): void => 
 export const ensureOwnGradient = (scope: ParentNode, el: Element, prop: 'fill' | 'stroke', grad: Element, nextId: () => string): Element => {
   if (!isShared(scope, grad, el, prop)) return grad
   const copy = grad.cloneNode(true) as Element
+  dropInnerIds(copy)
   const id = nextId()
   copy.setAttribute('id', id)
   grad.after(copy)
@@ -336,10 +338,15 @@ export const setRadial = (grad: Element, c: Point, r: number, focal: Point): voi
  * (its own stops replace the inherited ones), so editing never touches the gradient it inherits from.
  */
 export const ownStops = (scope: ParentNode, grad: Element): Element[] => {
-  if (!grad.querySelector(':scope > stop')) {
-    for (const s of stopOwner(scope, grad).querySelectorAll(':scope > stop')) grad.append(s.cloneNode(true))
-  }
+  if (!grad.querySelector(':scope > stop')) grad.append(...copiedStops(stopOwner(scope, grad)))
   return [...grad.querySelectorAll(':scope > stop')]
+}
+
+/** Detached copies of a gradient's own stops, without their ids. */
+const copiedStops = (grad: Element): Element[] => {
+  const copy = grad.cloneNode(true) as Element
+  dropInnerIds(copy)
+  return [...copy.querySelectorAll(':scope > stop')]
 }
 
 const parseRgb = (c: string): [number, number, number] | null => parseOpaque(c)
@@ -407,7 +414,8 @@ export const addStop = (grad: Element, t: number): Element => {
 
 /** A copy of `stop` at `offset` (Alt-drag). */
 export const copyStop = (stop: Element, offset: number): Element => {
-  const copy = stop.cloneNode(true) as Element
+  const grad = stop.parentElement as Element
+  const copy = copiedStops(grad)[[...grad.querySelectorAll(':scope > stop')].indexOf(stop)]
   stop.after(copy)
   placeStop(copy, offset)
   return copy
@@ -435,20 +443,20 @@ export const defaultStopColors = (hex: string | null): [string, string] => {
   return [hex.toLowerCase(), luminance > 0.85 ? '#000000' : '#ffffff']
 }
 
-const stopNode = (offset: number, color: string): ModelElement => element('stop', [{ name: 'offset', value: String(offset) }, { name: 'stop-color', value: color }, { name: 'stop-opacity', value: '1' }])
+const stopNode = (offset: number, color: string, opacity = 1): ModelElement => element('stop', [{ name: 'offset', value: String(offset) }, { name: 'stop-color', value: color }, { name: 'stop-opacity', value: fmt(opacity) }])
 
 /** A linear gradient on `objectBoundingBox` units from `p1` to `p2` (fractions of the box) with two stops, as a model element. */
-export const linearGradientNode = (id: string, p1: Point, p2: Point, colors: readonly [string, string]): ModelElement =>
+export const linearGradientNode = (id: string, p1: Point, p2: Point, colors: readonly [string, string], startOpacity = 1): ModelElement =>
   element('linearGradient', [
     { name: 'id', value: id },
     { name: 'x1', value: fmt(p1.x) }, { name: 'y1', value: fmt(p1.y) },
     { name: 'x2', value: fmt(p2.x) }, { name: 'y2', value: fmt(p2.y) }
-  ], [stopNode(0, colors[0]), stopNode(1, colors[1])])
+  ], [stopNode(0, colors[0], startOpacity), stopNode(1, colors[1])])
 
 /** A radial gradient on `objectBoundingBox` units: centre `c`, radius `r` (fractions of the box), focal point at the centre. */
-export const radialGradientNode = (id: string, c: Point, r: number, colors: readonly [string, string]): ModelElement =>
+export const radialGradientNode = (id: string, c: Point, r: number, colors: readonly [string, string], startOpacity = 1): ModelElement =>
   element('radialGradient', [
     { name: 'id', value: id },
     { name: 'cx', value: fmt(c.x) }, { name: 'cy', value: fmt(c.y) }, { name: 'r', value: fmt(Math.max(r, 1e-5)) },
     { name: 'fx', value: fmt(c.x) }, { name: 'fy', value: fmt(c.y) }
-  ], [stopNode(0, colors[0]), stopNode(1, colors[1])])
+  ], [stopNode(0, colors[0], startOpacity), stopNode(1, colors[1])])

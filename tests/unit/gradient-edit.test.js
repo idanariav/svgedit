@@ -302,3 +302,18 @@ describe('new gradients', () => {
     assert.ok(Number(node.attrs.find((a) => a.name === 'r').value) > 0)
   })
 })
+
+describe('gradient-edit: a copy takes no ids with it', function () {
+  const WITH_IDS = '<linearGradient id="g1"><stop id="s1" offset="0"/><stop id="s2" offset="1"/></linearGradient>'
+  const ids = (svg) => [...svg.querySelectorAll('[id]')].map((e) => e.getAttribute('id'))
+
+  it('clone-on-write, an inherited stop list and a copied stop', function () {
+    const svg = drawing(WITH_IDS + '<linearGradient id="h" href="#g1"/>', '<rect id="a" fill="url(#g1)"/><rect id="b" fill="url(#g1)"/>')
+    let n = 0
+    const copy = ensureOwnGradient(svg, svg.querySelector('#a'), 'fill', svg.querySelector('#g1'), () => `n${++n}`)
+    ownStops(svg, svg.querySelector('#h'))
+    copyStop(svg.querySelector('#s1'), 0.5)
+    assert.equal(copy.querySelectorAll('stop').length, 2)
+    assert.deepEqual(ids(svg), ['g1', 's1', 's2', 'n1', 'h', 'a', 'b'])
+  })
+})

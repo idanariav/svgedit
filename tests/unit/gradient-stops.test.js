@@ -89,3 +89,17 @@ describe('editGradientStops', () => {
     expect(editGradientStops(root, 'r2', 'fill', reverseStopNodes, nextId)).toBe(root)
   })
 })
+
+describe('editGradientStops and stop ids', () => {
+  const withId = (id, offset) => element('stop', a({ id, offset, 'stop-color': 'red' }))
+  const stopIds = (root, gid) => root.children[0].children.find((g) => getAttr(g, 'id') === gid).children.map((s) => getAttr(s, 'id'))
+
+  it('a copy, shared or inherited, takes none; editing in place keeps them', () => {
+    const shared = editGradientStops(drawing([grad('g', [withId('s1', '0'), withId('s2', '1')])], [rect('a', 'url(#g)'), rect('b', 'url(#g)')]), 'a', 'fill', reverseStopNodes, () => 'copy')
+    expect(stopIds(shared, 'copy')).toEqual([undefined, undefined])
+    const inherited = editGradientStops(drawing([grad('p', [withId('s1', '0'), withId('s2', '1')]), grad('h', [], { href: '#p' })], [rect('a', 'url(#h)')]), 'a', 'fill', reverseStopNodes, () => 'copy')
+    expect(stopIds(inherited, 'h')).toEqual([undefined, undefined])
+    const own = editGradientStops(drawing([grad('g', [withId('s1', '0'), withId('s2', '1')])], [rect('a', 'url(#g)')]), 'a', 'fill', reverseStopNodes, () => 'copy')
+    expect(stopIds(own, 'g')).toEqual(['s2', 's1'])
+  })
+})

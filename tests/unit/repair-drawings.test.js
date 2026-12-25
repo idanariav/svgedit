@@ -13,7 +13,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -273,5 +273,17 @@ describe('repair-drawings: gradient-stop-value', () => {
       expect(repair.run(source)).toBe(source)
       expect(codes(source)).toEqual([])
     }
+  })
+})
+
+describe('repair-drawings: duplicate-inner-id', () => {
+  const repair = REPAIRS.find((r) => r.name === 'duplicate-inner-id')
+
+  it('keeps the first of a repeated stop or filter-primitive id and drops the rest', () => {
+    const grad = (id, stop) => `<linearGradient id="${id}"><stop${stop} offset="0"/></linearGradient>`
+    const bad = doc(`<defs>${grad('a', ' id="s"')}${grad('b', ' id="s"')}<filter id="f"><feFlood id="x"/></filter><filter id="g"><feFlood id="x"/></filter></defs>`)
+    const fixed = doc(`<defs>${grad('a', ' id="s"')}${grad('b', '')}<filter id="f"><feFlood id="x"/></filter><filter id="g"><feFlood/></filter></defs>`)
+    expect(repair.run(bad)).toBe(fixed)
+    expect(repair.run(fixed)).toBe(fixed)
   })
 })
