@@ -128,7 +128,7 @@ export default defineFeature({
     /** Write the angles (inside a transaction); a primitive that became a path is selected again. */
     const write = (t: FramedTarget, p: Rotate3dParams) => {
       const el = t.el
-      const ok = framed.write(t, NAMES, 'rotate3d', { ...p })
+      const ok = framed.write(t, 'rotate3d', { ...p })
       if (t.el !== el) svgCanvas.selectOnly([t.el], true)
       return ok
     }
@@ -229,7 +229,7 @@ export default defineFeature({
 
       setOption (id, value) {
         if (id === 'reset') {
-          editSelected((t) => framed.remove(t, NAMES))
+          editSelected((t) => framed.remove(t))
           return
         }
         if (id === 'perspective') perspective = Math.min(Math.max(Number(value) || 0, 0), MAX_PERSPECTIVE)

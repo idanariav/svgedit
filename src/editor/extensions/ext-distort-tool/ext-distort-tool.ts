@@ -148,7 +148,7 @@ export default defineFeature({
     const write = (t: Target, corners: Pt[]) => {
       if (t.name === 'perspective' && !isConvexQuad(corners)) return false // the projective map folds over
       const el = t.el
-      if (!framed.write(t, DISTORT_EFFECTS, t.name, paramsFromCorners(corners))) return false
+      if (!framed.write(t, t.name, paramsFromCorners(corners))) return false
       if (t.el !== el) svgCanvas.selectOnly([t.el], true) // a rect (or other primitive) became a path
       t.corners = corners
       return true
@@ -274,7 +274,7 @@ export default defineFeature({
 
       setOption (id, value) {
         if (id === 'reset') {
-          editSelected((t) => framed.remove(t, DISTORT_EFFECTS))
+          editSelected((t) => framed.remove(t))
           return
         }
         if (id !== 'mode') return
