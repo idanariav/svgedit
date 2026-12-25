@@ -137,7 +137,7 @@ export const createCoords = (canvas: SvgCanvas): CoordsApi => {
       const own = el.getAttribute('font-size')
       const scaled = own ? scaledTextLength('font-size', own, s) : null
       if (scaled !== null && scaled !== own) {
-        el.setAttribute('font-size', scaled)
+        assignAttributes(el, { 'font-size': scaled })
       } else if (always) {
         const size = parseFloat(window.getComputedStyle(el).fontSize)
         if (!isNaN(size)) assignAttributes(el, { 'font-size': size * s }, 1000, true)
