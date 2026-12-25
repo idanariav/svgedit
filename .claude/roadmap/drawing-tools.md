@@ -51,7 +51,8 @@ curvature comb (View). G2 continuity was given up on purpose. Follow-ups still o
 - Tablet strip for the Curvature tool (a corner toggle and Finish, as the Pen has): without Alt or Enter a touch user can
   place smooth points only.
 - The comb's gain and tooth cap are constants (`GAIN_PX`, `MAX_TOOTH_PX` in `ext-curvature-comb.ts`); a setting if they prove
-  wrong. It combs only plain `path` elements.
+  wrong. It combs only plain `path` elements (not
+  the paths of a selected group). The line through the tips runs across a corner; VectorCraft starts a new one at a cusp.
 
 ## Shaper (ext-shaper): follow-ups from T1.6
 

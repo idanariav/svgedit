@@ -536,7 +536,11 @@ have been read.
       }
       return undefined
     }
-    return ((key in this.curPrefs) ? this.curPrefs[key] : this.defaultPrefs[key]) as string
+    if (key in this.curPrefs) return this.curPrefs[key] as string
+    if (key in this.defaultPrefs) return this.defaultPrefs[key] as string
+    // A pref with no default entry (an extension's own setting) is not among those loadContentAndPrefs reads at start-up.
+    if (SESSION_ONLY_PREFS.has(key)) return undefined
+    return this.editor.storage?.getItem('svg-edit-' + key) ?? undefined
   }
 
   /** @function load load Config */

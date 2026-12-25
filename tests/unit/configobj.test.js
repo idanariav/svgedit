@@ -97,6 +97,20 @@ describe('ConfigObj', () => {
     expect(cfg.curConfig.snapTolerance).toBe(14)
   })
 
+  it('reads back a stored pref that has no default entry, such as an extension\'s own setting', () => {
+    const editor = stubEditor()
+    new ConfigObj(editor).pref('curvature_comb', 'true', true)
+    // the next session: a new ConfigObj over the same storage
+    const cfg = new ConfigObj(editor)
+    cfg.loadContentAndPrefs()
+    cfg.setupCurPrefs()
+    expect(cfg.pref('curvature_comb')).toBe('true')
+    expect(cfg.pref('never_written')).toBeUndefined()
+    // a session-only key is never read from storage
+    editor.storage.setItem('svg-edit-bkgd_color', '#123456')
+    expect(cfg.pref('bkgd_color')).not.toBe('#123456')
+  })
+
   describe('disabledFeatures', () => {
     it('leaves the named built-ins out of the defaults, with or without the ext- prefix', () => {
       const cfg = new ConfigObj(stubEditor())
