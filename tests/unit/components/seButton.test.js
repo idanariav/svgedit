@@ -94,6 +94,14 @@ describe('se-button', () => {
     expect(el.$div.classList.contains('locked')).toBe(false)
   })
 
+  it.each(['disabled', 'pressed'])('shows %s when the attribute is present but empty (toggleAttribute)', (state) => {
+    const el = mountElement('se-button')
+    el.toggleAttribute(state, true)
+    expect(el.$div.classList.contains(state)).toBe(true)
+    el.toggleAttribute(state, false)
+    expect(el.$div.classList.contains(state)).toBe(false)
+  })
+
   it('toggles the disabled class via attribute and property', () => {
     const el = mountElement('se-button')
     el.disabled = true

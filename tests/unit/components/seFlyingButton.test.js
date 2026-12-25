@@ -113,6 +113,20 @@ describe('se-flyingbutton', () => {
     expect(el.$overall.classList.contains('locked')).toBe(false)
   })
 
+  it.each(['disabled', 'pressed', 'locked'])('shows %s when the attribute is present but empty (toggleAttribute)', (state) => {
+    const el = mountFlyingButton()
+    el.toggleAttribute(state, true)
+    expect(el.$overall.classList.contains(state)).toBe(true)
+    el.toggleAttribute(state, false)
+    expect(el.$overall.classList.contains(state)).toBe(false)
+  })
+
+  it('opens its menu for an empty opened attribute', () => {
+    const el = mountFlyingButton()
+    el.toggleAttribute('opened', true)
+    expect(el.$menu.classList.contains('open')).toBe(true)
+  })
+
   it('toggles the disabled class via attribute', () => {
     const el = mountFlyingButton()
     el.setAttribute('disabled', 'true')

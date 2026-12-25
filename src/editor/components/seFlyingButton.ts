@@ -209,32 +209,16 @@ export class FlyingButton extends HTMLElement {
         this._syncTooltip()
         break
       case 'pressed':
-        if (newValue) {
-          this.$overall.classList.add('pressed')
-        } else {
-          this.$overall.classList.remove('pressed')
-        }
+        this.$overall.classList.toggle('pressed', newValue !== null)
         break
       case 'locked':
-        if (newValue) {
-          this.$overall.classList.add('locked')
-        } else {
-          this.$overall.classList.remove('locked')
-        }
+        this.$overall.classList.toggle('locked', newValue !== null)
         break
       case 'opened':
-        if (newValue) {
-          this.$menu.classList.add('open')
-        } else {
-          this.$menu.classList.remove('open')
-        }
+        this.$menu.classList.toggle('open', newValue !== null)
         break
       case 'disabled':
-        if (newValue) {
-          this.$overall.classList.add('disabled')
-        } else {
-          this.$overall.classList.remove('disabled')
-        }
+        this.$overall.classList.toggle('disabled', newValue !== null)
         break
       case 'src':
         // Opt-in "fixed trigger icon" mode (mirrors se-list's static-icon

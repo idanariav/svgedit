@@ -72,6 +72,14 @@ describe('se-explorerbutton', () => {
     expect(el.$overall.classList.contains('pressed')).toBe(false)
   })
 
+  it.each(['disabled', 'pressed'])('shows %s when the attribute is present but empty (toggleAttribute)', (state) => {
+    const el = mountElement('se-explorerbutton')
+    el.toggleAttribute(state, true)
+    expect(el.$overall.classList.contains(state)).toBe(true)
+    el.toggleAttribute(state, false)
+    expect(el.$overall.classList.contains(state)).toBe(false)
+  })
+
   it('toggles the disabled class via attribute and property', () => {
     addWorkarea()
     const el = mountElement('se-explorerbutton')

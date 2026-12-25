@@ -181,18 +181,10 @@ export class ExplorerButton extends HTMLElement {
         }
         break
       case 'pressed':
-        if (newValue) {
-          this.$overall.classList.add('pressed')
-        } else {
-          this.$overall.classList.remove('pressed')
-        }
+        this.$overall.classList.toggle('pressed', newValue !== null)
         break
       case 'disabled':
-        if (newValue) {
-          this.$overall.classList.add('disabled')
-        } else {
-          this.$overall.classList.remove('disabled')
-        }
+        this.$overall.classList.toggle('disabled', newValue !== null)
         break
       case 'lib':
         try {

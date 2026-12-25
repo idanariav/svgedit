@@ -148,18 +148,10 @@ export class ToolButton extends HTMLElement {
         this._loadIcon(newValue)
         break
       case 'pressed':
-        if (newValue === null) {
-          this.$div.classList.remove('pressed')
-        } else {
-          this.$div.classList.add('pressed')
-        }
+        this.$div.classList.toggle('pressed', newValue !== null)
         break
       case 'locked':
-        if (newValue === null) {
-          this.$div.classList.remove('locked')
-        } else {
-          this.$div.classList.add('locked')
-        }
+        this.$div.classList.toggle('locked', newValue !== null)
         break
       case 'size':
         if (newValue === 'small') {
@@ -169,11 +161,7 @@ export class ToolButton extends HTMLElement {
         }
         break
       case 'disabled':
-        if (newValue) {
-          this.$div.classList.add('disabled')
-        } else {
-          this.$div.classList.remove('disabled')
-        }
+        this.$div.classList.toggle('disabled', newValue !== null)
         this._syncTooltip()
         break
       default:
