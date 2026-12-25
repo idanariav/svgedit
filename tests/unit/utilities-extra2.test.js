@@ -51,6 +51,18 @@ describe('utilities extra coverage', () => {
     expect(canvas.getSnapStepSize()).toBe(10)
   })
 
+  it('snaps to the nearest node of a skewed lattice, not to the rounded lattice coordinates', () => {
+    canvas.getBaseUnit = () => 'px'
+    canvas.getSnappingStep = () => 10
+    canvas.getGridShape = () => 'triangle'
+    // nearer (10, 0) than (0, 0), though both of its lattice coordinates (0.48, 0.44) round down
+    expect(canvas.snapPointToGrid(7, 3.8)).toEqual({ x: 10, y: 0 })
+    canvas.getGridShape = () => 'isometric'
+    const node = canvas.snapPointToGrid(7.8, 0.1)
+    expect(node.x).toBeCloseTo(10 * Math.cos(Math.PI / 6))
+    expect(Math.abs(node.y)).toBeCloseTo(5)
+  })
+
   it('snaps to grid with unit conversion and handles href helpers', () => {
     const value = canvas.snapToGrid(2.3)
     expect(value).toBe(0)

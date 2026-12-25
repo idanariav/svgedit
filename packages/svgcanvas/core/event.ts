@@ -206,7 +206,8 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         break
       }
       case 'rotate': {
-        eventRotate.move(evt, { selected, x, y, selectedElements })
+        // a turn reads the pointer itself: snapped to the grid it could only reach the angles the grid points make
+        eventRotate.move(evt, { selected, x: realX, y: realY, selectedElements })
         break
       }
       default:
@@ -846,7 +847,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         eventTextEdit.down(evt, { mouseTarget, zoom })
         break
       case 'rotate': {
-        eventRotate.down(evt, { selectedElements, x, y })
+        eventRotate.down(evt, { selectedElements, x: realX, y: realY })
         break
       }
       default:

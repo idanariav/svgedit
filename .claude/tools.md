@@ -333,6 +333,7 @@ No button or mode of its own: it is the binding engine behind the core **Line to
 
 ### ext-grid — Grid Settings (`extensions/ext-grid/`)
 `grid_settings` (`<se-grid-settings>`) popover: show-grid and snap toggles, shape, colour, step. Shapes: `square` (a canvas → PNG `<pattern>` tile, zoom-adjusted), `isometric`, `triangle`, `perspective1`, `perspective2` (`<line>`s in `#gridLines` over the canvas extent, redrawn on zoom and resize by `svgEditor.updateGrid`), plus the composition guides. Snapping is shape-aware (`snapPointToGrid`, `dom-utils.js`): square and perspective per axis, isometric and triangle to lattice nodes; line spacing is `step·sin(60°)` so visible intersections are snap nodes. Settings persist as `grid_*` prefs (`ConfigObj.seedGridConfigFromPrefs`).
+Snap to grid works on **positions and sizes** only: a press or drag point lands on the nearest lattice node (`snapPointToGrid`), while a rotation reads the raw pointer and is never rounded to the step (a length, not an angle; Shift still steps it by 15°).
 
 ### ext-markers — Line Markers (`extensions/ext-markers/`)
 Adds the **Markers** section (`#marker_panel`) to Properties › Appearance after Stroke & Opacity (falls back to `#tools_top`), with three `se-list` pickers (Start / Mid / End) for one selected line / polyline / path / polygon; its visibility is self-managed in `selectedChanged` (`showPanel`).

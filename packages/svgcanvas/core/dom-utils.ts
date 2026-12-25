@@ -162,9 +162,12 @@ export const createDomUtils = (canvas: SvgCanvas): DomUtilsApi => {
       }
       // Solve (x,y) = m·a + n·b for integers m,n, then recompute the node.
       const det = ax * by - bx * ay
-      const m = Math.round((x * by - bx * y) / det)
-      const n = Math.round((ax * y - x * ay) / det)
-      return { x: m * ax + n * bx, y: m * ay + n * by }
+      const m = Math.floor((x * by - bx * y) / det)
+      const n = Math.floor((ax * y - x * ay) / det)
+      // The nearest node is a corner of the rhombus the point lies in, but not always the one its two coordinates round to.
+      const corners = [[m, n], [m + 1, n], [m, n + 1], [m + 1, n + 1]].map(([i, j]) => ({ x: i * ax + j * bx, y: i * ay + j * by }))
+      const away = (p: { x: number, y: number }) => Math.hypot(p.x - x, p.y - y)
+      return corners.reduce((best, p) => (away(p) < away(best) ? p : best))
     }
     return { x: snapToGrid(x), y: snapToGrid(y) }
   }

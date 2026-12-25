@@ -189,7 +189,6 @@ export const init = (canvas: SvgCanvas): {
       const { x: cx, y: cy } = state.group.center
       state.pressAngle ??= state.press ? pointerAngle(cx, cy, state.press.x, state.press.y) : 0
       let angle = wrap(pointerAngle(cx, cy, x, y) - state.pressAngle)
-      if (svgCanvas.getCurConfig().gridSnapping) { angle = svgCanvas.snapToGrid(angle) }
       if (evt.shiftKey) { angle = Math.round(angle / 15) * 15 } else { angle = svgCanvas.snap.turn(angle, { x: cx, y: cy }, { exclude: state.elems, axesOnly: true }) }
       rotateGroup(svgCanvas, state, angle < -180 ? (360 + angle) : angle)
       return
@@ -205,9 +204,6 @@ export const init = (canvas: SvgCanvas): {
     // middle, a box of a skewed shape) must not snap the shape to the pointer's absolute angle
     state.pressAngle ??= state.press ? pointerAngle(cx, cy, state.press.x, state.press.y) : state.startAngle
     let angle = wrap(state.startAngle + pointerAngle(cx, cy, x, y) - state.pressAngle)
-    if (svgCanvas.getCurConfig().gridSnapping) {
-      angle = svgCanvas.snapToGrid(angle)
-    }
     if (evt.shiftKey) { // restrict rotations to nice angles (WRS)
       const snap = 15
       angle = Math.round(angle / snap) * snap

@@ -102,4 +102,55 @@ test.describe('grid step in a non-px base unit', () => {
     expect(count).toBeGreaterThan(0)
     expect(count).toBeLessThan(1000)
   })
+
+  for (const gridShape of ['isometric', 'triangle']) {
+    test(`a point snaps to the nearest ${gridShape} lattice node`, async ({ page }) => {
+      await setGrid(page, { baseUnit: 'px', snappingStep: 10, gridShape })
+      const worst = await page.evaluate(() => {
+        const canvas = window.svgEditor.svgCanvas
+        // the snapped points themselves are the lattice: no node may be closer than the one returned
+        const points = []
+        for (let x = -30; x <= 30; x += 0.7) for (let y = -30; y <= 30; y += 0.7) points.push({ x, y })
+        const snapped = points.map((p) => canvas.snapPointToGrid(p.x, p.y))
+        const nodes = [...new Map(snapped.map((n) => [`${n.x.toFixed(3)},${n.y.toFixed(3)}`, n])).values()]
+        const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+        return Math.max(...points.map((p, i) => d(p, snapped[i]) - Math.min(...nodes.map((n) => d(p, n)))))
+      })
+      expect(worst).toBeLessThan(1e-6)
+    })
+  }
+
+  // The grid step is a length. A turn is not: grid snapping leaves the angle to the pointer (Shift still steps it).
+  for (const ids of [['a'], ['a', 'b']]) {
+    test(`grid snapping does not round the turn of ${ids.length} shape(s) to the grid step`, async ({ page }) => {
+      await setGrid(page, { baseUnit: 'mm', snappingStep: 10, gridShape: 'square' })
+      await page.evaluate((ids) => {
+        const canvas = window.svgEditor.svgCanvas
+        const els = ids.map((id, i) => canvas.addSVGElementsFromJson({
+          element: 'rect', attr: { id, x: 200 + i * 120, y: 200, width: 80, height: 80, fill: '#000' }
+        }))
+        canvas.selectOnly(els, true)
+      }, ids)
+      const grip = await page.evaluate(() => {
+        const r = document.getElementById('selectorGrip_rotate').getBoundingClientRect()
+        const boxes = [...document.querySelectorAll('#svgcontent rect[id]')].map((e) => e.getBoundingClientRect())
+        const cx = (Math.min(...boxes.map((b) => b.left)) + Math.max(...boxes.map((b) => b.right))) / 2
+        const cy = (Math.min(...boxes.map((b) => b.top)) + Math.max(...boxes.map((b) => b.bottom))) / 2
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2, cx, cy }
+      })
+      // swing the grip 50 degrees clockwise about the centre
+      const a = (50 * Math.PI) / 180
+      const dx = grip.x - grip.cx
+      const dy = grip.y - grip.cy
+      await page.mouse.move(grip.x, grip.y)
+      await page.mouse.down()
+      await page.mouse.move(grip.cx + dx * Math.cos(a) - dy * Math.sin(a), grip.cy + dx * Math.sin(a) + dy * Math.cos(a), { steps: 8 })
+      await page.mouse.up()
+      const angle = await page.evaluate(() => {
+        const m = document.querySelector('#a').transform.baseVal.consolidate().matrix
+        return Math.atan2(m.b, m.a) * 180 / Math.PI
+      })
+      expect(Math.abs(angle - 50)).toBeLessThan(2)
+    })
+  }
 })
