@@ -118,10 +118,10 @@ describe('model: serialize', () => {
     expect(roundTrip(src)).toBe(src)
   })
 
-  it('indent mode is the editor layout: one space per level, text inline, whitespace-only text dropped', () => {
+  it('indent mode is the editor layout: one space per level, text inline and verbatim, layout white space dropped', () => {
     const src = '<svg>\n\n   <g><rect/>  <text> hi </text><!--c--></g></svg>'
     expect(roundTrip(src, { format: 'indent' })).toBe(
-      '<svg>\n <g>\n  <rect/>\n  <text>hi</text>\n  <!--c-->\n </g>\n</svg>')
+      '<svg>\n <g>\n  <rect/>\n  <text> hi </text>\n  <!--c-->\n </g>\n</svg>')
   })
 
   it('indent mode adds no whitespace inside a <text>: under xml:space="preserve" it would render as spaces', () => {

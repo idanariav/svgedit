@@ -179,6 +179,7 @@
   "core/text-attrs.ts",
   "core/text-frame.ts",
   "core/text-runs.ts",
+    "core/text-space.ts",
   "core/font-use.ts",
   "core/text-path-handle.ts",
   "core/text-select.ts",

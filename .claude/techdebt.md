@@ -84,6 +84,10 @@ Found while implementing the comparison; none has a file in `tests/e2e/fixtures/
   which is invalid there.
 - **HTML inside `<foreignObject>` loses its `style`** (reported by the load, still a visible change). Keeping it verbatim
   lets CSS `url()` fetch from outside.
+- **Editing another program's inline `<tspan>`s deletes the text around them** (2026-12-25, reproduced): every direct
+  `<tspan>` of a `<text>` is taken for a row (`rowsOf`, `text-frame.ts`), so `<text>Hello <tspan fill="red">world</tspan></text>`
+  reads as "world", and typing or changing the font size drops "Hello ". Tspans on one line with no `y` / `dy` of their
+  own are runs, not rows: tell the two apart in `rowsOf` / `readRuns`. Medium, and a drawing-safety item.
 - **The page scale cannot be changed or reset in the editor** (`data-se-page-scale`): canvas settings only say it.
 
 ## A duplicated repeat source keeps the original's repeat key (2026-12-23, not reproduced)

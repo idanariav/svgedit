@@ -22,6 +22,7 @@ import { foldTransformOrigins } from './transform-origin.ts'
 import { PAGE_SCALE_ATTR, getPageScale, setPageScale, outputLength, shiftPage } from './page-frame.ts'
 import { isGrayscaleRoot, GRAYSCALE_FILTER, GRAYSCALE_STYLE } from './grayscale-drawing.ts'
 import { isGecko } from '../common/browser.ts'
+import { isLayoutSpace } from './text-space.ts'
 import { usedFontFamilies } from './font-use.ts'
 import { NS, isForeignNS } from './namespaces.ts'
 import * as draw from './draw.ts'
@@ -434,7 +435,9 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
               break
             case 3: {
             // text node
-              const str = (child.nodeValue ?? '').replace(/^\s+|\s+$/g, '')
+              // inside a <text> the spaces at a node's edges are content (core/text-space.ts)
+              const raw = child.nodeValue ?? ''
+              const str = !inText ? raw.replace(/^\s+|\s+$/g, '') : isLayoutSpace(raw) ? '' : raw
               if (str !== '') {
                 bOneLine = true
                 out.push(String(toXml(str)))
