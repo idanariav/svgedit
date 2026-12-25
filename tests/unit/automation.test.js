@@ -67,14 +67,17 @@ describe('Automation', () => {
         getSelectedElements: () => [Object.assign(document.createElement('rect'), { id: 'a' }), null],
         getStrokedBBoxDefaultVisible: () => ({ x: 1, y: 2, width: 3, height: 4 }),
         undoMgr: { getUndoStackSize: () => 3, getRedoStackSize: () => 1, getNextUndoCommandText: () => 'Draw', getNextRedoCommandText: () => 'Move', revision: () => '7:8:4', getHistoryBytes: () => 2048 },
-        getCurrentDrawing: () => ({
-          getCurrentLayerName: () => 'L2',
-          getNumLayers: () => 2,
-          getLayerName: (i) => ['L1', 'L2'][i],
-          getLayerByName: () => ({ getGroup: () => layerGroup }),
-          getLayerVisibility: (n) => n === 'L1',
-          getLayerLocked: (n) => n === 'L2'
-        })
+        getCurrentDrawing: () => {
+          const other = layerGroup.cloneNode(true)
+          return {
+            all_layers: [{ getGroup: () => other }, { getGroup: () => layerGroup }],
+            getCurrentLayer: () => layerGroup,
+            getNumLayers: () => 2,
+            getLayerName: (i) => ['L1', 'L2'][i],
+            getLayerVisibility: (g) => g === other,
+            getLayerLocked: (g) => g === layerGroup
+          }
+        }
       }
     }
     auto = new Automation(editor)

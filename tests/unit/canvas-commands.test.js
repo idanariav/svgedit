@@ -96,7 +96,7 @@ describe('canvas commands', () => {
     setUserDataAdapter({ getCanvasLayouts: () => host, saveCanvasLayout: (l) => saved.push(l) })
     try {
       const editor = makeEditor()
-      editor.svgCanvas.getCurrentDrawing = () => ({ getCurrentLayerName: () => 'Layer 1' })
+      editor.svgCanvas.getCurrentDrawing = () => ({ getCurrentLayer: () => null })
       const byId = () => Object.fromEntries(editor.commands.list().map((c) => [c.id, c]))
       expect(byId().canvas_apply_layout.params.name.values).toEqual(['A/X.md', 'B/X.md'])
       expect(byId().canvas_delete_layout).toMatchObject({ enabled: false, disabledReason: 'No deletable layouts' })

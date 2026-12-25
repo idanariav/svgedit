@@ -465,7 +465,7 @@ class EditorStartup {
         return
       }
       if (destLayer) {
-        this.svgCanvas.moveSelectedToLayer(destLayer)
+        this.svgCanvas.moveSelectedToLayer(this.svgCanvas.getElement(destLayer) as Element)
         this.svgCanvas.clearSelection()
         this.rightPanel.populateLayers()
       }

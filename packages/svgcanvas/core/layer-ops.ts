@@ -9,7 +9,7 @@
 
 import type SvgCanvas from '../svgcanvas.ts'
 import { removeIds, withChildren, moveNextTo, moveToEnd, setAttrsById, appendIdsTo, mergeInto } from './model/edit.ts'
-import { text } from './model/node.ts'
+import { element, text } from './model/node.ts'
 import Layer from './layer.ts'
 import type { LayerRef } from './layer.ts'
 import { isLockedWithin, reparentEdit } from './object-state.ts'
@@ -31,7 +31,7 @@ export interface LayerOpsApi {
   setLayerLocked(layerName: LayerRef, locked: boolean): void
   getLayerLocked(layerName: LayerRef): boolean
   /** Hold a view's own layer locks (Layer mode's Focus), never saved, or drop them (`null`); see `Drawing.setLayerViewLocks`. */
-  setLayerViewLocks(locks: Record<string, boolean> | null): void
+  setLayerViewLocks(locks: ReadonlyMap<LayerRef, boolean> | null): void
   setLayersVisibility(states: Record<string, boolean>): boolean
   setLayersLocked(states: Record<string, boolean>): boolean
   setLayerTemplate(layerName: LayerRef, template: boolean): boolean
@@ -78,13 +78,12 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
   const adoptLayer = (group: SVGGElement, label: string): SVGGElement => {
     const parent = group.parentNode as Element
     const before = group.nextElementSibling
-    const name = svgCanvas.getCurrentDrawing().getCurrentLayerName()
     if (!group.id) group.id = svgCanvas.getNextId('layer') // the model addresses elements by id
     group.remove()
     svgCanvas.insertLooseElements([{ parent, el: group, before }], label)
     const drawing = svgCanvas.getCurrentDrawing()
     drawing.identifyLayers()
-    drawing.setCurrentLayer(name as string)
+    drawing.setCurrentLayer(svgCanvas.getElement(group.id) as Element)
     return drawing.getCurrentLayer() as SVGGElement
   }
 
@@ -158,12 +157,13 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     const drawing = svgCanvas.getCurrentDrawing()
     const layer = drawing.getCurrentLayer()
     const title = layer?.querySelector(':scope > title')
-    const at = title && svgCanvas.snapshotHistory.pathOf(title)
+    const at = layer && svgCanvas.snapshotHistory.pathOf(title ?? layer)
     if (!layer || !at) return false
     const name = newName // a title is text: the serializer does the XML escaping
     if (drawing.hasLayer(name)) return false
     // The model gets the new title text; the drawing then finds its layers again under the new name
-    svgCanvas.snapshotHistory.edit('Rename Layer', (root) => withChildren(root, at, () => [text(name)]))
+    svgCanvas.snapshotHistory.edit('Rename Layer', (root) => withChildren(root, at, (kids) =>
+      title ? [text(name)] : [element('title', [], [text(name)]), ...kids])) // an untitled layer gets its title here
     drawing.identifyLayers()
     drawing.setCurrentLayer(name)
     svgCanvas.call('changed', [layer])
@@ -238,7 +238,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     return svgCanvas.getCurrentDrawing().getLayerLocked(layerName)
   }
 
-  const setLayerViewLocks = (locks: Record<string, boolean> | null): void => {
+  const setLayerViewLocks = (locks: ReadonlyMap<LayerRef, boolean> | null): void => {
     svgCanvas.getCurrentDrawing().setLayerViewLocks(locks)
   }
 

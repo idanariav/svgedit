@@ -111,9 +111,6 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
   if (!elem?.parentNode) {
     elem = null
   }
-  const currentLayerName = topPanel.editor.svgCanvas
-    .getCurrentDrawing()
-    .getCurrentLayerName()
   const currentMode = topPanel.editor.svgCanvas.getMode()
   const unit =
     topPanel.editor.configObj.curConfig.baseUnit !== 'px'
@@ -489,8 +486,9 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
       if ((elem && !isNode) || topPanel.multiselected) {
         // update the selected elements' layer
         $req('selLayerNames').removeAttribute('disabled')
-        $req('selLayerNames').value = currentLayerName
-        $req('selLayerNames').setAttribute('value', currentLayerName)
+        const layerId = topPanel.editor.svgCanvas.getCurrentDrawing().getCurrentLayer()?.id ?? ''
+        $req('selLayerNames').value = layerId
+        $req('selLayerNames').setAttribute('value', layerId)
 
         // Enable regular menu options
         const canCMenu = $id('se-cmenu_canvas')

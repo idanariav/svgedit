@@ -118,18 +118,6 @@ class Layer {
     return this.active_
   }
 
-  /**
-   * Set this layer visible or hidden based on 'visible' parameter.
-   * @param visible - If true, make visible; otherwise, hide it.
-   */
-  setVisible (visible: boolean): void {
-    const expected = (visible === undefined || visible) ? 'inline' : 'none'
-    const oldDisplay = this.group_.getAttribute('display')
-    if (oldDisplay !== expected) {
-      this.group_.setAttribute('display', expected)
-    }
-  }
-
   /** Is this layer visible? */
   isVisible (): boolean {
     return this.group_.getAttribute('display') !== 'none'
@@ -228,45 +216,6 @@ class Layer {
     for (const child of children) {
       this.group_.append(child)
     }
-  }
-
-  getTitleElement (): SVGTitleElement | null {
-    const len = this.group_.childNodes.length
-    for (let i = 0; i < len; ++i) {
-      const child = this.group_.childNodes.item(i) as Element | null
-      if (child?.tagName === 'title') {
-        return child as SVGTitleElement
-      }
-    }
-    return null
-  }
-
-  /**
-   * Set the name of this layer.
-   * @param name - The new name.
-   * @returns The new name if changed; otherwise, null.
-   */
-  setName (name: string): string | null {
-    // now change the underlying title element contents
-    const title = this.getTitleElement()
-    if (title) {
-      while (title.firstChild) { title.removeChild(title.firstChild) }
-      title.textContent = name
-      this.name_ = name
-      return this.name_
-    }
-    return null
-  }
-
-  /**
-   * Remove this layer's group from the DOM. No more functions on group can be called after this.
-   * @returns The layer SVG group that was just removed.
-   */
-  removeGroup (): SVGGElement {
-    const group = this.group_
-    this.group_.remove()
-    this.group_ = undefined as unknown as SVGGElement
-    return group
   }
 
   /**

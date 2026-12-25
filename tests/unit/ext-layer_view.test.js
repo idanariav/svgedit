@@ -11,7 +11,7 @@ describe('ext-layer_view', () => {
   let marks
   let viewLocks
   /** the lock a layer shows: Layer mode's view lock, else its saved one */
-  const locked = (i) => viewLocks?.[layers[i].name] ?? layers[i].locked
+  const locked = (i) => viewLocks?.get(layers[i].el) ?? layers[i].locked
   let layers
   let currentIndex
 
@@ -39,19 +39,18 @@ describe('ext-layer_view', () => {
     ]
     currentIndex = 1 // "Layer 2" is current, matching real identifyLayers (top-most)
 
+    const el = (l) => (l.el ??= Object.assign(document.createElement('g'), { id: l.name.replace(/\W/g, '_') }))
+    /** the mock layer a name or a group element stands for */
+    const of = (ref) => layers.find((x) => x.name === ref || el(x) === ref)
     const drawing = {
+      get all_layers () { return layers.map((l) => ({ getGroup: () => el(l) })) },
       getNumLayers: () => layers.length,
       getLayerName: (i) => layers[i].name,
+      getCurrentLayer: () => el(layers[currentIndex]),
       getCurrentLayerName: () => layers[currentIndex].name,
-      hasLayer: (lname) => layers.some((x) => x.name === lname),
-      getLayerByName: (lname) => {
-        const l = layers.find((x) => x.name === lname)
-        if (!l) return null
-        if (!l.el) l.el = document.createElement('g')
-        return l.el
-      },
-      getLayerLocked: (lname) => layers.find((x) => x.name === lname)?.locked ?? false,
-      getLayerComment: (lname) => layers.find((x) => x.name === lname)?.comment ?? false
+      getLayerByName: (ref) => (of(ref) ? el(of(ref)) : null),
+      getLayerLocked: (ref) => of(ref)?.locked ?? false,
+      getLayerComment: (ref) => of(ref)?.comment ?? false
     }
 
     svgCanvas = {
@@ -59,16 +58,16 @@ describe('ext-layer_view', () => {
       $req: (id) => document.getElementById(id),
       $click: (el, fn) => el?.addEventListener('click', fn),
       getCurrentDrawing: () => drawing,
-      setLayerLocked: vi.fn((lname, locked) => {
-        const l = layers.find((x) => x.name === lname)
+      setLayerLocked: vi.fn((ref, locked) => {
+        const l = of(ref)
         if (l) l.locked = locked
       }),
       setLayerViewLocks: vi.fn((locks) => { viewLocks = locks }),
       setAllLayersMode: vi.fn(),
       getAllLayersMode: vi.fn(() => false),
       indexCurrentLayer: () => currentIndex,
-      setCurrentLayer: vi.fn((lname) => {
-        currentIndex = layers.findIndex((x) => x.name === lname)
+      setCurrentLayer: vi.fn((ref) => {
+        currentIndex = layers.indexOf(of(ref))
       }),
       getSelectedElements: () => [],
       moveSelectedToLayer: vi.fn(),
@@ -123,7 +122,7 @@ describe('ext-layer_view', () => {
 
     items[1].click()
     expect(menu.hidden).toBe(true)
-    expect(svgCanvas.setCurrentLayer).toHaveBeenLastCalledWith('Layer 1')
+    expect(svgCanvas.setCurrentLayer).toHaveBeenLastCalledWith(layers[0].el)
     expect(badgeText()).toBe('Layer 1')
     // Focus follows the pick: the other layer is now the dimmed, locked one
     expect(dimmed(0)).toBe(false)
@@ -164,11 +163,10 @@ describe('ext-layer_view', () => {
     layers[0].comment = true
 
     document.getElementById('tool_layerView').click()
-    // Focus mode dims/locks every non-current layer except comment layers —
-    // Layer 1 is never touched, so its group element is never even created.
-    expect(layers[0].el).toBeUndefined()
+    // Focus mode dims/locks every non-current layer except comment layers: Layer 1 is never touched.
+    expect(dimmed(0)).toBe(false)
     expect(locked(0)).toBe(false)
-    expect(viewLocks).not.toHaveProperty('Layer 1')
+    expect(viewLocks.has(layers[0].el)).toBe(false)
   })
 
   it('switches to All Layers mode from the badge and clears dim/lock', () => {

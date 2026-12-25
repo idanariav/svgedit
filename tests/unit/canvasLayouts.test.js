@@ -14,7 +14,7 @@ describe('canvasLayouts applyLayout', () => {
 
   beforeEach(() => {
     svgCanvas = {
-      getCurrentDrawing: vi.fn(() => ({ getCurrentLayerName: () => 'Layer 1' })),
+      getCurrentDrawing: vi.fn(() => ({ getCurrentLayer: () => null })),
       setResolution: vi.fn()
     }
     svgEditor = {
@@ -51,7 +51,7 @@ describe('canvasLayouts applyLayout', () => {
     const added = []
     let layerName = 'Layer 1'
     Object.assign(svgCanvas, {
-      getCurrentDrawing: () => ({ getCurrentLayerName: () => layerName, hasLayer: () => false }),
+      getCurrentDrawing: () => ({ getCurrentLayer: () => layerName, hasLayer: () => false }),
       getJsonFromSvgElements: (n) => ({ element: n.localName, attr: { id: n.getAttribute('id') }, children: [] }),
       getNextId: (() => { let i = 0; return () => `svg_${++i}` })(),
       createLayer: (name) => { layerName = name },

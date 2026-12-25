@@ -137,18 +137,17 @@ export class Automation {
     const { editor } = this
     const canvas = editor.svgCanvas
     const drawing = canvas.getCurrentDrawing()
-    const current = drawing.getCurrentLayerName()
+    const current = drawing.getCurrentLayer()
     const layers = []
     for (let i = 0; i < drawing.getNumLayers(); i++) {
       const name = drawing.getLayerName(i)
-      const layer = drawing.getLayerByName(name) as (SVGGElement & { getGroup?: () => SVGGElement }) | null
-      const group = layer?.getGroup ? layer.getGroup() : layer // a Layer, or already its <g>
+      const group = drawing.all_layers[i].getGroup()
       layers.push({
         name,
-        visible: drawing.getLayerVisibility(name),
-        locked: drawing.getLayerLocked(name),
-        current: name === current,
-        childCount: group ? Array.from(group.children).filter((c) => c.localName !== 'title').length : 0
+        visible: drawing.getLayerVisibility(group),
+        locked: drawing.getLayerLocked(group),
+        current: group === current,
+        childCount: Array.from(group.children).filter((c) => c.localName !== 'title').length
       })
     }
     const { w, h } = canvas.getResolution()

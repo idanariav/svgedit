@@ -449,7 +449,7 @@ describe('draw.Drawing', function () {
     setupSVGWith3Layers(svg)
     drawing.identifyLayers()
     drawing.setLayerLocked(LAYER1, true) // a lock the user saved
-    drawing.setLayerViewLocks({ [LAYER1]: false, [LAYER2]: true, [LAYER3]: true })
+    drawing.setLayerViewLocks(new Map([[LAYER1, false], [LAYER2, true], [LAYER3, true]]))
     assert.equal(drawing.getLayerLocked(LAYER1), false)
     assert.equal(drawing.getLayerLocked(LAYER3), true)
     assert.equal(drawing.getTargetLayerGroup(), drawing.all_layers[0].getGroup())
@@ -459,7 +459,8 @@ describe('draw.Drawing', function () {
     const saved = drawing.all_layers.map((l) => l.getGroup().getAttribute('se:locked'))
     assert.deepEqual(saved, ['true', null, null])
     // a rename keeps the view lock (held by the layer's group, not its name)
-    drawing.setCurrentLayerName('Renamed') // LAYER3 is current
+    drawing.getCurrentLayer().querySelector('title').textContent = 'Renamed' // LAYER3 is current
+    drawing.identifyLayers()
     assert.equal(drawing.getLayerLocked('Renamed'), true)
 
     drawing.setLayerViewLocks(null)
@@ -494,28 +495,6 @@ describe('draw.Drawing', function () {
     cleanupSVG(svg)
   })
 
-  it('Test setCurrentLayerName()', function () {
-    const drawing = new draw.Drawing(svg)
-    setupSVGWith3Layers(svg)
-    drawing.identifyLayers()
-
-    assert.ok(drawing.setCurrentLayerName)
-    assert.equal(typeof drawing.setCurrentLayerName, typeof function () { /* empty fn */ })
-
-    const oldName = drawing.getCurrentLayerName()
-    const newName = 'New Name'
-    assert.ok(drawing.layer_map[oldName])
-    assert.equal(drawing.layer_map[newName], undefined) // newName shouldn't exist.
-    const result = drawing.setCurrentLayerName(newName)
-    assert.equal(result, newName)
-    assert.equal(drawing.getCurrentLayerName(), newName)
-    // Was the map updated?
-    assert.equal(drawing.layer_map[oldName], undefined)
-    assert.equal(drawing.layer_map[newName], drawing.current_layer)
-
-    cleanupSVG(svg)
-  })
-
   it('Test createLayer()', function () {
     const drawing = new draw.Drawing(svg)
     setupSVGWith3Layers(svg)
@@ -531,71 +510,6 @@ describe('draw.Drawing', function () {
     assert.equal(layerG.getAttribute('class'), LAYER_CLASS)
     assert.equal(NEW_LAYER_NAME, drawing.getCurrentLayerName())
     assert.equal(NEW_LAYER_NAME, drawing.getLayerName(3))
-
-    cleanupSVG(svg)
-  })
-
-  it('Test mergeLayer()', function () {
-    const drawing = new draw.Drawing(svg)
-    const layers = setupSVGWith3Layers(svg)
-    const elementCount = createSomeElementsInGroup(layers[2]) + 1 // +1 for title element
-    assert.equal(layers[1].childElementCount, 1)
-    assert.equal(layers[2].childElementCount, elementCount)
-    drawing.identifyLayers()
-    assert.equal(drawing.getCurrentLayer(), layers[2])
-
-    assert.ok(drawing.mergeLayer)
-    assert.equal(typeof drawing.mergeLayer, typeof function () { /* empty fn */ })
-
-    drawing.mergeLayer()
-
-    assert.equal(drawing.getNumLayers(), 2)
-    assert.equal(svg.childElementCount, 2)
-    assert.equal(drawing.getCurrentLayer(), layers[1])
-    assert.equal(layers[1].childElementCount, elementCount)
-
-    cleanupSVG(svg)
-  })
-
-  it('Test mergeLayer() when no previous layer to merge', function () {
-    const drawing = new draw.Drawing(svg)
-    const layers = setupSVGWith3Layers(svg)
-    drawing.identifyLayers()
-    drawing.setCurrentLayer(LAYER1)
-    assert.equal(drawing.getCurrentLayer(), layers[0])
-
-    drawing.mergeLayer()
-
-    assert.equal(drawing.getNumLayers(), 3)
-    assert.equal(svg.childElementCount, 3)
-    assert.equal(drawing.getCurrentLayer(), layers[0])
-    assert.equal(layers[0].childElementCount, 1)
-    assert.equal(layers[1].childElementCount, 1)
-    assert.equal(layers[2].childElementCount, 1)
-
-    cleanupSVG(svg)
-  })
-
-  it('Test mergeAllLayers()', function () {
-    const drawing = new draw.Drawing(svg)
-    const layers = setupSVGWith3Layers(svg)
-    const elementCount = createSomeElementsInGroup(layers[0]) + 1 // +1 for title element
-    createSomeElementsInGroup(layers[1])
-    createSomeElementsInGroup(layers[2])
-    assert.equal(layers[0].childElementCount, elementCount)
-    assert.equal(layers[1].childElementCount, elementCount)
-    assert.equal(layers[2].childElementCount, elementCount)
-    drawing.identifyLayers()
-
-    assert.ok(drawing.mergeAllLayers)
-    assert.equal(typeof drawing.mergeAllLayers, typeof function () { /* empty fn */ })
-
-    drawing.mergeAllLayers()
-
-    assert.equal(drawing.getNumLayers(), 1)
-    assert.equal(svg.childElementCount, 1)
-    assert.equal(drawing.getCurrentLayer(), layers[0])
-    assert.equal(layers[0].childElementCount, elementCount * 3 - 2) // -2 because two titles were deleted.
 
     cleanupSVG(svg)
   })
@@ -668,28 +582,6 @@ describe('draw.Drawing', function () {
     cleanupSVG(svg)
   })
 
-  it('Test setLayerVisibility()', function () {
-    const drawing = new draw.Drawing(svg)
-    setupSVGWith3Layers(svg)
-    drawing.identifyLayers()
-
-    assert.ok(drawing.setLayerVisibility)
-    assert.equal(typeof drawing.setLayerVisibility, typeof function () { /* empty fn */ })
-
-    drawing.setLayerVisibility(LAYER3, false)
-    drawing.setLayerVisibility(LAYER2, true)
-    drawing.setLayerVisibility(LAYER1, false)
-
-    assert.ok(!drawing.getLayerVisibility(LAYER1))
-    assert.ok(drawing.getLayerVisibility(LAYER2))
-    assert.ok(!drawing.getLayerVisibility(LAYER3))
-
-    drawing.setLayerVisibility(LAYER3, 'test-string')
-    assert.ok(!drawing.getLayerVisibility(LAYER3))
-
-    cleanupSVG(svg)
-  })
-
   it('Test getLayerOpacity()', function () {
     const drawing = new draw.Drawing(svg)
     setupSVGWith3Layers(svg)
@@ -724,24 +616,6 @@ describe('draw.Drawing', function () {
     assert.strictEqual(drawing.getLayerOpacity(LAYER3), 1.0)
 
     cleanupSVG(svg)
-  })
-
-  it('Test deleteCurrentLayer()', function () {
-    const drawing = new draw.Drawing(svg)
-    setupSVGWith3Layers(svg)
-    drawing.identifyLayers()
-
-    drawing.setCurrentLayer(LAYER2)
-
-    const curLayer = drawing.getCurrentLayer()
-    assert.equal(curLayer, drawing.all_layers[1].getGroup())
-    const deletedLayer = drawing.deleteCurrentLayer()
-
-    assert.equal(curLayer, deletedLayer)
-    assert.equal(drawing.getNumLayers(), 2)
-    assert.equal(LAYER1, drawing.all_layers[0].getName())
-    assert.equal(LAYER3, drawing.all_layers[1].getName())
-    assert.equal(drawing.getCurrentLayer(), drawing.all_layers[1].getGroup())
   })
 
   it('Test setAllLayersMode() / getAllLayersMode()', function () {

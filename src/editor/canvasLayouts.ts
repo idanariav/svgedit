@@ -154,7 +154,7 @@ export const captureCurrentLayout = (editor: EditorInstance, name: string): Canv
 export const applyLayout = (editor: EditorInstance, layout: CanvasLayout): void => {
   const { svgCanvas } = editor
   const drawing = svgCanvas.getCurrentDrawing()
-  const originalLayer = drawing.getCurrentLayerName()
+  const originalLayer = drawing.getCurrentLayer()
 
   // 1. Proportions + background (the only canvas-wide state a layout overwrites).
   svgCanvas.setResolution(layout.w, layout.h)
@@ -220,7 +220,7 @@ export const applyLayout = (editor: EditorInstance, layout: CanvasLayout): void 
 
   // 6. Switch back so the layout layer becomes inactive (pointer-events: none),
   //    protecting its placeholders until the user explicitly selects the layer.
-  svgCanvas.setCurrentLayer(originalLayer)
+  if (originalLayer) svgCanvas.setCurrentLayer(originalLayer)
   editor.rightPanel.populateLayers()
   editor.updateCanvas()
 }

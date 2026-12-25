@@ -276,7 +276,7 @@ class RightPanel {
     // the pointer, so the release that would select the row lands on the menu instead).
     $req('layerlist').addEventListener('contextmenu', (evt) => {
       const cell = (evt.target as Element).closest('tr.layer')?.querySelector('td.layername') as HTMLElement | null
-      if (cell && cell.textContent !== this.editor.svgCanvas.getCurrentDrawing().getCurrentLayerName()) this.selectLayerRow(cell)
+      if (cell && this.rowLayer(cell.parentElement as Element) !== this.editor.svgCanvas.getCurrentDrawing().getCurrentLayer()) this.selectLayerRow(cell)
     })
     this.buildRail()
     // "Convert to editable SVG" (image trace): the `tool_trace_image` command opens
@@ -592,7 +592,7 @@ class RightPanel {
     const drawing = this.editor.svgCanvas.getCurrentDrawing()
     let layer = this.editor.svgCanvas.getCurrentDrawing().getNumLayers()
     // we get the layers in the reverse z-order (the layer rendered on top is listed first)
-    const names: string[] = []
+    const options: Array<[id: string, name: string]> = []
     while (layer--) {
       const name = drawing.getLayerName(layer)
       const layerTr = document.createElement('tr')
@@ -606,7 +606,7 @@ class RightPanel {
       layerToggle.className = 'layertoggle'
       layerToggle.title = this.editor.i18next.t('layers.obj_toggle')
       const layerVis = document.createElement('td')
-      layerVis.className = (!drawing.getLayerVisibility(name)) ? 'layerinvis layervis' : 'layervis'
+      layerVis.className = (!drawing.getLayerVisibility(group)) ? 'layerinvis layervis' : 'layervis'
       layerVis.title = this.editor.i18next.t('layers.vis_hint')
 
       // fix the eye icon lost at right layers (inline SVG from the bundle)
@@ -618,19 +618,19 @@ class RightPanel {
       layerVis.appendChild(_eye)
 
       const layerLock = document.createElement('td')
-      layerLock.className = drawing.getLayerLocked(name) ? 'layerlock locked' : 'layerlock'
+      layerLock.className = drawing.getLayerLocked(group) ? 'layerlock locked' : 'layerlock'
       layerLock.title = this.editor.i18next.t('layers.lock_hint')
       const _lock = document.createElement('span')
       _lock.style.width = '14px'
       _lock.style.height = '14px'
       _lock.style.display = 'inline-block'
       // Open padlock when unlocked (signals it's clickable), closed when locked.
-      renderLockIcon(_lock, drawing.getLayerLocked(name))
+      renderLockIcon(_lock, drawing.getLayerLocked(group))
       layerLock.appendChild(_lock)
 
       const layerComment = document.createElement('td')
-      layerComment.className = 'layercomment' + (drawing.getLayerComment(name) ? ' commented' : '') +
-        (drawing.getLayerTemplate(name) ? ' templated' : '')
+      layerComment.className = 'layercomment' + (drawing.getLayerComment(group) ? ' commented' : '') +
+        (drawing.getLayerTemplate(group) ? ' templated' : '')
       layerComment.title = this.editor.i18next.t('layers.comment_hint')
       const _comment = document.createElement('span')
       _comment.style.width = '14px'
@@ -647,14 +647,7 @@ class RightPanel {
       // layer-list-changing events that repopulate this table.
       const layerPreview = document.createElement('td')
       layerPreview.className = 'layerpreview'
-      const layerGroup = drawing.getLayerByName(name)
-      if (layerGroup) {
-        // <use> can only target an id, so lazily stamp one the first time a
-        // layer group is previewed; harmless and persists for the group's
-        // lifetime (same convention every other canvas element already uses).
-        if (!layerGroup.getAttribute('id')) {
-          layerGroup.setAttribute('id', this.editor.svgCanvas.getNextId())
-        }
+      {
         const svgNs = 'http://www.w3.org/2000/svg'
         const thumb = document.createElementNS(svgNs, 'svg')
         thumb.setAttribute('class', 'layerpreview-thumb')
@@ -662,8 +655,8 @@ class RightPanel {
         const res = this.editor.svgCanvas.getResolution()
         thumb.setAttribute('viewBox', `0 0 ${res.w} ${res.h}`)
         const use = document.createElementNS(svgNs, 'use')
-        use.setAttribute('href', `#${layerGroup.getAttribute('id')}`)
-        use.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', `#${layerGroup.getAttribute('id')}`)
+        use.setAttribute('href', `#${group.id}`)
+        use.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', `#${group.id}`)
         thumb.appendChild(use)
         layerPreview.appendChild(thumb)
       }
@@ -680,10 +673,11 @@ class RightPanel {
       layerTr.appendChild(layerPreview)
       layerTr.appendChild(layerName)
       layerlist.appendChild(layerTr)
-      names.push(name)
+      options.push([group.id, name])
     }
     // one option at a time: a name may hold the `,` and `::` that the `options` / `values` attributes split on
-    for (const name of names) $req('selLayerNames').addOption(name)
+    // the value is the layer's id: layers may share a name
+    for (const [id, name] of options) $req('selLayerNames').addOption(id, name)
     // Append a trailing "+ New layer…" entry; choosing it creates a layer and
     // moves the current selection onto it (handled in EditorStartup). addOption
     // sets an explicit value, avoiding se-select's value/text aliasing.

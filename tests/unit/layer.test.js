@@ -39,16 +39,13 @@ describe('Layer', function () {
     assert.equal(layer.isActive(), true) // a new layer takes presses
     assert.equal(group.hasAttribute('style'), false)
 
-    const title = layer.getTitleElement()
+    const title = group.querySelector(':scope > title')
     assert.ok(title)
     assert.equal(title.textContent, 'Layer 1')
 
-    layer.setVisible(false)
-    assert.equal(group.getAttribute('display'), 'none')
+    group.setAttribute('display', 'none')
     assert.equal(layer.isVisible(), false)
-
-    layer.setVisible(true)
-    assert.equal(group.getAttribute('display'), 'inline')
+    group.setAttribute('display', 'inline')
     assert.equal(layer.isVisible(), true)
 
     assert.equal(layer.getOpacity(), 1)
@@ -79,20 +76,10 @@ describe('Layer', function () {
     assert.ok(group.contains(rect))
     assert.ok(group.contains(circle))
 
-    const renamed = layer.setName('Renamed')
-    assert.equal(renamed, 'Renamed')
-    assert.equal(layer.getName(), 'Renamed')
-    assert.equal(title.textContent, 'Renamed')
-
     assert.equal(Layer.isLayer(group), true)
     assert.equal(Layer.isLayer(document.createElementNS(NS.SVG, 'rect')), false)
 
     const appended = new Layer('Layer 2', null, svg)
     assert.equal(svg.lastChild, appended.getGroup())
-
-    const removedGroup = layer.removeGroup()
-    assert.equal(removedGroup, group)
-    assert.equal(group.parentNode, null)
-    assert.equal(layer.getGroup(), undefined)
   })
 })

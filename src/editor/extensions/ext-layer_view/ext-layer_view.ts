@@ -54,17 +54,18 @@ export default defineFeature({
 
     const isPressed = () => $id('tool_layerView')?.pressed === true
 
-    // Run fn(layerName, drawing) for every non-comment layer in the drawing.
+    // Run fn(layerGroup, drawing) for every non-comment layer in the drawing.
     // Comment layers sit outside Focus/All-Layers mode entirely — their
     // lock/dim/selectability state is managed solely via the layers panel,
     // not swept up by this extension's bulk operations.
-    const eachLayer = (fn: (lname: string, drawing: ReturnType<typeof svgCanvas.getCurrentDrawing>) => void) => {
+    // By group element, never by name (layers may share one); looked up each time, as a load or an undo replaces them.
+    const layerGroups = () => svgCanvas.getCurrentDrawing().all_layers.map((l) => l.getGroup())
+    const eachLayer = (fn: (group: SVGGElement, index: number) => void) => {
       const drawing = svgCanvas.getCurrentDrawing()
-      let i = drawing.getNumLayers()
+      const groups = layerGroups()
+      let i = groups.length
       while (i--) {
-        const lname = drawing.getLayerName(i)
-        if (drawing.getLayerComment(lname)) continue
-        fn(lname, drawing)
+        if (!drawing.getLayerComment(groups[i])) fn(groups[i], i)
       }
     }
 
@@ -81,22 +82,24 @@ export default defineFeature({
       if (pick) pick.ariaExpanded = 'false'
     }
 
-    // the layers to offer, top of the stack first (the order of the layers panel), comment layers left out
-    const layerChoices = () => {
-      const names: string[] = []
-      eachLayer((lname) => { names.push(lname) })
-      return names
-    }
+    // the layers the open list offers, top of the stack first (the order of the layers panel), comment layers left out
+    let offered: SVGGElement[] = []
 
     const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
     const openMenu = () => {
       if (!menu) return
-      const cur = svgCanvas.getCurrentDrawing().getCurrentLayerName()
-      menu.innerHTML = layerChoices().map((lname) => {
-        const on = lname === cur
-        return `<button type="button" role="menuitemradio" aria-checked="${on}" class="${on ? 'active' : ''}" data-layer="${escapeHtml(lname)}">${escapeHtml(lname)}</button>`
-      }).join('')
+      const drawing = svgCanvas.getCurrentDrawing()
+      const cur = drawing.getCurrentLayer()
+      offered = []
+      let items = ''
+      eachLayer((group, index) => {
+        const lname = drawing.getLayerName(index)
+        const on = group === cur
+        items += `<button type="button" role="menuitemradio" aria-checked="${on}" class="${on ? 'active' : ''}" data-layer="${offered.length}">${escapeHtml(lname)}</button>`
+        offered.push(group)
+      })
+      menu.innerHTML = items
       menu.hidden = false
       if (pick) pick.ariaExpanded = 'true'
     }
@@ -131,7 +134,7 @@ export default defineFeature({
         const item = (e.target as Element).closest('button[data-layer]') as HTMLElement | null
         if (!item) return
         closeMenu()
-        focusLayer(item.dataset.layer ?? '')
+        focusLayer(offered[Number(item.dataset.layer)])
       })
       // a press anywhere else, or Escape, closes the list
       document.addEventListener('pointerdown', (e) => {
@@ -160,11 +163,13 @@ export default defineFeature({
     // Switch the badge's sub-mode ('current' Focus vs. 'all' All Layers).
     // applyFocus() below is the single place that reflects whichever
     // sub-mode is active, so switching just re-runs it.
-    // the layers Layer mode fades, by name (the groups are looked up on each refresh: a load or an undo replaces them)
-    let dimmed: string[] = []
+    // whether Focus is fading the other layers
+    let dimming = false
     svgCanvas.interactionStyle.mark('layer-view-dim', () => {
-      const drawing = svgCanvas.getCurrentDrawing()
-      return dimmed.map((n) => drawing.getLayerByName(n)).filter((g): g is SVGGElement => !!g)
+      const cur = svgCanvas.getCurrentDrawing().getCurrentLayer()
+      const faded: SVGGElement[] = []
+      if (dimming) eachLayer((group) => { if (group !== cur) faded.push(group) })
+      return faded
     }, `opacity: ${DIM_OPACITY} !important`)
 
     const setSubMode = (mode: string) => {
@@ -184,7 +189,7 @@ export default defineFeature({
     // the layers' own locks, and they are back as they were when it ends.
     const applyFocus = () => {
       if (subMode === 'all') {
-        dimmed = []
+        dimming = false
         svgCanvas.setLayerViewLocks(null)
         svgCanvas.interactionStyle.refresh()
         svgCanvas.setAllLayersMode(true)
@@ -192,15 +197,11 @@ export default defineFeature({
         return
       }
       svgCanvas.setAllLayersMode(false)
-      const cur = svgCanvas.getCurrentDrawing().getCurrentLayerName()
-      dimmed = []
-      const locks: Record<string, boolean> = {}
-      eachLayer((lname) => {
-        const isCur = lname === cur
-        if (!isCur) dimmed.push(lname)
-        // Focused layer stays unlocked so new objects land on it; others locked.
-        locks[lname] = !isCur
-      })
+      const cur = svgCanvas.getCurrentDrawing().getCurrentLayer()
+      dimming = true
+      const locks = new Map<SVGGElement, boolean>()
+      // Focused layer stays unlocked so new objects land on it; others locked.
+      eachLayer((group) => { locks.set(group, group !== cur) })
       svgCanvas.setLayerViewLocks(locks)
       svgCanvas.interactionStyle.refresh()
       updateBadge()
@@ -213,7 +214,7 @@ export default defineFeature({
     }
 
     const exitFocus = () => {
-      dimmed = []
+      dimming = false
       svgCanvas.setLayerViewLocks(null)
       svgCanvas.interactionStyle.refresh()
       svgCanvas.setAllLayersMode(false)
@@ -234,40 +235,34 @@ export default defineFeature({
     // Highlight the current layer's row in the panel without repopulating it
     // (repopulating would clear the selection).
     const syncPanelHighlight = () => {
-      const cur = svgCanvas.getCurrentDrawing().getCurrentLayerName()
+      const cur = svgCanvas.getCurrentDrawing().getCurrentLayer()?.id
       $id('layerlist')?.querySelectorAll('tr.layer').forEach((tr) => {
-        const nm = tr.querySelector('td.layername')?.textContent
-        tr.classList.toggle('layersel', nm === cur)
+        tr.classList.toggle('layersel', (tr as HTMLElement).dataset.layerId === cur)
       })
     }
 
-    // Make `lname` the current layer and re-derive the focus visuals (the badge's layer list and `[` / `]`).
-    function focusLayer (lname: string) {
-      if (!svgCanvas.getCurrentDrawing().hasLayer(lname)) return
-      svgCanvas.setCurrentLayer(lname)
+    // Make `group` the current layer and re-derive the focus visuals (the badge's layer list and `[` / `]`).
+    function focusLayer (group: SVGGElement | undefined) {
+      if (!group || !layerGroups().includes(group)) return
+      svgCanvas.setCurrentLayer(group)
       applyFocus()
       syncPanelHighlight()
     }
 
     // Switch the focused layer by a z-order delta (+1 = up toward the top).
     const switchLayer = (delta: number) => {
-      const drawing = svgCanvas.getCurrentDrawing()
-      const target = svgCanvas.indexCurrentLayer() + delta
-      if (target < 0 || target >= drawing.getNumLayers()) return
-      focusLayer(drawing.getLayerName(target))
+      focusLayer(layerGroups()[svgCanvas.indexCurrentLayer() + delta])
     }
 
     // Move the current selection to the adjacent layer, then follow the focus
     // there so the moved objects stay lit and editable.
     const moveSelection = (delta: number) => {
-      const drawing = svgCanvas.getCurrentDrawing()
-      const target = svgCanvas.indexCurrentLayer() + delta
-      if (target < 0 || target >= drawing.getNumLayers()) return
+      const target = layerGroups()[svgCanvas.indexCurrentLayer() + delta]
+      if (!target) return
       const sel = svgCanvas.getSelectedElements().filter(Boolean)
       if (!sel.length) return
-      const targetName = drawing.getLayerName(target)
-      svgCanvas.moveSelectedToLayer(targetName)
-      svgCanvas.setCurrentLayer(targetName)
+      svgCanvas.moveSelectedToLayer(target)
+      svgCanvas.setCurrentLayer(target)
       applyFocus()
       svgCanvas.selectOnly(sel) // refresh the selector box at the new position
       syncPanelHighlight()

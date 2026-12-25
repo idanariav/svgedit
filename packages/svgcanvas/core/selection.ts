@@ -372,12 +372,7 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
     const group = svgCanvas.getCurrentGroup()
     const drawing = svgCanvas.getCurrentDrawing()
     if (svgCanvas.getAllLayersMode() && !group) {
-      const layers: Element[] = []
-      for (let li = 0; li < drawing.getNumLayers(); li++) {
-        const layerName = drawing.getLayerName(li)
-        if (drawing.getLayerVisibility(layerName)) layers.push(drawing.getLayerByName(layerName) as Element)
-      }
-      return layers
+      return drawing.all_layers.map((l) => l.getGroup()).filter((g) => drawing.getLayerVisibility(g))
     }
     const parent = group || drawing.getCurrentLayer()
     return parent ? [parent] : []

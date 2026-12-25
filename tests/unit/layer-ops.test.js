@@ -95,6 +95,17 @@ describe('layer operations (layer-ops.ts)', () => {
     expect(drawing().getCurrentLayerName()).toBe('Y')
   })
 
+  it('gives an untitled layer no name of a child\'s, and can name it', () => {
+    load('<g class="layer"><g id="star"><title>Star</title>' + rect('a') + '</g></g>')
+    expect(drawing().getCurrentLayerName()).toBe('')
+    expect(canvas.renameCurrentLayer('Art')).toBe(true)
+    expect(drawing().getCurrentLayerName()).toBe('Art')
+    expect(layers()[0].firstElementChild.namespaceURI).toBe('http://www.w3.org/2000/svg')
+    expect(canvas.getElement('star').querySelector('title').textContent).toBe('Star')
+    canvas.undoMgr.undo()
+    expect(layers()[0].querySelector(':scope > title')).toBe(null)
+  })
+
   it('re-applying a layout with an apostrophe in its name leaves the drawing\'s own layers alone', () => {
     load(layer('Art', rect('a')))
     layers()[0].id = 'art' // as the Layers panel gives every layer

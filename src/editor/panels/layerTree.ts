@@ -174,7 +174,10 @@ export class LayerTree {
   layerRows (): HTMLElement[] { return (Array.from(this.requireTable().querySelectorAll('tbody > tr.layer')) as HTMLElement[]) }
 
   layerOf (tr: Element | null) {
-    const name = tr?.querySelector('td.layername')?.textContent
+    const id = (tr as HTMLElement | null)?.dataset.layerId // layers may share a name
+    const el = id ? this.canvas.getElement(id) : null
+    if (el) return el as SVGGElement
+    const name = tr?.querySelector('td.layername')?.textContent // a row older than the drawing just loaded
     return name ? this.canvas.getCurrentDrawing().getLayerByName(name) : null
   }
 

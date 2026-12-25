@@ -40,7 +40,7 @@ export { Layer }
  * @returns The layer name or empty string.
  */
 const findLayerNameInGroup = (group: Element): string => {
-  const sel = group.querySelector('title')
+  const sel = group.querySelector(':scope > title') // its own, never a child's
   return sel ? sel.textContent : ''
 }
 
@@ -441,101 +441,6 @@ export class Drawing {
   }
 
   /**
-   * Set the current layer's name.
-   * @param name The new name.
-   * @returns The new name if changed; otherwise, null.
-   */
-  setCurrentLayerName (name: string): string | null {
-    let finalName = null
-    if (this.current_layer) {
-      const oldName = this.current_layer.getName()
-      finalName = this.current_layer.setName(name)
-      if (finalName) {
-        delete this.layer_map[oldName]
-        this.layer_map[finalName] = this.current_layer
-      }
-    }
-    return finalName
-  }
-
-  /**
-   * Set the current layer's position.
-   * @param newpos The zero-based index of the new position of the layer. Range should be 0 to layers-1
-   * @returns The moved layer's group and the sibling it had before; null when nothing moved.
-   */
-  setCurrentLayerPosition (newpos: number): { currentGroup: SVGGElement; oldNextSibling: ChildNode | null } | null {
-    const layerCount = this.getNumLayers()
-    if (!this.current_layer || newpos < 0 || newpos >= layerCount) {
-      return null
-    }
-
-    const oldpos = this.indexCurrentLayer()
-    if (oldpos === -1 || oldpos === newpos) {
-      return null
-    }
-
-    // if our new position is below us, we need to insert before the node after newpos
-    const currentGroup = this.current_layer.getGroup()
-    const oldNextSibling = currentGroup.nextSibling
-
-    let refGroup = null
-    if (newpos > oldpos) {
-      if (newpos < layerCount - 1) {
-        refGroup = this.all_layers[newpos + 1].getGroup()
-      }
-      // if our new position is above us, we need to insert before the node at newpos
-    } else {
-      refGroup = this.all_layers[newpos].getGroup()
-    }
-    this.svgElem_.insertBefore(currentGroup, refGroup) // Ok to replace with `refGroup.before(currentGroup);`?
-
-    this.identifyLayers()
-    this.setCurrentLayer(this.getLayerName(newpos))
-
-    return {
-      currentGroup,
-      oldNextSibling
-    }
-  }
-
-  mergeLayer (): void {
-    const currentGroup = this.current_layer.getGroup()
-    const prevGroup = currentGroup.previousElementSibling
-    if (!prevGroup) {
-      return
-    }
-
-    while (currentGroup.firstChild) {
-      const child = currentGroup.firstChild as Element
-      if (child.localName === 'title') {
-        child.remove()
-        continue
-      }
-      prevGroup.append(child)
-    }
-
-    // Remove current layer's group
-    this.current_layer.removeGroup()
-    // Remove the current layer and set the previous layer as the new current layer
-    const index = this.indexCurrentLayer()
-    if (index > 0) {
-      const name = this.current_layer.getName()
-      this.current_layer = this.all_layers[index - 1]
-      this.all_layers.splice(index, 1)
-      delete this.layer_map[name]
-    }
-  }
-
-  mergeAllLayers (): void {
-    // Set the current layer to the last layer.
-    this.current_layer = this.all_layers[this.all_layers.length - 1]
-
-    while (this.all_layers.length > 1) {
-      this.mergeLayer()
-    }
-  }
-
-  /**
    * Reflects `current_layer`/`allLayersMode` onto every layer's pointer
    * events: in all-layers mode every layer accepts pointer events (all are
    * selectable); otherwise only `current_layer` does (the base isolation
@@ -606,21 +511,6 @@ export class Drawing {
    */
   indexCurrentLayer (): number {
     return this.all_layers.indexOf(this.current_layer)
-  }
-
-  /**
-   * Deletes the current layer from the drawing and then clears the selection.
-   * This function then calls the 'changed' handler.  This is an undoable action.
-   * @todo Does this actually call the 'changed' handler?
-   * @returns The SVGGElement of the layer removed or null.
-   */
-  deleteCurrentLayer (): SVGGElement | null {
-    if (this.current_layer && this.getNumLayers() > 1) {
-      const oldLayerGroup = this.current_layer.removeGroup()
-      this.identifyLayers()
-      return oldLayerGroup
-    }
-    return null
   }
 
   /**
@@ -762,27 +652,6 @@ export class Drawing {
   }
 
   /**
-   * Sets the visibility of the layer. If the layer name is not valid, this
-   * function returns `null`, otherwise it returns the `SVGElement` representing
-   * the layer. This is an undo-able action.
-   * @param layerName The name of the layer to change the visibility
-   * @param bVisible Whether the layer should be visible
-   * @returns The SVGGElement representing the layer if the
-   *   `layerName` was valid, otherwise `null`.
-   */
-  setLayerVisibility (layerName: LayerRef, bVisible: boolean): SVGGElement | null {
-    if (typeof bVisible !== 'boolean') {
-      return null
-    }
-    const layer = this.layerOf(layerName)
-    if (!layer) {
-      return null
-    }
-    layer.setVisible(bVisible)
-    return layer.getGroup()
-  }
-
-  /**
    * Returns whether the layer is locked. If the layer name is not valid, then
    * this function returns `false`.
    * @param layerName The name of the layer which you want to query.
@@ -799,18 +668,18 @@ export class Drawing {
   }
 
   /**
-   * Hold view locks (layer name -> locked) in place of the saved ones, or drop them all (`null`). While a layer has a view
+   * Hold view locks (layer -> locked) in place of the saved ones, or drop them all (`null`). While a layer has a view
    * lock, `setLayerLocked` changes the view lock, so the drawing's own locks come back as they were when the view ends.
-   * @param locks the locks by layer name; layers not named keep their saved lock
+   * @param locks the locks by layer; layers not in it keep their saved lock
    */
-  setLayerViewLocks (locks: Record<string, boolean> | null): void {
+  setLayerViewLocks (locks: ReadonlyMap<LayerRef, boolean> | null): void {
     if (!locks) {
       this.viewLocks = null
       return
     }
     this.viewLocks = new Map()
-    for (const [name, locked] of Object.entries(locks)) {
-      const layer = this.layer_map[name]
+    for (const [ref, locked] of locks) {
+      const layer = this.layerOf(ref)
       if (layer) this.viewLocks.set(layer.getGroup(), locked)
     }
   }
