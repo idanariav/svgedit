@@ -433,87 +433,45 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     return { color, opacity }
   }
 
+  /** The attributes holding numbers, which are spelled in more than one way (`0.5` in a saved file, `0.5000` from the colour dialog). */
+  const GRADIENT_COORDS = ['x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'fx', 'fy']
+  /** An attribute holding its SVG default draws the same as a missing one. */
+  const GRADIENT_DEFAULTS: Record<string, string> = { spreadMethod: 'pad', gradientUnits: 'objectBoundingBox' }
+
+  const spelled = (value: string | null): number | string | null =>
+    value !== null && value.trim() !== '' && !Number.isNaN(Number(value)) ? Number(value) : value
+
+  /**
+* Everything a gradient is, its id aside: two gradients with one key draw the same and open the same in the colour dialog.
+* Every attribute counts, so one that is not listed here keeps gradients apart instead of being ignored.
+*
+* Inspired by VectorCraft (https://github.com/storytold/vectorcraft), `crates/svg/src/export/paint.rs` (`gradient_def`: a def
+* is shared only under a key of its whole serialization), MIT OR Apache-2.0.
+*/
+  const gradientKey = (grad: Element): string => {
+    const attrs = Array.from(grad.attributes)
+      .filter(({ name, value }) => name !== 'id' && GRADIENT_DEFAULTS[name] !== value)
+      .map(({ name, value }) => `${name}=${GRADIENT_COORDS.includes(name) ? spelled(value) : value}`)
+      .sort()
+    const stops = Array.from(grad.getElementsByTagNameNS(NS.SVG, 'stop'), (stop) => {
+      const { color, opacity } = readStop(stop as SVGStopElement)
+      return [spelled(stop.getAttribute('offset')), color, spelled(opacity)]
+    })
+    return JSON.stringify([grad.tagName, attrs, stops])
+  }
+
   /**
 * Check if exact gradient already exists.
 * @param grad - The gradient DOM element to compare to others
 * @returns The existing gradient if found, `null` if not
 */
   const findDuplicateGradient = (grad: SVGGradientElement): SVGGradientElement | null => {
-    if (!grad) {
-      return null
-    }
     if (!['linearGradient', 'radialGradient'].includes(grad.tagName)) {
       return null
     }
-    const defs = svgCanvas.findDefs()
-    const existingGrads = defs.querySelectorAll('linearGradient, radialGradient')
-    let i = existingGrads.length
-    const radAttrs = ['r', 'cx', 'cy', 'fx', 'fy']
-    while (i--) {
-      const og = existingGrads[i] as SVGGradientElement
-      if (og.tagName !== grad.tagName) {
-        continue
-      }
-      if (grad.tagName === 'linearGradient') {
-        if (grad.getAttribute('x1') !== og.getAttribute('x1') ||
-        grad.getAttribute('y1') !== og.getAttribute('y1') ||
-        grad.getAttribute('x2') !== og.getAttribute('x2') ||
-        grad.getAttribute('y2') !== og.getAttribute('y2')
-        ) {
-          continue
-        }
-      } else {
-        const gradAttrs = {
-          r: Number(grad.getAttribute('r')),
-          cx: Number(grad.getAttribute('cx')),
-          cy: Number(grad.getAttribute('cy')),
-          fx: Number(grad.getAttribute('fx')),
-          fy: Number(grad.getAttribute('fy'))
-        }
-        const ogAttrs = {
-          r: Number(og.getAttribute('r')),
-          cx: Number(og.getAttribute('cx')),
-          cy: Number(og.getAttribute('cy')),
-          fx: Number(og.getAttribute('fx')),
-          fy: Number(og.getAttribute('fy'))
-        }
-
-        let diff = false
-        radAttrs.forEach((attr) => {
-          if ((gradAttrs as Record<string, number>)[attr] !== (ogAttrs as Record<string, number>)[attr]) { diff = true }
-        })
-
-        if (diff) { continue }
-      }
-
-      // else could be a duplicate, iterate through stops
-      const stops = grad.getElementsByTagNameNS(NS.SVG, 'stop')
-      const ostops = og.getElementsByTagNameNS(NS.SVG, 'stop')
-
-      if (stops.length !== ostops.length) {
-        continue
-      }
-
-      let j = stops.length
-      while (j--) {
-        const stop = stops[j]
-        const ostop = ostops[j]
-        const sVals = readStop(stop as SVGStopElement)
-        const oVals = readStop(ostop as SVGStopElement)
-
-        if (stop.getAttribute('offset') !== ostop.getAttribute('offset') ||
-        sVals.opacity !== oVals.opacity ||
-        sVals.color !== oVals.color) {
-          break
-        }
-      }
-
-      if (j === -1) {
-        return og
-      }
-    } // for each gradient in defs
-
-    return null
+    const key = gradientKey(grad)
+    const existing = Array.from(svgCanvas.findDefs().querySelectorAll<SVGGradientElement>('linearGradient, radialGradient'))
+    return existing.find((og) => gradientKey(og) === key) ?? null
   }
 
   /**

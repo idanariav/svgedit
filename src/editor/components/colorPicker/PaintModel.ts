@@ -4,7 +4,8 @@
  */
 
 import Paint from '@svgedit/svgcanvas/core/paint.ts'
-import { hsbToRgb, rgbToHsb } from '@svgedit/svgcanvas/core/color.ts'
+import { hsbToRgb, rgbToHsb, parseCss, toHex } from '@svgedit/svgcanvas/core/color.ts'
+import { readStops } from '@svgedit/svgcanvas/core/gradient-edit.ts'
 import { readPattern, buildPattern, clampPattern, DEFAULT_PATTERN, type PatternParams } from '@svgedit/svgcanvas/core/pattern-paint.ts'
 
 /** `color` is hex without `#`, `position` and `alpha` 0-100 */
@@ -186,34 +187,15 @@ export function coordsToAngle ({ x1, y1, x2, y2 }: { x1: string | number, y1: st
 
 // ─── Stop extraction from SVG gradient element ───────────────────────────────
 
-/** Extract stops from an SVG gradient element. */
-function extractStops (el: SVGGradientElement): { color: string, position: number, alpha: number }[] {
-  const stopEls = Array.from(el.querySelectorAll('stop'))
-  return stopEls.map(stop => {
-    const offset = parseFloat(stop.getAttribute('offset') || '0')
-    const style = stop.getAttribute('style') || ''
-    const colorMatch = style.match(/stop-color:\s*#?([0-9a-fA-F]{6})/)
-    const opacMatch = style.match(/stop-opacity:\s*([\d.]+)/)
-    // Also check presentation attributes as fallback
-    const colorAttr = stop.getAttribute('stop-color')
-    const opacAttr = stop.getAttribute('stop-opacity')
-    let color = '000000'
-    if (colorMatch) {
-      color = colorMatch[1].toLowerCase()
-    } else if (colorAttr) {
-      color = colorAttr.replace('#', '').toLowerCase()
-    }
-    let alpha = 100
-    if (opacMatch) {
-      alpha = Math.round(parseFloat(opacMatch[1]) * 100)
-    } else if (opacAttr) {
-      alpha = Math.round(parseFloat(opacAttr) * 100)
-    }
-    return {
-      color,
-      position: Math.round(offset * 100),
-      alpha: Math.max(0, Math.min(100, alpha))
-    }
+/**
+ * The gradient's stops as the dialog edits them. A loaded drawing spells them in any way SVG allows (percent offsets, named,
+ * short or `rgb()` colours), so they are read by the gradient tool's reader and the CSS colour parser, not by pattern.
+ */
+function extractStops (el: SVGGradientElement): GradientStop[] {
+  return readStops(el, el).map(({ offset, color, opacity }) => {
+    // a value that names no colour paints black
+    const c = parseCss(color) ?? { r: 0, g: 0, b: 0, a: 1 }
+    return { color: toHex([c.r, c.g, c.b]).slice(1), position: Math.round(offset * 100), alpha: Math.round(opacity * c.a * 100) }
   })
 }
 
