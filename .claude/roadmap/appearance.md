@@ -68,6 +68,10 @@ Done: stroke alignment (inside / outside), extra fills / strokes with opacity, b
 - **Round Corners skips a corner that has a handle on either side** (`roundCorners`: "Corners that already carry handles are left
   alone"), so a corner where a curve meets a line is not rounded. VectorCraft rounds it too (2026-10-15): trim along the curve by
   the radius (split the cubic at the arc-length point) instead of along the handle direction.
+- **Warp maps are versioned** (`version` in `se:fx`, none = the first map). Version 1 ports VectorCraft's
+  real-proportion Arc (#1578); its newer Bézier-patch map (`WarpNet`, one patch per style) is not ported. A change
+  to any style's maths needs a new version, or saved warps are taken for hand-edited and dropped. A saved warp keeps
+  its old look when edited: remove it and add it again for the current map.
 - **Warp on a flat box borrows the other axis.** VectorCraft clamps a
   zero-height box to 1e-9, so warping a straight horizontal line moves it by
   ~1e-9 px; `core/warp.js` uses the other axis' half-size instead so Arc on a

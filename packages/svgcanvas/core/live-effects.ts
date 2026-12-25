@@ -102,6 +102,11 @@ export interface LiveEffectDef {
   /** Params the Effects panel does not show (set by a tool); one at its default is left out of `se:fx`. */
   hidden?: string[]
   /**
+   * What a newly added entry starts with, over `defaults`. For a versioned map: the default stays the version a saved
+   * stack without the param was drawn with, and new entries take the current one.
+   */
+  fresh?: FxParams
+  /**
    * The effect returns an open *centerline* to be painted as a stroke whose width is `params[widthParam]`
    * (the element's fill becomes the stroke paint; see `se:fx-style`).
    */
@@ -211,6 +216,13 @@ export const serializeFxStack = (stack: FxStackInput): string => sanitizeFxStack
 export const sanitizeFxStack = (stack: FxStackInput): FxEntry[] => (Array.isArray(stack) ? stack : [])
   .filter((e) => e && registry.has(e.name))
   .map((e) => ({ name: e.name, params: resolveParams(registry.get(e.name) as LiveEffectDef, e.params) }))
+
+/**
+ * A stack a caller asks to write: an entry that does not say otherwise is new, so it takes the effect's `fresh`
+ * params. One read back from an element carries them resolved and keeps what it was drawn with.
+ */
+const writableStack = (stack: FxStackInput): FxEntry[] => sanitizeFxStack((Array.isArray(stack) ? stack : [])
+  .map((e) => e && { name: e.name, params: { ...registry.get(e.name)?.fresh, ...e.params } }))
 
 // ---------------------------------------------------------------------------
 // Geometry
@@ -400,7 +412,7 @@ registerLiveStage({
 export interface LiveEffectsApi {
   // Live effects (se:fx stack)
   registerLiveEffect(name: string, def: object): void
-  listLiveEffects(): Array<{ name: string, label: string, defaults: Record<string, number | boolean | string>, choices?: Record<string, string[]>, ranges?: Record<string, { min?: number, max?: number, step?: number }>, hidden?: string[], strokeOutput?: { widthParam: string } }>
+  listLiveEffects(): Array<{ name: string, label: string, defaults: Record<string, number | boolean | string>, choices?: Record<string, string[]>, ranges?: Record<string, { min?: number, max?: number, step?: number }>, hidden?: string[], fresh?: Record<string, number | boolean | string>, strokeOutput?: { widthParam: string } }>
   canApplyLiveEffect(elem: Element): boolean
   reconcileLiveEffects(elem: Element): boolean
   getLiveEffects(elem?: Element | null): Array<{ name: string, params: Record<string, number | boolean | string> }>
@@ -513,7 +525,8 @@ export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
     if (session && session.elem !== elem) endPreview()
     reconcileLiveEffects(elem)
     const src = getSource(elem)
-    const d = src && planFx(elem, src, stack)?.d
+    const clean = writableStack(stack)
+    const d = src && planFx(elem, src, clean)?.d
     if (!d) return
     if (!session) {
       const clone = primitiveToPath(elem)
@@ -528,7 +541,7 @@ export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
       svgCanvas.interactionStyle.refresh()
     }
     session.clone.setAttribute('d', d)
-    const paint = strokeOutputOf(sanitizeFxStack(stack))
+    const paint = strokeOutputOf(clean)
     setAttrs(session.clone, paint ? hatchPaint(elem, paint.width) : originalStyle(elem))
   }
 
@@ -584,7 +597,7 @@ export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
    */
   const applyLiveEffectsTo = (elem: Element, stack: FxStackInput): Element | null => {
     if (!canApplyLiveEffect(elem)) return null
-    const clean = sanitizeFxStack(stack)
+    const clean = writableStack(stack)
     if (!clean.length) return null
     reconcileLiveEffects(elem)
     const src = getSource(elem)
@@ -602,7 +615,7 @@ export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
     endPreview()
     const selected = getSelected()
     if (!canApplyLiveEffect(selected)) return null
-    const clean = sanitizeFxStack(stack)
+    const clean = writableStack(stack)
     if (!clean.length) return removeLiveEffects()
     reconcileLiveEffects(selected)
     const src = getSource(selected)

@@ -33,4 +33,18 @@ describe('warp properties', () => {
       }
     }), params(60))
   })
+
+  it('version 1 is finite for any box, style and amounts, and leaves the outline in place at bend 0', () => {
+    const side = fc.double({ min: 0, max: 1000, noNaN: true })
+    fc.assert(fc.property(style, fc.constantFrom('horizontal', 'vertical'), amount, amount, amount, side, side, (s, orientation, b, dh, dv, w, h) => {
+      const sub = polyline([{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], true)
+      const run = (bend, horizontal, vertical) => warpSubpaths([sub], { x: 0, y: 0, width: w, height: h },
+        { style: s, bend, horizontal, vertical, orientation, version: 1 })[0].anchors.map((a) => a.p)
+      expect(run(b * 100, dh * 100, dv * 100).every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true)
+      const still = run(0, 0, 0)
+      for (const want of sub.anchors.map((a) => a.p)) {
+        expect(still.some((c) => Math.hypot(c.x - want.x, c.y - want.y) < 1e-6)).toBe(true)
+      }
+    }), params(100))
+  })
 })

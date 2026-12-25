@@ -274,7 +274,7 @@ export default defineFeature({
           if (def.strokeOutput && selectedElem()?.hasAttribute('se:taper-d')) return
           const stack = svgCanvas.getLiveEffects()
           // A fixed default seed would make every new object jitter identically.
-          const params = { ...def.defaults }
+          const params = { ...def.defaults, ...def.fresh }
           if ('seed' in params) params.seed = randomSeed()
           stack.push({ name: effectName, params })
           openEditor(stack.length - 1, stack)

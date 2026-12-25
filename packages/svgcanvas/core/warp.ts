@@ -11,6 +11,13 @@
  * flat line move it by ~1e-9 px; here the missing axis borrows the other
  * axis' half-size so an Arc on a horizontal line visibly bends it.
  *
+ * The map is versioned (`version` param), because a saved `d` must keep
+ * matching its recompute or the effect is taken for hand-edited and dropped:
+ *  - 0 (no `version` in `se:fx`): the first map, in normalised box coordinates;
+ *  - 1 (new warps): Arc bends in the box's real proportions and its inner edge
+ *    stops at the centre instead of folding over (VectorCraft #1578), and
+ *    horizontal / vertical distortion keep their axes in vertical orientation.
+ *
  * @module warp
  * @license MIT
  */
@@ -34,8 +41,10 @@ const { PI } = Math
  * @param dv - Vertical distortion, -1..1.
  * @param x - Normalised x, -1..1.
  * @param y - Normalised y, -1..1 (y down).
+ * @param aspect - The box's half-height over its half-width along the warp: Arc then bends in real proportions.
+ *   Absent: the first map's Arc, in normalised coordinates.
  */
-export const warpPoint = (style: string, b: number, dh: number, dv: number, x: number, y: number): [number, number] => {
+export const warpPoint = (style: string, b: number, dh: number, dv: number, x: number, y: number, aspect?: number): [number, number] => {
   const t = (y + 1) / 2 // 0 at top, 1 at bottom
   const par = 1 - x * x // parabola: 1 at centre, 0 at the sides
   let x2: number
@@ -77,19 +86,26 @@ export const warpPoint = (style: string, b: number, dh: number, dv: number, x: n
         // Bend the centre line into a circular arc of equal length (sweep = |b|·180°).
         const sweep = Math.abs(b) * PI
         const r0 = 2 / sweep
-        const yy = b > 0 ? y : -y
+        // Lengths are in half-widths, so y counts `k` each.
+        const k = aspect ?? 1
+        const yy = (b > 0 ? y : -y) * k
         const a = x / r0
-        const r = r0 - yy
+        // An edge that would pass the arc's centre stops there.
+        const r = aspect === undefined ? r0 - yy : Math.max(r0 - yy, 0)
         const nx = r * Math.sin(a)
-        const ny = r0 - r * Math.cos(a)
+        const ny = (r0 - r * Math.cos(a)) / k
         ;[x2, y2] = [nx, b > 0 ? ny : -ny]
       }
     }
   }
-  // Perspective-like distortion: horizontal narrows one side, vertical one end.
-  if (dh !== 0) y2 *= Math.max(1 + dh * x2 * 0.5, 0)
-  if (dv !== 0) x2 *= Math.max(1 + dv * y2 * 0.5, 0)
-  return [x2, y2]
+  return distort(dh, dv, x2, y2)
+}
+
+/** Perspective-like distortion: horizontal narrows one side, vertical one end. */
+const distort = (dh: number, dv: number, x: number, y: number): [number, number] => {
+  if (dh !== 0) y *= Math.max(1 + dh * x * 0.5, 0)
+  if (dv !== 0) x *= Math.max(1 + dv * y * 0.5, 0)
+  return [x, y]
 }
 
 /**
@@ -98,7 +114,7 @@ export const warpPoint = (style: string, b: number, dh: number, dv: number, x: n
 export const warpSubpaths = (
   subpaths: SubPath[],
   bbox: { x: number, y: number, width: number, height: number },
-  p: { style: string, bend: number, horizontal: number, vertical: number, orientation: string }
+  p: { style: string, bend: number, horizontal: number, vertical: number, orientation: string, version?: number }
 ): SubPath[] => {
   const bend = Math.min(100, Math.max(-100, p.bend)) / 100
   const dh = Math.min(100, Math.max(-100, p.horizontal)) / 100
@@ -111,15 +127,19 @@ export const warpSubpaths = (
   // A flat box has no extent on one axis: borrow the other one's.
   if (hw < 1e-6) hw = Math.max(hh, 1e-9)
   if (hh < 1e-6) hh = Math.max(hw, 1e-9)
+  const current = (p.version ?? 0) >= 1
   const f = (q: { x: number, y: number }): { x: number, y: number } => {
     const x = (q.x - cx) / hw
     const y = (q.y - cy) / hh
     let x2: number
     let y2: number
-    if (vertical) {
-      const [a, b2] = warpPoint(p.style, bend, dh, dv, y, x)
-      x2 = b2
-      y2 = a
+    if (current) {
+      // Distort the box first, on its real axes, then bend: the factors stay those of the box however far Arc throws it.
+      const [u, v] = distort(dh, dv, x, y)
+      if (vertical) [y2, x2] = warpPoint(p.style, bend, 0, 0, v, u, hw / hh)
+      else [x2, y2] = warpPoint(p.style, bend, 0, 0, u, v, hh / hw)
+    } else if (vertical) {
+      [y2, x2] = warpPoint(p.style, bend, dh, dv, y, x)
     } else {
       [x2, y2] = warpPoint(p.style, bend, dh, dv, x, y)
     }
@@ -133,7 +153,9 @@ export const warpSubpaths = (
 export const registerWarpEffect = (): void => {
   registerLiveEffect('warp', {
     label: 'Warp',
-    defaults: { style: 'arc', bend: 50, horizontal: 0, vertical: 0, orientation: 'horizontal' },
+    defaults: { style: 'arc', bend: 50, horizontal: 0, vertical: 0, orientation: 'horizontal', version: 0 },
+    fresh: { version: 1 },
+    hidden: ['version'],
     choices: { style: WARP_STYLES, orientation: ['horizontal', 'vertical'] },
     ranges: {
       bend: { min: -100, max: 100, step: 5 },

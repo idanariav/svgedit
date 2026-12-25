@@ -169,6 +169,47 @@ describe('warp', function () {
       assert.ok(dot.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)))
     })
 
+    // Version 1 (new warps): Arc in the box's real proportions, distortion on the real axes.
+    const rect = (w, h) => `M0,0 L${w},0 L${w},${h} L0,${h} Z`
+
+    it('version 1 Arc bends a wide box into concentric circular arcs', function () {
+      const out = flat(warp(rect(400, 40), { bend: 100, version: 1 }))
+      // sweep 180° over a 400 long centre line: radius 400/π about (200, 20 + 400/π)
+      const r0 = 400 / Math.PI
+      for (const p of out) {
+        const r = Math.hypot(p.x - 200, p.y - (20 + r0))
+        assert.isBelow(r, r0 + 20 + 1e-6)
+        assert.ok(r > r0 - 20 - 1e-6, `${r}`)
+      }
+      assert.ok(anchorBBox(warp(rect(400, 40), { bend: 100, version: 1 })).height > 140)
+    })
+
+    it('version 1 Arc stops the inner edge at the centre instead of folding over', function () {
+      for (const bend of [65, 100]) {
+        // the bottom edge's right end stays right of the middle
+        const [x] = warpPoint('arc', bend / 100, 0, 0, 1, 1, 1)
+        assert.ok(x >= -1e-9, `bend ${bend}: ${x}`)
+      }
+      const out = flat(warp(rect(100, 100), { bend: 100, version: 1 }))
+      assert.ok(out.every((p) => p.y <= 50 + 100 / Math.PI + 1e-6))
+    })
+
+    it('version 1 keeps horizontal / vertical distortion on their own axes in vertical orientation', function () {
+      const box = (over) => anchorBBox(warp(rect(400, 40), { style: 'flag', bend: 0, orientation: 'vertical', version: 1, ...over }))
+      close(box({ horizontal: 100 }).width, 400, 1e-6)
+      close(box({ horizontal: 100 }).height, 60, 1e-6)
+      close(box({ vertical: 100 }).width, 600, 1e-6)
+      close(box({ vertical: 100 }).height, 40, 1e-6)
+    })
+
+    it('a warp saved without a version draws as it always did', function () {
+      // pinned output of the first map: a saved d must keep matching its recompute
+      const bb = anchorBBox(warp(rect(400, 40), { bend: 100 }))
+      close(bb.x, -127.323954, 1e-5)
+      close(bb.width, 654.647909, 1e-5)
+      close(bb.height, 40, 1e-6)
+    })
+
     it('clamps bend and distortion to ±100%', function () {
       assert.equal(anchorsToD(warp('M0,0 L100,50', { bend: 500 })), anchorsToD(warp('M0,0 L100,50', { bend: 100 })))
     })
@@ -180,7 +221,9 @@ describe('warp', function () {
       assert.ok(def)
       assert.deepEqual(def.choices.style, WARP_STYLES)
       assert.deepEqual(def.choices.orientation, ['horizontal', 'vertical'])
-      assert.deepEqual(def.defaults, { style: 'arc', bend: 50, horizontal: 0, vertical: 0, orientation: 'horizontal' })
+      assert.deepEqual(def.defaults, { style: 'arc', bend: 50, horizontal: 0, vertical: 0, orientation: 'horizontal', version: 0 })
+      assert.deepEqual(def.fresh, { version: 1 })
+      assert.deepEqual(def.hidden, ['version'])
     })
 
     it('round-trips through se:fx and rejects unknown styles', function () {
@@ -217,7 +260,11 @@ describe('warp', function () {
       svgCanvas.selectOnly([rect], true)
       const el = svgCanvas.applyLiveEffects([{ name: 'warp', params: { style: 'arc', bend: 50 } }])
       assert.equal(el.tagName, 'path')
-      assert.equal(el.getAttribute('se:fx'), 'warp(style=arc,bend=50,horizontal=0,vertical=0,orientation=horizontal)')
+      assert.equal(el.getAttribute('se:fx'), 'warp(style=arc,bend=50,horizontal=0,vertical=0,orientation=horizontal,version=1)')
+      // an entry read back without a version stays on the first map through an edit
+      const old = svgCanvas.applyLiveEffects([{ name: 'warp', params: { ...parseFxStack('warp(style=arc,bend=50)')[0].params, bend: 60 } }])
+      assert.equal(old.getAttribute('se:fx'), 'warp(style=arc,bend=60,horizontal=0,vertical=0,orientation=horizontal)')
+      svgCanvas.undoMgr.undo()
       assert.equal(el.getAttribute('d'), computeFxD(el.getAttribute('se:fx-d'), parseFxStack(el.getAttribute('se:fx'))))
       assert.match(el.getAttribute('d'), /C/)
       svgCanvas.undoMgr.undo()
