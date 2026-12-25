@@ -118,6 +118,8 @@ export class SeRecolorDialog extends HTMLElement {
   _opts: RecolorOptions | null
   _rows: import('@svgedit/svgcanvas/core/recolor.ts').Row[]
   /** the new colour of each row before the hue turn */ _base: string[]
+  /** the colours the user gave rows (by the row's colours), kept while the options rebuild the rows */
+  _picked: Map<string, string>
   _finished: boolean
   constructor () {
     super()
@@ -144,22 +146,25 @@ export class SeRecolorDialog extends HTMLElement {
     this._opts = null
     this._rows = []
     this._base = []
+    this._picked = new Map()
     this._finished = false
   }
 
   connectedCallback () {
+    // a harmony rule assigns every row again (registered first, so it runs before the rows are rebuilt)
+    this.$harmony.addEventListener('change', () => this._picked.clear())
     for (const el of [this.$method, this.$harmony, this.$reduce, this.$white, this.$black, this.$grays]) {
       el.addEventListener('change', () => this._optionsChanged())
     }
     // the colours stay as they are; only what they snap to changes
     this.$limit.addEventListener('change', () => this._emit())
     this.$shuffle.addEventListener('click', () => {
-      this._base = createRng(this._seed()).shuffle(this._base)
+      createRng(this._seed()).shuffle(this._base).forEach((c, i) => this._pick(i, c))
       this._emit()
     })
     this.$random.addEventListener('click', () => {
       const rng = createRng(this._seed())
-      this._base = this._base.map((c) => randomSatBright(c, rng))
+      this._base.map((c) => randomSatBright(c, rng)).forEach((c, i) => this._pick(i, c))
       this._emit()
     })
     this.$reduce.addEventListener('input', () => this._optionsChanged())
@@ -183,6 +188,7 @@ export class SeRecolorDialog extends HTMLElement {
 
   open (opts: RecolorOptions): void {
     this._opts = opts
+    this._picked.clear()
     this._finished = false
     const { labels } = opts
     this.$title.textContent = labels.title
@@ -242,9 +248,19 @@ export class SeRecolorDialog extends HTMLElement {
     const keys = this._rows.map((r) => keyColor(this.$method.value, r.colors.map((c) => c.hex)))
     const rule = this.$harmony.value
     const tones = rule && keys.length ? harmonyColors(rule, keys[0]) : null
-    this._base = keys.map((k, i) => (tones ? tones[i % tones.length] : k))
+    this._base = keys.map((k, i) => this._picked.get(this._rowKey(i)) ?? (tones ? tones[i % tones.length] : k))
     this._renderRows()
     this._emit()
+  }
+
+  _rowKey (i: number): string {
+    return this._rows[i].colors.map((c) => c.hex).join()
+  }
+
+  /** The user gave row `i` a new colour (before the hue turn) */
+  _pick (i: number, color: string): void {
+    this._base[i] = color
+    this._picked.set(this._rowKey(i), color)
   }
 
   /** A fresh seed for a randomizer (tests replace it to repeat a result) */
@@ -304,7 +320,7 @@ export class SeRecolorDialog extends HTMLElement {
       to.dataset.row = String(i)
       to.title = labels.newColor
       to.addEventListener('input', () => {
-        this._base[i] = shiftHue(to.value, -this._hue())
+        this._pick(i, shiftHue(to.value, -this._hue()))
         this._emit()
       })
       const hex = document.createElement('code')
@@ -328,7 +344,7 @@ export class SeRecolorDialog extends HTMLElement {
         b.style.background = color
         b.title = color
         b.addEventListener('click', () => {
-          this._base[i] = shiftHue(color, -this._hue())
+          this._pick(i, shiftHue(color, -this._hue()))
           grid.hidden = true
           this._emit()
         })

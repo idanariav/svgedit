@@ -373,3 +373,17 @@ describe('recolor', function () {
     })
   })
 })
+
+describe('recolor: generated blend steps', () => {
+  it('are neither collected nor written, even when selected themselves', () => {
+    document.body.innerHTML = `<svg><g id="blend" se:blend="x"><rect fill="#ff0000"/>
+      <g se:blend-steps="1"><path id="step" fill="#800080"/></g><rect fill="#0000ff"/></g></svg>`
+    const svg = document.querySelector('svg')
+    const group = document.getElementById('blend')
+    const step = document.getElementById('step')
+    expect(collectColors(svg, [group]).map((u) => u.hex).sort()).toEqual(['#0000ff', '#ff0000'])
+    expect(collectColors(svg, [step])).toEqual([])
+    expect(applyColors(svg, [group, step], new Map([['#800080', '#000000']]), () => 'n1')).toBe(0)
+    expect(step.getAttribute('fill')).toBe('#800080')
+  })
+})

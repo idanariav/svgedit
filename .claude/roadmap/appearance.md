@@ -10,6 +10,9 @@ colours (fills, strokes, `style`, gradient stops, filter flood colours), with th
 reduce to N (Lab k-means), a hue turn and keep white / black / grays; live preview in an undo transaction, one undo step on
 OK, clone-on-write for gradients and filters something unselected also uses.
 
+- **Generated art is not a colour of its own.** A blend's steps (`se:blend-steps`) are skipped and re-derived from the keys in
+  the preview; copies that repeat their source's colours (repeat, mirror, art brush output, paint layers) are walked with it.
+  A new feature that *derives* colours must be skipped the same way (`isGenerated` in `recolor.ts`).
 - **RGB only.** CMYK, Gray and Lab as stored colour models are not wanted (standard SVG). Limit to palette, Pick from palette and the
   randomizers are done (`recolor.ts` `snapToPalette`, `createRng`).
 - **Per-row method and the wheel** (`harmony.rs` `Guide`, `move_on_wheel`, the five-colour themes) are not ported: one method

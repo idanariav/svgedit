@@ -210,4 +210,75 @@ test.describe('Recolor Artwork', () => {
     expect(await dialog(page, (root) => root.getElementById('rc_ok').disabled)).toBe(true)
     await click(page, 'rc_cancel')
   })
+
+  const makeBlend = (page) => page.evaluate(async () => {
+    const c = window.svgEditor.svgCanvas
+    c.selectOnly([document.getElementById('a'), document.getElementById('c')], true)
+    const g = c.makeBlend(undefined, { mode: 'steps', steps: 3 })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    c.selectOnly([g], true)
+  })
+  const stepFills = (page) => page.evaluate(() => [...document.querySelectorAll('[se\\:blend-steps] > path')].map((e) => e.getAttribute('fill')))
+
+  test('a blend offers its keys\' colours only, and the preview shows the steps it will keep', async ({ page }) => {
+    await makeBlend(page)
+    const before = await stepFills(page)
+    await recolor(page)
+    const list = await rows(page)
+    expect(list.map((r) => r.from[0]).sort()).toEqual(['#0000ff', '#ff0000'])
+    const red = list.findIndex((r) => r.from[0] === '#ff0000')
+    await setRowColor(page, red, '#00ff00')
+    const preview = await stepFills(page)
+    expect(preview).not.toEqual(before)
+    await click(page, 'rc_ok')
+    expect(await stepFills(page)).toEqual(preview)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await stepFills(page)).toEqual(before)
+  })
+
+  test('a cancelled recolor of a blend leaves nothing behind for the next one', async ({ page }) => {
+    await makeBlend(page)
+    const before = await stepFills(page)
+    const pick = async () => {
+      await recolor(page)
+      await setRowColor(page, (await rows(page)).findIndex((r) => r.from[0] === '#ff0000'), '#00ff00')
+      return stepFills(page)
+    }
+    const first = await pick()
+    await click(page, 'rc_cancel')
+    expect(await stepFills(page)).toEqual(before)
+    expect(await pick()).toEqual(first)
+    await click(page, 'rc_ok')
+    expect(await stepFills(page)).toEqual(first)
+  })
+
+  test('a recolored Scribble keeps the colour when the effect changes or comes off', async ({ page }) => {
+    await select(page, 'b')
+    await page.evaluate(() => window.svgEditor.svgCanvas.applyLiveEffects([{ name: 'scribble' }]))
+    await recolor(page)
+    await setRowColor(page, 0, '#ff00ff')
+    await click(page, 'rc_ok')
+    await page.evaluate(() => window.svgEditor.svgCanvas.applyLiveEffects([{ name: 'scribble', params: { angle: 80 } }]))
+    expect(await attr(page, 'b', 'stroke')).toBe('#ff00ff')
+    await page.evaluate(() => window.svgEditor.svgCanvas.removeLiveEffects())
+    expect(await attr(page, 'b', 'fill')).toBe('#ff00ff')
+    expect(await attr(page, 'b', 'stroke')).toBe('#000000')
+  })
+
+  test('a Scribble over a stroke-only shape gives the new ink back to the stroke; an expanded blend is ordinary art', async ({ page }) => {
+    await page.evaluate(() => document.getElementById('b').setAttribute('fill', 'none'))
+    await select(page, 'b')
+    await page.evaluate(() => window.svgEditor.svgCanvas.setColor('stroke', '#0000aa'))
+    await page.evaluate(() => window.svgEditor.svgCanvas.applyLiveEffects([{ name: 'scribble' }]))
+    await page.evaluate(() => window.svgEditor.svgCanvas.setColor('stroke', '#aa00aa'))
+    await page.evaluate(() => window.svgEditor.svgCanvas.removeLiveEffects())
+    expect(await attr(page, 'b', 'fill')).toBe('none')
+    expect(await attr(page, 'b', 'stroke')).toBe('#aa00aa')
+
+    await makeBlend(page)
+    await page.evaluate(() => window.svgEditor.svgCanvas.expandBlend())
+    await recolor(page)
+    expect((await rows(page)).length).toBeGreaterThan(2)
+    await click(page, 'rc_cancel')
+  })
 })

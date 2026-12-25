@@ -91,3 +91,35 @@ describe('se-recolor-dialog: palette and randomizers', () => {
     expect(limit.checked).toBe(false)
   })
 })
+
+describe('se-recolor-dialog: colours the user chose', () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
+  })
+  afterEach(() => { document.body.innerHTML = '' })
+
+  it('survive a change of options, until a harmony rule or a reopen assigns them again', () => {
+    const dialog = document.createElement('se-recolor-dialog')
+    document.body.append(dialog)
+    const root = dialog.shadowRoot
+    const open = () => dialog.open({ uses: USES, labels: LABELS, onChange: () => {}, onOk: () => {}, onCancel: () => {} })
+    const targets = () => [...root.querySelectorAll('.rc_to')].map((i) => i.value)
+    const change = (id, set) => {
+      const el = root.getElementById(id)
+      set(el)
+      el.dispatchEvent(new Event('change'))
+    }
+    open()
+    const input = root.querySelectorAll('.rc_to')[1]
+    input.value = '#654321'
+    input.dispatchEvent(new Event('input'))
+    change('rc_black', (el) => { el.checked = false })
+    change('rc_method', (el) => { el.value = 'scaleTints' })
+    expect(targets()).toEqual(['#ff0000', '#654321', '#0000ff'])
+    change('rc_harmony', (el) => { el.value = 'complementary' })
+    expect(targets()[1]).toBe('#00ffff')
+    open()
+    expect(targets()[1]).toBe('#00ff00')
+  })
+})

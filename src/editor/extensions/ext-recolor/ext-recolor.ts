@@ -13,6 +13,7 @@
  * @license Apache-2.0
  */
 import { collectColors, applyColors } from '@svgedit/svgcanvas/core/recolor.ts'
+import { BLEND_ATTR } from '@svgedit/svgcanvas/core/blend-canvas.ts'
 import { paintFollowers } from '@svgedit/svgcanvas/core/paint-followers.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { placeSection } from '../../panels/panelSections.ts'
@@ -71,6 +72,10 @@ export default defineFeature({
           if (!plan.size) return
           tx = svgCanvas.beginTransaction(tr('undo'))
           applyColors(scope, els, plan, () => svgCanvas.getNextId())
+          // a blend's steps follow its keys now, so the preview is what OK keeps
+          for (const g of scope.querySelectorAll('g')) {
+            if (g.hasAttribute(BLEND_ATTR) && els.some((el) => el.contains(g) || g.contains(el))) svgCanvas.refreshBlend(g)
+          }
         },
         onOk () {
           tx?.commit()

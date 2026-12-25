@@ -358,25 +358,37 @@ const strokeOutputOf = (stack: FxEntry[]): { width: number } | null => {
 /**
  * The element's style before any stroke-output effect repainted it: the
  * values saved in `se:fx-style`, else its current attributes (null = absent).
+ *
+ * While an effect repaints the element the visible stroke is the ink: one painted since (the stroke picker, Recolor,
+ * Color Shift, …) wins over the saved colour it came from, so re-running or removing the effect keeps it.
  */
 const originalStyle = (elem: Element): Record<string, string | null> => {
   const saved = elem.getAttribute(FX_STYLE_ATTR)
   const vals = saved !== null
     ? saved.split('|').map((v) => (v === '' ? null : v))
     : STYLE_ATTRS.map((a) => elem.getAttribute(a))
-  return Object.fromEntries(STYLE_ATTRS.map((a, i) => [a, vals[i] ?? null]))
+  const style = Object.fromEntries(STYLE_ATTRS.map((a, i) => [a, vals[i] ?? null]))
+  const ink = elem.getAttribute('stroke')
+  if (saved !== null && ink && ink !== 'none') {
+    const from = style.fill === 'none' ? 'stroke' : 'fill'
+    if (ink !== inkOf(style)) style[from] = ink
+  }
+  return style
 }
+
+/** The colour a stroke-output effect paints with: the original fill, else the stroke. */
+const inkOf = ({ fill, stroke }: Record<string, string | null>): string =>
+  (fill === null ? '#000000' : (fill !== 'none' ? fill : stroke)) || '#000000'
 
 /**
  * Paint attributes for an element whose stack outputs a stroked centerline:
  * the original fill (else stroke) becomes the stroke paint.
  */
 const hatchPaint = (elem: Element, width: number): Record<string, string> => {
-  const { fill, stroke } = originalStyle(elem)
-  const ink = fill === null ? '#000000' : (fill !== 'none' ? fill : stroke)
+  const ink = inkOf(originalStyle(elem))
   return {
     fill: 'none',
-    stroke: ink || '#000000',
+    stroke: ink,
     'stroke-width': String(round6(width)),
     'stroke-linecap': 'round',
     'stroke-linejoin': 'round'

@@ -306,10 +306,15 @@ const signature = (a: Element, b: Element, spacing: BlendSpacing, spine: string 
 }
 
 /**
- * What a generated step was made from (the gap's signature). Kept on the steps, not the gap, so that steps an undo
- * put back still say what they belong to.
+ * What a generated step was made from (the gap's signature) and the markup it then had. Kept on the steps, not the gap, so
+ * that steps an undo put back still say what they belong to. A cancelled transaction puts the old content back into the same
+ * nodes, so a memory counts only while the node still holds what was remembered.
  */
-let madeFrom = new WeakMap<Element, string>()
+let madeFrom = new WeakMap<Element, { sig: string, markup: string }>()
+const remember = (nodes: Element[], sig: string): void => nodes.forEach((n) => madeFrom.set(n, { sig, markup: n.outerHTML }))
+/** The signature `nodes` were made from, undefined when there is none or one of them has changed since. */
+const recall = (nodes: Element[]): string | undefined =>
+  nodes.length && nodes.every((n) => madeFrom.get(n)?.markup === n.outerHTML) ? madeFrom.get(nodes[0])?.sig : undefined
 /**
  * The steps a gap had for the keys it had before, so that going back to them (an undo, a redo) puts the very same
  * paths back instead of rewriting them.
@@ -398,17 +403,17 @@ export const createBlend = (canvas: SvgCanvas): BlendApi => {
   const regenerateGap = (gap: Element, a: Element, b: Element, spacing: BlendSpacing, spine: string | null = null, rail: Rail | null = null, adopt = false): boolean => {
     const sig = signature(a, b, spacing, spine, rail)
     if (adopt) { // a history step put these steps here: they are what the keys give
-      ;[...gap.children].forEach((n) => madeFrom.set(n, sig))
+      remember([...gap.children], sig)
       return false
     }
     const kids = [...gap.children]
-    const was = kids.length ? madeFrom.get(kids[0]) : undefined
+    const was = recall(kids)
     if (was === sig) return false
-    const mark = (nodes: Element[]): void => nodes.forEach((n) => madeFrom.set(n, sig))
+    const mark = (nodes: Element[]): void => remember(nodes, sig)
     const kept = earlier.get(gap) ?? new Map<string, Element[]>()
     earlier.set(gap, kept)
     const back = kept.get(sig)
-    if (back) {
+    if (back && recall(back) === sig) {
       if (was !== undefined) kept.set(was, kids)
       kept.delete(sig)
       gap.replaceChildren(...back)

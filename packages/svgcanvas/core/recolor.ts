@@ -24,6 +24,7 @@
  */
 
 import { findById, ownStops, readStops, urlId } from './gradient-edit.ts'
+import { STEPS_ATTR } from './blend-canvas.ts'
 import { parseOpaque, normalizeOpaque, toHex, rgbToHsb, hsbToRgb, rgbToLab, nearestColor } from './color.ts'
 import type { Rgb } from './color.ts'
 
@@ -368,13 +369,24 @@ const writeSlot = ({ el, prop, where }: Pick<Slot, 'el' | 'prop' | 'where'>, val
   el.setAttribute('style', (el.getAttribute('style') || '').replace(re, `$1${value}`))
 }
 
+/**
+ * Whether `el` is (in) a blend's generated steps. Their colours are interpolated from the keys, so they are not the
+ * drawing's colours: the keys are recoloured and the steps follow.
+ */
+const isGenerated = (el: Element): boolean => {
+  for (let n: Element | null = el; n; n = n.parentElement) {
+    if (n.hasAttribute(STEPS_ATTR)) return true
+  }
+  return false
+}
+
 /** The selection and everything inside it that paints. */
 const paintedElements = (roots: Element[]): Set<Element> => {
   const out = new Set<Element>()
   for (const root of roots) {
-    out.add(root)
+    if (!isGenerated(root)) out.add(root)
     for (const el of root.querySelectorAll('*')) {
-      if (!el.hasAttribute('data-se-ephemeral') && !el.closest('defs')) out.add(el)
+      if (!el.hasAttribute('data-se-ephemeral') && !el.closest('defs') && !isGenerated(el)) out.add(el)
     }
   }
   return out
@@ -414,7 +426,7 @@ const hrefId = (el: Element): string | null => {
  */
 const usedOutside = (scope: ParentNode, els: Set<Element>, id: string): boolean => {
   for (const other of scope.querySelectorAll('*')) {
-    if (els.has(other) || other.hasAttribute('data-se-ephemeral')) continue
+    if (els.has(other) || other.hasAttribute('data-se-ephemeral') || isGenerated(other)) continue
     if (/gradient$/i.test(other.tagName) && hrefId(other) === id) return true
     for (const prop of ['fill', 'stroke', 'filter']) {
       if (slotsOf(other, prop).some((s) => urlId(s.value) === id)) return true
