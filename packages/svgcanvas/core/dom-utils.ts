@@ -264,6 +264,18 @@ export const restoreAttr = (el: Element, name: string, was: string | null): void
 }
 
 /**
+ * What an attribute is given for `val`, by every writer of one: a value that is one number is normalised (`"10.50"` and
+ * `"10.5px"`, px being the user unit, are `10.5`), any other string is written as it is (a dash list, a percentage and
+ * another unit are all of the value), and an empty one is null, which removes the attribute (the number 0 stays).
+ */
+export const attributeValue = (val: string | number): string | null => {
+  if (typeof val === 'number') return String(val)
+  if (!val) return null
+  const number = val.trim().replace(/px$/, '')
+  return number && Number.isFinite(Number(number)) ? String(Number(number)) : val
+}
+
+/**
  * Get the rotation angle of the given transform list.
  * @param tlist - List of transforms
  * @param toRad - When true returns the value in radians rather than degrees

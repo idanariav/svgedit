@@ -15,7 +15,7 @@ import { hidesRotation, rotationFirst } from './rotation-first.ts'
 import { bakeInScratch } from './scratch-bake.ts'
 import { readDom } from './model-render.ts'
 import { findById, withChildren, moveToEnd, moveToStart, moveNextTo, swapSiblings, removeIds, setAttrsById } from './model/edit.ts'
-import { getRotationAngle, normalTransform } from './dom-utils.ts'
+import { attributeValue, getRotationAngle, normalTransform } from './dom-utils.ts'
 import { getMatrixToContent, getTransformList, isIdentity, transformBox, transformListToTransform } from './math.ts'
 import { BBOX_AFFECTING_ATTRS } from './history.js'
 import { LAYOUT_ATTRS, isAreaText } from './text-rows.ts'
@@ -212,13 +212,6 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
     svgCanvas.setEmptySelectedElements()
     svgCanvas.call('changed', gone)
     svgCanvas.clearSelection()
-  }
-
-  /** The value an attribute gets from `val`: a number-like string is normalised, an empty one removes the attribute (0 stays). */
-  const attributeValue = (val: string | number): string | null => {
-    if (val) return String(Number.isNaN(parseFloat(String(val))) ? val : parseFloat(String(val)))
-    if (typeof val === 'number') return String(val)
-    return null
   }
 
   const changeSelectedAttributeByModel = (attr: string, val: string | number, elems: Element[]): boolean => {

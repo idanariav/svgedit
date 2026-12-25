@@ -11,7 +11,7 @@ import type { HistoryCommand } from '../svgcanvas.ts'
 import * as hstry from './history.js'
 import { BBOX_AFFECTING_ATTRS } from './history.js'
 import {
-  getRotationAngle, setHref
+  attributeValue, getRotationAngle, setHref
 } from './dom-utils.ts'
 import { getBBox as utilsGetBBox } from './bbox-utils.ts'
 import { SnapshotHistory } from './snapshot-history.ts'
@@ -120,12 +120,10 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
         // but this doesn't actually fix it. Hopefully on the right track, though. -Fyrd
         } else if (attr === '#href') {
           setHref(elem, String(newValue))
-        } else if (newValue) {
-          elem.setAttribute(attr, String(isNaN(parseFloat(String(newValue))) ? newValue : parseFloat(String(newValue))))
-        } else if (typeof newValue === 'number') {
-          elem.setAttribute(attr, String(newValue))
         } else {
-          elem.removeAttribute(attr)
+          const value = attributeValue(newValue)
+          if (value === null) elem.removeAttribute(attr)
+          else elem.setAttribute(attr, value)
         }
 
         // An area text wraps to its box: any attribute that changes the measure re-wraps it.

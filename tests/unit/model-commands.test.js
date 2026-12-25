@@ -156,6 +156,25 @@ describe('model-first commands', () => {
       expect(canvas.undoMgr.getUndoStackSize()).toBe(0)
     })
 
+    // a dash list, a percentage and a unit are all of the value: neither writer may keep only the leading number
+    it.each([
+      ['stroke-dasharray', '5,2,2,2'],
+      ['stroke-dasharray', '2 4'],
+      ['letter-spacing', '0.1em'],
+      ['textLength', '50%']
+    ])('writes the whole %s "%s", through the model and the DOM path', (attr, value) => {
+      canvas.changeSelectedAttribute(attr, value, [els[0]])
+      expect(els[0].getAttribute(attr)).toBe(value)
+      canvas.changeSelectedAttributeNoUndo(attr, value, [els[1]])
+      expect(els[1].getAttribute(attr)).toBe(value)
+    })
+
+    it('normalises a value that is one number, in both writers', () => {
+      canvas.changeSelectedAttribute('stroke-width', '2.50', [els[0]])
+      canvas.changeSelectedAttributeNoUndo('stroke-width', '2.50', [els[1]])
+      expect([els[0], els[1]].map((el) => el.getAttribute('stroke-width'))).toEqual(['2.5', '2.5'])
+    })
+
     it('leaves the attributes that need the DOM to the DOM path', () => {
       canvas.selectOnly([els[0]], true)
       expect(canvas.changeSelectedAttributeByModel('id', 'z', [els[0]])).toBe(false)
