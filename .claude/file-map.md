@@ -205,6 +205,7 @@
 | `text-runs.ts` | Styled runs: the text of a `<text>` as pieces that each carry the style they override, so one text can mix fonts, weights, colours and sizes (the model VectorCraft's `TextObject` has, `crates/doc/src/text/runs.rs`) |
 | `text-select.ts` | Selecting by press count while a text is edited: the word and the paragraph around a caret position, on the edit buffer's `\n`-joined string |
 | `text-shape.ts` | Text that flows inside a shape: the outline is kept on the text as a polygon (`se:wrap-poly`, points relative to the box's top-left corner so a move needs no rewrite) and each row takes the room the polygon leaves at… |
+| `text-space.ts` | The white space of a `<text>`: which of it is content and which is the file's layout |
 | `text-style.ts` | Styling the text: the characters selected while a text is edited, or the whole selected text; and the spacing and box of a text (leading, paragraph spacing, indent, inset, columns, fitting the box) |
 | `text-wrap.ts` | Greedy line breaking for area text |
 | `tool-registry.ts` | Tool contract: `svgCanvas.registerTool({ id, pointerDown, pointerMove, pointerUp, … })` |

@@ -12,6 +12,7 @@ import { getHref, setHref, getUrlFromAttr } from './dom-utils.ts'
 import { warn } from '../common/logger.ts'
 import type { LoadReport } from './load-report.ts'
 import { keptStyleDeclarations } from './transparency.ts'
+import { normalizeTextSpace } from './text-space.ts'
 
 const REVERSE_NS = getReverseNS()
 const FONT_ATTRIBUTES = ['font-family', 'font-size', 'font-stretch', 'font-style', 'font-variant', 'font-weight']
@@ -197,6 +198,8 @@ const sanitizeForeign = (node: Element, report?: LoadReport): void => {
 export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Element, report?: LoadReport): void => {
   // Cleanup text nodes
   if (node.nodeType === 3) { // 3 === TEXT_NODE
+    // inside a <text> white space is content: the whole text is normalized at once, below
+    if (node.parentElement?.closest('text')) return
     // Trim whitespace
     node.nodeValue = (node.nodeValue as string).trim()
     // Remove if empty
@@ -360,6 +363,7 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
     // recurse to children
     i = node.childNodes.length
     while (i--) { sanitizeSvg(svgCanvas, node.childNodes.item(i) as Element, report) }
+    if (node.localName === 'text') normalizeTextSpace(node)
   // another app's own element, under its prefix
   } else if (node.prefix && isForeignNS(node.namespaceURI)) {
     sanitizeForeign(node, report)

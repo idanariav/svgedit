@@ -12,6 +12,7 @@
  * @license MIT
  */
 import { toXml } from '../encoding-utils.ts'
+import { isLayoutSpace } from '../text-space.ts'
 
 import type { ModelNode, ModelElement, ModelDocument, ModelMisc } from './node.ts'
 
@@ -46,7 +47,7 @@ const indented = (el: ModelElement, depth: number, inText = false): string => {
   for (const child of el.children) {
     if (child.kind === 'element') out += within ? indented(child, depth + 1, true) : `\n${indented(child, depth + 1)}`
     else if (child.kind === 'text') {
-      const t = child.value.trim()
+      const t = !within ? child.value.trim() : isLayoutSpace(child.value) ? '' : child.value
       if (t) { out += toXml(t); inline = true }
     } else out += (within ? '' : `\n${' '.repeat(depth + 1)}`) + leaf(child)
   }
