@@ -49,13 +49,6 @@ describe('se-menu', () => {
     expect(left).toBeLessThanOrEqual(window.innerWidth - 8)
   })
 
-  it('removes the click listener on disconnect', () => {
-    const el = mountElement('se-menu')
-    const removeSpy = vi.spyOn(el, 'removeEventListener')
-    el.remove()
-    expect(removeSpy).toHaveBeenCalledWith('click', el._closeOnItemClick)
-  })
-
   it('closes the popup when a click bubbles up from a slotted se-menu-item', () => {
     const el = mountElement('se-menu')
     el.$popup.hidePopover = vi.fn()

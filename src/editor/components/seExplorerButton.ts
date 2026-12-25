@@ -3,7 +3,6 @@ import { tooltipText } from '../Hotkeys.ts'
 import { getIconDataUri } from '../images/iconRegistry.ts'
 import { closestRoot, requireOwnerEditor } from '../domScope.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
-import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
 
 /**
  * @class ExplorerButton
@@ -52,6 +51,48 @@ export class ExplorerButton extends HTMLElement {
       this.$menu.classList.remove('open')
       this.$lib.classList.remove('open-lib')
     })
+
+    // bound here, not on connect: a move would bind them again, and the second copy would toggle the menu straight back
+    // capture click event on the button to manage the logic
+    const onClickHandler = (ev: Event) => {
+      ev.stopPropagation()
+      const target = ev.target as HTMLElement
+      switch (target.nodeName) {
+        case 'SE-EXPLORERBUTTON':
+          this.$menu.classList.toggle('open')
+          this.$lib.classList.toggle('open-lib')
+          break
+        case 'SE-BUTTON':
+        // change to the current action
+          this.currentAction = target
+          this.$img.setAttribute('src', target.getAttribute('src') ?? '')
+          this.dataset.draw = this.data[target.dataset.shape ?? '']
+          this._shadowRoot.querySelectorAll('.image-lib [pressed]').forEach((b) => { (b as unknown as { pressed: boolean }).pressed = false })
+          target.setAttribute('pressed', 'pressed')
+          // and close the menu
+          this.$menu.classList.remove('open')
+          this.$lib.classList.remove('open-lib')
+          break
+        case 'DIV':
+          if (target.classList[0] === 'handle') {
+          // this is a click on the handle so let's open/close the menu.
+            this.$menu.classList.toggle('open')
+            this.$lib.classList.toggle('open-lib')
+          } else {
+            this._shadowRoot.querySelectorAll('.menu > .pressed').forEach((b) => { b.classList.remove('pressed') })
+            target.classList.add('pressed')
+            this.updateLib(target.dataset.menu ?? '')
+          }
+          break
+        default:
+          logError('unknown nodeName for: ' + target.className, target, 'seExplorerButton')
+      }
+    }
+    // capture event from slots
+    this.addEventListener('click', onClickHandler)
+    this.$menu.addEventListener('click', onClickHandler)
+    this.$lib.addEventListener('click', onClickHandler)
+    this.$handle.addEventListener('click', onClickHandler)
   }
 
   /**
@@ -246,50 +287,6 @@ export class ExplorerButton extends HTMLElement {
     } else {
       this.removeAttribute('disabled')
     }
-  }
-
-  /** @function connectedCallback */
-  connectedCallback (): void {
-    // capture click event on the button to manage the logic
-    const onClickHandler = (ev: Event) => {
-      ev.stopPropagation()
-      const target = ev.target as HTMLElement
-      switch (target.nodeName) {
-        case 'SE-EXPLORERBUTTON':
-          this.$menu.classList.toggle('open')
-          this.$lib.classList.toggle('open-lib')
-          break
-        case 'SE-BUTTON':
-        // change to the current action
-          this.currentAction = target
-          this.$img.setAttribute('src', target.getAttribute('src') ?? '')
-          this.dataset.draw = this.data[target.dataset.shape ?? '']
-          this._shadowRoot.querySelectorAll('.image-lib [pressed]').forEach((b) => { (b as unknown as { pressed: boolean }).pressed = false })
-          target.setAttribute('pressed', 'pressed')
-          // and close the menu
-          this.$menu.classList.remove('open')
-          this.$lib.classList.remove('open-lib')
-          break
-        case 'DIV':
-          if (target.classList[0] === 'handle') {
-          // this is a click on the handle so let's open/close the menu.
-            this.$menu.classList.toggle('open')
-            this.$lib.classList.toggle('open-lib')
-          } else {
-            this._shadowRoot.querySelectorAll('.menu > .pressed').forEach((b) => { b.classList.remove('pressed') })
-            target.classList.add('pressed')
-            this.updateLib(target.dataset.menu ?? '')
-          }
-          break
-        default:
-          logError('unknown nodeName for: ' + target.className, target, 'seExplorerButton')
-      }
-    }
-    // capture event from slots
-    $click(this, onClickHandler)
-    $click(this.$menu, onClickHandler)
-    $click(this.$lib, onClickHandler)
-    $click(this.$handle, onClickHandler)
   }
 
   /** @function updateLib */

@@ -118,6 +118,12 @@ export class SeSelect extends HTMLElement {
     this.$label = (this._shadowRoot.querySelector('.top-label') as HTMLLabelElement)
     this.$iconWrap = (this._shadowRoot.querySelector('.icon-wrap') as HTMLSpanElement)
     this.$wrap = (this._shadowRoot.querySelector('.field') as HTMLDivElement)
+    // bound here, not on connect: a moved control would bind it again
+    this.$select.addEventListener('change', () => {
+      const value = this.$select.value
+      this.dispatchEvent(new CustomEvent('change', { detail: { value } }))
+      this.value = value
+    })
   }
 
   /**
@@ -281,13 +287,6 @@ export class SeSelect extends HTMLElement {
     if (this.getAttribute('src') && !this.$iconWrap.firstChild) {
       this._loadIcon(this.getAttribute('src'))
     }
-    const currentObj = this
-    this.$select.addEventListener('change', () => {
-      const value = this.$select.value
-      const closeEvent = new CustomEvent('change', { detail: { value } })
-      currentObj.dispatchEvent(closeEvent)
-      currentObj.value = value
-    })
   }
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planToolOrder, reconcileToolOrder, markToolGroups, homeOf, TOOL_ORDER_VERSION } from '../../src/editor/toolOrder.ts'
+import { planToolOrder, reconcileToolOrder, markToolGroups, homeOf, groupDrawer, TOOL_ORDER_VERSION } from '../../src/editor/toolOrder.ts'
 import { TOOL_CATEGORIES, buildToolSlots, categoryOf, categoryOrder, slotIdOf } from '../../src/editor/toolCategories.ts'
 
 // The left column's categories of flyout slots (toolCategories.ts) and the order built from them (toolOrder.ts).
@@ -113,5 +113,15 @@ describe('tool order', () => {
     expect(c.querySelector('#tool_wand').getAttribute('slot')).toBe('cat-select')
     expect(c.querySelector('#slot-tool_gradient').getAttribute('slot')).toBe('cat-color')
     expect(c.querySelector('#tool_thirdparty').getAttribute('slot')).toBe('cat-other')
+  })
+
+  it('keeps the drawer in the order its headings show, the order within a category unchanged', () => {
+    const drawer = document.createElement('div')
+    drawer.innerHTML = ['tool_thirdparty', 'slot-tool_gradient', 'tool_select', 'tool_eyedropper'].map((id) => `<div id="${id}"></div>`).join('')
+    groupDrawer(drawer)
+    const ids = [...drawer.children].map((el) => el.id)
+    expect(ids.indexOf('tool_select')).toBe(0)
+    expect(ids.at(-1)).toBe('tool_thirdparty')
+    expect(ids.indexOf('slot-tool_gradient')).toBeLessThan(ids.indexOf('tool_eyedropper'))
   })
 })

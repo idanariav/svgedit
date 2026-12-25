@@ -115,6 +115,7 @@ export class SeShapeLibrary extends HTMLElement {
     this._themeObserver = null
     this._outsideClickHandler = null
     this._keyHandler = null
+    this.addEventListener('user-shapes-updated', () => this._reloadUserShapes())
   }
 
   static get observedAttributes () {
@@ -164,14 +165,15 @@ export class SeShapeLibrary extends HTMLElement {
         rawKey: this.getAttribute('shortcut')
       })
     }
-    this._renderShell()
+    // once: a move keeps the shell (a re-render would empty the popover and the modal)
+    if (!this._shadow.firstChild) this._renderShell()
     this._syncTheme()
     this._observeTheme()
-    this.addEventListener('user-shapes-updated', () => this._reloadUserShapes())
   }
 
   disconnectedCallback () {
     this._themeObserver?.disconnect()
+    if (this._open) this.close()
     this._removeGlobalListeners()
   }
 

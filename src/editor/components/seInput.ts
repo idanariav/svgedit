@@ -86,6 +86,21 @@ export class SEInput extends HTMLElement {
     this.$label = (this._shadowRoot.querySelector('.top-label') as HTMLLabelElement)
     this.$event = new CustomEvent('change')
     this.$input = (this._shadowRoot.querySelector('input') as HTMLInputElement)
+    // bound here, not on connect: the toolbars move their controls, and each move would add the listeners again
+    // Only a changed text reports: the browser's change on blur repeats what the keyup reported, by when the selection may
+    // be another one; a key release that edited nothing (Tab, Shift, the Cmd of Cmd+Z) reports nothing.
+    const report = (e: Event) => {
+      e.preventDefault()
+      const typed = (e.target as HTMLInputElement).value
+      if (typed === this._settled) return
+      this.value = typed
+      this.dispatchEvent(this.$event)
+    }
+    this.$input.addEventListener('change', report)
+    this.$input.addEventListener('keyup', report)
+    // Release focus after a short idle period so tool shortcuts / Delete reach
+    // the canvas instead of being swallowed by this field.
+    attachIdleBlur(this)
   }
 
   /**
@@ -187,24 +202,6 @@ export class SEInput extends HTMLElement {
   /** @function set */
   set size (value: string | number) {
     this.setAttribute('size', String(value))
-  }
-
-  /** @function connectedCallback */
-  connectedCallback (): void {
-    // Only a changed text reports: the browser's change on blur repeats what the keyup reported, by when the selection may
-    // be another one; a key release that edited nothing (Tab, Shift, the Cmd of Cmd+Z) reports nothing.
-    const report = (e: Event) => {
-      e.preventDefault()
-      const typed = (e.target as HTMLInputElement).value
-      if (typed === this._settled) return
-      this.value = typed
-      this.dispatchEvent(this.$event)
-    }
-    this.$input.addEventListener('change', report)
-    this.$input.addEventListener('keyup', report)
-    // Release focus after a short idle period so tool shortcuts / Delete reach
-    // the canvas instead of being swallowed by this field.
-    attachIdleBlur(this)
   }
 }
 // Register

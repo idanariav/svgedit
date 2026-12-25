@@ -76,7 +76,13 @@ const swapAdjacent = (list: Element[], el: Element, dir: number) => {
   return true
 }
 
-export const initToolDragReorder = ({ container, overflowHost, onChange }: { container: HTMLElement, overflowHost: HTMLElement, onChange: (order: { main: string[], overflow: string[] }) => void }): void => {
+export const initToolDragReorder = ({ container, overflowHost, onChange, onPlaced }: {
+  container: HTMLElement
+  overflowHost: HTMLElement
+  onChange: (order: { main: string[], overflow: string[] }) => void
+  /** the user put this tool in the drawer, or moved it within it (called before `onChange`) */
+  onPlaced?: (el: HTMLElement) => void
+}): void => {
   let dragged: HTMLElement | null = null
   let grabbed: HTMLElement | null = null
   let grabSnapshot: { main: HTMLElement[]; overflow: HTMLElement[]; } | null = null
@@ -151,7 +157,13 @@ export const initToolDragReorder = ({ container, overflowHost, onChange }: { con
 
   const dropGrabbed = () => {
     const el = grabbed as HTMLElement
+    const snapshot = grabSnapshot
     clearGrabbed()
+    // dropped somewhere else in the drawer than it was picked up: the user's own placement
+    if (el.parentElement === overflowHost && snapshot && overflowItems().indexOf(el) !== snapshot.overflow.indexOf(el)) {
+      onPlaced?.(el)
+      onChange(currentOrder())
+    }
     applyRoving(el)
     el.focus()
     announce(`${toolLabel(el)} placed.`)
@@ -166,24 +178,27 @@ export const initToolDragReorder = ({ container, overflowHost, onChange }: { con
     snapshot.overflow.forEach((item) => overflowHost.appendChild(item))
     applyDraggable()
     applyRoles()
+    // before the focus: the change may regroup the drawer, and a moved element loses it
+    onChange(currentOrder())
     applyRoving(el)
     el.focus()
-    onChange(currentOrder())
     announce('Move canceled.')
   }
 
   const settleMove = (focusTarget: HTMLElement, message: string) => {
     applyDraggable()
     applyRoles()
+    onChange(currentOrder())
     applyRoving(focusTarget)
     focusTarget.focus()
-    onChange(currentOrder())
     announce(message)
   }
 
   const moveGrabbed = (el: HTMLElement, dir: number) => {
     const inOverflow = el.parentElement === overflowHost
-    const list = inOverflow ? overflowItems() : mainItems()
+    // the drawer shows a tool under its category's heading (`slot`), so it moves only among those
+    const peers = () => inOverflow ? overflowItems().filter((item) => item.getAttribute('slot') === el.getAttribute('slot')) : mainItems()
+    const list = peers()
     const idx = list.indexOf(el)
 
     // Crossing out of the overflow bucket, back into the main row.
@@ -201,7 +216,7 @@ export const initToolDragReorder = ({ container, overflowHost, onChange }: { con
       return
     }
     if (!swapAdjacent(list, el, dir)) return // at an outer edge — nothing to do
-    const updated = inOverflow ? overflowItems() : mainItems()
+    const updated = peers()
     settleMove(el, `${toolLabel(el)} moved to position ${updated.indexOf(el) + 1} of ${updated.length}.`)
   }
 
@@ -300,8 +315,9 @@ export const initToolDragReorder = ({ container, overflowHost, onChange }: { con
     clearIndicators(overflowHost)
     applyDraggable()
     applyRoles()
-    applyRoving(dragged)
+    if (parent === overflowHost) onPlaced?.(dragged)
     onChange(currentOrder())
+    applyRoving(dragged)
   }
 
   container.addEventListener('dragstart', onDragStart)
@@ -340,8 +356,9 @@ export const initToolDragReorder = ({ container, overflowHost, onChange }: { con
       clearIndicators(overflowHost)
       applyDraggable()
       applyRoles()
-      applyRoving(dragged)
+      onPlaced?.(dragged)
       onChange(currentOrder())
+      applyRoving(dragged)
     } else {
       onDropTool(evt)
     }

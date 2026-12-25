@@ -2,7 +2,7 @@
 import SvgCanvas from '@svgedit/svgcanvas'
 import leftPanelHTML from './LeftPanel.html'
 import { insertImageFromHref, insertSvgElements } from '../dialogs/insertImage.ts'
-import { loadToolOrder, saveToolOrder, planToolOrder, markToolGroups } from '../toolOrder.ts'
+import { loadToolOrder, saveToolOrder, planToolOrder, markToolGroups, groupDrawer } from '../toolOrder.ts'
 import { buildToolSlots } from '../toolCategories.ts'
 import { t } from '../locale.ts'
 import { initToolDragReorder } from '../toolDragReorder.ts'
@@ -231,10 +231,11 @@ or the se-flyingbutton host for a shape variant)
 
     // In a short pane the last tools fold into "Additional tools" for as long as it stays short; the saved
     // order never records that (`withoutFold`).
-    const autoFold = initToolAutoFold({ container, overflowHost: overflowEl })
+    const autoFold = initToolAutoFold({ container, overflowHost: overflowEl, onFold: () => groupDrawer(overflowEl) })
     initToolDragReorder({
       container,
       overflowHost: overflowEl,
+      onPlaced: (el) => autoFold.release(el),
       onChange: (order) => {
         saveToolOrder(withoutFold(order, autoFold.folded()))
         markToolGroups(container)

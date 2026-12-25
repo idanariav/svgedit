@@ -3,8 +3,7 @@ import { t } from '../locale.ts'
 import { fetchSvgEl } from './svgIconLoader.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { requireOwnerEditor } from '../domScope.ts'
-import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
-import { placeBeside } from './popoverPlacement.ts'
+import { dismissOnOutsidePress, placeBeside } from './popoverPlacement.ts'
 import { OTHER_CATEGORY, TOOL_CATEGORIES } from '../toolCategories.ts'
 import { toolLabel } from './seFlyingButton.ts'
 
@@ -49,6 +48,8 @@ export class ToolOverflow extends HTMLElement {
     this.$menu = (this._shadowRoot.querySelector('.menu') as HTMLDivElement)
     this.$badge = (this._shadowRoot.querySelector('.badge') as HTMLSpanElement)
     this._shadowRoot.querySelectorAll('slot').forEach((slot) => slot.addEventListener('slotchange', () => this._updateBadge()))
+    // bound here, not on connect: a moved drawer would toggle twice
+    this.addEventListener('click', (ev) => this._onClick(ev))
   }
 
   /** Show how many tools the drawer holds on its button. */
@@ -256,38 +257,30 @@ export class ToolOverflow extends HTMLElement {
   }
 
   connectedCallback () {
-    // Close on an outside click (mirrors se-flyingbutton) or Escape.
     this._globalAbort = new AbortController()
     const { signal } = this._globalAbort
-    document.addEventListener('click', () => {
-      if (this.opened) this.opened = false
-    }, { signal })
+    dismissOnOutsidePress(this, () => { this.opened = false }, signal)
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.opened) this.opened = false
     }, { signal })
-    // Slotted tools (real se-button/se-flyingbutton elements the user dragged
-    // in) are genuine light-DOM children of this host, so a single listener
-    // here catches both the drawer's own button (retargeted to
-    // SE-TOOL-OVERFLOW, since that click originates inside the shadow root)
-    // and clicks on the slotted content (un-retargeted, same light DOM tree)
-    // — mirroring se-flyingbutton's identical single-listener pattern.
-    const onClickHandler = (ev: Event) => {
-      ev.stopPropagation()
-      if ((ev.target as Element).nodeName === 'SE-TOOL-OVERFLOW') {
-        this.opened = !this.opened
-        // taller than the editor: cap it and let it scroll, else the last tools are out of reach
-        if (this.opened) placeBeside(this.$menu, this, this.closest('.svg_editor'), true)
-      } else if ((ev.target as Element).nodeName !== 'SE-FLYINGBUTTON') {
-        // A slotted leaf tool handled its own click — close the drawer after,
-        // mirroring se-flyingbutton's close-after-pick behavior. A slotted
-        // se-flyingbutton's own trigger click is retargeted to SE-FLYINGBUTTON
-        // (its host) the same way ours is retargeted to SE-TOOL-OVERFLOW above —
-        // that click only opens/toggles the nested flyout's own submenu, so it
-        // must not also dismiss this outer popover.
-        this.opened = false
-      }
+  }
+
+  /**
+   * A click on the button opens or closes the drawer; a tool picked from it closes it. Slotted tools are light-DOM
+   * children, so one listener sees both: the drawer's own parts retarget to the host.
+   */
+  _onClick (ev: Event): void {
+    ev.stopPropagation()
+    if (ev.target === this) {
+      // the drawer's own background (a heading, the gap between rows) is neither
+      if (ev.composedPath().includes(this.$menu)) return
+      this.opened = !this.opened
+      // taller than the editor: cap it and let it scroll, else the last tools are out of reach
+      if (this.opened) placeBeside(this.$menu, this, this.closest('.svg_editor'), true)
+    } else if ((ev.target as Element).nodeName !== 'SE-FLYINGBUTTON') {
+      // a flyout's own trigger only works its submenu; what it picks arrives here as the picked se-button
+      this.opened = false
     }
-    $click(this, onClickHandler)
   }
 }
 

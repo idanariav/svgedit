@@ -4,8 +4,7 @@ import { t } from '../locale.ts'
 import { fetchSvgEl } from './svgIconLoader.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { ownerEditor, requireOwnerEditor } from '../domScope.ts'
-import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
-import { placeBeside } from './popoverPlacement.ts'
+import { dismissOnOutsidePress, placeBeside } from './popoverPlacement.ts'
 
 /**
  * A tool's name for a menu row: its command's label, else its title, without the usage hint some carry (a bracketed
@@ -64,6 +63,19 @@ export class FlyingButton extends HTMLElement {
     // the last element of the div is the slot
     // we retrieve all elements added in the slot (i.e. se-buttons)
     this.$elements = (this.$menu.lastElementChild as HTMLSlotElement).assignedElements()
+
+    // The listeners on its own parts are bound here, not on connect: the column moves its flyouts (sorting, drag,
+    // auto-fold), and a second copy would toggle the menu straight back.
+    this.addEventListener('click', (ev) => this._onClick(ev))
+    this.$handle.addEventListener('click', (ev) => this._onClick(ev))
+    // variants arrive late (extensions, a generated slot filled after it is connected)
+    this._shadowRoot.querySelector('slot')!.addEventListener('slotchange', () => this._follow())
+    // a right-click opens the variants: a bigger target than the corner triangle
+    this.addEventListener('contextmenu', (ev) => {
+      ev.preventDefault()
+      ev.stopPropagation()
+      this._open()
+    })
   }
 
   /**
@@ -358,73 +370,62 @@ export class FlyingButton extends HTMLElement {
     }
     this._unsubscribeHotkeys ??= ownerEditor(this)?.hotkeys?.onChange(() => this._syncTooltip())
     this._syncTooltip()
-    // Closes opened menu on click
     this._globalAbort = new AbortController()
-    document.addEventListener('click', e => {
-      if (this.opened) {
-        this.opened = false
-      }
-    }, { signal: this._globalAbort.signal })
-    this.activeSlot = (this._shadowRoot.querySelector('slot') as HTMLSlotElement).assignedElements()[0]
-    // A static-icon flyout (see the 'src' case above) already has its fixed
-    // face icon loaded — don't let the first sub-tool's icon override it.
-    if (!this.staticIcon) {
-      const initialSrc = this.activeSlot?.getAttribute('src')
-      if (initialSrc) this._loadIcon(initialSrc)
+    dismissOnOutsidePress(this, () => { this.opened = false }, this._globalAbort.signal)
+    // the face it had before a move stays (a new flyout takes its pressed or first variant)
+    this._follow()
+    // a static-icon flyout (see the 'src' case above) keeps its fixed face icon
+    if (!this.staticIcon && !this.$iconWrap.firstChild) {
+      const src = this.activeSlot?.getAttribute('src')
+      if (src) this._loadIcon(src)
     }
-    // variants arrive late (extensions, a generated slot filled after it is connected) and are armed from elsewhere
-    const slot = this._shadowRoot.querySelector('slot') as HTMLSlotElement
-    slot.addEventListener('slotchange', () => this._follow(), { signal: this._globalAbort.signal })
-    this._observer?.disconnect()
+    // variants are armed from elsewhere
     this._observer = new MutationObserver((records) => {
       if (records.some((r) => r.target !== this)) this._follow()
     })
     this._observer.observe(this, { subtree: true, attributes: true, attributeFilter: ['pressed'] })
-    // a right-click opens the variants: a bigger target than the corner triangle
-    this.addEventListener('contextmenu', (ev) => {
-      ev.preventDefault()
-      ev.stopPropagation()
-      this.setAttribute('opened', 'opened')
-      placeBeside(this.$menu, this, this.closest('.svg_editor'), true)
-    }, { signal: this._globalAbort.signal })
+  }
 
-    // capture click event on the button to manage the logic
-    const onClickHandler = (ev: Event) => {
-      ev.stopPropagation()
-      const target = ev.target as HTMLElement
-      switch (target.nodeName) {
-        case 'SE-FLYINGBUTTON':
-          if (this.pressed) {
-            this.setAttribute('opened', 'opened')
-          } else {
-            ;(this.activeSlot as HTMLElement).click()
-            this.setAttribute('pressed', 'pressed')
-          }
-          break
-        case 'SE-BUTTON': {
-          const newSrc = target.getAttribute('src')
-          if (newSrc && !this.staticIcon) this._loadIcon(newSrc)
-          this.activeSlot = target
-          this.setAttribute('pressed', 'pressed')
-          if (!this.staticIcon) this.setAttribute('data-label', toolLabel(target))
-          this._syncTooltip()
-          this.$menu.classList.remove('open')
-          break
-        }
-        case 'DIV':
-          if (this.opened) {
-            this.removeAttribute('opened')
-          } else {
-            this.setAttribute('opened', 'opened')
-            placeBeside(this.$menu, this, this.closest('.svg_editor'), true)
-          }
-          break
-        default:
-          logError('unknown nodeName for: ' + target.className, target, 'seFlyingButton')
-      }
+  /**
+   * The face arms its tool, or opens the variants when it is armed already; the corner triangle opens and closes them;
+   * a variant picked from the menu closes it and carries on up, so a drawer holding the flyout closes too.
+   */
+  _onClick (ev: Event): void {
+    const target = ev.target as HTMLElement
+    if (target !== this && target.nodeName === 'SE-BUTTON') {
+      const newSrc = target.getAttribute('src')
+      if (newSrc && !this.staticIcon) this._loadIcon(newSrc)
+      this.activeSlot = target
+      this.setAttribute('pressed', 'pressed')
+      if (!this.staticIcon) this.setAttribute('data-label', toolLabel(target))
+      this._syncTooltip()
+      this.opened = false
+      return
     }
-    $click(this, onClickHandler)
-    $click(this.$handle, onClickHandler)
+    ev.stopPropagation()
+    switch (target.nodeName) {
+      case 'SE-FLYINGBUTTON':
+        // the menu's own background retargets to the host too, and does nothing
+        if (ev.composedPath().includes(this.$menu)) break
+        if (this.pressed) {
+          this._open()
+        } else {
+          ;(this.activeSlot as HTMLElement).click()
+          this.setAttribute('pressed', 'pressed')
+        }
+        break
+      case 'DIV':
+        if (this.opened) this.opened = false
+        else this._open()
+        break
+      default:
+        logError('unknown nodeName for: ' + target.className, target, 'seFlyingButton')
+    }
+  }
+
+  _open (): void {
+    this.opened = true
+    placeBeside(this.$menu, this, this.closest('.svg_editor'), true)
   }
 }
 

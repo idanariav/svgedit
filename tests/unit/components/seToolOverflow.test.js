@@ -102,12 +102,36 @@ describe('se-tool-overflow', () => {
     el.opened = true
     const flyout = el.querySelector('#tool_shapes')
 
-    // Simulates the flyout's own handle click, retargeted by its shadow
-    // boundary to the SE-FLYINGBUTTON host — same retargeting seFlyingButton's
-    // own tests rely on for its host-level click assertions.
-    flyout.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    flyout.$handle.click()
 
+    expect(flyout.opened).toBe(true)
     expect(el.opened).toBe(true)
+  })
+
+  it('picking a variant in a flyout it holds closes the drawer', () => {
+    const el = mountToolOverflow('', `
+      <se-flyingbutton id="tool_shapes">
+        <se-button id="tool_rect" title="tools.mode_rect" src="rect.svg"></se-button>
+      </se-flyingbutton>`)
+    el.opened = true
+    el.querySelector('#tool_rect').click()
+    expect(el.opened).toBe(false)
+  })
+
+  it('a click on its own background (a heading, the gap between rows) leaves it open', () => {
+    const el = mountToolOverflow()
+    el.opened = true
+    el.shadowRoot.querySelector('.heading').click()
+    expect(el.opened).toBe(true)
+  })
+
+  it('closes when another flyout is worked, though that one stops the click', () => {
+    const el = mountToolOverflow()
+    const other = document.createElement('se-flyingbutton')
+    document.body.append(other)
+    el.opened = true
+    other.$handle.click()
+    expect(el.opened).toBe(false)
   })
 
   it('closes the opened drawer on an outside document click', () => {

@@ -1,4 +1,4 @@
-// popoverPlacement.ts — Places a toolbar popover (a flyout, the Additional tools drawer, the options bar's "⋯") beside or under its button, inside the editor's own box.
+// popoverPlacement.ts — Places a toolbar popover (a flyout, the Additional tools drawer, the options bar's "⋯") beside or under its button, inside the editor's own box, and closes it on a press elsewhere.
 
 const MARGIN = 8
 
@@ -43,4 +43,17 @@ export const placeBelow = (menu: HTMLElement, anchor: Element, bounds: Element |
   const left = Math.max(minLeft, Math.min(a.right - width, maxRight - width))
   menu.style.left = `${left - offsetX}px`
   menu.style.top = `${a.bottom + 6 - offsetY}px`
+}
+
+/**
+ * Close a popover on a click or right-click outside its component. Decided from the event's path, on the way down: a
+ * component that stops the event (another flyout, the drawer) is still "outside".
+ * @param host the component that holds the popover
+ * @param close called for every press outside; a closed popover ignores it
+ * @param signal removes the listeners
+ */
+export const dismissOnOutsidePress = (host: Element, close: () => void, signal: AbortSignal): void => {
+  const onPress = (e: Event) => { if (!e.composedPath().includes(host)) close() }
+  document.addEventListener('click', onPress, { capture: true, signal })
+  document.addEventListener('contextmenu', onPress, { capture: true, signal })
 }

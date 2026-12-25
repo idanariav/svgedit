@@ -147,6 +147,22 @@ export class SeList extends HTMLElement {
       this.updateSelectedValue(this.items[0].getAttribute('value'))
     }
     this.isDropdownOpen = false
+
+    // bound here, not on connect: a moved list would report one pick once per move
+    this.$dropdown.addEventListener('selectedindexchange', (ev) => {
+      const e = ev as CustomEvent
+      if (e?.detail?.selectedItem !== undefined) {
+        const value = e.detail.selectedItem
+        const closeEvent = new CustomEvent('change', { detail: { value } })
+        this.dispatchEvent(closeEvent)
+        ;(this as unknown as { value: unknown }).value = value
+        this.setAttribute('value', value)
+      }
+    })
+
+    this.$dropdown.addEventListener('focusout', (e) => {
+      this.closeDropdown()
+    })
   }
 
   highlightItem = (newValue: string | null) => {
@@ -336,23 +352,7 @@ export class SeList extends HTMLElement {
   }
 
   connectedCallback () {
-    const currentObj = this
     this._globalAbort = new AbortController()
-    this.$dropdown.addEventListener('selectedindexchange', (ev) => {
-      const e = ev as CustomEvent
-      if (e?.detail?.selectedItem !== undefined) {
-        const value = e.detail.selectedItem
-        const closeEvent = new CustomEvent('change', { detail: { value } })
-        currentObj.dispatchEvent(closeEvent)
-        ;(currentObj as unknown as { value: unknown }).value = value
-        currentObj.setAttribute('value', value)
-      }
-    })
-
-    this.$dropdown.addEventListener('focusout', (e) => {
-      this.closeDropdown()
-    })
-
     window.addEventListener('mousedown', e => {
       // When we click on the canvas and if the dropdown is open, then just close the dropdown and stop the event
       if (this.isDropdownOpen) {

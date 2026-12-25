@@ -6,7 +6,6 @@ import { fetchSvgEl } from './svgIconLoader.ts'
 import { closestRoot, requireOwnerEditor } from '../domScope.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import './colorPicker/index.ts'
-import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
 
 const template = document.createElement('template')
 template.innerHTML = `
@@ -304,7 +303,7 @@ export class SeColorPicker extends HTMLElement {
     // bind once, or a click opens the dialog and the stacked second handler toggles it shut again.
     if (this.paintBox) return
     this.paintBox = new PaintBox(this.$block, this.type as string)
-    $click(this.$picker, () => {
+    this.$picker.addEventListener('click', () => {
       this.openColorDialog()
     })
   }

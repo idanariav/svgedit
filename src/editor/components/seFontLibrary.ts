@@ -152,6 +152,8 @@ export class SeFontLibrary extends HTMLElement {
   }
 
   connectedCallback () {
+    // once: a move keeps the control as it is (a re-render would empty its popover)
+    if (this._shadow.firstChild) { this._syncTheme(); return }
     const sheet = new CSSStyleSheet()
     sheet.replaceSync(CSS)
     this._shadow.adoptedStyleSheets = [sheet]
@@ -168,7 +170,7 @@ export class SeFontLibrary extends HTMLElement {
     this._syncTheme()
   }
 
-  disconnectedCallback () { this._removeListeners(); this._io?.disconnect() }
+  disconnectedCallback () { if (this._open) this._close(); this._io?.disconnect() }
 
   /**
    * Lazily load a tiny preview of one font so its name renders in its own

@@ -13,7 +13,7 @@
  */
 import { getUserDataAdapter } from './userDataAdapter.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
-import { TOOL_CATEGORIES, categoryOf, categoryOrder, slotIdOf } from './toolCategories.ts'
+import { OTHER_CATEGORY, TOOL_CATEGORIES, categoryOf, categoryOrder, slotIdOf } from './toolCategories.ts'
 
 /** A saved order: the column's items and the drawer's, in order; `v` is absent in an order saved before categories. */
 export interface StoredToolOrder { v?: number, main: string[], overflow: string[] }
@@ -102,6 +102,18 @@ export const planToolOrder = (currentIds: string[], stored: StoredToolOrder | nu
 }
 
 /**
+ * Put the drawer's tools in the order it shows them: by category heading, keeping the order within one. Keyboard moves
+ * and drops work in document order, so it must be the order on screen.
+ * @param drawer `#tools_overflow`
+ */
+export const groupDrawer = (drawer: Element): void => {
+  const keys = [...TOOL_CATEGORIES.map((c) => c.key), OTHER_CATEGORY]
+  const now = Array.from(drawer.children)
+  const grouped = [...now].sort((a, b) => keys.indexOf(categoryOf(a.id)) - keys.indexOf(categoryOf(b.id)))
+  if (grouped.some((el, i) => el !== now[i])) drawer.append(...grouped)
+}
+
+/**
  * Flag the first item of each category so CSS can draw a divider above it, and name each item's category for the
  * drawer's headings (`slot="cat-<key>"`, see `se-tool-overflow`). Derived from the current order (not stored), so it
  * stays right after any reorder.
@@ -116,8 +128,11 @@ export const markToolGroups = (container: Element): void => {
     el.setAttribute('slot', `cat-${cat}`)
     prev = cat
   })
-  container.querySelector(':scope > #tools_overflow')?.querySelectorAll(':scope > [id]').forEach((el) => {
+  const drawer = container.querySelector(':scope > #tools_overflow')
+  if (!drawer) return
+  drawer.querySelectorAll(':scope > [id]').forEach((el) => {
     el.classList.remove('tool-group-start')
     el.setAttribute('slot', `cat-${categoryOf(el.id)}`)
   })
+  groupDrawer(drawer)
 }

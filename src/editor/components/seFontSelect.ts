@@ -169,6 +169,8 @@ export class SeFontSelect extends HTMLElement {
   }
 
   connectedCallback () {
+    // once: a move keeps the control as it is (a re-render would drop its state and leave listeners behind)
+    if (this._trigger) return
     const sheet = new CSSStyleSheet()
     sheet.replaceSync(CSS)
     this._shadow.adoptedStyleSheets = [sheet]
@@ -192,7 +194,7 @@ export class SeFontSelect extends HTMLElement {
     this._renderTrigger()
   }
 
-  disconnectedCallback () { this._removeListeners() }
+  disconnectedCallback () { if (this._open) this._close() }
 
   /** Build the option list from parsed labels + values (paired by index). */
   _rebuildOptions () {

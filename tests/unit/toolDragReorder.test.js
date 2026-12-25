@@ -232,4 +232,47 @@ describe('initToolDragReorder', () => {
         .toEqual(['a', 'b', 'c'])
     })
   })
+
+  describe('the drawer, grouped by category', () => {
+    let host, items, placed
+
+    beforeEach(() => {
+      document.body.innerHTML = ''
+      const column = document.createElement('div')
+      host = document.createElement('div')
+      items = [['x', 'cat-insert'], ['y', 'cat-color'], ['z', 'cat-color']].map(([id, slot]) => {
+        const el = makeTool(id)
+        el.setAttribute('slot', slot)
+        return el
+      })
+      host.append(...items)
+      host.setAttribute('opened', '')
+      column.append(makeTool('m'), host)
+      document.body.append(column)
+      placed = []
+      initToolDragReorder({ container: column, overflowHost: host, onChange: () => {}, onPlaced: (el) => placed.push(el.id) })
+    })
+
+    const press = (el, ...keys) => keys.forEach((key) => el.dispatchEvent(keyEvent('keydown', key)))
+    const order = () => Array.from(host.children).map((el) => el.id)
+
+    it('arrow up from the first of a category takes the tool out, not into the group above it', () => {
+      press(items[1], ' ', 'ArrowUp')
+      expect(order()).toEqual(['x', 'z'])
+      expect(document.querySelector('#y').parentElement).not.toBe(host)
+    })
+
+    it('a move within a category reports the tool as placed by the user once it is dropped', () => {
+      press(items[1], ' ', 'ArrowDown')
+      expect(placed).toEqual([])
+      press(items[1], ' ')
+      expect(order()).toEqual(['x', 'z', 'y'])
+      expect(placed).toEqual(['y'])
+    })
+
+    it('picking a tool up and putting it straight back places nothing', () => {
+      press(items[1], ' ', ' ')
+      expect(placed).toEqual([])
+    })
+  })
 })

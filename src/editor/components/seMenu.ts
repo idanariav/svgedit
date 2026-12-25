@@ -108,23 +108,13 @@ export class SeMenu extends HTMLElement {
     this.$popup = (this._shadowRoot.querySelector('#menuPopup') as HTMLDivElement)
     this.$label = this.$toggle
     this.imgPath = requireOwnerEditor(this).configObj.curConfig.imgPath
-  }
-
-  /** @function connectedCallback */
-  connectedCallback (): void {
-    this._closeOnItemClick = (e: Event) => {
+    // bound here, not on connect: a moved menu would bind them again
+    this.addEventListener('click', (e) => {
       if ((e.target as Element).closest('se-menu-item')) this.$popup.hidePopover()
-    }
-    this.addEventListener('click', this._closeOnItemClick)
-    this._positionPopup = () => this.positionPopup()
+    })
     this.$popup.addEventListener('toggle', (e) => {
       if ((e as ToggleEvent).newState === 'open') this.positionPopup()
     })
-  }
-
-  /** @function disconnectedCallback */
-  disconnectedCallback (): void {
-    this.removeEventListener('click', (this._closeOnItemClick as EventListener))
   }
 
   /**

@@ -169,3 +169,7 @@ Icons are injected by `src/editor/components/svgIconLoader.ts`, which normalises
 ## Colour dialog additions
 
 `.cp-guide*` (harmony / shades strip, hidden in the popover) and `.cp-stop-tools` / `.cp-stop-tool` (reverse / distribute under the stop bar) in `ColorDialog.css.js` use only the standard tokens (`--fg`, `--muted`, `--field-*`, `--accent`).
+
+## Stacking of the editor's areas
+
+`#tools_top` (`z-index: 7`) sits above `#sidepanels` (6). Each is a stacking layer, so a `position: fixed` popover inside one cannot rise above the other's level whatever its own `z-index`. `tests/e2e/toolbar-popovers.spec.js` hit-tests the toolbar popovers.

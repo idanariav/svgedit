@@ -549,8 +549,9 @@ export const scopedReq = (root: ParentNode): IdRequire => (id: string): HTMLElem
 export const scopedQq = (root: ParentNode) => (sel: string): Element | null => root.querySelector(sel)
 export const scopedQa = (root: ParentNode) => (sel: string): Element[] => [...root.querySelectorAll(sel)]
 export const $click = (element: EventTarget, handler: EventListener): void => {
+  // `click` alone: a browser raises it for a tap too, so a `touchend` binding ran the handler twice (and once more for
+  // the end of a scroll)
   element.addEventListener('click', handler)
-  element.addEventListener('touchend', handler)
 }
 
 /**

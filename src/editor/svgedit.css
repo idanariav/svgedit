@@ -1569,7 +1569,8 @@ hr {
   padding: 0 10px;
   gap: 6px;
   position: relative;
-  z-index: 5;
+  /* above #sidepanels (6): the bar is a stacking layer of its own, so its popovers can rise no higher than it does */
+  z-index: 7;
   /* Stay a single row: overflow horizontally (thin scrollbar) instead of
      wrapping contextual panels (e.g. the star panel) onto a second row. */
   overflow-x: auto;

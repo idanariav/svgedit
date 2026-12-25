@@ -357,7 +357,7 @@
 | `fieldAutoBlur.ts` | Release keyboard focus held by panel input fields |
 | `index.ts` | Imports every custom-element component so that each registers itself |
 | `PaintBox.ts` | `<se-paint-box>` — Fill/stroke paint control |
-| `popoverPlacement.ts` | Places a toolbar popover (a flyout, the Additional tools drawer, the options bar's "⋯") beside or under its button, inside the editor's own box |
+| `popoverPlacement.ts` | Places a toolbar popover (a flyout, the Additional tools drawer, the options bar's "⋯") beside or under its button, inside the editor's own box, and closes it on a press elsewhere |
 | `seButton.ts` | `<se-button>` — Icon button with pressed/disabled states |
 | `seCanvasSettings.ts` | `<se-canvas-settings>` — Canvas popover (W/H inputs + ratio/size presets + background colour + layouts + Apply/Reset) |
 | `seClassSelect.ts` | `<se-class-select>` — Class/style-preset picker for `#elem_class`: scope-filtered dropdown of saved classes + "+"/trash buttons + save/update popover (name, scope, attribute checklist, "Default for… |

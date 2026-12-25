@@ -188,7 +188,7 @@ describe('se-flyingbutton', () => {
 
   it('clicking a slotted se-button switches the activeSlot, sets pressed, and closes the menu', () => {
     const el = mountFlyingButton()
-    el.$menu.classList.add('open')
+    el.opened = true
 
     const secondButton = el.$elements[1]
     secondButton.dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -196,6 +196,8 @@ describe('se-flyingbutton', () => {
     expect(el.activeSlot).toBe(secondButton)
     expect(el.pressed).toBe(true)
     expect(el.$menu.classList.contains('open')).toBe(false)
+    // the attribute too, or the next open is a no-op
+    expect(el.opened).toBe(false)
   })
 
   it('closes the opened menu on an outside document click', () => {

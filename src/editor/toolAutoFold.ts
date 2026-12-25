@@ -4,7 +4,8 @@
  *
  * The fold is *temporary*: a folded tool carries `data-auto-folded` and is never saved as an overflow tool
  * (`withoutFold` puts it back at the end of the main list before the order is persisted), so shrinking the
- * window and growing it again leaves the user's own order untouched.
+ * window and growing it again leaves the user's own order untouched. A folded tool the user arranges inside the
+ * drawer stops being folded (`release`).
  *
  * @module toolAutoFold
  */
@@ -21,15 +22,23 @@ export const withoutFold = ({ main, overflow }: { main: string[], overflow: stri
   overflow: overflow.filter((id) => !folded.includes(id))
 })
 
-export const initToolAutoFold = ({ container, overflowHost }: { container: HTMLElement, overflowHost: HTMLElement }): { fit: () => void, folded: () => string[], destroy: () => void } => {
-  const foldedEls = () => Array.from(overflowHost.children).filter((el) => el.hasAttribute(FOLDED))
+export const initToolAutoFold = ({ container, overflowHost, onFold }: { container: HTMLElement, overflowHost: HTMLElement, onFold?: () => void }): { fit: () => void, folded: () => string[], release: (el: Element) => void, destroy: () => void } => {
+  // the folded tools in their main-row order, kept here: the drawer shows (and holds) them by category
+  let tail: HTMLElement[] = []
+  const held = () => (tail = tail.filter((el) => el.parentElement === overflowHost && el.hasAttribute(FOLDED)))
   const overflows = () => container.scrollHeight > container.clientHeight + 1
 
-  const unfoldAll = () => {
-    foldedEls().forEach((el) => {
-      el.removeAttribute(FOLDED)
-      container.insertBefore(el, overflowHost)
-    })
+  const fold = (el: HTMLElement) => {
+    el.setAttribute(FOLDED, '')
+    overflowHost.insertBefore(el, overflowHost.firstChild)
+    tail.unshift(el)
+  }
+
+  const unfold = (): HTMLElement => {
+    const el = tail.shift() as HTMLElement
+    el.removeAttribute(FOLDED)
+    container.insertBefore(el, overflowHost)
+    return el
   }
 
   const fit = () => {
@@ -37,14 +46,11 @@ export const initToolAutoFold = ({ container, overflowHost }: { container: HTMLE
     Array.from(container.querySelectorAll(`[${FOLDED}]`))
       .filter((el) => el.parentElement !== overflowHost)
       .forEach((el) => el.removeAttribute(FOLDED))
-    // The folded tools sit first in the overflow, so taking the first one back restores the main order.
-    while (foldedEls().length) {
-      const el = foldedEls()[0]
-      el.removeAttribute(FOLDED)
-      container.insertBefore(el, overflowHost)
+    // The first folded tool is the next of the main row, so taking it back restores the order.
+    while (held().length) {
+      const el = unfold()
       if (overflows()) {
-        el.setAttribute(FOLDED, '')
-        overflowHost.insertBefore(el, overflowHost.firstChild)
+        fold(el)
         break
       }
     }
@@ -54,9 +60,9 @@ export const initToolAutoFold = ({ container, overflowHost }: { container: HTMLE
       const el = main[main.length - 1] as HTMLElement | undefined
       if (!el) break
       if (el.tabIndex === 0) { el.tabIndex = -1; overflowHost.tabIndex = 0 }
-      el.setAttribute(FOLDED, '')
-      overflowHost.insertBefore(el, overflowHost.firstChild)
+      fold(el)
     }
+    onFold?.()
   }
 
   let queued = 0
@@ -70,11 +76,13 @@ export const initToolAutoFold = ({ container, overflowHost }: { container: HTMLE
 
   return {
     fit,
-    folded: () => foldedEls().map((el) => el.id),
+    folded: () => held().map((el) => el.id),
+    // a folded tool the user arranged within the drawer is theirs: it stays there, and is saved there
+    release: (el) => el.removeAttribute(FOLDED),
     destroy () {
       observer.disconnect()
       if (queued) cancelAnimationFrame(queued)
-      unfoldAll()
+      while (held().length) unfold()
     }
   }
 }

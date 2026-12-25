@@ -72,6 +72,28 @@ describe('initToolAutoFold', () => {
     expect(fold.folded()).toEqual([])
   })
 
+  it('keeps the main order when the drawer is rearranged while tools are folded', () => {
+    room = 2
+    const fold = initToolAutoFold({ container, overflowHost: host })
+    fold.fit()
+    host.append(host.querySelector('#c')) // the drawer shows by category, not by main order
+    expect(fold.folded()).toEqual(['c', 'd'])
+    room = 10
+    fold.fit()
+    expect(ids(container)).toEqual(['a', 'b', 'c', 'd', 'tools_overflow'])
+  })
+
+  it('a released tool stays in the drawer and is no longer counted as folded', () => {
+    room = 2
+    const fold = initToolAutoFold({ container, overflowHost: host })
+    fold.fit()
+    fold.release(host.querySelector('#c'))
+    expect(fold.folded()).toEqual(['d'])
+    room = 10
+    fold.fit()
+    expect(ids(host)).toEqual(['c', 'mine'])
+  })
+
   it('treats a folded tool dragged back to the main row as the user\'s own', () => {
     room = 2
     const fold = initToolAutoFold({ container, overflowHost: host })

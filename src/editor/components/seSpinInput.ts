@@ -206,6 +206,48 @@ export class SESpinInput extends HTMLElement {
     this._onBurstInput = this._onBurstInput.bind(this)
     this._initScrub()
     this._updateButtonState()
+    // bound here, not on connect: the toolbars move their controls, and each move would add the listeners again
+    this.$upBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault() // keep focus on the input, not the button
+      this._startHold(1, this.$upBtn)
+    })
+    this.$downBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault()
+      this._startHold(-1, this.$downBtn)
+    })
+    this.$input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        this._step(1)
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        this._step(-1)
+      }
+    })
+    this.$input.addEventListener('keyup', (e) => {
+      e.preventDefault()
+      // Only an edit reports: a release that changed no text (Tab into the field, Shift) would write the value again, and
+      // a blank field (a mixed value; Number('') is 0) would write it onto every shape.
+      const typed = (e.target as HTMLInputElement).value
+      if (typed !== this._settled && typed.trim() !== '' && !isNaN(Number(typed))) {
+        this.value = (e.target as HTMLInputElement).value
+        this._reportTyped()
+      }
+    })
+    this.$input.addEventListener('focus', () => { this._typingSeq++ })
+    this.$input.addEventListener('change', (e) => {
+      e.preventDefault()
+      // The browser's change (a blur after typing) repeats what the keyup already reported. By then the selection may be
+      // another one (the field is not refreshed for several shapes), and the value would land on it.
+      const typed = (e.target as HTMLInputElement).value
+      if (typed === this._settled) return
+      this.value = typed
+      if (this.value.trim() === '') return
+      this._reportTyped()
+    })
+    // Release focus after a short idle period so tool shortcuts / Delete reach
+    // the canvas instead of being swallowed by this field.
+    attachIdleBlur(this)
   }
 
   /**
@@ -555,51 +597,6 @@ export class SESpinInput extends HTMLElement {
   /** @function set */
   set size (value: string | number) {
     this.setAttribute('size', String(value))
-  }
-
-  /** @function connectedCallback */
-  connectedCallback (): void {
-    this.$upBtn.addEventListener('mousedown', (e) => {
-      e.preventDefault() // keep focus on the input, not the button
-      this._startHold(1, this.$upBtn)
-    })
-    this.$downBtn.addEventListener('mousedown', (e) => {
-      e.preventDefault()
-      this._startHold(-1, this.$downBtn)
-    })
-    this.$input.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        this._step(1)
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault()
-        this._step(-1)
-      }
-    })
-    this.$input.addEventListener('keyup', (e) => {
-      e.preventDefault()
-      // Only an edit reports: a release that changed no text (Tab into the field, Shift) would write the value again, and
-      // a blank field (a mixed value; Number('') is 0) would write it onto every shape.
-      const typed = (e.target as HTMLInputElement).value
-      if (typed !== this._settled && typed.trim() !== '' && !isNaN(Number(typed))) {
-        this.value = (e.target as HTMLInputElement).value
-        this._reportTyped()
-      }
-    })
-    this.$input.addEventListener('focus', () => { this._typingSeq++ })
-    this.$input.addEventListener('change', (e) => {
-      e.preventDefault()
-      // The browser's change (a blur after typing) repeats what the keyup already reported. By then the selection may be
-      // another one (the field is not refreshed for several shapes), and the value would land on it.
-      const typed = (e.target as HTMLInputElement).value
-      if (typed === this._settled) return
-      this.value = typed
-      if (this.value.trim() === '') return
-      this._reportTyped()
-    })
-    // Release focus after a short idle period so tool shortcuts / Delete reach
-    // the canvas instead of being swallowed by this field.
-    attachIdleBlur(this)
   }
 
   /** @function disconnectedCallback */
