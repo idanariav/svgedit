@@ -383,17 +383,13 @@ export const init = (canvas: SvgCanvas): {
       state.begun = true
     }
     const box = state.plan ? state.startBox as BBox : hasMatrix ? state.initBox : requireBBox(selected)
-    let left = box.x
-    let top = box.y
-    let { width, height } = box
+    const { x: left, y: top, width, height } = box
     let dx = (x - svgCanvas.getStartX())
     let dy = (y - svgCanvas.getStartY())
 
     if (svgCanvas.getCurConfig().gridSnapping) {
       dx = svgCanvas.snapToGrid(dx)
       dy = svgCanvas.snapToGrid(dy)
-      height = svgCanvas.snapToGrid(height)
-      width = svgCanvas.snapToGrid(width)
     }
 
     // if rotated, adjust the dx,dy values
@@ -434,13 +430,6 @@ export const init = (canvas: SvgCanvas): {
     const translateOrigin = svgRoot.createSVGTransform()
     const scale = svgRoot.createSVGTransform()
     const translateBack = svgRoot.createSVGTransform()
-
-    if (svgCanvas.getCurConfig().gridSnapping) {
-      left = svgCanvas.snapToGrid(left)
-      tx = svgCanvas.snapToGrid(tx)
-      top = svgCanvas.snapToGrid(top)
-      ty = svgCanvas.snapToGrid(ty)
-    }
 
     translateOrigin.setTranslate(-(left + tx), -(top + ty))
     // A text always keeps its proportions (letters are not stretched). Images do by default and relax when shift pressed

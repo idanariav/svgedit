@@ -7,6 +7,7 @@
 import { getUnits } from './units.ts'
 import { assignAttributes, getRotationAngle } from './dom-utils.ts'
 import { strokeForBake } from './model-commands.ts'
+import { takesPositions } from './placement.ts'
 import { getBBox } from './bbox-utils.ts'
 import {
   isIdentity,
@@ -33,6 +34,12 @@ const TAG_RECALC_ATTRS: Record<string, string[]> = {
   image: ['width', 'height', 'x', 'y'],
   text: ['x', 'y'],
   tspan: ['x', 'y']
+}
+
+/** The point a rotation matrix turns about (its angle is not zero). */
+const rotationCentre = ({ a, b, e, f }: SVGMatrix): { x: number, y: number } => {
+  const det = (1 - a) * (1 - a) + b * b
+  return { x: ((1 - a) * e - b * f) / det, y: (b * e + (1 - a) * f) / det }
 }
 
 /**
@@ -248,7 +255,8 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
     }
 
     // Avoid remapping transforms on <use> to preserve referenced positioning/rotation
-    if (selected.tagName === 'use') {
+    // (nor on a text whose own x / y cannot say the move: baked, a list became NaN and a text on a path stayed put)
+    if (selected.tagName === 'use' || (selected.tagName === 'text' && !takesPositions(selected))) {
       return false
     }
 
@@ -373,6 +381,8 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
       for (let i = 0; i < tlist.numberOfItems; ++i) {
         const xform = tlist.getItem(i)
         if (xform.type === SVGTransform.SVG_TRANSFORM_ROTATE) {
+          // the centre it turns about now is its own, not the box's: an imported or older rotate() may sit off it
+          oldcenter = rotationCentre(xform.matrix)
           tlist.removeItem(i)
           break
         }

@@ -1016,4 +1016,37 @@ describe('coords', function () {
 
     assert.ok(true)
   })
+
+  it('Test remapElement leaves a text\'s font size alone on a move, whatever its unit', function () {
+    for (const size of ['24', '18pt', '1.5em', null]) {
+      const text = document.createElementNS(NS.SVG, 'text')
+      if (size) text.setAttribute('font-size', size)
+      const row = document.createElementNS(NS.SVG, 'tspan')
+      row.setAttribute('font-size', '12pt')
+      text.append(row)
+      svg.append(text)
+      const m = svg.createSVGMatrix()
+      m.e = 100
+      coordsCanvas.remapElement(text, { x: 1, y: 2 }, m)
+      assert.equal(text.getAttribute('font-size'), size)
+      assert.equal(row.getAttribute('font-size'), '12pt')
+      text.remove()
+    }
+  })
+
+  it('Test remapElement scales a font size keeping its unit', function () {
+    const text = document.createElementNS(NS.SVG, 'text')
+    text.setAttribute('font-size', '18pt')
+    const row = document.createElementNS(NS.SVG, 'tspan')
+    row.setAttribute('font-size', '1.5em')
+    text.append(row)
+    svg.append(text)
+    const m = svg.createSVGMatrix()
+    m.a = 2
+    m.d = 2
+    coordsCanvas.remapElement(text, { x: 1, y: 2 }, m)
+    assert.equal(text.getAttribute('font-size'), '36pt')
+    assert.equal(row.getAttribute('font-size'), '1.5em')
+    text.remove()
+  })
 })

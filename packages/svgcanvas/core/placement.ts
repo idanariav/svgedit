@@ -251,6 +251,12 @@ const isPosition = (node: Element): boolean =>
   ['x', 'y'].every((n) => !node.hasAttribute(n) || NUMBER.test(node.getAttribute(n) as string)) && Array.from(node.children).every(isPosition)
 
 /**
+ * Whether a `<text>` can take a move in its own `x` / `y` and its rows': not when they are lists or have units (one number
+ * cannot say them), nor on a path (its `x` slides along the rail). Every writer of a text's position asks this one.
+ */
+export const takesPositions = (text: Element): boolean => isPosition(text) && !text.querySelector('textPath')
+
+/**
  * The entry of a `<text>` or `<use>` move. A text takes the move in its own `x` / `y` (and its rows'), with a turn kept as
  * the leading `rotate()`. A text on a path, scaled, skewed or positioned by lists or units, and any `<use>` (its `x` / `y`
  * stay where the reference was placed), take a matrix in front instead. Null for a transform that hides a turn or a skew
@@ -264,7 +270,7 @@ const planAnchored = (el: Element): DragEntry | null => {
     const m = parseMatrix(transform)
     if (/rotate\(/.test(transform) || (m && (Math.abs(m[1]) > 1e-9 || (m[0] < 0 && m[3] < 0)))) return null
   }
-  if (el.localName === 'text' && !fixed && isPosition(el) && !el.querySelector('textPath')) {
+  if (el.localName === 'text' && !fixed && takesPositions(el)) {
     const turned = ROTATE.exec(transform)
     if (turned) {
       if (!turned[4]) return { ...IDENTITY, rot: { angle: Number(turned[1]), cx: Number(turned[2]), cy: Number(turned[3]) } }

@@ -19,6 +19,7 @@ import {
   getTransformList
 } from './math.ts'
 import { getUnits } from './units.ts'
+import { scaledTextLength } from './placement.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BBoxObject } from './bbox-utils.ts'
 
@@ -57,7 +58,6 @@ export interface RemapChanges {
   y1: number
   x2: number
   y2: number
-  'font-size'?: number
   points: Array<{ x: number, y: number }>
   d: PathSegEntry[]
   [attr: string]: unknown
@@ -128,6 +128,21 @@ export const createCoords = (canvas: SvgCanvas): CoordsApi => {
     const remap = (x: number, y: number) => transformPoint(x, y, m)
     const scalew = (w: number): number => m.a * w
     const scaleh = (h: number): number => m.d * h
+    // A font size is written only when the matrix scales: a move leaves the attribute as it is (parsed and written back,
+    // 18pt became 18px, and grid snapping rounded 24 to 20). A size with a unit keeps it, a relative one follows by itself.
+    // `always`: an element with no absolute size of its own (inherited) takes the computed one, scaled.
+    const scaleFontSize = (el: Element, always: boolean): void => {
+      const s = Math.abs(m.a)
+      if (Math.abs(s - 1) < 1e-9) return
+      const own = el.getAttribute('font-size')
+      const scaled = own ? scaledTextLength('font-size', own, s) : null
+      if (scaled !== null && scaled !== own) {
+        el.setAttribute('font-size', scaled)
+      } else if (always) {
+        const size = parseFloat(window.getComputedStyle(el).fontSize)
+        if (!isNaN(size)) assignAttributes(el, { 'font-size': size * s }, 1000, true)
+      }
+    }
     const doSnapping =
     svgCanvas.getGridSnapping?.() &&
     (selected?.parentNode?.parentNode as Element | null | undefined)?.localName === 'svg'
@@ -278,19 +293,8 @@ export const createCoords = (canvas: SvgCanvas): CoordsApi => {
         changes.x = pt.x
         changes.y = pt.y
 
-        // Scale font-size
-        let fontSize = selected.getAttribute('font-size')
-        if (!fontSize) {
-        // If not directly set, try computed style
-          fontSize = window.getComputedStyle(selected).fontSize
-        }
-        const fontSizeNum = parseFloat(fontSize)
-        if (!isNaN(fontSizeNum)) {
-        // Assume uniform scaling and use m.a
-          changes['font-size'] = fontSizeNum * Math.abs(m.a)
-        }
-
         finishUp()
+        scaleFontSize(selected, true)
 
         // Handle child 'tspan' elements
         const childNodes = selected.childNodes
@@ -311,16 +315,12 @@ export const createCoords = (canvas: SvgCanvas): CoordsApi => {
               childChanges.y = childPtY
             }
 
-            // Only a size of its own is scaled: one it inherits follows the text's (writing the computed
-            // size onto every row on each move, as this used to, left it behind after an undo).
-            const tspanFSNum = parseFloat(child.getAttribute('font-size') ?? '')
-            if (!isNaN(tspanFSNum)) {
-              childChanges['font-size'] = tspanFSNum * Math.abs(m.a)
-            }
-
-            if (hasX || hasY || childChanges['font-size']) {
+            if (hasX || hasY) {
               assignAttributes(child, childChanges, 1000, true)
             }
+            // Only a size of its own is scaled: one it inherits follows the text's (writing the computed
+            // size onto every row on each move, as this used to, left it behind after an undo).
+            scaleFontSize(child, false)
           }
         }
         // An area text scales its box with the type (see text-attrs.js) and lays its rows out again.
@@ -331,18 +331,8 @@ export const createCoords = (canvas: SvgCanvas): CoordsApi => {
         const pt = remap(changes.x, changes.y)
         changes.x = pt.x
         changes.y = pt.y
-
-        // Handle tspan font-size scaling
-        let tspanFS = selected.getAttribute('font-size')
-        if (!tspanFS) {
-          tspanFS = window.getComputedStyle(selected).fontSize
-        }
-        const tspanFSNum = parseFloat(tspanFS)
-        if (!isNaN(tspanFSNum)) {
-          changes['font-size'] = tspanFSNum * Math.abs(m.a)
-        }
-
         finishUp()
+        scaleFontSize(selected, true)
         break
       }
       case 'g': {

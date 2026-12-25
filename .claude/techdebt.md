@@ -136,3 +136,15 @@ delegation; it changes what the tool offers on such shapes.
 - **The live preview of a gradient ignores the dialog's opacity** (`seColorPicker.ts`); Apply does set it.
 
 The proper fix is to edit the loaded gradient's model (replace only what a control changed). Medium.
+
+## One unplannable element sends a whole multi-selection drag to the DOM bake (2026-12-25)
+
+`dragPlan` (model-commands.ts) returns null if any one element cannot be planned (a value with units is enough), and every
+element of the drag, texts included, then bakes through `recalculateDimensions`: a second, lossier writer of placement.
+Six defects were found there at once. The proper shape is a plan per element (the policy places what it can; only the rest
+takes the DOM route), then retiring the DOM bake's branches that nothing else reaches.
+
+## `updateClipPath` has no caller (2026-12-25)
+
+`recalculate.ts` exports it on the canvas (`RecalculateApi`); nothing in `packages/` or `src/` calls it, and its
+`translatePoints` reads only comma-separated `points`. Delete it once it is confirmed no host uses it.
