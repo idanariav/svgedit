@@ -20,6 +20,12 @@ A selection resize is all-or-nothing on the model (`dragPlan`): with a turned or
 the DOM way, and a `<text>`'s `letter-spacing`, `word-spacing` and `dx` / `dy` are not scaled by that bake (the preview
 showed them scaled). Small: plan per element in `resizeGroup` and give the rest their matrix in the same preview.
 
+## A turned arc is measured with its axes unturned
+
+`pathActions.resetOrientation` (the bbox of a path with a transform, `bbox-utils.ts`) maps every x / y pair but leaves an
+arc's `angle` and radii alone, so an elliptical arc under a rotation or uneven scale gets a wrong box. Found by reading
+while fixing node edits on arcs; not reproduced. Rewriting with `toLinesAndCubicsD` (or `svgpath`'s `matrix`) first would fix it.
+
 ## Closed subpaths must carry an explicit closing lineto
 
 The node editor (`Path#init`, `opencloseSubPath`, delete-node) models a closed
@@ -30,7 +36,8 @@ node grip). `ensureExplicitClosingSegments()` in `path-method.js` repairs
 path enters the editor. It only reads absolute end-point segments, which is
 enough because `prepareSvg` (`selection.ts`) rewrites every loaded path to absolute
 commands first (`H`/`V` and relative segments included; pinned in
-`tests/unit/path-closed-node-model.test.js`).
+`tests/unit/path-closed-node-model.test.js`). `Path#init` also rewrites arcs, quadratics and `S` / `T` as cubics
+(`ensureLinesAndCubics`), so node commands only ever handle `M L C Z`; keep it that way.
 
 ## Tier 0 follow-ups (VectorCraft port, 2026-10-10)
 

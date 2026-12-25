@@ -280,11 +280,9 @@ const attach = (a: SubPath, aAtEnd: boolean, b: SubPath, bAtEnd: boolean, merge:
   a.anchors.push(...b.anchors)
 }
 
-const REL = new Set([3, 5, 7, 9, 11, 13, 15, 17, 19])
-
 /**
- * Build anchor subpaths from the node editor's segment list, remembering which
- * anchor each segment index is the grip of. The editor models a closed subpath
+ * Build anchor subpaths from the node editor's segment list (absolute `M`, `L`, `C`, `Z`: `Path#init` rewrites anything
+ * else), remembering which anchor each segment index is the grip of. The editor models a closed subpath
  * as `M start … <segment back to start> Z`: that closing segment (and `M`) both
  * stand for the start anchor, which is folded into one anchor here.
  * @param segs - `Path#segs`.
@@ -293,81 +291,25 @@ const REL = new Set([3, 5, 7, 9, 11, 13, 15, 17, 19])
 export const segsToSubpaths = (segs: NodeSeg[]): { subpaths: SubPath[], owner: Map<number, [number, number]> } => {
   const subpaths: SubPath[] = []
   const grips: number[][][] = [] // per subpath: per anchor, the seg indices that grip it
-  let cx = 0
-  let cy = 0
-  let sx = 0
-  let sy = 0
-  let prevC2: number[] | null = null // for S/s reflection
   let cur = null as SubPath | null
   let curGrips = null as number[][] | null
   const pt = (x: number, y: number): Pt => ({ x, y })
-  const addAnchor = (i: number, x: number, y: number, c1?: number[], c2?: number[]): void => {
-    if (!cur || !curGrips) return
-    const prev = cur.anchors[cur.anchors.length - 1]
-    if (c1) prev.hOut = pt(c1[0], c1[1])
-    cur.anchors.push({ p: pt(x, y), hIn: c2 ? pt(c2[0], c2[1]) : pt(x, y), hOut: pt(x, y) })
-    curGrips.push([i])
-    prevC2 = c2 ?? null
-    cx = x
-    cy = y
-  }
-  segs.forEach((seg, i) => {
-    const t = seg.type
-    const it = seg.item
-    const rel = REL.has(t)
-    const ox = rel ? cx : 0
-    const oy = rel ? cy : 0
-    switch (t) {
-      case 2:
-      case 3:
-        cx = ox + it.x
-        cy = oy + it.y
-        sx = cx
-        sy = cy
-        cur = { closed: false, anchors: [{ p: pt(cx, cy), hIn: pt(cx, cy), hOut: pt(cx, cy) }] }
-        curGrips = [[i]]
-        subpaths.push(cur)
-        grips.push(curGrips)
-        prevC2 = null
-        break
-      case 1:
-        if (cur) cur.closed = true
-        cx = sx
-        cy = sy
-        prevC2 = null
-        break
-      case 6:
-      case 7:
-        addAnchor(i, ox + it.x, oy + it.y, [ox + it.x1, oy + it.y1], [ox + it.x2, oy + it.y2])
-        break
-      case 16:
-      case 17: {
-        const c1 = prevC2 ? [2 * cx - prevC2[0], 2 * cy - prevC2[1]] : [cx, cy]
-        addAnchor(i, ox + it.x, oy + it.y, c1, [ox + it.x2, oy + it.y2])
-        break
+  segs.forEach(({ type, item }, i) => {
+    if (type === 2) { // M
+      cur = { closed: false, anchors: [{ p: pt(item.x, item.y), hIn: pt(item.x, item.y), hOut: pt(item.x, item.y) }] }
+      curGrips = [[i]]
+      subpaths.push(cur)
+      grips.push(curGrips)
+    } else if (type === 1) { // Z
+      if (cur) cur.closed = true
+    } else if (cur && curGrips) { // L or C
+      const a = { p: pt(item.x, item.y), hIn: pt(item.x, item.y), hOut: pt(item.x, item.y) }
+      if (type === 6) {
+        cur.anchors[cur.anchors.length - 1].hOut = pt(item.x1, item.y1)
+        a.hIn = pt(item.x2, item.y2)
       }
-      case 8:
-      case 9: {
-        // quadratic → cubic
-        const qx = ox + it.x1
-        const qy = oy + it.y1
-        const x = ox + it.x
-        const y = oy + it.y
-        addAnchor(i, x, y,
-          [cx + 2 / 3 * (qx - cx), cy + 2 / 3 * (qy - cy)],
-          [x + 2 / 3 * (qx - x), y + 2 / 3 * (qy - y)])
-        break
-      }
-      case 12:
-      case 13:
-        addAnchor(i, ox + it.x, cy)
-        break
-      case 14:
-      case 15:
-        addAnchor(i, cx, oy + it.y)
-        break
-      default: // L and the segments with no cubic form here (arcs, T): a straight line to the end point
-        if (typeof it.x === 'number' && typeof it.y === 'number') addAnchor(i, ox + it.x, oy + it.y)
+      cur.anchors.push(a)
+      curGrips.push([i])
     }
   })
   // Fold a closing segment that lands on the start into the start anchor.

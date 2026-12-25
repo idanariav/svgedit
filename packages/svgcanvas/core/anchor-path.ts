@@ -175,6 +175,50 @@ export const parseAnchors = (d: string, closeTol = EPS): SubPath[] => {
   return out.filter((sp) => sp.anchors.length >= 2)
 }
 
+/**
+ * `d` with the same outline written as absolute `M`, `L`, `C` and `Z` only, one segment for one segment except an arc,
+ * which takes a cubic per quarter turn. This is what the node editor works on (VectorCraft holds paths as lines and cubics
+ * only, so its node tools never meet anything else). The arc and shorthand maths are `parseAnchors`' own, so a live
+ * feature that compares geometry reads the result as unedited.
+ * @returns null when `d` does not parse
+ */
+export const toLinesAndCubicsD = (d: string): string | null => {
+  let segments: Array<[string, ...number[]]>
+  try {
+    const parsed = new SvgPath(d).abs().unarc().unshort() as unknown as { err: string, segments: Array<[string, ...number[]]> }
+    if (parsed.err) return null
+    segments = parsed.segments
+  } catch (_err) {
+    return null
+  }
+  let cur: Pt = { x: 0, y: 0 }
+  let start = cur
+  const pair = (x: number, y: number): string => `${round6(x)},${round6(y)}`
+  return segments.map(([cmd, ...a]) => {
+    if (cmd === 'Z') {
+      cur = start
+      return 'Z'
+    }
+    const end = cmd === 'H'
+      ? { x: a[0], y: cur.y }
+      : cmd === 'V' ? { x: cur.x, y: a[0] } : { x: a[a.length - 2], y: a[a.length - 1] }
+    let out: string
+    if (cmd === 'C') {
+      out = `C${pair(a[0], a[1])} ${pair(a[2], a[3])} ${pair(end.x, end.y)}`
+    } else if (cmd === 'Q') {
+      // c1 = p0 + 2/3 (q - p0), c2 = p3 + 2/3 (q - p3)
+      const k = 2 / 3
+      out = `C${pair(cur.x + k * (a[0] - cur.x), cur.y + k * (a[1] - cur.y))} ` +
+        `${pair(end.x + k * (a[0] - end.x), end.y + k * (a[1] - end.y))} ${pair(end.x, end.y)}`
+    } else {
+      out = `${cmd === 'M' ? 'M' : 'L'}${pair(end.x, end.y)}`
+    }
+    cur = end
+    if (cmd === 'M') start = end
+    return out
+  }).join(' ')
+}
+
 /** Whether the segment between two anchors is a straight line. */
 export const isLineSegment = (a: Anchor, b: Anchor): boolean => same(a.hOut, a.p) && same(b.hIn, b.p)
 

@@ -183,11 +183,14 @@ describe('path', function () {
     pathObj.segs[1].move(-3, 4)
     const seg = path.pathSegList.getItem(1)
 
-    assert.equal(seg.pathSegTypeAsLetter, 'Q')
+    // the quadratic entered the editor as a cubic: the handle by the moved node goes with it
+    assert.equal(seg.pathSegTypeAsLetter, 'C')
     assert.equal(seg.x, 12)
     assert.equal(seg.y, 20)
-    assert.equal(seg.x1, 11)
-    assert.equal(seg.y1, 12)
+    assert.closeTo(seg.x1, 22 / 3, 1e-5)
+    assert.equal(seg.y1, 8)
+    assert.closeTo(seg.x2, 37 / 3 - 3, 1e-5)
+    assert.closeTo(seg.y2, 40 / 3 + 4, 1e-5)
   })
 
   it('Test svgedit.path.Segment.move for smooth cubic curve', function () {
@@ -202,7 +205,7 @@ describe('path', function () {
     pathObj.segs[1].move(5, -6)
     const seg = path.pathSegList.getItem(1)
 
-    assert.equal(seg.pathSegTypeAsLetter, 'S')
+    assert.equal(seg.pathSegTypeAsLetter, 'C')
     assert.equal(seg.x, 20)
     assert.equal(seg.y, 10)
     assert.equal(seg.x2, 18)
@@ -221,10 +224,10 @@ describe('path', function () {
     pathObj.segs[0].move(5, 5)
     const seg = path.pathSegList.getItem(1)
 
-    assert.equal(seg.pathSegTypeAsLetter, 'Q')
+    assert.equal(seg.pathSegTypeAsLetter, 'C')
     assert.equal(seg.x, 20)
     assert.equal(seg.y, 0)
-    assert.equal(seg.x1, 15)
+    assert.closeTo(seg.x1, 20 / 3 + 5, 1e-5)
     assert.equal(seg.y1, 5)
   })
 

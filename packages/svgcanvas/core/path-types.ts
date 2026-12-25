@@ -34,6 +34,7 @@ export interface PathSegListApi {
 export type PathElement = SVGPathElement & {
   pathSegList: PathSegListApi
   createSVGPathSegClosePath(): PathSegItem
+  createSVGPathSegMovetoAbs(x: number, y: number): PathSegItem
   createSVGPathSegLinetoAbs(x: number, y: number): PathSegItem
   createSVGPathSegCurvetoCubicAbs(x: number, y: number, x1: number, y1: number, x2: number, y2: number): PathSegItem
 }

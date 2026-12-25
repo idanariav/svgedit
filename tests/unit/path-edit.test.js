@@ -214,8 +214,8 @@ describe('path-edit', function () {
       ])
     })
 
-    it('reads curves, relative commands and keeps handles', function () {
-      const { subpaths } = segsOf('M0,0 c0,10 10,10 10,0 l5,5') && segsToSubpaths(segsOf('M0,0 c0,10 10,10 10,0 l5,5'))
+    it('reads curves and keeps handles', function () {
+      const { subpaths } = segsToSubpaths(segsOf('M0,0 C0,10 10,10 10,0 L15,5'))
       assert.deepEqual(subpaths[0].anchors.map((a) => [a.p.x, a.p.y]), [[0, 0], [10, 0], [15, 5]])
       assert.deepEqual(subpaths[0].anchors[0].hOut, { x: 0, y: 10 })
       assert.deepEqual(subpaths[0].anchors[1].hIn, { x: 10, y: 10 })

@@ -1,11 +1,32 @@
 import {
   parseAnchors, anchorsToD, segCubic, evalCubic, splitCubic, normalAt,
-  mapNonlinear, catmullRom, seededNoise, anchorBBox, sameAnchorGeometry, sameInk, CLOSE_TOL, cubicLength
+  mapNonlinear, catmullRom, seededNoise, anchorBBox, sameAnchorGeometry, sameInk, CLOSE_TOL, cubicLength, toLinesAndCubicsD
 } from '../../packages/svgcanvas/core/anchor-path.ts'
 
 const close = (a, b, eps = 1e-9) => assert.isBelow(Math.abs(a - b), eps, `${a} vs ${b}`)
 
 describe('anchor-path', function () {
+  describe('toLinesAndCubicsD (what the node editor works on)', function () {
+    it('keeps one segment for one, written absolute', function () {
+      assert.equal(toLinesAndCubicsD('M10,10 h20 v10 l5,5 z l1,0'), 'M10,10 L30,10 L30,20 L35,25 Z L11,10')
+      assert.equal(toLinesAndCubicsD('M0,0 q3,3 6,0 t6,0'), 'M0,0 C2,2 4,2 6,0 C8,-2 10,-2 12,0')
+    })
+
+    it('draws what parseAnchors reads, so a live feature does not see an edit', function () {
+      for (const d of [
+        'M10,10 A40,20 30 1 1 90,60 Z',
+        'M0,0 C0,10 10,10 10,0 S20,-10 20,0 Q30,30 40,0 T60,0 L60,40 Z',
+        'M10,10 a5,5 0 0 1 10,0 h5 V40 H10 Z M50,50 A0,5 0 0 1 60,60'
+      ]) {
+        assert.ok(sameAnchorGeometry(parseAnchors(toLinesAndCubicsD(d), CLOSE_TOL), parseAnchors(d, CLOSE_TOL)), d)
+      }
+    })
+
+    it('returns null for data it cannot read', function () {
+      assert.equal(toLinesAndCubicsD('M0,0 L'), null)
+    })
+  })
+
   describe('parseAnchors / anchorsToD', function () {
     it('round-trips M/L/C on an open path', function () {
       const d = 'M0,0 L10,0 C10,5 15,10 20,10'

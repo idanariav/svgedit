@@ -148,63 +148,32 @@ export const createNodeCommands = (svgCanvas: SvgCanvas, session: NodeEditSessio
       return
     }
 
-    // M 1,1 L 2,2 L 3,3 L 1,1 z // open at 2,2
-    // M 2,2 L 3,3 L 1,1
-
-    // M 1,1 L 2,2 L 1,1 z M 4,4 L 5,5 L6,6 L 5,5 z
-    // M 1,1 L 2,2 L 1,1 z [M 4,4] L 5,5 L(M)6,6 L 5,5 z
-
-    const seg = path.segs[index]
-
-    if (seg.mate) {
-      list.removeItem(index) // Removes last "L"
-      list.removeItem(index) // Removes the "Z"
-      svgCanvas.logDebugEvent?.('path-open-close', {
-        elemId: elem.id, index, action: 'open', before: beforeD, after: elem.getAttribute('d')
-      })
-      path.init().selectPt(index - 1)
-      path.endChanges('Open subpath', { index })
-      return
-    }
-
-    let lastM = 0; let zSeg: number | undefined
-
-    // Find this sub-path's closing point and remove
-    for (let i = 0; i < list.numberOfItems; i++) {
-      const item = list.getItem(i)
-
-      if (item.pathSegType === 2) {
-      // Find the preceding M
-        lastM = i
-      } else if (i === index) {
-      // Remove it
-        list.removeItem(lastM)
-      // index--;
-      } else if (item.pathSegType === 1 && index < i) {
-      // Remove the closing seg of this subpath
-        zSeg = i - 1
-        list.removeItem(i)
-        break
-      }
-    }
-
-    let num = (index - lastM) - 1
-
-    while (num--) {
-      list.insertItemBefore(list.getItem(lastM), zSeg as number)
-    }
-
-    const pt = list.getItem(lastM)
-
-    // Make this point the new "M"
-    svgCanvas.replacePathSeg(2, lastM, [pt.x, pt.y], elem)
-
-    // i = index; // i is local here, so has no effect; what was the intent for this?
+    // Open at the selected node: the segment that ends there goes, the path starts at that node and runs round to where
+    // that segment began. `M a, s1 … sk … sn, Z` becomes `M end(sk), s(k+1) … sn, s1 … s(k-1)`.
+    let m = index
+    while (list.getItem(m).pathSegType !== 2) m--
+    let z = index
+    while (list.getItem(z).pathSegType !== 1) z++
+    const segments = []
+    for (let i = m + 1; i < z; i++) segments.push(list.getItem(i))
+    const k = index - m - 1 // the selected node's segment among them
+    const cut = segments[k]
+    const opened = [
+      (elem as PathElement).createSVGPathSegMovetoAbs(cut.x, cut.y),
+      ...segments.slice(k + 1),
+      ...segments.slice(0, k)
+    ]
+    for (let i = z; i >= m; i--) list.removeItem(i)
+    opened.forEach((item, i) => {
+      if (m + i < list.numberOfItems) list.insertItemBefore(item, m + i)
+      else list.appendItem(item)
+    })
 
     svgCanvas.logDebugEvent?.('path-open-close', {
       elemId: elem.id, index, action: 'open', before: beforeD, after: elem.getAttribute('d')
     })
-    path.init().selectPt(0)
+    // cut at the closing node the new end is the node before it, else the new start
+    path.init().selectPt(k === segments.length - 1 ? index - 1 : m)
     path.endChanges('Open subpath', { index })
   }
 

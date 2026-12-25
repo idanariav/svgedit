@@ -9,6 +9,7 @@
 import { NS } from './namespaces.ts'
 import { restoreAttr } from './dom-utils.ts'
 import { setNodeKindD } from './node-kind.ts'
+import { toLinesAndCubicsD } from './anchor-path.ts'
 import type { NodeKind } from './node-kind.ts'
 import {
   transformPoint, getMatrix, getMatrixToContent, matrixMultiply, isIdentity
@@ -362,12 +363,8 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
     }
 
     showCtrlPts (y: boolean): void {
-      if (!this.ctrlpts) return
-      for (const i in this.ctrlpts) {
-        if ({}.hasOwnProperty.call(this.ctrlpts, i)) {
-          this.ctrlpts[i as keyof CtrlPoints].setAttribute('display', y ? 'inline' : 'none')
-        }
-      }
+      this.showCtrlPt('c1', y)
+      this.showCtrlPt('c2', y)
     }
 
     /**
@@ -570,6 +567,22 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
     }
   }
 
+  /**
+   * The node editor works on lines and cubics only: splitting, deleting, smoothing and retyping a node have no meaning for
+   * an arc, a quadratic or a shorthand curve (whose shape hangs on the segment before it). A path written with any other
+   * command is rewritten, same outline, as it enters the editor.
+   */
+  const ensureLinesAndCubics = (elem: PathElement): void => {
+    const segList = elem.pathSegList
+    const plain = [1, 2, 4, 6] // Z, M, L, C (absolute)
+    for (let i = 0; i < segList.numberOfItems; i++) {
+      if (plain.includes(segList.getItem(i).pathSegType)) continue
+      const d = toLinesAndCubicsD(elem.getAttribute('d') ?? '')
+      if (d !== null) elem.setAttribute('d', d)
+      return
+    }
+  }
+
   class Path implements PathObject {
     elem: PathElement
     segs: PathSegment[] = []
@@ -603,6 +616,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         el.setAttribute('display', 'none')
       })
 
+      ensureLinesAndCubics(this.elem)
       ensureExplicitClosingSegments(this.elem)
       const segList = this.elem.pathSegList
       const len = segList.numberOfItems
