@@ -12,7 +12,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -225,5 +225,19 @@ describe('repair-drawings: text-whitespace', () => {
   it('leaves text content, a one-line text, a self-closing text and <textPath> rows alone when already clean', () => {
     const clean = doc('<text x="1" xml:space="preserve">a b </text><text/>\n <rect/>\n <text>a <tspan>b</tspan> c</text><text><textPath href="#p">on a path</textPath></text>')
     expect(repair.run(clean)).toBe(clean)
+  })
+})
+
+describe('repair-drawings: layer-name-escaped', () => {
+  const titled = (name) => `<svg><g class="layer"><title>${name}</title><text>&amp;amp;</text></g></svg>`
+
+  it('takes the extra escapes off a layer title, however many renames stacked them, and nothing else', () => {
+    expect(repairSvg(titled('Tom&amp;#x27;s R&amp;amp;amp;D')))
+      .toEqual({ source: titled('Tom&#x27;s R&amp;D'), applied: ['layer-name-escaped'] })
+  })
+
+  it('leaves a name escaped once, as the serializer writes it', () => {
+    const clean = titled('R&amp;D &lt;1&gt;')
+    expect(repairSvg(clean)).toEqual({ source: clean, applied: [] })
   })
 })

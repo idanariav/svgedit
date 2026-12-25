@@ -132,4 +132,12 @@ describe('se-select', () => {
     expect(handler.mock.calls[0][0].detail).toEqual({ value: 'b' })
     expect(el.value).toBe('b')
   })
+
+  it('clearOptions() empties the list, options and dividers, also after addOption()', () => {
+    const el = mountElement('se-select')
+    el.addOption('Sky, clouds :: far')
+    el.addSeparator()
+    el.clearOptions()
+    expect(el.$select.childElementCount).toBe(0)
+  })
 })

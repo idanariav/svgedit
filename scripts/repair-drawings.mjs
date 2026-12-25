@@ -170,6 +170,20 @@ export const REPAIRS = [
     name: 'text-whitespace',
     run: (source) => source.replace(/(<text\b(?:[^>]*[^/>])?>)([\s\S]*?)(<\/text>)/g, (whole, open, content, close) =>
       /</.test(content) ? open + content.replace(/^\s+(?=<)|(>)\s+(?=<)|(>)\s+$/g, '$1$2') + close : whole)
+  },
+  {
+    // Renaming a layer escaped the name before storing it as the title's text, so `Tom's` became `Tom&#x27;s` (saved as
+    // `Tom&amp;#x27;s`), once more on every later rename (checkDrawing's `layer-name-escaped`). Takes the extra levels off a
+    // layer's title. A layer named with a literal `&amp;` on purpose would lose it: read the dry run.
+    name: 'layer-name-escaped',
+    run: (source) => source.replace(/(<g\b[^>]*\sclass="(?:[^"]*\s)?layer(?:\s[^"]*)?"[^>]*>\s*<title\b[^>]*>)([^<]*)(<\/title>)/g, (whole, open, name, close) => {
+      let out = name
+      for (let last; last !== out;) {
+        last = out
+        out = out.replace(/&amp;(amp|lt|gt|quot|#x27);/g, '&$1;')
+      }
+      return open + out + close
+    })
   }
 ]
 

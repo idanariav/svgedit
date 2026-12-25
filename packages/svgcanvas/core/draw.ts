@@ -153,7 +153,7 @@ export class Drawing {
      * types depending on which function is called (i.e. all_layers and layer_map).
      *
      */
-    this.layer_map = {}
+    this.layer_map = Object.create(null) // no inherited keys: a layer may be named `constructor`
 
     /**
      * The current layer being used (null only until identifyLayers() has run).
@@ -629,7 +629,7 @@ export class Drawing {
    */
   identifyLayers (): void {
     this.all_layers = []
-    this.layer_map = {}
+    this.layer_map = Object.create(null) // no inherited keys: a layer may be named `constructor`
     const numchildren = this.svgElem_.childNodes.length
     // loop through all children of SVG element
     const orphans = []

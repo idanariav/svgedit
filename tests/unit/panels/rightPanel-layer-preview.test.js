@@ -31,6 +31,7 @@ const buildEditor = (layerGroups) => {
   selLayerNames.id = 'selLayerNames'
   selLayerNames.setAttribute = selLayerNames.setAttribute.bind(selLayerNames)
   selLayerNames.addOption = vi.fn()
+  selLayerNames.clearOptions = vi.fn()
   container.append(selLayerNames)
 
   document.body.append(container)

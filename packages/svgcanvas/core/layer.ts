@@ -7,7 +7,6 @@
  */
 
 import { NS } from './namespaces.ts'
-import { toXml } from './encoding-utils.ts'
 import { registerAttrValidator } from './drawing-invariants.ts'
 
 /**
@@ -248,7 +247,6 @@ class Layer {
    * @returns The new name if changed; otherwise, null.
    */
   setName (name: string): string | null {
-    name = toXml(name)
     // now change the underlying title element contents
     const title = this.getTitleElement()
     if (title) {

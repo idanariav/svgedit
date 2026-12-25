@@ -8,7 +8,6 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { toXml } from './encoding-utils.ts'
 import { removeIds, withChildren, moveNextTo, moveToEnd, setAttrsById, appendIdsTo, mergeInto } from './model/edit.ts'
 import { text } from './model/node.ts'
 import Layer from './layer.ts'
@@ -143,7 +142,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
    * false. Otherwise it returns true. This is not an undo-able action.
    */
   const setCurrentLayer = (name: LayerRef): boolean => {
-    const result = svgCanvas.getCurrentDrawing().setCurrentLayer(typeof name === 'string' ? toXml(name) : name)
+    const result = svgCanvas.getCurrentDrawing().setCurrentLayer(name)
     if (result) {
       svgCanvas.clearSelection()
     }
@@ -161,7 +160,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     const title = layer?.querySelector(':scope > title')
     const at = title && svgCanvas.snapshotHistory.pathOf(title)
     if (!layer || !at) return false
-    const name = toXml(newName)
+    const name = newName // a title is text: the serializer does the XML escaping
     if (drawing.hasLayer(name)) return false
     // The model gets the new title text; the drawing then finds its layers again under the new name
     svgCanvas.snapshotHistory.edit('Rename Layer', (root) => withChildren(root, at, () => [text(name)]))
@@ -183,13 +182,12 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     const old = drawing.indexCurrentLayer()
     const current = drawing.getCurrentLayer()
     if (!current || newPos < 0 || newPos >= count || old < 0 || old === newPos) return false
-    const group = (i: number) => drawing.getLayerByName(drawing.getLayerName(i)) as Element
+    const group = (i: number) => drawing.all_layers[i].getGroup() // by position: a loaded file may repeat a name
     const ref = newPos > old ? (newPos < count - 1 ? group(newPos + 1) : null) : group(newPos)
     for (const g of [current, ref]) if (g && !g.id) g.id = svgCanvas.getNextId('layer') // the model addresses elements by id
-    const name = drawing.getCurrentLayerName()
     svgCanvas.snapshotHistory.edit('Move Layer', (root) => ref ? moveNextTo(root, current.id, ref.id, 'before') : moveToEnd(root, [current.id]))
     drawing.identifyLayers()
-    drawing.setCurrentLayer(name)
+    drawing.setCurrentLayer(group(newPos))
     return true
   }
 
@@ -385,17 +383,17 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
   const mergeOne = (): void => {
     const drawing = svgCanvas.getCurrentDrawing()
     const cur = drawing.getCurrentLayer()
-    const prev = cur?.previousElementSibling
     const index = drawing.indexCurrentLayer()
-    if (!cur || !prev || index < 1) return
-    const prevName = drawing.getLayerName(index - 1)
+    if (!cur || index < 1) return
+    // the layer below, not the element before: a <defs> or <style> may sit between two layers
+    const prev = drawing.all_layers[index - 1].getGroup()
     for (const g of [cur, prev]) if (!g.id) g.id = svgCanvas.getNextId('layer') // the model addresses elements by id
     const objects = Array.from(cur.children).filter((c) => c.localName !== 'title').map((el) => ({ el, to: prev }))
     svgCanvas.transact('Merge Layer', () => {
       reparentEdit(svgCanvas, 'Merge Layer', objects, (root) => mergeInto(root, cur.id, prev.id))
     })
     drawing.identifyLayers()
-    drawing.setCurrentLayer(prevName)
+    drawing.setCurrentLayer(drawing.all_layers[index - 1].getGroup())
   }
 
   const mergeLayer = (): void => {
@@ -408,7 +406,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
   const mergeAllLayers = (): void => {
     const drawing = svgCanvas.getCurrentDrawing()
     svgCanvas.transact('Merge all Layers', () => {
-      drawing.setCurrentLayer(drawing.getLayerName(drawing.getNumLayers() - 1))
+      drawing.setCurrentLayer(drawing.all_layers[drawing.getNumLayers() - 1].getGroup())
       while (drawing.getNumLayers() > 1) mergeOne()
     })
     svgCanvas.clearSelection()

@@ -588,12 +588,11 @@ class RightPanel {
     const layerlist = $req('layerlist').querySelector('tbody') as HTMLTableSectionElement
     while (layerlist.firstChild) { layerlist.removeChild(layerlist.firstChild) }
 
-    $req('selLayerNames').setAttribute('options', '')
+    $req('selLayerNames').clearOptions()
     const drawing = this.editor.svgCanvas.getCurrentDrawing()
     let layer = this.editor.svgCanvas.getCurrentDrawing().getNumLayers()
     // we get the layers in the reverse z-order (the layer rendered on top is listed first)
-    let values = ''
-    let text = ''
+    const names: string[] = []
     while (layer--) {
       const name = drawing.getLayerName(layer)
       const layerTr = document.createElement('tr')
@@ -681,11 +680,10 @@ class RightPanel {
       layerTr.appendChild(layerPreview)
       layerTr.appendChild(layerName)
       layerlist.appendChild(layerTr)
-      values = (values) ? values + '::' + name : name
-      text = (text) ? text + ',' + name : name
+      names.push(name)
     }
-    $req('selLayerNames').setAttribute('options', text)
-    $req('selLayerNames').setAttribute('values', values)
+    // one option at a time: a name may hold the `,` and `::` that the `options` / `values` attributes split on
+    for (const name of names) $req('selLayerNames').addOption(name)
     // Append a trailing "+ New layer…" entry; choosing it creates a layer and
     // moves the current selection onto it (handled in EditorStartup). addOption
     // sets an explicit value, avoiding se-select's value/text aliasing.

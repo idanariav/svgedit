@@ -229,6 +229,11 @@ export class SeSelect extends HTMLElement {
     this.$select.appendChild(optionNode)
   }
 
+  /** Remove every option and divider. */
+  clearOptions (): void {
+    this.$select.replaceChildren()
+  }
+
   /** Append a divider line between groups of options (an `<hr>` in the list). */
   addSeparator (): void {
     this.$select.appendChild(document.createElement('hr'))

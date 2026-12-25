@@ -123,6 +123,8 @@ const DIMMED_STYLE_RE = /^\s*pointer-events\s*:\s*none\s*;?\s*$/
 const LAYER_RESOURCES = new Set([
   'defs', 'style', 'metadata', 'mask', 'clipPath', 'filter', 'linearGradient', 'radialGradient', 'pattern', 'marker', 'symbol'
 ])
+/** An XML escape the layer rename once stored as text (`toXml`'s own spellings). */
+const ESCAPED_ENTITY = /&(?:amp|lt|gt|quot|#x27);/
 /** Children allowed directly under `<svg id="svgcontent">` besides layers. */
 const ROOT_CHILDREN = new Set(['defs', 'title', 'metadata', 'desc', 'style'])
 
@@ -352,6 +354,8 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
     // layer-name-duplicate: name-keyed lookups (`getLayerByName`, the saved layer list) reach only one of two layers with a name
     const name = child.querySelector(':scope > title')?.textContent
     if (name) {
+      // layer-name-escaped: a rename stored the XML escapes as the name itself (`Tom&#x27;s` in place of `Tom's`)
+      if (ESCAPED_ENTITY.test(name)) add('layer-name-escaped', `the layer name "${name}" holds XML escapes as text`, child)
       if (layerNames.has(name)) add('layer-name-duplicate', `two layers are named "${name}" (a layer is told apart by its name in saved layer lists and older commands)`, child)
       else layerNames.set(name, child)
     }
