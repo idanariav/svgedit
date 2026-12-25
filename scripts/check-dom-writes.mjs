@@ -22,6 +22,8 @@ const ROOTS = [join(rootDir, 'packages', 'svgcanvas', 'core'), join(rootDir, 'sr
 const EXEMPT = new Set(['packages/svgcanvas/core/model-render.ts', 'packages/svgcanvas/core/snapshot-history.ts', 'packages/svgcanvas/core/scratch-bake.ts',
   'packages/svgcanvas/core/interaction-style.ts', 'packages/svgcanvas/core/object-highlight.ts', 'packages/svgcanvas/core/mask-view.ts',
   'packages/svgcanvas/core/mask-edit.ts', 'packages/svgcanvas/core/text-path-handle.ts',
+  // the paint preview writes only its own <defs> on the svg root, outside the drawing
+  'packages/svgcanvas/core/paint-preview.ts',
   'packages/svgcanvas/core/key-object.ts', 'packages/svgcanvas/core/marquee-view.ts', 'src/editor/extensions/ext-smart-guides/guideOverlay.ts',
   // these rewrite only content on its way in (a load, an import), before the history has it
   'packages/svgcanvas/core/page-frame.ts', 'packages/svgcanvas/core/transform-origin.ts'])

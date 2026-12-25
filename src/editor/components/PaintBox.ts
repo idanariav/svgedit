@@ -1,6 +1,12 @@
 // PaintBox.ts — `<se-paint-box>` — Fill/stroke paint control
 import Paint from '@svgedit/svgcanvas/core/paint.ts'
+import { normalizeOpaque } from '@svgedit/svgcanvas/core/color.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
+const readOpacity = (el: Element, type: string): number => {
+  const value = Number.parseFloat(el.getAttribute(type + '-opacity') ?? '')
+  return Number.isNaN(value) ? 1 : value
+}
+
 /**
  *
  */
@@ -84,8 +90,9 @@ class PaintBox {
       } else {
         opts[refElem.tagName] = refElem
       }
-    } else if (color.startsWith('#')) {
-      opts.solidColor = color.substr(1)
+    } else {
+      // any CSS syntax an imported drawing uses (`red`, `#f00`, `rgb()`); `none` and `currentColor` stay unpainted
+      opts.solidColor = normalizeOpaque(color)?.slice(1)
     }
     return new Paint((opts as import('@svgedit/svgcanvas/core/paint.ts').PaintOptions))
   }
@@ -124,13 +131,12 @@ class PaintBox {
           return null
         }
         this._paintColor = gPaint
-        this._paintOpacity = 1
+        // the opacity they all share, else opaque
+        const opacities = new Set(childs.map((c) => readOpacity(c, type)))
+        this._paintOpacity = opacities.size === 1 ? [...opacities][0] : 1
         break
       } default: {
-        this._paintOpacity = Number.parseFloat(selectedElement.getAttribute(type + '-opacity') ?? '')
-        if (Number.isNaN(this._paintOpacity)) {
-          this._paintOpacity = 1.0
-        }
+        this._paintOpacity = readOpacity(selectedElement, type)
 
         const defColor = type === 'fill' ? 'black' : 'none'
         this._paintColor = selectedElement.getAttribute(type) || defColor

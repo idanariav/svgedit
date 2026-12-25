@@ -126,6 +126,7 @@
 | `object-state.ts` | Per-object state for the Layers panel's object rows: hidden (`display="none"`, the same mechanism as a hidden layer), locked (`se:locked="true"`, the same attribute a locked layer carries) and moving objects between… |
 | `page-frame.ts` | The page a file describes: where its viewBox starts and how large it is shown |
 | `paint-layers.ts` | Paint layers: an object with more than one fill or stroke, a stroke aligned inside or outside its shape, a stroke with a blend mode of its own, and a live Outline Stroke |
+| `paint-preview.ts` | What a fill or stroke colour reaches, and how a colour being picked is shown before it is applied |
 | `paint-sample.ts` | Paint sampling: the solid colour an element shows at a point, for the eyedropper |
 | `paint.ts` | Fill, stroke, color management |
 | `palette-io.ts` | Palette files: read and write a list of colours as a GIMP / Inkscape / Krita palette (`.gpl`), a plain list of hex colours (`.hex`, `.txt`: one per line, as Lospec writes them) or JSON (an array, or `{ name, colors }`),… |

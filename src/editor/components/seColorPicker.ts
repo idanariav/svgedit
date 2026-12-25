@@ -231,8 +231,10 @@ export class SeColorPicker extends HTMLElement {
       existing._commit()
       return
     }
-    // Remove any existing dialog
-    existing?.remove()
+    // Another swatch's popover applies, as a click outside it would (no pointer closed it: command search, a hotkey).
+    // A modal is waiting for its Apply, so it is discarded.
+    if (existing?.anchor) existing._commit()
+    else existing?.remove()
     const dialog = document.createElement('se-color-dialog')
     dialog.paint = this.requirePaintBox().paint
     dialog.type = this.type as string
@@ -244,94 +246,35 @@ export class SeColorPicker extends HTMLElement {
     if (box.width > 0 && box.height > 0 && !tablet) dialog.anchor = this
     ;(('body' in root ? root.body : null) ?? root).appendChild(dialog)
 
-    // Live preview — solid colours and gradients, on the selected shapes (groups
-    // expand to their leaf shapes, exactly as the real `setColor` does) or on the
-    // canvas background. Previews bypass history; the originals are put back
-    // before the real change is applied (so undo records old → new) or on cancel.
+    // Live preview. A shape's paint is shown over the drawing without writing it (core/paint-preview.ts). The canvas
+    // background is not part of the drawing: it is applied, and put back however the dialog closes.
     const attr = this.type
     const editor = requireOwnerEditor(this)
     const canvas = editor.svgCanvas
-    const originals: Map<Element, Record<string, string | null>> = new Map()
-    let previewGradient: SVGGradientElement | null = null
     let bgOriginal: { color: string, url: string, gradient: string } | null = null
     const revert = () => {
-      originals.forEach((orig, el) => {
-        for (const [name, val] of Object.entries(orig)) {
-          if (val === null) el.removeAttribute(name)
-          else el.setAttribute(name, val)
-        }
-      })
-      originals.clear()
-      previewGradient?.remove()
-      previewGradient = null
+      if (attr === 'fill' || attr === 'stroke') canvas.paintPreview.clear(attr)
       if (bgOriginal) {
         editor.applyBackgroundState(bgOriginal.color, bgOriginal.url, editor.gradientElemFromXml(bgOriginal.gradient))
         bgOriginal = null
       }
     }
-    // Same element set as svgCanvas.setColor: group → every non-group descendant,
-    // and lines/polylines never take a fill. An aligned or blended stroke is drawn by
-    // a generated layer, which follows the shape only on commit, so preview it too.
-    const previewTargets = () => {
-      const out: Element[] = []
-      ;(canvas.getSelectedElements?.() ?? []).forEach((el) => {
-        if (!el) return
-        if (el.tagName === 'g') {
-          el.querySelectorAll('*').forEach((c) => { if (c.tagName !== 'g' && !c.hasAttribute('se:layer')) out.push(c) })
-        } else if (attr !== 'fill' || (el.tagName !== 'polyline' && el.tagName !== 'line')) {
-          out.push(el)
+    dialog.addEventListener('preview', (evt) => {
+      const { paint } = (evt as CustomEvent<{ paint: Paint }>).detail
+      if (attr === 'fill' || attr === 'stroke') {
+        canvas.paintPreview.show(attr, paint)
+      } else if (attr === 'background') {
+        bgOriginal ??= {
+          color: editor.configObj.pref('bkgd_color'),
+          url: editor.configObj.pref('bkgd_url') || '',
+          gradient: editor.configObj.pref('bkgd_gradient') || ''
         }
-      })
-      if (attr === 'stroke') {
-        for (const el of [...out]) {
-          const drawn = canvas.paintLayers.strokeLayerOf(el)
-          if (drawn) out.push(drawn)
-        }
-      }
-      return out
-    }
-    const gradientOf = (paint: Paint) => (paint.type === 'linearGradient' || paint.type === 'radialGradient') ? paint[paint.type] : null
-    if (attr === 'background') {
-      dialog.addEventListener('preview', (evt) => {
-        const { paint } = (evt as CustomEvent).detail
-        if (!bgOriginal) {
-          bgOriginal = {
-            color: editor.configObj.pref('bkgd_color'),
-            url: editor.configObj.pref('bkgd_url') || '',
-            gradient: editor.configObj.pref('bkgd_gradient') || ''
-          }
-        }
-        const grad = gradientOf(paint)
-        if (grad) editor.applyBackgroundState('gradient', '', grad)
+        if (paint.type === 'linearGradient' || paint.type === 'radialGradient') editor.applyBackgroundState('gradient', '', paint[paint.type] ?? undefined)
         else if (paint.type === 'solidColor') editor.applyBackgroundState(`#${paint.solidColor}`, '')
-      })
-      dialog.addEventListener('cancel', revert)
-    } else if (attr === 'fill' || attr === 'stroke') {
-      dialog.addEventListener('preview', (evt) => {
-        const { paint } = (evt as CustomEvent).detail
-        const grad = gradientOf(paint)
-        let value
-        if (grad) {
-          previewGradient?.remove()
-          previewGradient = (grad.cloneNode(true) as SVGGradientElement)
-          previewGradient.id = `se_preview_${attr}`
-          canvas.findDefs().append(previewGradient)
-          value = `url(#${previewGradient.id})`
-        } else if (paint.type === 'solidColor') {
-          value = `#${paint.solidColor}`
-        } else {
-          return
-        }
-        previewTargets().forEach((el) => {
-          if (!originals.has(el)) {
-            originals.set(el, { [attr]: el.getAttribute(attr), [`${attr}-opacity`]: el.getAttribute(`${attr}-opacity`) })
-          }
-          el.setAttribute(attr, value)
-          if (!grad) el.setAttribute(`${attr}-opacity`, String((paint.alpha ?? 100) / 100))
-        })
-      })
-      dialog.addEventListener('cancel', revert)
-    }
+      }
+    })
+    dialog.addEventListener('cancel', revert)
+    dialog.addEventListener('dialogclose', revert)
 
     // a host that hid itself to let the dialog open (the canvas popover) picks up where it left off
     dialog.addEventListener('dialogclose', () => this.dispatchEvent(new CustomEvent('dialogclose')), { once: true })

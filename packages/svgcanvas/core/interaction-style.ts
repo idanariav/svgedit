@@ -17,8 +17,13 @@
 export type MarkTargets = () => readonly Element[]
 
 export interface InteractionStyle {
-  /** Set (or replace) mark `name`: `declarations` on the elements `targets` returns. */
-  mark(name: string, targets: MarkTargets, declarations: string): void
+  /**
+   * Set (or replace) mark `name`: `declarations` on the elements `targets` returns, or, with `within` (CSS selectors), on
+   * their descendants that match one: one rule however many there are.
+   */
+  mark(name: string, targets: MarkTargets, declarations: string, within?: readonly string[]): void
+  /** Remove mark `name`. */
+  unmark(name: string): void
   /** Take mark `name` off the drawing until the returned function puts it back (idempotent). */
   suspend(name: string): () => void
   /** Rebuild the sheet now (the state changed but no node moved). */
@@ -31,14 +36,22 @@ export interface InteractionStyle {
 
 let canvases = 0
 
-/** `el`'s path from `root` as `:nth-child` steps, or null when `el` is not under `root`. */
-export const pathFrom = (root: Element, el: Element): string | null => {
+/**
+ * `el`'s path from `root` as `:nth-child` steps, or null when `el` is not under `root`. `positions` caches each parent's
+ * child positions, for many paths read from one tree.
+ */
+export const pathFrom = (root: Element, el: Element, positions: Map<Element, Map<Element, number>> = new Map()): string | null => {
   const steps: string[] = []
   let node: Element = el
   while (node !== root) {
     const parent = node.parentElement
     if (!parent) return null
-    steps.unshift(`:nth-child(${Array.prototype.indexOf.call(parent.children, node) + 1})`)
+    let siblings = positions.get(parent)
+    if (!siblings) {
+      siblings = new Map(Array.from(parent.children, (child, i) => [child, i + 1]))
+      positions.set(parent, siblings)
+    }
+    steps.unshift(`:nth-child(${siblings.get(node)})`)
     node = parent
   }
   return steps.length ? steps.join(' > ') : null
@@ -56,7 +69,7 @@ export const createInteractionStyle = (svgroot: Element, content: () => Element 
   svgroot.prepend(sheet)
   const scope = `[data-se-canvas="${id}"] > #svgcontent`
 
-  const marks = new Map<string, { targets: MarkTargets, declarations: string }>()
+  const marks = new Map<string, { targets: MarkTargets, declarations: string, within?: readonly string[] }>()
   const suspended = new Map<string, number>()
   let watched: Element | null = null
 
@@ -74,9 +87,11 @@ export const createInteractionStyle = (svgroot: Element, content: () => Element 
     watch(root)
     const rules: string[] = []
     if (root) {
-      for (const [name, { targets, declarations }] of marks) {
+      const positions = new Map<Element, Map<Element, number>>()
+      for (const [name, { targets, declarations, within }] of marks) {
         if (suspended.get(name)) continue
-        const selectors = targets().map((el) => pathFrom(root, el)).filter((p): p is string => p !== null).map((p) => `${scope} > ${p}`)
+        const paths = targets().map((el) => pathFrom(root, el, positions)).filter((p): p is string => p !== null).map((p) => `${scope} > ${p}`)
+        const selectors = within ? paths.flatMap((p) => within.map((w) => `${p} ${w}`)) : paths
         if (selectors.length) rules.push(`/* ${name} */ ${selectors.join(', ')} { ${declarations} }`)
       }
     }
@@ -87,9 +102,12 @@ export const createInteractionStyle = (svgroot: Element, content: () => Element 
   signal?.addEventListener('abort', () => { observer?.disconnect(); watched = null })
 
   return {
-    mark (name, targets, declarations) {
-      marks.set(name, { targets, declarations })
+    mark (name, targets, declarations, within) {
+      marks.set(name, { targets, declarations, within })
       build()
+    },
+    unmark (name) {
+      if (marks.delete(name)) build()
     },
     suspend (name) {
       suspended.set(name, (suspended.get(name) ?? 0) + 1)

@@ -6,6 +6,7 @@
  */
 
 import Paint from './paint.ts'
+import { paintTargets } from './paint-preview.ts'
 import { readPattern, findPattern } from './pattern-paint.ts'
 import { NS } from './namespaces.ts'
 import { createTextAttrs } from './text-attrs.ts'
@@ -351,28 +352,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     const selectedElements = svgCanvas.getSelectedElements()
     svgCanvas.setCurShape(type, val)
     svgCanvas.setCurProperties(`${type}_paint`, { type: 'solidColor' })
-    const elems: Element[] = []
-    const addNonG = (e: Element): void => {
-      // a generated paint layer is drawn from its own spec, never painted over (core/paint-layers.ts)
-      if (e.nodeName !== 'g' && !e.hasAttribute('se:layer')) {
-        elems.push(e)
-      }
-    }
-    let i = selectedElements.length
-    while (i--) {
-      const elem = selectedElements[i]
-      if (elem) {
-        if (elem.tagName === 'g') {
-          walkTree(elem, addNonG)
-        } else if (type === 'fill') {
-          if (elem.tagName !== 'polyline' && elem.tagName !== 'line') {
-            elems.push(elem)
-          }
-        } else {
-          elems.push(elem)
-        }
-      }
-    }
+    const elems = paintTargets(selectedElements, type)
     if (elems.length === 0) return
     if (preventUndo) {
       svgCanvas.changeSelectedAttributeNoUndo(type, val, elems)

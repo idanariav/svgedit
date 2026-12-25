@@ -343,7 +343,24 @@ test.describe('Paint layers', () => {
     expect(out).toEqual(['#0000ff', '#008000', '#008000'])
   })
 
-  // the colour picker previews by writing the DOM; the layer that draws an aligned or blended stroke only follows on commit
+  // the preview is painted over the drawing, so it is read off the screen; the layer that draws an aligned or blended stroke
+  // is painted too, as it only follows its shape on commit
+  const onScreen = async (page, points) => {
+    const clip = await page.evaluate(() => {
+      document.getElementById('selectorParentGroup').setAttribute('visibility', 'hidden')
+      const root = document.querySelector('#svgroot').getBoundingClientRect()
+      const content = document.querySelector('#svgcontent')
+      const zoom = window.svgEditor.svgCanvas.getZoom()
+      return { x: root.left + Number(content.getAttribute('x')), y: root.top + Number(content.getAttribute('y')), zoom }
+    })
+    const shot = []
+    // the popover may lie over the shape
+    await page.evaluate(() => { document.querySelector('se-color-dialog')?.style.setProperty('visibility', 'hidden') })
+    for (const [x, y] of points) {
+      shot.push((await page.screenshot({ clip: { x: Math.round(clip.x + x * clip.zoom), y: Math.round(clip.y + y * clip.zoom), width: 1, height: 1 } })).toString('base64'))
+    }
+    return shot
+  }
   const BLUE = { type: 'solidColor', solidColor: '0000ff', alpha: 100 }
   const emit = (page, type, paint) => page.evaluate(([t, p]) => {
     const detail = { paint: { ...p } }
@@ -375,20 +392,20 @@ test.describe('Paint layers', () => {
         document.getElementById('stroke_color').openColorDialog()
       }, [align, blend, select])
       const points = [[97, 150], [103, 150], [120, 150], [200, 97], [200, 103]]
-      const before = await page.evaluate(pixelsAt, points)
+      const before = await onScreen(page, points)
       await emit(page, 'preview', paint)
-      const preview = await page.evaluate(pixelsAt, points)
+      const preview = await onScreen(page, points)
       expect(preview).not.toEqual(before)
       await emit(page, 'cancel', paint)
-      expect(await page.evaluate(pixelsAt, points)).toEqual(before)
+      expect(await onScreen(page, points)).toEqual(before)
 
       await emit(page, 'preview', paint)
       const depth = await page.evaluate(steps)
       await emit(page, 'change', paint)
-      expect(await page.evaluate(pixelsAt, points)).toEqual(preview)
+      expect(await onScreen(page, points)).toEqual(preview)
       expect(await page.evaluate(steps)).toBe(depth + 1)
       await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
-      expect(await page.evaluate(pixelsAt, points)).toEqual(before)
+      expect(await onScreen(page, points)).toEqual(before)
     })
   }
 })

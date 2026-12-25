@@ -19,7 +19,10 @@ describe('se-colorpicker', () => {
     host.remove()
   })
 
-  beforeEach(() => installMockSvgEditor())
+  beforeEach(() => {
+    installMockSvgEditor()
+    window.svgEditor.svgCanvas.paintPreview = { show: vi.fn(), clear: vi.fn() }
+  })
   afterEach(() => {
     uninstallMockSvgEditor()
     document.body.innerHTML = ''
@@ -110,6 +113,21 @@ describe('se-colorpicker', () => {
     expect(closed).toHaveBeenCalledTimes(1)
   })
 
+  it('opening another swatch applies the open popover rather than dropping what was picked', () => {
+    const first = mountElement('se-colorpicker')
+    first.type = 'fill'
+    const second = mountElement('se-colorpicker')
+    second.type = 'stroke'
+    first.openColorDialog()
+    const popover = document.querySelector('se-color-dialog')
+    popover._popover = true // jsdom measures no swatch, so it opened as a modal
+    popover.anchor = first
+    const commit = vi.spyOn(popover, '_commit')
+    second.openColorDialog()
+    expect(commit).toHaveBeenCalled()
+    expect(document.querySelectorAll('se-color-dialog').length).toBe(1)
+  })
+
   it('openColorDialog removes a pre-existing dialog before creating a new one', () => {
     const el = mountElement('se-colorpicker')
     el.openColorDialog()
@@ -121,87 +139,35 @@ describe('se-colorpicker', () => {
   })
 
   describe('live preview', () => {
-    const open = (rect) => {
-      window.svgEditor.svgCanvas.getSelectedElements = () => [rect]
-      const el = mountElement('se-colorpicker')
-      el.type = 'fill'
-      el.setPaint = vi.fn()
-      el.openColorDialog()
-      return { el, dialog: document.querySelector('se-color-dialog') }
-    }
-    const solid = (hex) => ({ type: 'solidColor', solidColor: hex, alpha: 50 })
-
-    it('shows a solid preview on the selection and reverts it on cancel', () => {
-      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-      rect.setAttribute('fill', '#00ff00')
-      const { dialog } = open(rect)
-      dialog.dispatchEvent(new CustomEvent('preview', { detail: { paint: solid('ff0000') } }))
-      expect(rect.getAttribute('fill')).toBe('#ff0000')
-      expect(rect.getAttribute('fill-opacity')).toBe('0.5')
-      dialog.dispatchEvent(new CustomEvent('cancel'))
-      expect(rect.getAttribute('fill')).toBe('#00ff00')
-      expect(rect.hasAttribute('fill-opacity')).toBe(false)
-    })
-
-    it('restores the originals before applying, so the change records old to new', () => {
-      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-      rect.setAttribute('fill', '#00ff00')
-      const { el, dialog } = open(rect)
-      dialog.dispatchEvent(new CustomEvent('preview', { detail: { paint: solid('ff0000') } }))
-      el.setPaint.mockImplementation(() => { expect(rect.getAttribute('fill')).toBe('#00ff00') })
-      dialog.dispatchEvent(new CustomEvent('change', { detail: { paint: solid('0000ff') } }))
-      expect(el.setPaint).toHaveBeenCalled()
-    })
-  })
-
-  describe('live preview: groups, gradients, background', () => {
-    const SVG = 'http://www.w3.org/2000/svg'
     const solid = (hex) => ({ type: 'solidColor', solidColor: hex, alpha: 100 })
-    const openFor = (type, selected, extra = {}) => {
-      Object.assign(window.svgEditor.svgCanvas, { getSelectedElements: () => selected, paintLayers: { strokeLayerOf: () => null } }, extra)
+    const openFor = (type) => {
+      window.svgEditor.svgCanvas.getSelectedElements = () => []
       const el = mountElement('se-colorpicker')
       el.type = type
       el.setPaint = vi.fn()
       el.openColorDialog()
-      return document.querySelector('se-color-dialog')
+      return { el, dialog: document.querySelector('se-color-dialog'), preview: window.svgEditor.svgCanvas.paintPreview }
     }
 
-    it('previews on a group\'s leaf shapes, not the group, and reverts them', () => {
-      const g = document.createElementNS(SVG, 'g')
-      g.innerHTML = '<rect fill="#00ff00"/><g><circle fill="#0000ff"/></g><line stroke="#000"/>'
-      const dialog = openFor('fill', [g])
-      dialog.dispatchEvent(new CustomEvent('preview', { detail: { paint: solid('ff0000') } }))
-      expect(g.hasAttribute('fill')).toBe(false)
-      expect(g.querySelector('rect').getAttribute('fill')).toBe('#ff0000')
-      expect(g.querySelector('circle').getAttribute('fill')).toBe('#ff0000')
-      dialog.dispatchEvent(new CustomEvent('cancel'))
-      expect(g.querySelector('rect').getAttribute('fill')).toBe('#00ff00')
-      expect(g.querySelector('circle').getAttribute('fill')).toBe('#0000ff')
+    it('shows a shape paint over the drawing and takes it off however the dialog goes', () => {
+      for (const end of [(d) => d.remove(), (d) => d._onCancel(), (d) => d._onApply()]) {
+        const { dialog, preview } = openFor('stroke')
+        preview.show.mockClear()
+        preview.clear.mockClear()
+        const paint = solid('ff0000')
+        dialog.dispatchEvent(new CustomEvent('preview', { detail: { paint } }))
+        expect(preview.show).toHaveBeenCalledWith('stroke', paint)
+        expect(preview.clear).not.toHaveBeenCalled()
+        end(dialog)
+        expect(preview.clear).toHaveBeenCalledWith('stroke')
+      }
     })
 
-    it('previews a stroke on the layer that draws an aligned one, and reverts it', () => {
-      const g = document.createElementNS(SVG, 'g')
-      g.innerHTML = '<rect stroke="#000000"/><rect se:layer="stroke" stroke="#00ff00"/><rect se:layer="base-stroke" stroke="#000000"/>'
-      const dialog = openFor('stroke', [g], { paintLayers: { strokeLayerOf: (el) => el === el.parentElement.firstElementChild ? el.parentElement.lastElementChild : null } })
-      const strokes = () => Array.from(g.children, (c) => c.getAttribute('stroke'))
-      dialog.dispatchEvent(new CustomEvent('preview', { detail: { paint: solid('ff0000') } }))
-      expect(strokes()).toEqual(['#ff0000', '#00ff00', '#ff0000'])
-      dialog.dispatchEvent(new CustomEvent('cancel'))
-      expect(strokes()).toEqual(['#000000', '#00ff00', '#000000'])
-    })
-
-    it('previews a gradient through a temporary <defs> entry and removes it on cancel', () => {
-      const rect = document.createElementNS(SVG, 'rect')
-      rect.setAttribute('fill', '#00ff00')
-      const defs = document.createElementNS(SVG, 'defs')
-      const dialog = openFor('fill', [rect], { findDefs: () => defs })
-      const grad = document.createElementNS(SVG, 'linearGradient')
-      dialog.dispatchEvent(new CustomEvent('preview', { detail: { paint: { type: 'linearGradient', linearGradient: grad, alpha: 100 } } }))
-      expect(rect.getAttribute('fill')).toMatch(/^url\(#se_preview_fill\)$/)
-      expect(defs.querySelectorAll('#se_preview_fill').length).toBe(1)
-      dialog.dispatchEvent(new CustomEvent('cancel'))
-      expect(rect.getAttribute('fill')).toBe('#00ff00')
-      expect(defs.children.length).toBe(0)
+    it('takes the preview off before the change is applied', () => {
+      const { el, dialog, preview } = openFor('fill')
+      el.setPaint.mockImplementation(() => expect(preview.clear).toHaveBeenCalledWith('fill'))
+      dialog.dispatchEvent(new CustomEvent('change', { detail: { paint: solid('0000ff') } }))
+      expect(el.setPaint).toHaveBeenCalled()
     })
 
     it('previews the canvas background and restores the previous one on cancel', () => {
@@ -212,7 +178,7 @@ describe('se-colorpicker', () => {
         gradientElemFromXml: () => undefined,
         configObj: { ...window.svgEditor.configObj, pref: (k) => prefs[k] }
       })
-      const dialog = openFor('background', [])
+      const dialog = openFor('background').dialog
       dialog.dispatchEvent(new CustomEvent('preview', { detail: { paint: solid('123456') } }))
       expect(applyBackgroundState).toHaveBeenLastCalledWith('#123456', '')
       dialog.dispatchEvent(new CustomEvent('cancel'))

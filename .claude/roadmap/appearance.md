@@ -261,9 +261,11 @@ straight RGB) are in `crates/color/src/blend.rs` (`BlendMode`, `blend_rgb`); the
 
 ## Paint previews run the command
 
-The colour picker previews by writing the DOM itself (`seColorPicker.ts`), a second copy of `setColor`, so anything derived
-on a change of the drawing does not follow until OK: a blend's intermediates and art-brush copies lag, and a stroke set to
-`none` that still carries an alignment previews centred. (The layer that draws an aligned stroke is painted by name,
-`paintLayers.strokeLayerOf`.) VectorCraft previews by running the paint command itself inside an interaction. Here that means
-`setPaint` in a transaction, rolled back per preview, with the current-style side effects undone and the non-modal popover's
-outside click handled (a held transaction swallows other undo steps). Medium.
+The colour picker previews by painting over the drawing (`core/paint-preview.ts`), so the drawing is never written before OK.
+The price: nothing derived from a paint follows the preview (a blend's intermediates and art-brush copies lag until OK, and a
+stroke set to `none` that still carries an alignment previews centred). VectorCraft previews by running the paint command inside
+an interaction that other commands land underneath; a transaction here would swallow their undo steps, so this needs
+interactions that yield first. Medium.
+
+The preview of a few thousand **loose** shapes selected at once is slow (≈170 ms a step at 2,000, ≈340 ms at 5,000): a rule per
+shape. A group or layer is one rule. Collapsing a run of siblings into one `:nth-child` range would fix it.
