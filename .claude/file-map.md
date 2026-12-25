@@ -101,6 +101,7 @@
 | `hoist-resources.ts` | Takes the resources of an imported document out of the group it became, into the drawing's `<defs>` (a model edit) |
 | `id-refs.ts` | How an attribute names another element, and what a reference becomes when elements are copied under new ids |
 | `image-crop.ts` | Destructive crop for imported raster `<image>` elements |
+| `inherited-paint.ts` | What a group paints its children with by inheritance (fill, stroke, font, visibility …), written onto the children themselves, so they look the same after the group is gone |
 | `interaction-style.ts` | The editor's interaction state on the drawing, as CSS rather than attributes on its elements (roadmap R11): which layers take presses, and the dimming of what lies outside the group being edited |
 | `json.ts` | Tools for SVG handle on JSON format |
 | `key-object.ts` | The key object: one object of a selection of two or more that Align lines the others up to, and that itself stays put |

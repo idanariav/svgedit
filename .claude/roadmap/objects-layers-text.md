@@ -115,6 +115,15 @@ Done: a group takes its front-most member's place (`wrapIds`), Ungroup takes eve
   is ungrouped (`pushGroupProperty` pushes opacity and filters down, not masks). Push the mask to each child, or keep the
   group masked and refuse to ungroup it.
 
+- Done: Ungroup writes what the group painted its children with onto them (`core/inherited-paint.ts`), and Convert to Group
+  keeps the paint of the `<symbol>` and `<use>`.
+- **The other ways out of a painted group still lose its paint** (and take on the new parent's): Duplicate / Paste from inside
+  it (`group-detach.ts`), a Layers-panel drag or move to layer (`reparentEdit` / `keepingPlace`), grouping members of
+  different parents. VectorCraft never meets this (each object owns its paint). The fix is for `keepingPlace` to carry paint
+  as it carries the frame; it changes what those commands write, so decide first.
+- **A group painted by a `<style>` class rule** (`.cls > g`) is not carried: `inheritFromGroup` reads attributes and `style`.
+- **Convert to Group drops a `filter`, `mask` and `clip-path` set on the `<use>` itself** (unchecked in the browser).
+
 ## Oriented selection box for a rotated multi-selection (deferred 2026-12-16)
 
 After a group rotation the selection box is the axis-aligned union again (it is oriented only during the live turn, `showGroupSelector(angle)`). VectorCraft keeps the rotation: the box and grips stay turned, and a resize scales along the turned axes. It needs a persisted group angle (on the selection, dropped when the selection changes), `showGroupSelector` drawing from it, and `resizeGroup` (`core/event-resize.ts`) scaling in the turned frame (`T·R·S·R⁻¹·T⁻¹`). Risky: it touches every group-resize path and the undo of both. Medium.
