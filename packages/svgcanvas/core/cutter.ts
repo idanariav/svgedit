@@ -35,6 +35,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import { getMatrixScale, getOwnTransformScale, getPaperScope, getStyleAttrs, scaleStrokeWidth, svgToPaper, toAbsolutePathData } from './paper-utils.ts'
 import { getMatrixToContent, isIdentity } from './math.ts'
 import { warn } from '../common/logger.ts'
+import { isObjectHidden, isObjectLocked } from './object-state.ts'
 import { element, type ModelElement } from './model/node.ts'
 import { findById, moveNextTo, pathOfId, withChildren, appendIdsTo } from './model/edit.ts'
 
@@ -89,12 +90,15 @@ type ChordEdge = { type: 'chord', segs: paper.Segment[] }
 /**
  * Expand a selection into the leaf shapes that can actually be cut, walking
  * into `<g>`/`<a>` containers (including nested groups) so a selected group
- * is cut piece-by-piece rather than skipped outright.
+ * is cut piece-by-piece rather than skipped outright. A hidden or locked object
+ * is left alone at any depth: its pieces would carry neither mark. (As
+ * VectorCraft's knife takes only editable targets, `crates/engine/src/cmd/draw2/common.rs`,
+ * `target_paths`, MIT OR Apache-2.0.)
  */
 const collectCuttableElements = (elems: Element[]): Element[] => {
   const result: Element[] = []
   const visit = (el: Element): void => {
-    if (el.tagName === 'title') return
+    if (el.tagName === 'title' || isObjectHidden(el) || isObjectLocked(el)) return
     if (CONTAINER_TAGS.has(el.tagName)) {
       Array.from(el.children).forEach(visit)
       return

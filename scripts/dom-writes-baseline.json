@@ -46,7 +46,7 @@
   "packages/svgcanvas/core/recalculate.ts": 17,
   "packages/svgcanvas/core/recolor.ts": 4,
   "packages/svgcanvas/core/sanitize.ts": 20,
-  "packages/svgcanvas/core/segment.ts": 18,
+  "packages/svgcanvas/core/segment.ts": 19,
   "packages/svgcanvas/core/select.ts": 59,
   "packages/svgcanvas/core/selected-elem.ts": 5,
   "packages/svgcanvas/core/selection.ts": 5,

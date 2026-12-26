@@ -32,6 +32,15 @@ while fixing node edits on arcs; not reproduced. Rewriting with `toLinesAndCubic
 effects or rounded corners is their output, not the pie. `isArcShape` then rejects the result, so nothing is redrawn from
 it: the shape is kept but its arc fields disappear. Remap the parameters from the stage's source instead. Small.
 
+## Cut, Segment and Offset lose a shape's clip, mask and filter (2026-12-26, reproduced for the Cutter's clip)
+
+Their results take `getStyleAttrs` (`core/paper-utils.ts`), which has no `clip-path`, `mask` or `filter`, so cutting a
+clipped shape shows the hidden part again. The same holds for Segment split and Offset / Stroke to Path (by reading).
+Pathfinder handles this (`shape-input.ts`: geometry cut by the clip, filter cloned, masks refused). Copying the attribute
+is only right when no transform is baked into the result, so it needs a decision: cut the geometry by the clip like
+Pathfinder, carry the reference in its frame, or refuse. Also by reading: Stroke to Path ignores an inherited
+`stroke-width`. Medium, a drawing-safety item.
+
 ## Smaller things seen in `elem-get-set.ts` (2026-12-26)
 
 - `setStrokeWidth` on a shape without `paint-order="stroke"` records two steps (reproduced through the canvas API; the
@@ -81,6 +90,7 @@ Grab snapping (`core/grab-snap.ts`) takes hold of an anchor or the centre only; 
 
 `.claude/plans/vectorcraft-compare/text.md` is the status board. Compromises of the first pass:
 
+- **`segment.ts` writes the DOM directly** (baseline 18→19: `dissolveSegmentGroup` takes `se:segment` off a group it keeps), inside the same recorded step as the pieces. Move Segment onto the model as a whole (R1).
 - **`art-brush-canvas.ts` writes the DOM directly** (baseline 39→48: the link attribute, `pushLibrary`'s rewrite, the delete-unlink, the tile groups), as the rest of the file does inside `transact`. Move the brush groups onto the model together (R1).
 - **`ext-markers.ts` writes marker attributes directly** (baseline 21→23: `setMarkerSize` sets `markerWidth`/`markerHeight` inside `transact`, like `addMarker` around it). Move the marker pipeline onto `snapshotHistory.edit` together.
 - **Dash fit and the width-profile dashes write the DOM** (`dash-fit.ts` 14→16, `taper-stroke.ts` 29→34 in `dom-writes-baseline.json`): `setDashes`/`clearFit` and the `se:taper-dash` moves in `drawWidthProfile`/`remapTaperSource` set attributes inside `transact`, like the code around them. Move the fit onto `snapshotHistory.edit` with the rest of dash-fit (R1).

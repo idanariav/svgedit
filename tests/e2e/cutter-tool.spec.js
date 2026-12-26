@@ -395,3 +395,43 @@ test.describe('Cutter tool on a group', () => {
     expect(await page.evaluate(() => [...document.querySelectorAll('#apple > g')].every((g) => g.querySelectorAll('path').length === 2))).toBe(true)
   })
 })
+
+// The knife with nothing selected takes the whole layer. A hidden or locked object is not the knife's to take: cut, a
+// hidden one came back as visible pieces (they carry no `display`) and a locked one lost its lock.
+test.describe('Cutter tool and hidden or locked objects', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com">
+      <g class="layer"><title>Layer 1</title>
+        <rect id="hidden" x="20" y="100" width="60" height="60" fill="red" display="none"/>
+        <rect id="invisible" x="100" y="100" width="60" height="60" fill="red" visibility="hidden"/>
+        <rect id="locked" x="180" y="100" width="60" height="60" fill="blue" se:locked="true"/>
+        <g id="lockedGroup" se:locked="true"><rect id="inLocked" x="260" y="100" width="60" height="60" fill="blue"/></g>
+        <g id="mixed">
+          <rect id="hiddenChild" x="340" y="100" width="60" height="60" fill="red" display="none"/>
+          <rect id="lockedChild" x="420" y="100" width="60" height="60" fill="blue" se:locked="true"/>
+          <rect id="open" x="500" y="100" width="60" height="60" fill="green"/>
+        </g>
+      </g>
+    </svg>`)
+  })
+
+  const kept = ['hidden', 'invisible', 'locked', 'inLocked', 'hiddenChild', 'lockedChild']
+  const markup = (page, ids) => page.evaluate((ids) => ids.map((id) => window.svgEditor.svgCanvas.getElement(id)?.outerHTML), ids)
+
+  for (const selected of [[], ['mixed']]) {
+    test(`a cut with ${selected.length ? 'a group' : 'nothing'} selected leaves them alone`, async ({ page }) => {
+      const before = await markup(page, kept)
+      await page.evaluate((selected) => {
+        const canvas = window.svgEditor.svgCanvas
+        canvas.clearSelection()
+        if (selected.length) canvas.selectOnly(selected.map((id) => canvas.getElement(id)), true)
+        canvas.cutShapes([{ x: 0, y: 130 }, { x: 620, y: 130 }])
+      }, selected)
+      expect(await markup(page, kept)).toEqual(before)
+      // the one object that could be cut was
+      await expect(page.locator('#svgcontent #open')).toHaveCount(0)
+      await expect(page.locator('#svgcontent path[fill="green"]')).toHaveCount(2)
+    })
+  }
+})

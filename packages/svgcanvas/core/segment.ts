@@ -26,8 +26,9 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { getPaperScope, getStyleAttrs, svgToPaper, toAbsolutePathData } from './paper-utils.ts'
-import { getMatrixToContent, isIdentity } from './math.ts'
+import { getOwnTransformScale, getPaperScope, getStyleAttrs, scaleStrokeWidth, svgToPaper, toAbsolutePathData } from './paper-utils.ts'
+import { getTransformList, matrixMultiply, transformListToTransform } from './math.ts'
+import { carryFrame } from './object-state.ts'
 import { warn } from '../common/logger.ts'
 
 const SEGMENT_ATTR = 'se:segment'
@@ -145,17 +146,10 @@ export const farthestCornerDistance = (center: Center, bounds: Box): number => {
 
 // ── paper.js-dependent geometry ────────────────────────────────────────────
 
-const getElemAsPath = (elem: Element, scope: Scope): paper.Path | paper.CompoundPath | null => {
-  const item = svgToPaper(elem, scope, { asCompoundPath: true })
-  if (!item) return null
-  const ancestorMatrix = getMatrixToContent(elem)
-  if (!isIdentity(ancestorMatrix)) {
-    item.transform(new scope.Matrix(
-      ancestorMatrix.a, ancestorMatrix.b, ancestorMatrix.c, ancestorMatrix.d, ancestorMatrix.e, ancestorMatrix.f
-    ))
-  }
-  return item
-}
+// All geometry here is in the frame of the shape's parent (its own transform applied), where the results are written as
+// its siblings, so no transform above it enters into it.
+const getElemAsPath = (elem: Element, scope: Scope): paper.Path | paper.CompoundPath | null =>
+  svgToPaper(elem, scope, { asCompoundPath: true })
 
 const hasValidPiece = (p: { pathData?: string } | null | undefined): boolean => Boolean(p && p.pathData && p.pathData.length > 4)
 
@@ -181,8 +175,7 @@ const buildStripPolygon = (scope: Scope, x1: number, y1: number, x2: number, y2:
   new scope.Path.Rectangle({ from: new scope.Point(x1, y1), to: new scope.Point(x2, y2), insert: false })
 
 const createResultPath = (
-  piece: paper.PathItem, elem: Element, styleAttrs: Record<string, string>, compensation: SVGMatrix | null,
-  canvas: SvgCanvas, newPaths: Element[]
+  piece: paper.PathItem, elem: Element, styleAttrs: Record<string, string>, canvas: SvgCanvas, newPaths: Element[]
 ): void => {
   if (!hasValidPiece(piece)) return
   const attr: Record<string, string> = {
@@ -190,12 +183,16 @@ const createResultPath = (
     d: toAbsolutePathData(piece.pathData, canvas),
     ...styleAttrs
   }
-  if (compensation) {
-    attr.transform = `matrix(${compensation.a} ${compensation.b} ${compensation.c} ${compensation.d} ${compensation.e} ${compensation.f})`
-  }
   const newPath = canvas.addSVGElementsFromJson({ element: 'path', attr })
   elem.before(newPath)
   newPaths.push(newPath)
+}
+
+/** The pieces' look: the shape's, its stroke scaled by the transform the pieces' geometry has taken in. */
+const pieceStyle = (elem: Element): Record<string, string> => {
+  const styleAttrs = getStyleAttrs(elem)
+  scaleStrokeWidth(styleAttrs, getOwnTransformScale(elem), elem)
+  return styleAttrs
 }
 
 const splitRadial = (
@@ -204,15 +201,13 @@ const splitRadial = (
   const center = resolveCenter(elem, canvas)
   const bigR = farthestCornerDistance(center, shapePath.bounds)
   const wedges = computeWedgeAngles(params.count, params.startAngle ?? -90)
-  const styleAttrs = getStyleAttrs(elem)
-  const ancestorMatrix = getMatrixToContent(elem)
-  const compensation = isIdentity(ancestorMatrix) ? null : ancestorMatrix.inverse()
+  const styleAttrs = pieceStyle(elem)
 
   for (const { a0, a1 } of wedges) {
     const wedge = buildWedgePolygon(scope, center, bigR, a0, a1)
     const piece = shapePath.intersect(wedge, { insert: false })
     wedge.remove()
-    createResultPath(piece, elem, styleAttrs, compensation, canvas, newPaths)
+    createResultPath(piece, elem, styleAttrs, canvas, newPaths)
     piece.remove?.()
   }
 }
@@ -226,9 +221,7 @@ const splitGrid = (
   const strips = axis === 'vertical'
     ? computeGridStrips(params.count, bounds.x, bounds.width)
     : computeGridStrips(params.count, bounds.y, bounds.height)
-  const styleAttrs = getStyleAttrs(elem)
-  const ancestorMatrix = getMatrixToContent(elem)
-  const compensation = isIdentity(ancestorMatrix) ? null : ancestorMatrix.inverse()
+  const styleAttrs = pieceStyle(elem)
 
   for (const { from, to } of strips) {
     const rect = axis === 'vertical'
@@ -236,7 +229,7 @@ const splitGrid = (
       : buildStripPolygon(scope, bounds.x - pad, from, bounds.x + bounds.width + pad, to)
     const piece = shapePath.intersect(rect, { insert: false })
     rect.remove()
-    createResultPath(piece, elem, styleAttrs, compensation, canvas, newPaths)
+    createResultPath(piece, elem, styleAttrs, canvas, newPaths)
     piece.remove?.()
   }
 }
@@ -307,27 +300,6 @@ const buildDividerLines = (canvas: SvgCanvas, elem: Element, params: SegmentPara
 
 // ── DOM orchestration ───────────────────────────────────────────────────────
 
-/**
- * If `elem` sits inside a `<g se:segment="...">` wrapper (a previous
- * non-split result), remove the old divider lines and unwrap `elem` back to
- * a plain shape before splitting — otherwise a stale empty group (or stale
- * lines) would be left behind.
- * @returns elem, possibly re-parented
- */
-const unwrapSegmentGroup = (canvas: SvgCanvas, elem: Element): Element => {
-  const g = elem.parentNode as Element | null
-  if (!g || g.tagName !== 'g' || !g.hasAttribute(SEGMENT_ATTR)) return elem
-
-  for (const line of Array.from(g.children).filter(c => c !== elem)) {
-    line.remove()
-  }
-
-  g.before(elem)
-  g.remove()
-
-  return elem
-}
-
 const wrapInGroup = (canvas: SvgCanvas, elem: Element, lineElems: Element[]): Element => {
   const g = canvas.addSVGElementsFromJson({ element: 'g', attr: { id: canvas.getNextId() } })
   elem.before(g)
@@ -335,8 +307,32 @@ const wrapInGroup = (canvas: SvgCanvas, elem: Element, lineElems: Element[]): El
   return g
 }
 
+/**
+ * Turn a previous non-split result (`g`, now holding `pieces` and its divider lines) into the split one: the lines go, and
+ * the group too when all it has of its own is its place, which the pieces take with them. A group with anything else
+ * (an opacity, a name, another object) stays, as a plain group.
+ * @returns what to select
+ */
+const dissolveSegmentGroup = (g: Element, pieces: Element[]): Element[] => {
+  for (const line of Array.from(g.children).filter((c) => c.hasAttribute(SEGMENT_LINE_ATTR))) line.remove()
+  const keep = Array.from(g.attributes).some((a) => !['id', 'transform', SEGMENT_ATTR].includes(a.name) && !a.name.startsWith('xmlns')) ||
+    Array.from(g.children).some((c) => !pieces.includes(c))
+  if (keep) {
+    g.removeAttribute(SEGMENT_ATTR)
+    return [g]
+  }
+  const own = transformListToTransform(getTransformList(g)).matrix
+  for (const piece of pieces) {
+    carryFrame(piece, own, matrixMultiply())
+    g.before(piece)
+  }
+  g.remove()
+  return pieces
+}
+
 const segmentSplit = (canvas: SvgCanvas, elem: Element, params: SegmentParams): void => {
-  elem = unwrapSegmentGroup(canvas, elem)
+  const parent = elem.parentNode as Element | null
+  const wrapper = parent?.tagName === 'g' && parent.hasAttribute(SEGMENT_ATTR) ? parent : null
 
   const scope = getPaperScope()
   const shapePath = getElemAsPath(elem, scope)
@@ -356,11 +352,12 @@ const segmentSplit = (canvas: SvgCanvas, elem: Element, params: SegmentParams): 
   }
 
   elem.remove()
+  const result = wrapper ? dissolveSegmentGroup(wrapper, newPaths) : newPaths
 
   canvas.clearSelection()
   canvas.undoMgr.record('Segment shape')
-  canvas.selectOnly(newPaths, true)
-  canvas.call('changed', newPaths)
+  canvas.selectOnly(result, true)
+  canvas.call('changed', result)
 }
 
 const segmentNonSplit = (canvas: SvgCanvas, elem: Element, params: SegmentParams): void => {
