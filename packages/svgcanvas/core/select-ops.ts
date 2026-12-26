@@ -101,7 +101,6 @@ export const createSelectOps = (canvas: SvgCanvas): SelectOps => {
       const sel = selected()
       if (!sel.length) return false
       const box = canvas.getStrokedBBoxDefaultVisible(sel)
-      canvas.setCurBBoxes([])
       const list = box ? canvas.getIntersectionList(box) : null
       if (!list) return false
       const lowest = [...sel].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))[0]

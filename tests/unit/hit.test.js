@@ -131,6 +131,7 @@ describe('flattenElement', () => {
     paint: () => ({ fill: true, stroke: false, strokeWidth: 1, evenOdd: false }),
     length: () => null,
     at: () => ({ x: 0, y: 0 }),
+    box: () => null,
     ...over
   })
   const make = (tag, attrs = {}, parent) => {
@@ -177,6 +178,24 @@ describe('flattenElement', () => {
     expect(flattenElement(g, IDENTITY, probe())).toBe(UNMEASURED)
   })
 
+  it('stands a group member with no outline as its own box, and leaves a hidden one out', () => {
+    const g = make('g')
+    make('text', {}, g).textContent = 'a'
+    make('text', {}, g) // empty: nothing drawn
+    make('rect', { width: 5, height: 5, display: 'none' }, g)
+    make('line', { x2: 5, y2: 5, visibility: 'hidden' }, g)
+    const out = flattenElement(g, { ...IDENTITY, e: 100 }, probe({ box: () => box(0, 0, 10, 4) }))
+    expect(out).toHaveLength(1)
+    expect(out[0].polys[0][2]).toEqual({ x: 110, y: 4 })
+    // a box is the whole shape, so a lasso that leaves fills out still reaches inside it
+    expect(flatTouchesPolyline(out[0], [{ x: 104, y: 2 }, { x: 106, y: 2 }], { ignoreFill: true })).toBe(true)
+  })
+
+  it('does not read a percent or unit length as a plain number', () => {
+    expect(flattenElement(make('rect', { width: '50%', height: 10 }), IDENTITY, probe())).toBe(UNMEASURED)
+    expect(flattenElement(make('line', { x2: '1in' }), IDENTITY, probe())).toBe(UNMEASURED)
+  })
+
   it('flattens a group into its shapes', () => {
     const g = make('g')
     make('rect', { width: 5, height: 5 }, g)
@@ -196,7 +215,8 @@ describe('what a region takes', () => {
     own: () => IDENTITY,
     paint: () => ({ fill: false, stroke: true, strokeWidth: 0, evenOdd: false }),
     length: () => null,
-    at: () => ({ x: 0, y: 0 })
+    at: () => ({ x: 0, y: 0 }),
+    box: () => null
   }
   const diagonal = make('line', { x1: 0, y1: 0, x2: 100, y2: 100 })
   const small = make('rect', { x: 10, y: 10, width: 10, height: 10 })
@@ -221,6 +241,13 @@ describe('what a region takes', () => {
     const cache = new Map()
     takenByBox(candidates, box(0, 0, 30, 30), { enclosed: false, probe, cache })
     expect(cache.size).toBe(2)
+  })
+
+  it('a lasso reaches what has no outline by the trail itself, not by the box around the trail', () => {
+    const label = [{ elem: make('text', {}), bbox: box(50, 20, 20, 10) }]
+    const around = [{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 100, y: 100 }]
+    expect(takenByTrail(label, around, { probe })).toEqual([])
+    expect(takenByTrail(label, [{ x: 40, y: 25 }, { x: 80, y: 25 }], { probe })).toHaveLength(1)
   })
 
   it('a lasso takes what its trail crosses', () => {

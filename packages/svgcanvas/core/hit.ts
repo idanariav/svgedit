@@ -5,11 +5,15 @@
  *
  * The geometry is pure: an element is flattened into polylines in content space (`flattenElement`, the only part that asks the
  * DOM, through `getTotalLength` / `getPointAtLength` for the curves), then `flatTouchesRect` / `flatTouchesPolyline` ask
- * whether stroke or fill meets the region. A shape the DOM cannot measure (text, an image, `<use>`) counts as its box, which
- * the caller has already tested. VectorCraft's `hit.rs` (`marquee_in_view`, `touched_by_path`) is the model.
+ * whether stroke or fill meets the region. A shape with no outline to follow (text, an image, `<use>`) counts as its box:
+ * on its own the object's box, which the region (a band, or the trail itself) must meet, and inside a group its own box, so
+ * that the group is reached by its members and not by the box around all of them. VectorCraft's `hit.rs`
+ * (`marquee_in_view`, `touched_by_path`) is the model.
  * @module hit
  * @license MIT
  */
+
+import { isObjectHidden } from './object-state.ts'
 
 /** A point in content space. */
 export interface Pt { x: number, y: number }
@@ -157,6 +161,14 @@ export interface Flat {
   evenOdd: boolean
   /** half the painted stroke width in content units (0 = no stroke) */
   halfStroke: number
+  /** a box standing for a shape with no outline: all of it is the shape, so ignoring fills does not empty it */
+  solid?: boolean
+}
+
+/** A box, carried through `m`, as the shape it stands for. */
+const boxFlat = (box: Box, m: Mat = IDENTITY): Flat => {
+  const corners = boxCorners(box).map((p) => apply(m, p.x, p.y))
+  return { polys: [[...corners, corners[0]]], filled: true, evenOdd: false, halfStroke: 0, solid: true }
 }
 
 /** The shape meets the box: its outline (stroke included) crosses or lies inside it, or the box lies inside its fill. */
@@ -175,7 +187,7 @@ export const flatTouchesBox = (flat: Flat, box: Box): boolean => {
 /** The shape meets the freehand path (a polyline of the lasso): the trail crosses the shape's stroke or outline, or runs inside its fill. */
 export const flatTouchesPolyline = (flat: Flat, trail: readonly Pt[], opts: { ignoreFill?: boolean } = {}): boolean => {
   if (!trail.length) return false
-  const fillCounts = flat.filled && !opts.ignoreFill
+  const fillCounts = flat.filled && (flat.solid || !opts.ignoreFill)
   for (let i = 0; i < Math.max(1, trail.length - 1); i++) {
     const a = trail[i]
     const b = trail[i + 1] ?? a
@@ -240,6 +252,8 @@ export interface FlattenProbe {
   /** the geometry API's length, or null when the element has none (jsdom) */
   length(el: Element): number | null
   at(el: Element, distance: number): Pt
+  /** the element's box in its own coordinates (its transform not applied), or null when it cannot be had */
+  box(el: Element): Box | null
 }
 
 const numbers = (s: string | null): number[] => (s ?? '').split(/[\s,]+/).filter(Boolean).map(Number).filter(Number.isFinite)
@@ -248,7 +262,8 @@ const scaleOf = (m: Mat): number => Math.sqrt(Math.abs(m.a * m.d - m.b * m.c))
 
 /**
  * An element as polylines in content space. `toContent` maps the element's parent's space to content; the element's own
- * transform is applied here. A group is the union of its children (so a group is touched where one of its shapes is).
+ * transform is applied here. A group is the union of its shown children (so a group is touched where one of its shapes is),
+ * a child with no outline standing as its box.
  */
 export const flattenElement = (el: Element, toContent: Mat, probe: FlattenProbe): Flattened => {
   const m = compose(toContent, probe.own(el))
@@ -256,10 +271,13 @@ export const flattenElement = (el: Element, toContent: Mat, probe: FlattenProbe)
   if (tag === 'g' || tag === 'a') {
     const out: Flat[] = []
     for (const child of Array.from(el.children)) {
-      if (!isShape(child)) continue
+      // (an empty text draws nothing, and measuring one writes a placeholder into it)
+      if (!isShape(child) || isObjectHidden(child) || (child.localName === 'text' && !child.textContent)) continue
       const f = flattenElement(child, m, probe)
-      if (f === UNMEASURED) return UNMEASURED
-      out.push(...f)
+      if (f !== UNMEASURED) { out.push(...f); continue }
+      const box = BOXED.test(child.localName) ? probe.box(child) : null
+      if (!box) return UNMEASURED
+      out.push(boxFlat(box, compose(m, probe.own(child))))
     }
     return out
   }
@@ -272,13 +290,16 @@ export const flattenElement = (el: Element, toContent: Mat, probe: FlattenProbe)
   }]
   const to = (pts: Pt[]): Pt[] => pts.map((p) => apply(m, p.x, p.y))
   const num = (name: string): number => Number.parseFloat(el.getAttribute(name) ?? '') || 0
+  // a length in percent or a unit is not the number it starts with: the browser resolves it, so such a shape is sampled
+  const plain = (...names: string[]): boolean => names.every((name) => Number.isFinite(Number(el.getAttribute(name) ?? 0)))
   switch (tag) {
     case 'rect': {
-      if (num('rx') || num('ry')) break
+      if (!plain('x', 'y', 'width', 'height') || num('rx') || num('ry')) break
       const x = num('x'); const y = num('y'); const w = num('width'); const h = num('height')
       return flat([to([{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }, { x, y }])]) // closed: ends where it began
     }
     case 'line':
+      if (!plain('x1', 'y1', 'x2', 'y2')) break
       return [{ polys: [to([{ x: num('x1'), y: num('y1') }, { x: num('x2'), y: num('y2') }])], filled: false, evenOdd: false, halfStroke: paint.stroke ? paint.strokeWidth * scaleOf(m) / 2 : 0 }]
     case 'polygon':
     case 'polyline': {
@@ -307,11 +328,15 @@ export const flattenElement = (el: Element, toContent: Mat, probe: FlattenProbe)
   return flat(splitAtJumps(samples, step).map(to))
 }
 
+/** The members of a group that have a box but no outline to sample. */
+const BOXED = /^(text|image|use|foreignObject)$/
+
 const isShape = (el: Element): boolean => !/^(defs|title|desc|metadata|style|clipPath|mask|marker|linearGradient|radialGradient|pattern|symbol|script)$/.test(el.localName)
 
 /** The probe a browser answers (computed style, the transform list, the geometry API). */
-export const domProbe = (own: (el: Element) => Mat): FlattenProbe => ({
+export const domProbe = (own: FlattenProbe['own'], box: FlattenProbe['box']): FlattenProbe => ({
   own,
+  box,
   paint (el) {
     const get = (name: string): string => {
       const cs = typeof getComputedStyle === 'function' ? getComputedStyle(el).getPropertyValue(name) : ''
@@ -392,7 +417,9 @@ export const takenByTrail = (
       flat = flattenElement(elem, toContent ?? IDENTITY, opts.probe)
       opts.cache?.set(elem, flat)
     }
-    if (flat === UNMEASURED || flat.some((f) => flatTouchesPolyline(f, trail, { ignoreFill: opts.ignoreFill }))) out.push(elem)
+    // (what has no outline at all stands as its box, which the trail itself must reach: not merely the trail's box)
+    const shapes = flat === UNMEASURED ? [boxFlat(bbox)] : flat
+    if (shapes.some((f) => flatTouchesPolyline(f, trail, { ignoreFill: opts.ignoreFill }))) out.push(elem)
   }
   return out
 }

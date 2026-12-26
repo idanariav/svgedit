@@ -368,7 +368,7 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
  */
   /** The shapes flattened for the marquee in progress, kept with the candidate list they belong to (a new list is a new marquee). */
   const flatCaches = new WeakMap<object, FlatCache>()
-  const probe = domProbe((el) => plain(transformListToTransform(getTransformList(el)).matrix))
+  const probe = domProbe((el) => plain(transformListToTransform(getTransformList(el)).matrix), getBBox)
 
   /** The parents whose children a click, a band or a trail may take: the entered group, or the layer (every visible one in All Layers mode). */
   const selectionParents = (): Element[] => {
@@ -421,7 +421,8 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
       rubberBBox = { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
     }
 
-    const candidates = loadCandidates()
+    // only the band's own look is kept for its next move: a command asking about a rectangle looks afresh
+    const candidates = rect ? selectionParents().flatMap(getVisibleElementsAndBBoxes) : loadCandidates()
     if (!rubberBBox.width) return []
     const shape = opts.shape ?? !rect
     // in document order (bottom first), as the list has always been

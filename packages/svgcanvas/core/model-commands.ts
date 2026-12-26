@@ -153,7 +153,6 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
    * Looking (the intersection list) reads the drawing; the move is an edit of the model.
    */
   const moveOne = (selected: Element, dir: 'Up' | 'Down', moving: ReadonlySet<Element>): void => {
-    svgCanvas.setCurBBoxes([])
     // The candidates are boxed in document space; the selected box is in its parent's, so a transformed group (entered) needs mapping.
     const own = svgCanvas.getStrokedBBoxDefaultVisible([selected])
     if (!own) return

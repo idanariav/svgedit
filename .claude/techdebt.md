@@ -174,3 +174,17 @@ mouse events did not reproduce it). That stroke is the one in the test not padde
 `gesture-fuzz` › "turned text" failed once (2026-12-26): `a text's resize stretched it 0.574 × 0.542` for
 `[{"kind":"resize","grip":"e","out":-0.39,"out2":0.27,"shift":false}]`. Replaying that `FUZZ_CASE` passes, as do 25 runs
 of the kind and the next full suite. The change in progress touched path data only, not text.
+
+## Region selection: what the marquee and lasso still approximate (2026-12-26)
+
+`core/hit.ts`: clip paths and masks are not applied to the shape test, so a band over a clipped-away part that lies inside
+the object's box takes it (VectorCraft's `marquee_with` constrains its probe by the clip regions). A group holding a nested
+`<svg>` or `<switch>` falls back to its whole box. Curves are sampled (at most 800 points), so a very long path's sharp
+corners are cut by a few units. Small each; the clip one is the only one a drawing is likely to meet.
+
+## Gesture fuzz: a seeded failure on the path subject (2026-12-26)
+
+`FUZZ_SEED=2022692401 npm run e2e -- gesture-fuzz -g "path: rotate"` fails: the first move (`dy` 6) of a sequence moves
+nothing. It fails the same way without that day's region-selection change, and `FUZZ_CASE` with the shrunk ops passes, so it
+depends on what the earlier sequences of the run left behind. Unconfirmed guess: the press follows the last sequence's at
+the same point closely enough to count as a double press.
