@@ -15,6 +15,7 @@
 
 import { strokeOvershoot } from './bbox-utils.ts'
 import { parseMatrix } from './model/matrix.ts'
+import { NS } from './namespaces.ts'
 
 /** A box in the element's user space. */
 export interface RegionBox { x: number, y: number, width: number, height: number }
@@ -115,12 +116,36 @@ const arrowheadReach = (elem: Element): number => {
   return reach
 }
 
+/** The furthest a stroke's miter can spike past a glyph or a shape whose outline is not measured here. */
+const spikeReach = (shape: Element): number => {
+  const stroke = shape.closest('[stroke]')?.getAttribute('stroke') ?? 'none'
+  if (stroke === 'none') return 0
+  const join = shape.closest('[stroke-linejoin]')?.getAttribute('stroke-linejoin') ?? 'miter'
+  const limit = Number(shape.closest('[stroke-miterlimit]')?.getAttribute('stroke-miterlimit') ?? 4) || 4
+  return strokeWidthOf(shape) / 2 * (join === 'miter' ? limit : 1)
+}
+
+/** `spikeReach` of glyphs (`<text>`) and of what a `<use>` draws, whose outlines `strokeOvershoot` does not measure. */
+const unmeasuredReach = (elem: Element): number => {
+  const all = [elem, ...Array.from(elem.querySelectorAll('text, use'))]
+  return Math.max(0, ...all.flatMap((el) => {
+    if (el.tagName === 'text') return [spikeReach(el)]
+    if (el.tagName !== 'use') return []
+    const id = /^#(.+)$/.exec(el.getAttribute('href') ?? el.getAttributeNS(NS.XLINK, 'href') ?? '')?.[1]
+    let root = el
+    while (root.parentElement) root = root.parentElement
+    const drawn = id ? root.querySelector(`[id="${id}"]`) : null
+    // the content inherits from the `<use>` what it does not say itself
+    return drawn ? [drawn, ...Array.from(drawn.querySelectorAll('*'))].map((s) => Math.max(spikeReach(s), spikeReach(el))) : []
+  }))
+}
+
 /**
  * `filter`'s absolute region, as attributes: `box` (the filtered element's geometry) padded by what the element paints past
  * it (half its stroke, miter tips, square caps, arrowheads) and then by its effects' reach.
  */
 export const effectRegion = (filter: Element, elem: Element, box: RegionBox): Record<string, string> => {
-  const pad = Math.max(strokeWidthOf(elem) / 2, strokeOvershoot(elem), arrowheadReach(elem)) + effectPad(filter)
+  const pad = Math.max(strokeWidthOf(elem) / 2, strokeOvershoot(elem), arrowheadReach(elem), unmeasuredReach(elem)) + effectPad(filter)
   return {
     filterUnits: 'userSpaceOnUse',
     x: String(box.x - pad),

@@ -85,6 +85,39 @@ test.describe('outline effect', () => {
     await expect(page.locator('#outline_panel')).toBeVisible()
   })
 
+  test('a filter the element came with is back after effects are added, saved, reloaded and removed', async ({ page }) => {
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.setSvgString('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><defs><filter id="imported"><feOffset dx="3"/></filter></defs><g class="layer"><title>Layer 1</title><path id="p1" d="M100,100 L300,100" stroke="#000" stroke-width="6" filter="url(#imported)"/></g></svg>')
+      c.selectOnly([c.getElement('p1')])
+      window.svgEditor.outlineApi.apply(c.getElement('p1'), { width: 3, color: '#ff0000', opacity: 1 })
+      c.setSvgString(c.getSvgString())
+      window.svgEditor.outlineApi.apply(c.getElement('p1'), { remove: true })
+    })
+    const state = await page.evaluate(() => {
+      const el = document.getElementById('p1')
+      return [el.getAttribute('filter'), el.getAttribute('se:fx-base'), !!document.getElementById('imported'), window.svgEditor.svgCanvas.checkDrawing()]
+    })
+    expect(state).toEqual(['url(#imported)', null, true, []])
+  })
+
+  test('the region covers a text stroke\'s spikes, and follows a width set on the group around the shape', async ({ page }) => {
+    const result = await page.evaluate(() => {
+      const { svgCanvas: c, outlineApi } = window.svgEditor
+      c.setSvgString('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><g class="layer"><title>Layer 1</title><text id="t" x="100" y="200" font-size="80" stroke="#000" stroke-width="20" fill="#000">AVA</text><g id="grp" stroke-width="2"><path id="p" d="M100,300 L300,300" stroke="#000"/></g></g></svg>')
+      outlineApi.apply(c.getElement('t'), { width: 2, color: '#ff0000', opacity: 1 })
+      outlineApi.apply(c.getElement('p'), { width: 2, color: '#ff0000', opacity: 1 })
+      const region = (id) => document.querySelector('#' + id + '_fx')
+      const textPad = c.getElement('t').getBBox().x - Number(region('t').getAttribute('x'))
+      c.selectOnly([c.getElement('grp')])
+      c.changeSelectedAttribute('stroke-width', 40)
+      const linePad = 100 - Number(region('p').getAttribute('x'))
+      return { textPad, linePad }
+    })
+    expect(result.textPad).toBeGreaterThanOrEqual(42)
+    expect(result.linePad).toBeGreaterThanOrEqual(22)
+  })
+
   test('the effect panels follow effects put on the selection from elsewhere', async ({ page }) => {
     await addAndSelect(page, line)
     const read = () => page.evaluate(() => {

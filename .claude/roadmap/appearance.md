@@ -189,15 +189,6 @@ Done: outer and inner (edge / centre) glow and feather in the shared composer, o
 - **Grayscale** (2026-12-12): the composer's last block, an amount in the Glow panel, plus the view-only Grayscale Preview (`tool_grayscale_view`). Not in the tablet sheet. A blur ("squint") preview beside Grayscale Preview, to check the focal point, is not built.
 - Fixed on the way: the composer built `RemoveElementCommand(existing, existing.parentNode)` (parent passed as `oldNextSibling`), so undoing any shadow / outline edit that replaced or removed the filter threw; it now passes `(existing, existing.nextSibling, existing.parentNode)`.
 
-## Effect filters (`fx-filter.ts`, `core/fx-region.ts`): follow-ups
-
-From the ext-outline bug hunt (2026-12-26). Open:
-
-- **Region, rare reaches not measured**: the stroke spikes of `<text>` glyphs and of `<use>` content (only half the width is
-  padded), and a `stroke-width` changed on an ancestor group (the child's region follows at its next selection).
-- **A foreign filter under an effect is lost on save**: it is remembered in memory only, and the save drops the unreferenced
-  definition.
-
 ## Masks (`core/clip-mask.ts`, `core/mask-edit.ts`, `panels/clipMaskRow.ts`)
 
 Done (2026-12-12): a new mask is an alpha silhouette that keeps its paint, with Luminance, Invert, the mask view, the display

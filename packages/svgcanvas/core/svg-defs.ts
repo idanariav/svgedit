@@ -31,7 +31,7 @@ export interface SvgDefsApi {
 export const KEPT_DEFS_ATTR = 'data-se-kept-defs'
 
 const DEF_KINDS = 'linearGradient, radialGradient, filter, marker, svg, symbol'
-const REF_ATTRS = ['fill', 'stroke', 'filter', 'marker-start', 'marker-mid', 'marker-end', 'se:head-start', 'se:head-mid', 'se:head-end']
+const REF_ATTRS = ['fill', 'stroke', 'filter', 'marker-start', 'marker-mid', 'marker-end', 'se:head-start', 'se:head-mid', 'se:head-end', 'se:fx-base']
 
 /** The definitions under `root` that nothing under it refers to. */
 export const unusedDefs = (root: Element): Element[] => {

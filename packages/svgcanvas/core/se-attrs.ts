@@ -65,6 +65,7 @@ export const SE_ATTRS: Readonly<Record<string, SeAttr>> = {
   'se:gutter': { owner: 'text-frame.ts' },
   'se:indent': { owner: 'text-frame.ts' },
   'se:inset': { owner: 'text-frame.ts' },
+  'se:fx-base': { owner: 'fx-filter.ts' },
   'se:head-align': { owner: 'width-heads.ts' },
   'se:head-end': { owner: 'width-heads.ts' },
   'se:head-mid': { owner: 'width-heads.ts' },

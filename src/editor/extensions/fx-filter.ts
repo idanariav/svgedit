@@ -27,6 +27,9 @@
  * attribute needed), so a shadow-only filter is byte-identical to what
  * ext-shadow produced before this module existed, and so is an outline-only one.
  *
+ * A filter the element came with (not ours, not a plain blur) is named in `se:fx-base` while effects replace it, so
+ * removing them gives it back, after a save and reload too (the attribute keeps its definition).
+ *
  * Filter id is the element's currently-referenced filter when we own it
  * (so legacy `{id}_shadow` files keep their id and gain outline primitives in
  * place — no load-time migration), otherwise a fresh `{id}_fx`.
@@ -80,6 +83,9 @@
 
 import { effectRegion } from '@svgedit/svgcanvas/core/fx-region.ts'
 
+/** The filter an element came with, while its effects' filter stands in for it. */
+const BASE_ATTR = 'se:fx-base'
+
 export type OuterGlow = { blur: number, color: string, opacity: number, spread?: number }
 
 /** `source`: `'edge'` or `'centre'` */
@@ -101,14 +107,10 @@ export type FullFxSpec = FxSpec & { blur: { amount: number } | null, feather: { 
 
 /**
  * Build a shared filter composer bound to a canvas. A single instance must be
- * shared by every effect extension so they agree on the per-element filter and
- * on `prevFilterMap` (the restore-on-removal bookkeeping for a pre-existing,
- * foreign `filter`). Callers should store one instance on `svgEditor`.
+ * shared by every effect extension so they agree on the per-element filter.
+ * Callers should store one instance on `svgEditor`.
  */
 export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default) => {
-  // elemId → previous (foreign) filter url, restored when all effects removed.
-  const prevFilterMap: Record<string, string> = {}
-
   /** Resolve the <filter> element an element currently references, or null. */
   const getRefFilter = (elem: Element) => {
     const attr = elem.getAttribute('filter')
@@ -246,6 +248,11 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
    */
   const refreshRegion = (elem: Element | null | undefined) => {
     if (!elem) return
+    // a change on a group (a stroke width it passes down) moves the regions of what it holds
+    for (const child of Array.from(elem.querySelectorAll('[filter]'))) refreshOne(child)
+    refreshOne(elem)
+  }
+  const refreshOne = (elem: Element) => {
     const filter = getRefFilter(elem)
     if (!filter || !isOurFilter(elem, filter)) return
     const spec = readEffects(elem)
@@ -389,30 +396,27 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
 
     // The model gets the filter (and the reference to it); the renderer writes the DOM. Nested in the caller's step if it has one.
     elem.id ||= svgCanvas.getNextId()
-    const elemId2 = elem.id
 
     // --- Removal: no effects left ---
     if (!hasAny) {
       svgCanvas.transact('Effects', () => {
         if (ours) svgCanvas.removeElements('Effects', [existing])
         if (oldFilterAttr) {
-          let saved: string | undefined = prevFilterMap[elemId2]
-          delete prevFilterMap[elemId2]
-          // Restore only a filter this drawing still holds: a reference to a missing one hides the element (a reload
-          // drops the unused definition, and another drawing can reuse the element's id).
-          if (saved && !svgCanvas.getElement(/#([^"')]+)/.exec(saved)?.[1] ?? '')) saved = undefined
-          svgCanvas.setElementAttributes('Effects', elem, { filter: saved || null })
+          let saved = elem.getAttribute(BASE_ATTR)
+          // Restore only a filter this drawing still holds: a reference to a missing one hides the element.
+          if (saved && !svgCanvas.getElement(/#([^"')]+)/.exec(saved)?.[1] ?? '')) saved = null
+          svgCanvas.setElementAttributes('Effects', elem, { filter: saved, [BASE_ATTR]: null })
         }
       })
       return
     }
 
     // --- Build / replace ---
-    const filterId = ours ? existing.id : `${elemId2}_fx`
+    const filterId = ours ? existing.id : `${elem.id}_fx`
     // A plain blur is taken into the spec (`readEffects`): its filter goes, nothing to restore. Any other foreign filter
     // is kept, to be restored on full removal.
     const absorbed = !ours && existing && plainBlurOf(existing) !== null ? existing : null
-    if (!ours && oldFilterAttr && !absorbed) prevFilterMap[elemId2] = oldFilterAttr
+    const base: Record<string, string> = !ours && oldFilterAttr && !absorbed ? { [BASE_ATTR]: oldFilterAttr } : {}
     const filter = buildFilter(elem, spec, filterId)
     // buildFilter() can return null (e.g. no live document yet): bail rather than corrupt <defs> with an incomplete effect.
     if (!filter) return
@@ -422,7 +426,7 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
       if (absorbed && !isReferencedElsewhere(absorbed, elem)) svgCanvas.removeElements('Effects', [absorbed])
       svgCanvas.insertLooseElements([{ parent: svgCanvas.findDefs(), el: filter }], 'Effects')
       const newFilterAttr = `url(#${filterId})`
-      if (oldFilterAttr !== newFilterAttr) svgCanvas.setElementAttributes('Effects', elem, { filter: newFilterAttr })
+      if (oldFilterAttr !== newFilterAttr) svgCanvas.setElementAttributes('Effects', elem, { ...base, filter: newFilterAttr })
     })
   }
 

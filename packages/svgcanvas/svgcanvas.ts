@@ -191,6 +191,7 @@ const refAttrs = [
   'se:head-end',
   'se:head-mid',
   'se:head-start',
+  'se:fx-base',
   'stroke'
 ]
 
