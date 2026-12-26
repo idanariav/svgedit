@@ -180,3 +180,22 @@ of the kind and the next full suite. The change in progress touched path data on
 `se-prompt-dialog` shows "Loading image" with a Cancel button, but no caller listens to it: the file is imported anyway (it
 takes milliseconds). An SVG that cannot be imported just leaves the drawing as it was. Small: drop the dialog, or wire
 Cancel to the `FileReader` and alert on a null `importSvgString` result.
+
+## Blend steps drop their keys' blend mode
+
+`blend_make` between two shapes with `mix-blend-mode: multiply` draws the in-between steps in Normal (`keyStyle` in
+`blend-canvas.ts` copies `BLEND_STYLE_ATTRS` only; the mode is a `style` declaration), and Expand Blend keeps them so.
+Reproduced 2026-12-26. Deferred: what two keys with different modes give is a Blend tool decision.
+
+## Ungroup drops the group's blend mode
+
+A group's opacity and blur are pushed down to its children on ungroup, its `mix-blend-mode` is not (`group-ops.ts`
+`pushGroupProperty` / `inheritFromGroup`), so the drawing changes look. Reproduced 2026-12-26. Illustrator and VectorCraft
+discard it too, and children that blend one by one do not look like the group did: keep, push down or warn is a decision.
+
+## A dropdown keeps the keyboard after a pick
+
+After a pick in an `se-select` (Blend mode, Dash…), Cmd/Ctrl+Z and the other shortcuts do nothing until a click elsewhere
+(`isTypingTarget`). `EditorStartup` means to blur selects on change, but its `$qa('select')` does not reach the select in
+the shadow root. Reproduced 2026-12-26 on Blend mode. Deferred: blurring on `change` also throws out a keyboard user who
+steps through the list with the arrows (Windows / Linux fire `change` per step).

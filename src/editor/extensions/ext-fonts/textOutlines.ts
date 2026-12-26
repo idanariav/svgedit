@@ -10,6 +10,8 @@
  * @license MIT
  */
 
+import { blendModeOf } from '@svgedit/svgcanvas/core/transparency.ts'
+
 /** The part of a fontkit `Font` the outliner uses. */
 export interface OutlineFont {
   unitsPerEm: number
@@ -88,7 +90,7 @@ const glyphD = (commands: Array<{ command: string, args: number[] }>, m: number[
   return out
 }
 
-const WRAPPER_ATTRS = ['transform', 'opacity', 'filter', 'clip-path', 'mask', 'mix-blend-mode']
+const WRAPPER_ATTRS = ['transform', 'opacity', 'filter', 'clip-path', 'mask']
 
 /**
  * The outlines of `text`.
@@ -170,6 +172,9 @@ export const outlineText = (text: SVGTextContentElement, fontFor: (query: FontQu
     const v = text.getAttribute(name)
     if (v !== null) wrapper[name] = v
   }
+  // a blend mode is a `style` declaration, not an attribute (core/transparency.ts)
+  const mode = blendModeOf(text)
+  if (mode !== 'normal') wrapper.style = `mix-blend-mode: ${mode}`
   if (text.id) wrapper.id = text.id
   if (paths.length === 1) return { json: { element: 'path', attr: { ...wrapper, ...paths[0].attr, d: paths[0].d } } }
   return { json: { element: 'g', attr: wrapper, children: paths.map((p) => ({ element: 'path', attr: { ...p.attr, d: p.d } })) } }

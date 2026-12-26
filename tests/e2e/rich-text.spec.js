@@ -420,6 +420,17 @@ test.describe('Text to outlines', () => {
     expect(await page.evaluate(() => document.getElementById('t').tagName)).toBe('text')
   })
 
+  test('keeps the blend mode of the text', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.commands.run('transparency_blend_mode', { mode: 'multiply' }))
+    await page.evaluate(() => window.svgEditor.commands.run('tool_text_outlines'))
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll('#svgcontent text').length)).toBe(0)
+    const r = await page.evaluate(() => ({
+      style: document.getElementById('t').getAttribute('style'),
+      shown: document.getElementById('blend_mode').value
+    }))
+    expect(r).toEqual({ style: 'mix-blend-mode: multiply', shown: 'multiply' })
+  })
+
   test('runs with another paint become their own path in a group', async ({ page }) => {
     await page.evaluate(() => {
       const t = document.getElementById('t')

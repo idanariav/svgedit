@@ -82,6 +82,16 @@ describe('outlineText', () => {
     expect(result.json.children.map((c) => c.attr.fill).sort()).toEqual(['#0000ff', '#ff0000'])
   })
 
+  it('keeps the text\'s blend mode, which is in its style, on the path or the group that replaces it', () => {
+    vi.stubGlobal('getComputedStyle', (el) => style(el.localName === 'tspan' ? { fill: 'rgb(0, 0, 255)' } : {}))
+    for (const inner of ['ab', 'a<tspan>b</tspan>']) {
+      const text = textEl(inner)
+      text.setAttribute('style', 'mix-blend-mode: multiply')
+      expect(outlineText(text, () => squareFont()).json.attr.style).toBe('mix-blend-mode: multiply')
+    }
+    expect(outlineText(textEl('ab'), () => squareFont()).json.attr).not.toHaveProperty('style')
+  })
+
   it('says which font is missing, and refuses right-to-left text', () => {
     vi.stubGlobal('getComputedStyle', () => style())
     expect(outlineText(textEl('ab'), () => null).error).toContain('"Test"')
