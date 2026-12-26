@@ -258,7 +258,11 @@ export const initActionBar = (editor: EditorInstance): ActionBar => {
   // a move, resize or rotate under way: out of the way until it ends (its `changed` brings the bar back)
   svgCanvas.bind('transition', hide)
   editor.commands.onRun(schedule)
-  document.addEventListener('modeChange', schedule, { signal })
+  // another tool is armed: out of the way at once, or its first press can land on a button before the next frame
+  document.addEventListener('modeChange', () => {
+    if (svgCanvas.getMode() !== 'select') hide()
+    schedule()
+  }, { signal })
   editor.workarea.addEventListener('scroll', schedule, { signal, passive: true })
   editor.workarea.addEventListener('pointerdown', () => hide(), { signal })
   editor.workarea.addEventListener('pointerup', schedule, { signal })

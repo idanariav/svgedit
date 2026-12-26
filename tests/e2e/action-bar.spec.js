@@ -66,6 +66,17 @@ test.describe('Action bar', () => {
     expect(s.top).toBeGreaterThan(grip)
   })
 
+  test('arming a tool takes the bar away at once, so the tool\'s first press reaches the canvas', async ({ page }) => {
+    const ids = await page.evaluate(twoShapes)
+    await select(page, ids)
+    await settle(page)
+    // no frame between the switch and the look: a press can arrive before the next one
+    expect(await page.evaluate(() => {
+      window.svgEditor.commands.run('tool_fhpath')
+      return document.querySelector('.action_bar').classList.contains('visible')
+    })).toBe(false)
+  })
+
   test('a button runs its command in one undo step', async ({ page }) => {
     const ids = await page.evaluate(twoShapes)
     await select(page, ids)
