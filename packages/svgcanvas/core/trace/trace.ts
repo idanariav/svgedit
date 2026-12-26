@@ -172,9 +172,10 @@ const tooDetailed = (): TraceError => new TraceError('This trace is too detailed
 
 /**
  * Trace a raster.
+ * @param signal aborted when the result is no longer wanted: the trace stops at its next pause and rejects
  * @throws TraceError when the picture is too big or the result would be
  */
-export const trace = async (source: Raster, params: Partial<TraceParams> = {}): Promise<TraceResult> => {
+export const trace = async (source: Raster, params: Partial<TraceParams> = {}, signal?: AbortSignal): Promise<TraceResult> => {
   const p: TraceParams = { ...DEFAULT_PARAMS, ...params }
   if (source.width * source.height > MAX_SOURCE_PIXELS) throw new TraceError('This image is too large to trace. Make it smaller first.')
   const warnings: string[] = []
@@ -190,9 +191,11 @@ export const trace = async (source: Raster, params: Partial<TraceParams> = {}): 
   // 1-2. palette, labels, noise
   const q: Quantized = quantize(img, { mode: p.mode, colors: p.colors, threshold: p.threshold })
   await tick()
+  signal?.throwIfAborted()
   denoise(q.labels, w, h, p.noise)
   if (p.ignoreWhite && p.mode !== 'bw') ignoreBackground(q)
   await tick()
+  signal?.throwIfAborted()
   const none = q.colors.length
   const out: TracedPath[] = []
   let anchors = 0
@@ -211,6 +214,7 @@ export const trace = async (source: Raster, params: Partial<TraceParams> = {}): 
       if (!any) continue
       const lines = thinParts(mask, w, h, p.strokeWidth)
       await tick()
+      signal?.throwIfAborted()
       const { runs, owned } = await runsOfInk(lines, w, h, strokeOpts)
       for (const run of runs) {
         const d = runToD(run, tol)
@@ -221,6 +225,7 @@ export const trace = async (source: Raster, params: Partial<TraceParams> = {}): 
       }
       handOver(q.labels, owned, w, h)
       await yieldNow()
+      signal?.throwIfAborted()
     }
   }
 
@@ -236,6 +241,7 @@ export const trace = async (source: Raster, params: Partial<TraceParams> = {}): 
       for (let i = 0; i < mask.length; i++) if (rank[q.labels[i]] >= r) mask[i] = 1
       const loops = traceMask(mask, w, h, 1)
       await tick()
+      signal?.throwIfAborted()
       const subs: SubPath[] = []
       let n = 0
       for (const loop of loops) {
@@ -247,6 +253,7 @@ export const trace = async (source: Raster, params: Partial<TraceParams> = {}): 
         // stop as soon as it is clear the result would be too heavy, not after fitting all of it
         if (anchors + n > MAX_ANCHORS) throw tooDetailed()
         await yieldNow()
+        signal?.throwIfAborted()
       }
       anchors += n
       if (subs.length) out.push({ d: anchorsToD(subs), color: hex(q.colors[stack[r]]), anchors: n })

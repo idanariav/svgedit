@@ -204,8 +204,6 @@ Mask from one object (`clipmask_make`). See `tools.md` › `#clipmask_panel`. Op
 - **A mask in bounding-box units cannot be edited properly** (`maskContentUnits="objectBoundingBox"`: an imported mask, or
   a feathered clip that was in those units): mask editing lends the object's user space, so its shapes show and new ones land
   in the wrong units. Lend the box's matrix for such a mask, or restate the shapes in user units.
-- **Feathering a hard clip uses a mask's default region** (the object's box plus 10 %): a wide stroke or effect beyond it is
-  cut, which the clip did not do, and an object with a flat box (a horizontal line) vanishes. The same holds for Set Mask.
 
 How VectorCraft does it (`~/GitProjects/vectorcraft`, headless `vectorcraft-cli mcp --headless`, `docs/mcp.md` §
 Transparency and opacity masks / § Clipping masks): the opacity mask lives on the object, and the Transparency panel

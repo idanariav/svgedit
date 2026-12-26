@@ -2,11 +2,10 @@ import { describe, it, expect } from 'vitest'
 import { LoadReport, describeRemoved } from '../../packages/svgcanvas/core/load-report.ts'
 import { sanitizeSvg } from '../../packages/svgcanvas/core/sanitize.ts'
 
-const canvas = { getRefElem: () => null }
 const clean = (inner) => {
   const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`, 'image/svg+xml')
   const report = new LoadReport()
-  sanitizeSvg(canvas, doc.documentElement, report)
+  sanitizeSvg(doc.documentElement, report)
   return report.list()
 }
 
@@ -31,7 +30,7 @@ describe('load report', () => {
 
   const sanitized = (inner) => {
     const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${inner}</svg>`, 'image/svg+xml')
-    sanitizeSvg(canvas, doc.documentElement)
+    sanitizeSvg(doc.documentElement)
     return doc.documentElement
   }
 

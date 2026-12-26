@@ -107,6 +107,14 @@ export default defineFeature({
 
     const isZeroDelta = (d: Delta | undefined) => !d || (!d.h && !d.s && !d.l && !d.t)
 
+    /** The element stands where its shift started from: the shift was undone. (A redo brings both back.) */
+    const isUndone = (elem: Element) => {
+      const snap = snapshots.get(elem)
+      return Boolean(snap) && !isZeroDelta(deltas.get(elem)) && ([['fill', snap?.fillRaw], ['stroke', snap?.strokeRaw],
+        ['fill-opacity', snap?.fillOpacityRaw], ['stroke-opacity', snap?.strokeOpacityRaw]] as const)
+        .every(([attr, raw]) => elem.getAttribute(attr) === raw)
+    }
+
     const isPaintable = (el: { tagName: string; }) => el && PAINTABLE_TAGS.has(el.tagName)
 
     // Expand a selected node into the paintable elements it represents. A
@@ -316,7 +324,7 @@ export default defineFeature({
           snapshots.set(elem, captureSnapshot(elem))
         }
       }
-      const d: Delta = (elems[0] && deltas.get(elems[0])) || { h: 0, s: 0, l: 0, t: 0 }
+      const d: Delta = (elems[0] && !isUndone(elems[0]) && deltas.get(elems[0])) || { h: 0, s: 0, l: 0, t: 0 }
       $req('color_shift_h').value = d.h || 0
       $req('color_shift_s').value = d.s || 0
       $req('color_shift_l').value = d.l || 0

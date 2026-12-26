@@ -1,6 +1,5 @@
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
 import * as sanitize from '../../packages/svgcanvas/core/sanitize.ts'
-import * as utilities from '../../packages/svgcanvas/core/dom-utils.ts'
 
 describe('sanitize', function () {
   /** @type {HTMLDivElement} */
@@ -8,7 +7,6 @@ describe('sanitize', function () {
   /** @type {SVGSVGElement} */
   let svg
   let originalWarn
-  let canvas
 
   const createSvgElement = (name) => document.createElementNS(NS.SVG, name)
 
@@ -19,11 +17,6 @@ describe('sanitize', function () {
     svg = /** @type {SVGSVGElement} */ (createSvgElement('svg'))
     container.append(svg)
     document.body.append(container)
-
-    canvas = {
-      getSvgRoot: () => svg
-    }
-    Object.assign(canvas, utilities.createDomUtils(canvas))
   })
 
   afterEach(() => {
@@ -36,7 +29,7 @@ describe('sanitize', function () {
     rect.setAttribute('style', 'stroke: blue ;\t\tstroke-width :\t\t40; vector-effect: non-scaling-stroke;')
     // sanitizeSvg() requires the node to have a parent and a document.
     svg.append(rect)
-    sanitize.sanitizeSvg(canvas, rect)
+    sanitize.sanitizeSvg(rect)
 
     assert.equal(rect.getAttribute('stroke'), 'blue')
     assert.equal(rect.getAttribute('stroke-width'), '40')
@@ -48,7 +41,7 @@ describe('sanitize', function () {
     const rect = createSvgElement('rect')
     rect.setAttribute('style', 'fill: rgb(255, 255, 255) !important; opacity: 1 !IMPORTANT; filter: blur(8px);')
     svg.append(rect)
-    sanitize.sanitizeSvg(canvas, rect)
+    sanitize.sanitizeSvg(rect)
 
     assert.equal(rect.getAttribute('fill'), 'rgb(255, 255, 255)')
     assert.equal(rect.getAttribute('opacity'), '1')
@@ -61,8 +54,8 @@ describe('sanitize', function () {
     const g = createSvgElement('g')
     g.setAttribute('style', 'mix-blend-mode: normal; isolation: isolate !important; opacity: .5')
     svg.append(rect, g)
-    sanitize.sanitizeSvg(canvas, rect)
-    sanitize.sanitizeSvg(canvas, g)
+    sanitize.sanitizeSvg(rect)
+    sanitize.sanitizeSvg(g)
 
     assert.equal(rect.getAttribute('fill'), 'red')
     assert.equal(rect.getAttribute('style'), 'mix-blend-mode: multiply') // isolation is a group's
@@ -81,8 +74,8 @@ describe('sanitize', function () {
     plain.setAttribute('style', 'stroke: none')
     wrap.append(base)
     svg.append(wrap, plain)
-    sanitize.sanitizeSvg(canvas, base)
-    sanitize.sanitizeSvg(canvas, plain)
+    sanitize.sanitizeSvg(base)
+    sanitize.sanitizeSvg(plain)
 
     assert.equal(base.getAttribute('stroke'), '#000000')
     assert.equal(base.getAttribute('style'), 'mix-blend-mode: multiply; stroke: none')
@@ -95,7 +88,7 @@ describe('sanitize', function () {
     const rect = createSvgElement('rect')
     rect.setAttribute('style', 'mix-blend-mode: plus-lighter; stroke: blue')
     svg.append(rect)
-    sanitize.sanitizeSvg(canvas, rect)
+    sanitize.sanitizeSvg(rect)
 
     assert.equal(rect.hasAttribute('style'), false)
     assert.equal(rect.getAttribute('stroke'), 'blue')
@@ -107,7 +100,7 @@ describe('sanitize', function () {
     rect.setAttribute('data-note', 'safe')
     svg.append(rect)
 
-    sanitize.sanitizeSvg(canvas, rect)
+    sanitize.sanitizeSvg(rect)
 
     assert.equal(rect.hasAttribute('onclick'), false)
     assert.equal(rect.getAttribute('data-note'), 'safe')
@@ -118,7 +111,7 @@ describe('sanitize', function () {
     image.setAttributeNS(NS.XLINK, 'xlink:href', 'http://example.com/test.png')
     svg.append(image)
 
-    sanitize.sanitizeSvg(canvas, image)
+    sanitize.sanitizeSvg(image)
 
     assert.equal(image.getAttribute('href'), 'http://example.com/test.png')
     assert.equal(image.hasAttributeNS(NS.XLINK, 'href'), false)
@@ -129,7 +122,7 @@ describe('sanitize', function () {
     gradient.setAttribute('href', 'http://example.com/grad')
     svg.append(gradient)
 
-    sanitize.sanitizeSvg(canvas, gradient)
+    sanitize.sanitizeSvg(gradient)
 
     assert.equal(gradient.hasAttribute('href'), false)
   })
@@ -138,7 +131,7 @@ describe('sanitize', function () {
     const use = createSvgElement('use')
     svg.append(use)
 
-    sanitize.sanitizeSvg(canvas, use)
+    sanitize.sanitizeSvg(use)
 
     assert.equal(use.parentNode, null)
     assert.equal(svg.querySelector('use'), null)
@@ -154,7 +147,7 @@ describe('sanitize', function () {
     use.setAttribute('href', '#icon')
     svg.append(use)
 
-    sanitize.sanitizeSvg(canvas, use)
+    sanitize.sanitizeSvg(use)
 
     assert.equal(use.parentNode, svg)
     assert.equal(use.getAttribute('href'), '#icon')
@@ -167,7 +160,7 @@ describe('sanitize', function () {
     rect.setAttribute('fill', 'url(http://example.com/pat)')
     svg.append(rect)
 
-    sanitize.sanitizeSvg(canvas, rect)
+    sanitize.sanitizeSvg(rect)
 
     assert.equal(rect.hasAttribute('fill'), false)
   })
@@ -177,7 +170,7 @@ describe('sanitize', function () {
     text.append(document.createTextNode('  Hello  '), document.createTextNode('   '))
     svg.append(text)
 
-    sanitize.sanitizeSvg(canvas, text)
+    sanitize.sanitizeSvg(text)
 
     assert.equal(text.textContent, 'Hello')
   })
@@ -188,7 +181,7 @@ describe('sanitize', function () {
     unknown.append(rect)
     svg.append(unknown)
 
-    sanitize.sanitizeSvg(canvas, unknown)
+    sanitize.sanitizeSvg(unknown)
 
     assert.equal(svg.querySelector('foo'), null)
     assert.equal(rect.parentNode, svg)
@@ -201,7 +194,7 @@ describe('sanitize', function () {
     rect.setAttribute('y', '20')
     svg.append(rect)
 
-    sanitize.sanitizeSvg(canvas, rect)
+    sanitize.sanitizeSvg(rect)
 
     assert.equal(rect.getAttribute('id'), 'myRect')
   })
@@ -212,7 +205,7 @@ describe('sanitize', function () {
     g.append(comment)
     svg.append(g)
 
-    sanitize.sanitizeSvg(canvas, g)
+    sanitize.sanitizeSvg(g)
     assert.ok(true)
   })
 
@@ -224,7 +217,7 @@ describe('sanitize', function () {
     g1.append(g2)
     svg.append(g1)
 
-    sanitize.sanitizeSvg(canvas, g1)
+    sanitize.sanitizeSvg(g1)
 
     assert.ok(svg.querySelector('rect'))
   })

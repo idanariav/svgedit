@@ -106,6 +106,20 @@ test.describe('Color Shift transparency', () => {
     await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
     expect(await page.evaluate(() => document.getElementById('tree').outerHTML)).toBe(html)
   })
+
+  test('after an undo the inputs no longer show the shift that was taken back, and a redo shows it again', async ({ page }) => {
+    const shown = () => page.evaluate(() => Number(document.getElementById('color_shift_t').value))
+    await select(page, 'plain')
+    await setT(page, 30)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    await select(page, 'plain')
+    expect(await shown()).toBe(0)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.redo())
+    await select(page, 'plain')
+    expect(await shown()).toBe(30)
+    await setT(page, 0)
+    expect(await attrs(page, 'plain')).toEqual({ plain: [null, null] })
+  })
 })
 
 // Color Shift rewrites a paint only when its colour changes, shifts the colour a shape actually shows (inherited from its

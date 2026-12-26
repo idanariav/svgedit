@@ -215,3 +215,13 @@ describe('trace: parameters and output', () => {
     expect(parseFloat(stroked.getAttribute('stroke-width'))).toBeGreaterThan(2)
   })
 })
+
+describe('trace: abort', () => {
+  it('stops computing once its signal is aborted', async () => {
+    const run = new AbortController()
+    const data = new Uint8ClampedArray(40 * 40 * 4).fill(255)
+    const pending = trace({ width: 40, height: 40, data }, { ignoreWhite: false }, run.signal)
+    run.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  })
+})

@@ -88,14 +88,6 @@ Found while implementing the comparison; none has a file in `tests/e2e/fixtures/
   `<tspan>` of a `<text>` is taken for a row (`rowsOf`, `text-frame.ts`), so `<text>Hello <tspan fill="red">world</tspan></text>`
   reads as "world", and typing or changing the font size drops "Hello ". Tspans on one line with no `y` / `dy` of their
   own are runs, not rows: tell the two apart in `rowsOf` / `readRuns`. Medium, and a drawing-safety item.
-- **The editable SVG import drops the source root's presentation attributes** (`insertSvgElements`, found 2026-12-26 by
-  reading): only the root's children move in, so `<svg fill="none" stroke="currentColor">` (icon sets) arrives filled
-  black, and nothing says so. Carry the root's inherited properties to the wrapping group (or each top element).
-- **An internal clipboard payload is not sanitized** (found 2026-12-26 by reading, not reproduced): paste builds elements
-  from the clipboard's JSON with `addSVGElementsFromJson`, so text crafted to look like it could carry a `<script>` or an
-  `on*` handler. `checkDrawing`'s `active-content` would report it; the paste needs the sanitizer's allow-list.
-- **`sanitizeSvg`'s `<use>` width/height default never runs** (`getRefElem` takes a `url(#…)`, it is given `#id`). Making
-  it run would change how a symbol `<use>` without a size renders, so delete it rather than repair it.
 - **Saved drawings hold words loose in a `<g>`** (`checkDrawing` `stray-text`; found 2026-12-26 by a dry run: two vault
   sketches, e.g. a motif group whose whole content is now a line of the user's text). No repair entry on purpose: deleting
   them would delete the only copy of those words. How a `<g>` came to hold text is unexplained and worth a bug session (a
@@ -202,15 +194,3 @@ stack gains a step although nothing was edited (the document is not reported as 
 fix is for the node editor to write the converted data with the first real edit, not on entry.
 `FUZZ_SEED=2022692401 npm run e2e -- gesture-fuzz -g "path: rotate"` fails on it (two still presses on the path enter node
 editing: "a press that never became a drag changed the element").
-
-## The model parser and number lists: what is left (2026-12-26)
-
-- `parseSvg` refuses a well-formed drawing that uses entities declared in its own DTD (`<!ENTITY ns_svg "…">`, as Adobe
-  Illustrator writes them): `saxes` does not read the internal subset, so `npm run cli` says "undefined entity". The
-  editor itself loads them (the browser's parser). The fix is to hand the declared entities to `saxes` (`parser.ENTITIES`)
-  from the doctype, with a real DTD reader rather than a regex. It fails loudly, so nothing is lost.
-- Some editor-side readers of `points` still split on spaces and commas (`placement.ts`, `hit.ts`, `corner-radius.ts`,
-  `taper-stroke.ts`, `dash-fit.ts`, `snap-targets.ts`), so a minified `10-5` is one bad number to them. Route them through
-  `scanNumbers` (`model/matrix.ts`) when touched.
-- The model's `GROUP_ROLES` (`model/drawing.ts`) does not name a paint-layers group (`se:layers`), which the Layers panel
-  shows as one row; it reads as a plain group. Derive the roles from `se-attrs.ts` `leaf`.

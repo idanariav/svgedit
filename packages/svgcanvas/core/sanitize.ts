@@ -6,7 +6,6 @@
  * @copyright 2010 Alexis Deveria, 2010 Jeff Schiller
  */
 
-import type SvgCanvas from '../svgcanvas.ts'
 import { getReverseNS, isForeignNS, NS } from './namespaces.ts'
 import { getHref, setHref, getUrlFromAttr } from './dom-utils.ts'
 import { warn } from '../common/logger.ts'
@@ -233,11 +232,10 @@ const cascadedStyle = (style: string): Map<string, string> => {
 /**
  * Sanitizes the input node and its children.
  * It only keeps what is allowed from our whitelist defined above.
- * @param svgCanvas - What the sanitizer reads: an element-by-id lookup, which has no canvas-free form
  * @param node - The DOM element to be checked (we'll also check its children) or text node to be cleaned up
  * @param report - Where to record what is dropped
  */
-export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Element, report?: LoadReport): void => {
+export const sanitizeSvg = (node: Element, report?: LoadReport): void => {
   // Cleanup text nodes
   if (node.nodeType === 3) { // 3 === TEXT_NODE
     // inside a <text> white space is content: the whole text is normalized at once, below. In a <foreignObject>'s HTML it
@@ -360,24 +358,6 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
       node.remove()
       return
     }
-    // For <use> elements with missing width/height, derive defaults from referenced viewBox/size for proper sizing/selection
-    if (node.nodeName === 'use') {
-      const ref = svgCanvas.getRefElem(getHref(node))
-      if (ref) {
-        const refViewBox = ref.getAttribute('viewBox')
-        const viewBoxParts = refViewBox ? refViewBox.split(/[\s,]+/).map(Number) : null
-        const refWidth = Number(ref.getAttribute('width'))
-        const refHeight = Number(ref.getAttribute('height'))
-        if (!node.hasAttribute('width')) {
-          const width = viewBoxParts?.[2] || refWidth
-          if (width) node.setAttribute('width', String(width))
-        }
-        if (!node.hasAttribute('height')) {
-          const height = viewBoxParts?.[3] || refHeight
-          if (height) node.setAttribute('height', String(height))
-        }
-      }
-    }
     // if the element has attributes pointing to a non-local reference,
     // need to remove the attribute
     ['clip-path', 'fill', 'filter', 'marker-end', 'marker-mid', 'marker-start', 'mask', 'stroke'].forEach((attr) => {
@@ -403,7 +383,7 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
     }
     // recurse to children
     i = node.childNodes.length
-    while (i--) { sanitizeSvg(svgCanvas, node.childNodes.item(i) as Element, report) }
+    while (i--) { sanitizeSvg(node.childNodes.item(i) as Element, report) }
     if (node.localName === 'text') normalizeTextSpace(node)
   // another app's own element, under its prefix
   } else if (node.prefix && isForeignNS(node.namespaceURI)) {
@@ -429,6 +409,6 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
 
     // call sanitizeSvg on each of those children
     let i = children.length
-    while (i--) { sanitizeSvg(svgCanvas, children[i] as Element, report) }
+    while (i--) { sanitizeSvg(children[i] as Element, report) }
   }
 }

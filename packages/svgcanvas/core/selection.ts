@@ -454,7 +454,7 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
  */
   const prepareSvg = (newDoc: XMLDocument): RemovedContent[] => {
     const report = new LoadReport()
-    sanitizeSvg(svgCanvas, newDoc.documentElement, report)
+    sanitizeSvg(newDoc.documentElement, report)
 
     // convert paths into absolute commands
     const paths = [...newDoc.getElementsByTagNameNS(NS.SVG, 'path')]

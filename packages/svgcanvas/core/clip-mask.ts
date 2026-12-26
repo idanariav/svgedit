@@ -210,6 +210,12 @@ const invertPrimitives = (alpha: boolean): ModelElement[] => alpha
 /** The region of an invert filter: large enough to cover any masked object (the mask's own region trims it). */
 const INVERT_REGION = { x: '-100000', y: '-100000', width: '200000', height: '200000' }
 
+/**
+ * How far a mask made here reaches: everywhere. The default is the object's box plus 10 %, which cuts a wide stroke or an
+ * effect that a clip did not, and hides an object with a flat box (a horizontal line) altogether.
+ */
+const MASK_REGION = { maskUnits: 'userSpaceOnUse', ...INVERT_REGION }
+
 /** Current (signed) feather amount of the selected clipped/masked element, or 0. */
 const getFeather = (elem: Element | null | undefined): number => {
   const v = elem && elem.getAttribute('data-feather')
@@ -332,13 +338,9 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
       type === 'clip'
         // clipPathUnits defaults to userSpaceOnUse; set it explicitly for clarity.
         ? { element: 'clipPath', attr: { id, clipPathUnits: 'userSpaceOnUse' } }
-        // Leave mask units at their defaults: maskUnits=objectBoundingBox gives a
-        // region that always covers the masked element, and maskContentUnits
-        // defaults to userSpaceOnUse so the silhouette clone stays in user space.
-        // Setting maskUnits=userSpaceOnUse without an explicit region is fragile
-        // across renderers (the region can collapse and hide everything).
+        // The silhouette stays in user space (maskContentUnits' default); the region is explicit (MASK_REGION).
         // mask-type alpha: the silhouette counts by its coverage, whatever its paint (Luminance switches it to brightness).
-        : { element: 'mask', attr: { id, 'mask-type': 'alpha' } }
+        : { element: 'mask', attr: { id, 'mask-type': 'alpha', ...MASK_REGION } }
     )
     // addSVGElementsFromJson() can return null (e.g. no live document yet).
     // Appending that straight into <defs> wouldn't throw — Element.append()
@@ -482,7 +484,7 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     const units = clipEl?.getAttribute('clipPathUnits')
     const mask = svgCanvas.buildElementFromJson({
       element: 'mask',
-      attr: { id: maskId, 'mask-type': 'alpha', ...(units === 'objectBoundingBox' ? { maskContentUnits: units } : {}) }
+      attr: { id: maskId, 'mask-type': 'alpha', ...MASK_REGION, ...(units === 'objectBoundingBox' ? { maskContentUnits: units } : {}) }
     })
     // See performSet()'s matching guard: appending null would corrupt <defs> with a literal "undefined" text node.
     if (!mask) {
@@ -627,7 +629,7 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     }
     const id = svgCanvas.getNextId()
     // an empty silhouette mask: the element shows only where shapes are drawn into it
-    const mask = svgCanvas.buildElementFromJson({ element: 'mask', attr: { id, 'mask-type': 'alpha' } })
+    const mask = svgCanvas.buildElementFromJson({ element: 'mask', attr: { id, 'mask-type': 'alpha', ...MASK_REGION } })
     if (!mask) return false
     svgCanvas.clearSelection()
     svgCanvas.transact('Make mask', () => {

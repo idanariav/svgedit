@@ -78,8 +78,11 @@ export const traceImageToSvg = async (editor: EditorInstance, imageElem: Element
   if (!href) throw new Error('No image source to trace.')
 
   const { imagedata, rect } = await loadImageData(href, imageElem as SVGGraphicsElement)
-  const result = await trace(imagedata, buildTraceParams(style, params))
-  if (signal?.aborted) return
+  const result = await trace(imagedata, buildTraceParams(style, params), signal).catch((err: unknown) => {
+    if (signal?.aborted) return null
+    throw err
+  })
+  if (!result || signal?.aborted) return
   if (!imageElem.isConnected) throw new Error('The image is no longer in the drawing.')
   if (!result.paths.length) throw new Error('Nothing was found to trace in this image. Try another style.')
 
