@@ -188,7 +188,7 @@ Done: one planar-map kernel behind both tools, n-shape operations with per-resul
 - **Live Paint** (bucket and selection tools) and the **Fill Area** tool (a click inside an area the visible paths enclose copies it): both are one more consumer of `buildPlanarMap` (`faceAt` + `outline`).
 - **The map is rebuilt after every gesture** (the shapes changed). Only an unchanged selection and options reuse it (`signature` in `shape-builder.ts`), so Done and enter again is free, a drag-merge is not. VectorCraft keeps the map and re-keys it when only view settings changed; an incremental update (merge the picked faces' vertices, re-source the rest) would remove the rebuild.
 - **Gap detection** scans every edge for each dangling end (`closeGaps`), quadratic in the worst case; fine at the budget (`MAX_PIECES`), a spatial index would fix it. Gaps up to 72 units only (VectorCraft's cap).
-- **A tangent or exactly-coincident curve pair that paper.js cannot intersect** (it reports nothing, or a touch at the wrong time) makes a face with a sliver edge, or fails the Euler check (`degenerate`). The random-shape test (`planar-map.test.js`) passes 400 seeds; add a seed's shapes to it when a drawing breaks.
+- **Touching and self-crossing curves** are handled by the map itself, not left to paper.js: a curve's own loop, an end lying on another curve, and an edge order read a little way out from the vertex (tangents are equal where curves touch). A contact *between* two curve ends that paper.js does not report can still make a wrong face; so can a zero-area shape (three collinear points) laid over others. Add a failing arrangement to the `covers every point right` cases (`planar-map.test.js`).
 
 
 ## Pencil and Brush parity with VectorCraft (2026-12): follow-ups

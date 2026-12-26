@@ -96,6 +96,15 @@ const split = (v: Vals, t: number): [Vals, Vals] => {
 
 const reverseVals = (v: Vals): Vals => [v[6], v[7], v[4], v[5], v[2], v[3], v[0], v[1]]
 
+/**
+ * Move the cubic's ends onto the two vertices, each with its handle: a handle left behind would be a tiny arm pointing
+ * anywhere, and the angular order at the vertex is read from it.
+ */
+const pin = (v: Vals, from: [number, number], to: [number, number]): void => {
+  v[2] += from[0] - v[0]; v[3] += from[1] - v[1]; v[0] = from[0]; v[1] = from[1]
+  v[4] += to[0] - v[6]; v[5] += to[1] - v[7]; v[6] = to[0]; v[7] = to[1]
+}
+
 /** The part of the cubic between a and b (b < a runs it backwards). */
 const partOf = (v: Vals, a: number, b: number): Vals => {
   if (b < a) return reverseVals(partOf(v, b, a))
@@ -228,13 +237,29 @@ interface Dcel {
   cycles: number[][]
 }
 
-const edgeTangent = (vals: Vals, reversed: boolean): [number, number] => {
-  const v = reversed ? reverseVals(vals) : vals
-  for (const k of [2, 4, 6]) {
-    const dx = v[k] - v[0]; const dy = v[k + 1] - v[1]
-    if (Math.hypot(dx, dy) > 1e-9) return [dx, dy]
+/** How far the edge gets from its start. */
+const reach = (v: Vals): number => {
+  let far = 0
+  for (let i = 1; i <= 8; i++) {
+    const [x, y] = pointAt(v, i / 8)
+    far = Math.max(far, Math.hypot(x - v[0], y - v[1]))
   }
-  return [1, 0]
+  return far
+}
+
+/** From the start of the edge to where it first gets `dist` away. */
+const chordAt = (v: Vals, dist: number): [number, number] => {
+  const away = (t: number): number => { const [x, y] = pointAt(v, t); return Math.hypot(x - v[0], y - v[1]) }
+  let hi = 1
+  for (let i = 1; i <= 8; i++) if (away(i / 8) >= dist) { hi = i / 8; break }
+  let lo = 0
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2
+    if (away(mid) < dist) lo = mid
+    else hi = mid
+  }
+  const [x, y] = pointAt(v, hi)
+  return [x - v[0], y - v[1]]
 }
 
 /** Trace the cycles of the graph: the face of a half-edge is on its left, the next half-edge turns as far left as it can. */
@@ -243,20 +268,15 @@ const buildDcel = (edges: Edge[], vertexCount: number): Dcel => {
   edges.forEach((e, i) => { out[e.v0].push(2 * i); out[e.v1].push(2 * i + 1) })
   const valsOf = (he: number): Vals => (he & 1 ? reverseVals(edges[he >> 1].vals) : edges[he >> 1].vals)
   for (const list of out) {
-    if (list.length < 2) continue
-    const info = new Map<number, { angle: number, chord: [number, number] }>()
-    for (const he of list) {
-      const [dx, dy] = edgeTangent(edges[he >> 1].vals, (he & 1) === 1)
-      const v = valsOf(he)
-      const [cx, cy] = pointAt(v, 0.3)
-      info.set(he, { angle: Math.atan2(dy + 0, dx + 0), chord: [cx - v[0], cy - v[1]] })
-    }
-    list.sort((a, b) => {
-      const ia = info.get(a)!; const ib = info.get(b)!
-      if (Math.abs(ia.angle - ib.angle) > 1e-7) return ia.angle - ib.angle
-      const cross = ia.chord[0] * ib.chord[1] - ia.chord[1] * ib.chord[0]
-      return cross > 0 ? -1 : cross < 0 ? 1 : 0
-    })
+    if (list.length < 3) continue
+    // edges that do not cross keep their order all the way out, so it is read a little way along them rather than
+    // from their tangents, which are equal where two curves touch
+    const dist = 0.3 * Math.min(...list.map((he) => reach(valsOf(he))))
+    const angle = new Map(list.map((he) => {
+      const [dx, dy] = chordAt(valsOf(he), dist)
+      return [he, Math.atan2(dy, dx)]
+    }))
+    list.sort((a, b) => angle.get(a)! - angle.get(b)!)
   }
   const pos: number[] = new Array(edges.length * 2).fill(0)
   for (const list of out) list.forEach((he, i) => { pos[he] = i })
@@ -289,7 +309,6 @@ const format = (n: number): string => String(+n.toFixed(4))
 // ---------------------------------------------------------------------------------------------------------------------
 
 interface SourceCurve { vals: Vals, curve: paper.Curve }
-type CurveWithSelf = paper.Curve & { getSelfIntersection?: () => paper.CurveLocation | null }
 
 const curveVals = (c: paper.Curve): Vals => [
   c.point1.x, c.point1.y,
@@ -302,34 +321,44 @@ const childPaths = (item: paper.Path | paper.CompoundPath): paper.Path[] =>
   ('children' in item && item.children ? [...item.children] : [item]) as paper.Path[]
 
 /**
- * A point well inside the face: the middle of the widest stretch of a few horizontal scanlines across its outline (paper's
- * own `interiorPoint` may land on the outline of a concave face, which then counts as inside every neighbour). The
- * outline is read as short chords, which only moves the crossings by far less than the stretch is wide.
+ * A point well inside the face: on a few horizontal scanlines across its outline, the middle of the stretch that keeps
+ * furthest from it (paper's own `interiorPoint` may land on the outline of a concave face, which then counts as inside
+ * every neighbour). The scanlines run between the heights of the outline's vertices, so none runs along a horizontal
+ * edge (an L-shaped face has one at half its height). The outline is read as short chords, which only moves the
+ * crossings by far less than the stretch is wide.
  */
 const insidePoint = (rings: Vals[][], bounds: [number, number, number, number]): [number, number] => {
   const CHORDS = 12
-  let best = { width: -1, x: (bounds[0] + bounds[2]) / 2, y: (bounds[1] + bounds[3]) / 2 }
+  const heights = [...new Set([bounds[1], bounds[3], ...rings.flatMap((ring) => ring.map((v) => v[1]))])].sort((a, b) => a - b)
+  const bands = heights.slice(1).map((hi, i) => [heights[i], hi]).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))
+  // how far the best point is from the outline, sideways or up and down
+  let best = { room: -1, x: (bounds[0] + bounds[2]) / 2, y: (bounds[1] + bounds[3]) / 2 }
   for (const f of [0.5, 0.37, 0.63, 0.21, 0.79]) {
-    const y = bounds[1] + (bounds[3] - bounds[1]) * f
-    const xs: number[] = []
-    for (const ring of rings) {
-      for (const v of ring) {
-        let [px, py] = [v[0], v[1]]
-        for (let i = 1; i <= CHORDS; i++) {
-          const [qx, qy] = pointAt(v, i / CHORDS)
-          if ((py <= y) !== (qy <= y)) xs.push(px + ((y - py) / (qy - py)) * (qx - px))
-          px = qx; py = qy
+    for (const [lo, hi] of bands) {
+      const y = lo + (hi - lo) * f
+      const upDown = Math.min(y - lo, hi - y)
+      // tallest band first: no later one has more room up and down
+      if (upDown <= best.room) break
+      const xs: number[] = []
+      for (const ring of rings) {
+        for (const v of ring) {
+          let [px, py] = [v[0], v[1]]
+          for (let i = 1; i <= CHORDS; i++) {
+            const [qx, qy] = pointAt(v, i / CHORDS)
+            if ((py <= y) !== (qy <= y)) xs.push(px + ((y - py) / (qy - py)) * (qx - px))
+            px = qx; py = qy
+          }
         }
       }
+      if (xs.length < 2 || xs.length % 2) continue
+      xs.sort((a, b) => a - b)
+      for (let i = 0; i + 1 < xs.length; i += 2) {
+        const room = Math.min((xs[i + 1] - xs[i]) / 2, upDown)
+        if (room > best.room) best = { room, x: (xs[i] + xs[i + 1]) / 2, y }
+      }
     }
-    if (xs.length < 2 || xs.length % 2) continue
-    xs.sort((a, b) => a - b)
-    for (let i = 0; i + 1 < xs.length; i += 2) {
-      const width = xs[i + 1] - xs[i]
-      if (width > best.width) best = { width, x: (xs[i] + xs[i + 1]) / 2, y }
-    }
-    // a stretch a third of the face's width is clear of every edge: no need to look further
-    if (best.width > (bounds[2] - bounds[0]) / 3) break
+    // a sixth of the face's width is clear of every edge: no need to look further
+    if (best.room > (bounds[2] - bounds[0]) / 6) break
   }
   return [best.x, best.y]
 }
@@ -370,8 +399,8 @@ const closeGaps = (edges: Edge[], vertices: Vertices, gap: number): Edge[] => {
     else {
       tv = vertices.find(tx, ty)
       const [a, b] = split(target.vals, t)
-      const [mx, my] = vertices.pts[tv]
-      a[6] = mx; a[7] = my; b[0] = mx; b[1] = my
+      pin(a, vertices.pts[target.v0], vertices.pts[tv])
+      pin(b, vertices.pts[tv], vertices.pts[target.v1])
       const o = target.origin
       const mid = o ? lerp(o.t0, o.t1, t) : 0
       list[at] = { v0: target.v0, v1: tv, vals: a, origin: o ? { key: o.key, t0: o.t0, t1: mid } : null }
@@ -412,6 +441,19 @@ export const buildPlanarMap = (shapes: MapShape[], scope: paper.PaperScope, opti
     const t = curves[i].curve.getTimeOf(new scope.Point(x, y)) as number | null
     return t ?? nearest(curves[i].vals, x, y).t
   }
+  /** cut curve `j` where an end of curve `i` lies on it */
+  const endOn = (i: number, j: number): void => {
+    const v = curves[i].vals
+    const w = curves[j].vals
+    const b = bounds[j]
+    for (const [x, y] of [[v[0], v[1]], [v[6], v[7]]]) {
+      if (x < b[0] - EPS || x > b[2] + EPS || y < b[1] - EPS || y > b[3] + EPS) continue
+      // a shared end needs no cut
+      if (Math.hypot(x - w[0], y - w[1]) <= EPS || Math.hypot(x - w[6], y - w[7]) <= EPS) continue
+      const hit = nearest(w, x, y)
+      if (hit.dist <= EPS) cuts[j].push(hit.t)
+    }
+  }
   let pairs = 0
   for (let a = 0; a < order.length; a++) {
     const i = order[a]
@@ -425,15 +467,14 @@ export const buildPlanarMap = (shapes: MapShape[], scope: paper.PaperScope, opti
         cuts[i].push(timeOn(i, x, y))
         cuts[j].push(timeOn(j, x, y))
       }
+      // paper can miss a curve that only touches another where it ends: cut there too
+      endOn(i, j)
+      endOn(j, i)
     }
   }
+  // a cubic that loops crosses itself: paper reports that as the intersections of a curve with itself
   curves.forEach((c, i) => {
-    if (isLine(c.vals)) return
-    const self = (c.curve as CurveWithSelf).getSelfIntersection?.()
-    if (self) {
-      cuts[i].push(self.time)
-      if (self.intersection) cuts[i].push(self.intersection.time)
-    }
+    for (const loc of c.curve.getIntersections(c.curve)) cuts[i].push(loc.time!, loc.intersection.time!)
   })
 
   // 3. cut them into edges ---------------------------------------------------------------------------------------------
@@ -444,18 +485,17 @@ export const buildPlanarMap = (shapes: MapShape[], scope: paper.PaperScope, opti
     const vals = curves[i].vals
     const times: number[] = [0]
     for (const t of [...cuts[i].filter((c) => c > T_EPS && c < 1 - T_EPS).sort((a, b) => a - b), 1]) {
-      const [px, py] = pointAt(vals, times[times.length - 1])
-      const [qx, qy] = pointAt(vals, t)
-      if (t < 1 && Math.hypot(px - qx, py - qy) <= EPS) continue
+      // drop a cut that leaves nothing behind it; two cuts at one point with a loop between them are both kept
+      if (t < 1 && isDegenerate(partOf(vals, times[times.length - 1], t))) continue
       times.push(t)
     }
     for (let k = 0; k + 1 < times.length; k++) {
       const piece = partOf(vals, times[k], times[k + 1])
       const v0 = vertices.find(piece[0], piece[1])
       const v1 = vertices.find(piece[6], piece[7])
+      pin(piece, vertices.pts[v0], vertices.pts[v1])
+      // two cuts a hair apart can merge into one vertex: what is between them is no loop
       if (v0 === v1 && isDegenerate(piece)) continue
-      piece[0] = vertices.pts[v0][0]; piece[1] = vertices.pts[v0][1]
-      piece[6] = vertices.pts[v1][0]; piece[7] = vertices.pts[v1][1]
       const key = v0 < v1 ? `${v0}|${v1}` : `${v1}|${v0}`
       const same = byPair.get(key)
       if (same?.some((n) => sameGeometry(edges[n].vals, piece))) continue

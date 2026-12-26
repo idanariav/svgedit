@@ -112,6 +112,60 @@ describe('planar-map', () => {
     expect(Math.round(closed.faces[0].area)).toBe(10000)
   })
 
+  it('splits a curve that loops over itself', () => {
+    const d = 'M0 0C150 100 -50 100 100 0Z'
+    const map = build([shape(d)])
+    expect(map.faces.length).toBe(2)
+    expect(map.faces.map((f) => f.sources.join())).toEqual(['0', '0'])
+    // the loop inside another shape is a region of its own
+    const nested = build([shape(d), shape(rect(-10, -10, 120, 120))])
+    expect(nested.faces.filter((f) => f.sources.join() === '0,1').length).toBe(2)
+  })
+
+  it('reads who covers an L-shaped face whose other edge is at half its height', () => {
+    const map = build([shape(rect(60, 68, 48, 78)), shape(rect(6, 43, 86, 64))])
+    expect(bySources(map)).toEqual({ 0: 2496, '0,1': 1248, 1: 4256 })
+  })
+
+  it('orders two circles that touch from inside', () => {
+    for (const [big, small] of [[circle(100, 110, 40), circle(100, 90, 20)], [circle(100, 100, 40), circle(120, 100, 20)]]) {
+      const map = build([shape(big), shape(small)])
+      expect(map.faces.map((f) => f.sources.join()).sort()).toEqual(['0', '0,1'])
+    }
+  })
+
+  it('orders the edges where a corner sits on a circle', () => {
+    const map = build([shape(circle(110, 50, 30)), shape(rect(50, 50, 30, 20))])
+    expect(map.faces.map((f) => f.sources.join()).sort()).toEqual(['0', '1'])
+  })
+
+  // grid-aligned and freely curved arrangements: every point is covered by the shapes paper says cover it
+  it.each([
+    ['a circle touching a rect from inside', [circle(50, 70, 40), circle(40, 80, 20), rect(10, 20, 50, 80)]],
+    ['circles touching, turned 30 degrees', [
+      'M89.15063509,100.49038106c-5.5228475,9.56585247 -17.75465561,12.84335557 -27.32050808,7.32050808c-9.56585247,-5.5228475 -12.84335557,-17.75465561 -7.32050808,-27.32050808c5.5228475,-9.56585247 17.75465561,-12.84335557 27.32050808,-7.32050808c9.56585247,5.5228475 12.84335557,17.75465561 7.32050808,27.32050808z',
+      'M100.49038106,60.84936491c-5.5228475,9.56585247 -17.75465561,12.84335557 -27.32050808,7.32050808c-9.56585247,-5.5228475 -12.84335557,-17.75465561 -7.32050808,-27.32050808c5.5228475,-9.56585247 17.75465561,-12.84335557 27.32050808,-7.32050808c9.56585247,5.5228475 12.84335557,17.75465561 7.32050808,27.32050808z',
+      'M51.20834875,-13.79165125l69.2820323,40l-55,95.26279442l-69.2820323,-40z'
+    ]],
+    // merged vertices move their handles with them, or a straight edge leaves in a made-up direction
+    ['a corner a rounding error away from a circle', [
+      'M110.13139721,124.15063509c-11.045695,19.13170494 -35.50931121,25.68671115 -54.64101615,14.64101615c-19.13170494,-11.045695 -25.68671115,-35.50931121 -14.64101615,-54.64101615c11.045695,-19.13170494 35.50931121,-25.68671115 54.64101615,-14.64101615c19.13170494,11.045695 25.68671115,35.50931121 14.64101615,54.64101615z',
+      'M52.18911087,44.50961894l25.98076211,15l-5,8.66025404l-25.98076211,-15z',
+      'M122.81088913,62.18911087c-5.5228475,9.56585247 -17.75465561,12.84335557 -27.32050808,7.32050808c-9.56585247,-5.5228475 -12.84335557,-17.75465561 -7.32050808,-27.32050808c5.5228475,-9.56585247 17.75465561,-12.84335557 27.32050808,-7.32050808c9.56585247,5.5228475 12.84335557,17.75465561 7.32050808,27.32050808z'
+    ]]
+  ])('covers every point right: %s', (_name, ds) => {
+    const map = build(ds.map((d) => shape(d)))
+    const items = ds.map((d) => shape(d).parts[0].item)
+    for (let x = -4.3; x < 160; x += 2.9) {
+      for (let y = -4.1; y < 160; y += 3.1) {
+        const p = new scope.Point(x, y)
+        const id = map.faceAt(x, y)
+        expect([x, y, id < 0 ? '' : map.faces[id].sources.join()])
+          .toEqual([x, y, items.flatMap((it, s) => (it.contains(p) ? [s] : [])).join()])
+      }
+    }
+  })
+
   it('refuses input beyond the budget', () => {
     const many = Array.from({ length: Math.ceil(MAX_CURVES / 4) + 1 }, (_, i) => shape(rect(i * 3, 0, 2, 2)))
     expect(buildPlanarMap(many, scope)).toEqual({ error: 'too-complex' })

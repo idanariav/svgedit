@@ -190,6 +190,40 @@ test.describe('Pathfinder across frames', () => {
   })
 })
 
+test.describe('Pathfinder on shapes that touch, line up or loop', () => {
+  const layer = (shapes) => `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title>${shapes}</g></svg>`
+
+  test('trim keeps the back shape when the front one ends at half its remaining height', async ({ page }) => {
+    await load(page, layer(`<rect id="a" x="60" y="68" width="48" height="78" fill="#ff0000" />
+      <rect id="b" x="6" y="43" width="86" height="64" fill="#00ff00" />`))
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_trim')
+    expect(await fillsAt(page, 100, 130)).toEqual(['#ff0000'])
+    expect(await fillsAt(page, 75, 87)).toEqual(['#00ff00'])
+  })
+
+  test('divide keeps the inner of two circles that touch from inside', async ({ page }) => {
+    await load(page, layer(`<circle id="a" cx="100" cy="100" r="40" fill="#ff0000" />
+      <circle id="b" cx="120" cy="100" r="20" fill="#00ff00" />`))
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_divide')
+    expect(await page.locator('#svgcontent path').count()).toBe(2)
+    expect(await fillsAt(page, 80, 100)).toEqual(['#ff0000'])
+    expect(await fillsAt(page, 125, 100)).toEqual(['#00ff00'])
+  })
+
+  test('divide cuts a path that loops over itself at the crossing', async ({ page }) => {
+    await load(page, layer(`<path id="a" d="M50 200C350 400 -50 400 250 200Z" fill="#ff0000" />
+      <rect id="b" x="300" y="200" width="40" height="40" fill="#0000ff" />`))
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_divide')
+    // the loop, the part between the crossing and the closing line, and the rect
+    expect(await page.locator('#svgcontent path').count()).toBe(3)
+    expect(await fillsAt(page, 150, 330)).toEqual(['#ff0000'])
+    expect(await fillsAt(page, 150, 220)).toEqual(['#ff0000'])
+  })
+})
+
 test.describe('Shape builder session', () => {
   test('merging picked regions replaces the sources with the carved shapes and the merged one', async ({ page }) => {
     await load(page)
