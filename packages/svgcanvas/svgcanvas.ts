@@ -1804,11 +1804,9 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     const currentLayer = this.getCurrentDrawing().getCurrentLayer()
     if (currentLayer) {
       this.state.drawing.currentMode = 'select'
-      if (this.state.selection.currentGroup) {
-        this.selectOnly(this.state.selection.currentGroup.children)
-      } else {
-        this.selectOnly(currentLayer.children)
-      }
+      const parent = this.state.selection.currentGroup ?? currentLayer
+      // a preview's throwaway node is not an element of the drawing
+      this.selectOnly(Array.from(parent.children).filter((el) => !el.hasAttribute('data-se-ephemeral')))
     }
   }
 

@@ -43,15 +43,24 @@ describe('Smooth Path session', () => {
       transact: vi.fn((label, fn) => { fn(); addCommandToHistory({ label }) }),
 
       selectorManager: { requestSelector: vi.fn(() => selector) },
+      interactionStyle: { mark: vi.fn(), unmark: vi.fn() },
       call: vi.fn()
     }
   }
 
+  /** What the preview shows for `el`: the `d` of its stand-in, the next sibling. */
+  const shownD = (el) => el.nextElementSibling?.hasAttribute('data-se-ephemeral') ? el.nextElementSibling.getAttribute('d') : null
+
   const makePath = (d) => {
     const el = document.createElementNS(NS.SVG, 'path')
     el.setAttribute('d', d)
+    // in a parent, as in a drawing: a preview's stand-in goes beside it
+    document.createElementNS(NS.SVG, 'g').append(el)
+    document.body.append(el.parentNode)
     return el
   }
+
+  afterEach(() => { document.body.textContent = '' })
 
   // A wobbly line with a sharp corner: 60 jittered points along a diagonal, then 40 back.
   const wobblyPolylineD = () => {
@@ -74,11 +83,13 @@ describe('Smooth Path session', () => {
     Object.assign(canvas, pathSimplifyInit(canvas))
     canvas.previewSmoothPath(0.4)
     const before = parseAnchors(baseline)[0].anchors.length
-    const after = parseAnchors(path.getAttribute('d'))[0].anchors
+    const after = parseAnchors(shownD(path))[0].anchors
     expect(before).toBe(101)
     expect(after.length).toBeLessThan(10)
     expect(after.some((a) => Math.hypot(a.p.x - 180, a.p.y - 90) < 3)).toBe(true) // the corner survived
-    expect(canvas.call).toHaveBeenCalledWith('changed', [path])
+    // the drawing is not written and nothing is announced
+    expect(path.getAttribute('d')).toBe(baseline)
+    expect(canvas.call).not.toHaveBeenCalled()
   })
 
   it('Keep anchors mode curves the path through the same anchors: none added, none moved, a sharp corner kept', () => {
@@ -87,7 +98,7 @@ describe('Smooth Path session', () => {
     const canvas = makeCanvas(path)
     Object.assign(canvas, pathSimplifyInit(canvas))
     const stats = canvas.previewSmoothPath(0.4, 'round') // turns up to 78° are rounded
-    const [sp] = parseAnchors(path.getAttribute('d'))
+    const [sp] = parseAnchors(shownD(path))
     expect(sp.anchors.map((a) => a.p)).toEqual(parseAnchors(d)[0].anchors.map((a) => a.p))
     expect(stats).toEqual({ paths: 1, before: 5, after: 5 })
     const handled = (a) => a.hIn.x !== a.p.x || a.hIn.y !== a.p.y
@@ -95,9 +106,9 @@ describe('Smooth Path session', () => {
     expect(handled(sp.anchors[2])).toBe(false) // a ~100° turn: stays a corner at this strength
     // a stronger setting rounds it too, and re-fits from the original, so the two never compound
     canvas.previewSmoothPath(1, 'round')
-    expect(handled(parseAnchors(path.getAttribute('d'))[0].anchors[2])).toBe(true)
+    expect(handled(parseAnchors(shownD(path))[0].anchors[2])).toBe(true)
     canvas.previewSmoothPath(0.4, 'round')
-    expect(path.getAttribute('d')).toBe(anchorsToD(parseAnchors(anchorsToD([sp]))))
+    expect(shownD(path)).toBe(anchorsToD(parseAnchors(anchorsToD([sp]))))
   })
 
   it('the preview reports the anchors before and after', () => {
@@ -105,7 +116,7 @@ describe('Smooth Path session', () => {
     const canvas = makeCanvas(path)
     Object.assign(canvas, pathSimplifyInit(canvas))
     const stats = canvas.previewSmoothPath(0.4)
-    expect(stats).toEqual({ paths: 1, before: 101, after: countAnchors(path.getAttribute('d')) })
+    expect(stats).toEqual({ paths: 1, before: 101, after: countAnchors(shownD(path)) })
     expect(stats.after).toBeLessThan(10)
   })
 
@@ -114,6 +125,7 @@ describe('Smooth Path session', () => {
     const a = makePath(wobblyPolylineD())
     const b = makePath(wobblyPolylineD())
     g.append(a, b)
+    document.body.append(g)
     const canvas = makeCanvas(g)
     Object.assign(canvas, pathSimplifyInit(canvas))
     expect(canvas.canSmoothPaths([g])).toBe(true)
@@ -128,7 +140,7 @@ describe('Smooth Path session', () => {
     expect(countAnchors(b.getAttribute('d'))).toBeLessThan(10)
   })
 
-  it('a new selection mid-session restores the paths of the old one', () => {
+  it('a new selection mid-session moves the preview to it', () => {
     const a = makePath(wobblyPolylineD())
     const b = makePath(wobblyPolylineD())
     const canvas = makeCanvas(a)
@@ -138,8 +150,8 @@ describe('Smooth Path session', () => {
     canvas.previewSmoothPath(0.4)
     canvas.getSelectedElements.mockReturnValue([b])
     canvas.previewSmoothPath(0.4)
-    expect(countAnchors(a.getAttribute('d'))).toBe(101)
-    expect(countAnchors(b.getAttribute('d'))).toBeLessThan(10)
+    expect(shownD(a)).toBeNull()
+    expect(countAnchors(shownD(b))).toBeLessThan(10)
   })
 
   it('works on a plain hand-built path too: a sharp-cornered shape is left as it was', () => {
@@ -148,7 +160,7 @@ describe('Smooth Path session', () => {
     const canvas = makeCanvas(path)
     Object.assign(canvas, pathSimplifyInit(canvas))
     canvas.previewSmoothPath(0.4)
-    const anchors = parseAnchors(path.getAttribute('d'))[0]
+    const anchors = parseAnchors(shownD(path))[0]
     expect(anchors.closed).toBe(true)
     expect(anchors.anchors.length).toBe(4)
   })
@@ -158,35 +170,39 @@ describe('Smooth Path session', () => {
     const canvas = makeCanvas(path)
     Object.assign(canvas, pathSimplifyInit(canvas))
     canvas.previewSmoothPath(0.4)
-    const first = path.getAttribute('d')
+    const first = shownD(path)
     canvas.previewSmoothPath(1)
     canvas.previewSmoothPath(0.4)
-    expect(path.getAttribute('d')).toBe(first)
+    expect(shownD(path)).toBe(first)
+    expect(path.parentNode.children).toHaveLength(2)
   })
 
-  it('commit records baseline -> final as one undo step and ends the session', () => {
-    const baseline = wobblyPolylineD()
-    const path = makePath(baseline)
+  it('commit writes what the preview showed as one undo step and ends the session', () => {
+    const path = makePath(wobblyPolylineD())
     const canvas = makeCanvas(path)
     Object.assign(canvas, pathSimplifyInit(canvas))
     canvas.previewSmoothPath(0.4)
-    const smoothed = path.getAttribute('d')
-    path.setAttribute('d', 'M0 0') // the transaction starts from the shape the session found, not the preview
-    canvas.transact.mockImplementationOnce((label, fn) => {
-      expect(path.getAttribute('d')).toBe(baseline)
-      fn()
-      canvas.addCommandToHistory({ label })
-    })
-    path.setAttribute('d', smoothed)
+    const smoothed = shownD(path)
     canvas.commitSmoothPath()
     expect(canvas.transact.mock.calls[0][0]).toBe('Smooth path')
     expect(canvas.addCommandToHistory).toHaveBeenCalledTimes(1)
     expect(path.getAttribute('d')).toBe(smoothed)
+    expect(path.parentNode.children).toHaveLength(1)
     canvas.commitSmoothPath() // nothing left to commit
     expect(canvas.addCommandToHistory).toHaveBeenCalledTimes(1)
   })
 
-  it('cancel restores the original d without an undo step, and a second cancel is a no-op', () => {
+  it('commit smooths the path as it is then, not as the preview found it', () => {
+    const path = makePath(wobblyPolylineD())
+    const canvas = makeCanvas(path)
+    Object.assign(canvas, pathSimplifyInit(canvas))
+    canvas.previewSmoothPath(0.4)
+    path.setAttribute('d', `${path.getAttribute('d')} L400,400`)
+    canvas.commitSmoothPath()
+    expect(parseAnchors(path.getAttribute('d'))[0].anchors.at(-1).p).toEqual({ x: 400, y: 400 })
+  })
+
+  it('cancel drops the preview without an undo step, and a second cancel is a no-op', () => {
     const baseline = wobblyPolylineD()
     const path = makePath(baseline)
     const canvas = makeCanvas(path)
@@ -194,6 +210,8 @@ describe('Smooth Path session', () => {
     canvas.previewSmoothPath(0.4)
     canvas.cancelSmoothPath()
     expect(path.getAttribute('d')).toBe(baseline)
+    expect(path.parentNode.children).toHaveLength(1)
+    expect(canvas.interactionStyle.unmark).toHaveBeenCalled()
     expect(canvas.addCommandToHistory).not.toHaveBeenCalled()
     expect(() => canvas.cancelSmoothPath()).not.toThrow()
   })

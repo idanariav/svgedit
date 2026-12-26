@@ -140,6 +140,7 @@
   "core/path-offset.ts",
   "core/path-seg-shim.js",
   "core/path-simplify.ts",
+    "core/preview-stand-in.ts",
   "core/path-utils.ts",
   "core/path.ts",
   "core/pen-continue.ts",

@@ -131,13 +131,12 @@ const TEMPLATE_HTML = `
  * @class SeSmoothPathSettings
  * Toolbar button that opens a popover for smoothing the selected path's
  * jitter/hand-tremor by a chosen strength. Pure UI — every strength change
- * previews live via `svgCanvas.previewSmoothPath(strength)` (no undo step),
- * re-fitting from the shape as it was when the popover opened so repeated
- * adjustments never compound. The mode is *Fewer anchors* (refit: drops jitter and spare anchors, keeping corners) or
+ * previews live via `svgCanvas.previewSmoothPath(strength)` (the drawing is
+ * not touched), so repeated adjustments never compound. The mode is *Fewer anchors* (refit: drops jitter and spare anchors, keeping corners) or
  * *Keep anchors* (every anchor stays put; the path is curved through them, and the strength is how sharp a turn still gets
  * rounded). `Apply` commits one undo step
- * (`svgCanvas.commitSmoothPath()`); closing without applying reverts
- * (`svgCanvas.cancelSmoothPath()`).
+ * (`svgCanvas.commitSmoothPath()`); closing without applying drops the
+ * preview (`svgCanvas.cancelSmoothPath()`).
  */
 class SeSmoothPathSettings extends SeSettingsPopover {
   _applied: boolean

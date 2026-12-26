@@ -11,9 +11,9 @@
  *    (`smoothTargets`); a path with live geometry (corners, effects, width) is
  *    smoothed at its root source and its stack rebuilt (`planStack`), so the
  *    live stage stays. `mode` `'refit'` (the default) drops spare anchors; `'round'` keeps every anchor in place and only
- *    curves the path through them (`smoothThroughAnchors`; the strength is how sharp a turn still gets rounded). `strength` (0-1) always re-fits from the shapes as they
- *    were when the popover opened, not from the live (possibly already-smoothed)
- *    geometry — repeated adjustments within one session cannot compound.
+ *    curves the path through them (`smoothThroughAnchors`; the strength is how sharp a turn still gets rounded). A
+ *    preview is never written to the drawing (the paths are hidden and throwaway clones show the result), so
+ *    repeated adjustments cannot compound and the commit works from the paths as they are then.
  *
  * @module path-simplify
  * @license MIT
@@ -27,6 +27,7 @@ import { isExpandableGroup, isPanelObject, hasLockMark, isObjectHidden } from '.
 import { simplifyWith } from './path-fit.ts'
 import { smoothThroughAnchors } from './curvature-spline.ts'
 import { findPenEnd } from './pen-continue.ts'
+import { showStandIns } from './preview-stand-in.ts'
 import type { PenEnd } from './pen-continue.ts'
 
 // Strength (0-1, from the "Smooth Path" popover) maps linearly onto this
@@ -127,18 +128,36 @@ export const createPathSimplify = (canvas: SvgCanvas): PathSimplifyApi => {
     return anchorsToD(subpaths)
   }
 
-  // Non-destructive smoothing session for the se-smooth-path-settings popover. `targets` are fixed when the
-  // session starts (the selection then); `original` holds, per element, every attribute a preview has written,
-  // as it was before (null = absent), so a cancel puts each back and a commit can replay the change as one step;
-  // `sources` is each target's geometry as of the start, so every strength re-fits from it and never compounds.
+  // Non-destructive smoothing session for the se-smooth-path-settings popover. A preview is never written to the
+  // drawing: each target is hidden by a mark on the interaction sheet (roadmap R11) and a throwaway clone after it
+  // shows the result. So a save, a delete, an undo or a nudge made while the popover is open sees the path as it is,
+  // nothing is announced as changed, and there is nothing to take back. (VectorCraft keeps a live preview out of the
+  // document the same way: `crates/engine/src/interaction.rs`, MIT OR Apache-2.0.)
   interface Session {
-    key: string
+    strength: number
+    mode: SmoothMode
     targets: Element[]
-    sources: Map<Element, string>
-    original: Map<Element, Record<string, string | null>>
-    last: Map<Element, Record<string, string | null>>
+    /** takes the stand-ins off the screen */
+    clear: () => void
   }
   let session: Session | null = null
+  const PREVIEW_MARK = 'smooth-path-source'
+
+  /** The attributes smoothing `elem` writes (the source, a live stack's mirrors, `d`), or null. */
+  const smoothed = (elem: Element, strength: number, mode: SmoothMode): Record<string, string | null> | null => {
+    const attr = sourceAttr(elem)
+    const source = elem.getAttribute(attr) as string
+    try {
+      const d = mode === 'round' ? roundPathD(source, strengthToRoundTurn(strength)) : smoothPathD(source, strengthToTolerance(strength))
+      if (!d) return null
+      if (attr === 'd') return { d }
+      const plan = planStack(elem, { [attr]: d }, svgCanvas)
+      return plan?.d ? { ...plan.attrs, d: plan.d } : null
+    } catch (err) {
+      warn('Smooth path failed', err, 'path-simplify')
+      return null
+    }
+  }
 
   const write = (elem: Element, attrs: Record<string, string | null>): void => {
     for (const [name, value] of Object.entries(attrs)) {
@@ -147,103 +166,74 @@ export const createPathSimplify = (canvas: SvgCanvas): PathSimplifyApi => {
     }
   }
 
-  const restore = (s: Session): void => {
-    for (const [elem, attrs] of s.original) write(elem, attrs)
+  /** Take the preview off the screen and hand back its session, now over. */
+  const endPreview = (): Session | null => {
+    const s = session
+    session = null
+    s?.clear()
+    return s
   }
 
-  const refreshSelection = (s: Session): void => {
-    for (const sel of svgCanvas.getSelectedElements().filter(Boolean)) svgCanvas.selectorManager.requestSelector(sel).resize()
-    // a preview is not a change of the drawing (nothing announces it), so the panels are told here
-    svgCanvas.call('changed', s.targets)
-  }
+  /** The targets still there to be smoothed (one may have been deleted, locked or hidden since). */
+  const liveTargets = (targets: Element[]): Element[] => smoothTargets(targets.filter((el) => el.isConnected))
 
-  const selectionKey = (elems: Element[]): string => elems.map((el) => el.id || el.tagName).join(' ')
-
-  /** The attributes smoothing `elem` at `tolerance` writes (the source, a live stack's mirrors, `d`), or null. */
-  const smoothed = (elem: Element, source: string, strength: number, mode: SmoothMode): Record<string, string | null> | null => {
-    const d = mode === 'round' ? roundPathD(source, strengthToRoundTurn(strength)) : smoothPathD(source, strengthToTolerance(strength))
-    if (!d) return null
-    const attr = sourceAttr(elem)
-    if (attr === 'd') return { d }
-    const plan = planStack(elem, { [attr]: d }, svgCanvas)
-    return plan?.d ? { ...plan.attrs, d: plan.d } : null
+  const show = (targets: Element[], strength: number, mode: SmoothMode): SmoothStats => {
+    const stats: SmoothStats = { paths: 0, before: 0, after: 0 }
+    const entries: Array<[Element, Record<string, string | null>]> = []
+    for (const elem of liveTargets(targets)) {
+      const attrs = smoothed(elem, strength, mode)
+      if (!attrs) continue
+      entries.push([elem, attrs])
+      stats.paths++
+      stats.before += countAnchors(elem.getAttribute(sourceAttr(elem)))
+      stats.after += countAnchors(attrs[sourceAttr(elem)] ?? null)
+    }
+    // changed or removed under the preview (an undo, a nudge, a delete): shown again from what is there now
+    const clear = showStandIns(svgCanvas.interactionStyle, PREVIEW_MARK, entries, () => { show(targets, strength, mode) })
+    session = { strength, mode, targets, clear }
+    return stats
   }
 
   /**
    * Live-preview smoothing the selected paths at the given strength, without
-   * recording undo history. Safe to call on every strength-slider tick.
+   * touching the drawing. Safe to call on every strength-slider tick.
    * @param strength - 0 (barely-there cleanup) to 1 (aggressive).
    * @param mode - `'refit'` (fewer anchors) or `'round'` (the same anchors, curved through).
    * @returns How many paths were refit and their anchors before and after; null when there is nothing to smooth.
    */
   const previewSmoothPath = (strength = DEFAULT_STRENGTH, mode: SmoothMode = 'refit'): SmoothStats | null => {
-    const selected = svgCanvas.getSelectedElements().filter(Boolean)
-    const key = selectionKey(selected)
-    if (session && session.key !== key) {
-      restore(session)
-      session = null
+    endPreview()
+    const targets = smoothTargets(svgCanvas.getSelectedElements().filter(Boolean))
+    if (!targets.length) {
+      warn('Smooth requires a selected path', null, 'path-simplify')
+      return null
     }
-    if (!session) {
-      const targets = smoothTargets(selected)
-      if (!targets.length) {
-        warn('Smooth requires a selected path', null, 'path-simplify')
-        return null
-      }
-      session = { key, targets, sources: new Map(targets.map((el) => [el, el.getAttribute(sourceAttr(el)) as string])), original: new Map(), last: new Map() }
-    }
-    const s = session
-    const stats: SmoothStats = { paths: 0, before: 0, after: 0 }
-    for (const elem of s.targets) {
-      const source = s.sources.get(elem) as string
-      let attrs: Record<string, string | null> | null
-      try {
-        attrs = smoothed(elem, source, strength, mode)
-      } catch (err) {
-        warn('Smooth path preview failed', err, 'path-simplify')
-        attrs = null
-      }
-      if (!attrs) continue
-      const original = s.original.get(elem) ?? {}
-      for (const name of Object.keys(attrs)) if (!(name in original)) original[name] = elem.getAttribute(name)
-      s.original.set(elem, original)
-      s.last.set(elem, attrs)
-      write(elem, attrs)
-      stats.paths++
-      stats.before += countAnchors(source)
-      stats.after += countAnchors(attrs[sourceAttr(elem)] ?? null)
-    }
-    refreshSelection(s)
-    return stats
+    return show(targets, strength, mode)
   }
 
   /**
-   * Commit the current preview as one undoable change (the shapes as the
-   * session found them -> the last previewed result), then end the session.
+   * Apply the previewed strength to the previewed paths, as they are now, in one
+   * undoable change, then end the session.
    */
   const commitSmoothPath = (): void => {
-    const s = session
-    session = null
-    if (!s || !s.last.size) return
-    const changed = [...s.last].filter(([elem, attrs]) => Object.entries(attrs).some(([name, value]) => (s.original.get(elem) as Record<string, string | null>)[name] !== value))
-    restore(s)
+    const s = endPreview()
+    if (!s) return
+    const changed: Array<[Element, Record<string, string | null>]> = []
+    for (const elem of liveTargets(s.targets)) {
+      const attrs = smoothed(elem, s.strength, s.mode)
+      if (attrs && Object.entries(attrs).some(([name, value]) => elem.getAttribute(name) !== value)) changed.push([elem, attrs])
+    }
     if (!changed.length) return
     svgCanvas.transact(changed.length > 1 ? 'Smooth paths' : 'Smooth path', () => {
       for (const [elem, attrs] of changed) write(elem, attrs)
     })
-    refreshSelection(s)
+    for (const sel of svgCanvas.getSelectedElements().filter(Boolean)) svgCanvas.selectorManager.requestSelector(sel).resize()
+    svgCanvas.call('changed', changed.map(([elem]) => elem))
   }
 
-  /**
-   * Discard the current preview, restoring the paths as the session found
-   * them, with no undo step recorded (used when the popover is dismissed
-   * without applying).
-   */
+  /** Discard the current preview (used when the popover is dismissed without applying). */
   const cancelSmoothPath = (): void => {
-    const s = session
-    session = null
-    if (!s) return
-    restore(s)
-    refreshSelection(s)
+    endPreview()
   }
 
   /**

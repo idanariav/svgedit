@@ -85,4 +85,128 @@ test.describe('Smooth Path', () => {
     await expect(popover.locator('#options-container')).toBeHidden()
     expect(await page.evaluate(() => document.getElementById('a').getAttribute('d'))).toBe(before)
   })
+
+  // A preview is not part of the drawing: whatever runs while the popover is open sees the path as it was.
+  const openOnWobbly = async (page) => {
+    const before = await page.evaluate(({ wobblySrc }) => {
+      const make = new Function(`return ${wobblySrc}`)() // eslint-disable-line no-new-func
+      const c = window.svgEditor.svgCanvas
+      const el = make('a')
+      c.selectOnly([el], true)
+      return el.getAttribute('d')
+    }, { wobblySrc: wobbly.toString() })
+    await openPanel(page, 'arrange')
+    const popover = page.locator('#tool_smooth_path')
+    await popover.locator('button.trigger').click()
+    await expect(popover.locator('#smooth_stats')).toHaveText(/^Anchors 61 → \d+$/)
+    return { before, popover }
+  }
+  const dOf = (page, id = 'a') => page.evaluate((id) => document.getElementById(id)?.getAttribute('d') ?? null, id)
+
+  test('a save while the preview is up leaves it out, and no change is announced', async ({ page }) => {
+    await page.evaluate(() => {
+      window.changes = 0
+      window.svgEditor.svgCanvas.bind('documentChanged', () => { window.changes++ })
+    })
+    const { popover } = await openOnWobbly(page)
+    await page.evaluate(() => { window.changes = 0 })
+    await popover.locator('#smooth_strength').evaluate((el) => { el.value = '80'; el.dispatchEvent(new Event('change')) })
+    const result = await page.evaluate(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return { changes: window.changes, saved: new DOMParser().parseFromString(window.svgEditor.svgCanvas.getSvgString(), 'image/svg+xml').querySelector('path').getAttribute('d'), paths: window.svgEditor.svgCanvas.getSvgString().match(/<path/g).length }
+    })
+    expect(result.changes).toBe(0)
+    expect(result.saved).not.toMatch(/c/i) // no curve: the path as drawn
+    expect(result.paths).toBe(1)
+  })
+
+  test('deleting the path while the preview is up, then undo, brings back the path as drawn', async ({ page }) => {
+    const { before, popover } = await openOnWobbly(page)
+    await page.keyboard.press('Delete')
+    await expect.poll(() => dOf(page)).toBe(null)
+    // the preview of a deleted path does not stay on screen
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll('#svgcontent path').length)).toBe(0)
+    await page.keyboard.press('Escape')
+    await expect(popover.locator('#options-container')).toBeHidden()
+    await page.keyboard.press('ControlOrMeta+z')
+    expect(await dOf(page)).toBe(before)
+  })
+
+  test('undo while the preview is up is not overwritten when the popover closes or applies', async ({ page }) => {
+    for (const finish of ['Escape', 'Apply']) {
+      const before = await page.evaluate(({ wobblySrc }) => {
+        const make = new Function(`return ${wobblySrc}`)() // eslint-disable-line no-new-func
+        const c = window.svgEditor.svgCanvas
+        c.clear()
+        const el = make('a')
+        c.selectOnly([el], true)
+        const drawn = el.getAttribute('d')
+        c.transact('Reshape', () => el.setAttribute('d', `${drawn} L300,200`))
+        return drawn
+      }, { wobblySrc: wobbly.toString() })
+      await openPanel(page, 'arrange')
+      const popover = page.locator('#tool_smooth_path')
+      await popover.locator('button.trigger').click()
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(() => dOf(page)).toBe(before)
+      if (finish === 'Escape') {
+        await page.keyboard.press('Escape')
+        await expect(popover.locator('#options-container')).toBeHidden()
+        expect(await dOf(page)).toBe(before)
+      } else {
+        await popover.locator('button.apply').click()
+        const applied = await dOf(page)
+        expect(applied).not.toContain('300 200')
+        expect(applied).not.toContain('300,200')
+        await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+        expect(await dOf(page)).toBe(before)
+      }
+    }
+  })
+
+  test('the preview shows in place of the path, follows a nudge, and Select All takes no copy of it', async ({ page }) => {
+    const { before, popover } = await openOnWobbly(page)
+    const shown = () => page.evaluate(() => {
+      const source = document.getElementById('a')
+      const copy = document.querySelector('#svgcontent path[data-se-ephemeral]')
+      return { source: getComputedStyle(source).opacity, copy: copy?.getAttribute('d').length, transform: copy?.getAttribute('transform') ?? null, sourceTransform: source.getAttribute('transform') }
+    })
+    const first = await shown()
+    expect(first.source).toBe('0')
+    expect(first.copy).toBeLessThan(before.length)
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(async () => {
+      const s = await shown()
+      return s.transform === s.sourceTransform
+    }).toBe(true)
+    await page.keyboard.press('ControlOrMeta+a')
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean).map((el) => el.id))).toEqual(['a'])
+    // a marquee over everything, which also dismisses the popover: only the drawn path is taken
+    const box = await page.locator('#svgcontent path#a').boundingBox()
+    await page.mouse.move(box.x - 20, box.y - 20)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width + 20, box.y + box.height + 40, { steps: 5 })
+    await page.mouse.up()
+    await expect(popover.locator('#options-container')).toBeHidden()
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean).map((el) => el.id))).toEqual(['a'])
+    await expect.poll(async () => (await shown()).source).toBe('1')
+    expect(await page.evaluate(() => document.querySelectorAll('#svgcontent path').length)).toBe(1)
+  })
+
+  test('duplicating a group while the preview is up copies the drawing, not the preview', async ({ page }) => {
+    await page.evaluate(({ wobblySrc }) => {
+      const make = new Function(`return ${wobblySrc}`)() // eslint-disable-line no-new-func
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([make('a', 0), make('b', 40)], true)
+      c.groupSelectedElements()
+    }, { wobblySrc: wobbly.toString() })
+    await openPanel(page, 'arrange')
+    const popover = page.locator('#tool_smooth_path')
+    await popover.locator('button.trigger').click()
+    await expect(popover.locator('#smooth_stats')).toHaveText(/^2 paths/)
+    await page.keyboard.press('ControlOrMeta+d')
+    await page.keyboard.press('Escape')
+    await expect(popover.locator('#options-container')).toBeHidden()
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll('#svgcontent path').length)).toBe(4)
+  })
 })

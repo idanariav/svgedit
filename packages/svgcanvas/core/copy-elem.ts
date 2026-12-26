@@ -38,6 +38,8 @@ export const copyElem = (el: Element, getNextId: (el: Element) => string, idMap?
   el.childNodes.forEach((child) => {
     switch (child.nodeType) {
       case 1: // element node
+        // a preview's throwaway node is not part of what is copied
+        if ((child as Element).hasAttribute('data-se-ephemeral')) break
         newEl.append(copyElem(child as Element, getNextId, idMap))
         break
       case 3: // text node

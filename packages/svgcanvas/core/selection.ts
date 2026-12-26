@@ -349,7 +349,7 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
       return transformBox(bb.x, bb.y, bb.width, bb.height, toContent).aabox
     }
     Array.from(elements).forEach((elem) => {
-      if ((elem as SVGGraphicsElement).getBBox && !isObjectLocked(elem) && !isObjectHidden(elem)) {
+      if ((elem as SVGGraphicsElement).getBBox && !elem.hasAttribute('data-se-ephemeral') && !isObjectLocked(elem) && !isObjectHidden(elem)) {
         contentElems.push({ elem, bbox: mapBox(svgCanvas.getStrokedBBoxDefaultVisible([elem])), toContent: toContent ? plain(toContent) : undefined })
       }
     })
