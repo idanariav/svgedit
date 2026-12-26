@@ -135,6 +135,8 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
     // un-rotate the new center to the proper position
     const dx = newcx - oldcx
     const dy = newcy - oldcy
+    // the box did not move (the nodes were only looked at): the path and its rotate() stay as written
+    if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return
     const r = Math.sqrt(dx * dx + dy * dy)
     const theta = Math.atan2(dy, dx) + angle
 

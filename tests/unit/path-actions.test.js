@@ -43,6 +43,7 @@ describe('PathActions', () => {
       init: vi.fn(() => mockPath),
       setPathContext: vi.fn(),
       storeD: vi.fn(),
+      materialize: vi.fn(),
       selectPt: vi.fn(),
       addPtsToSelection: vi.fn(),
       removePtFromSelection: vi.fn(),
@@ -947,6 +948,7 @@ describe('PathActions', () => {
         // stub: opencloseSubPath now reads `path.last_d` back out as its
         // before-mutation `d`, same as every other pathedit action.
         storeD: vi.fn(function () { this.last_d = this.elem.getAttribute('d') }),
+        materialize: vi.fn(),
         endChanges: vi.fn()
       }
     }

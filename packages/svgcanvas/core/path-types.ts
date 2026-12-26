@@ -82,6 +82,10 @@ export interface PathSegment {
 /** The path being edited: its segments, selected nodes and grips. */
 export interface PathObject {
   elem: PathElement
+  /** The segments as the editor reads them: `elem`'s own, or a restated copy's until an edit writes it. */
+  segList(): PathElement['pathSegList']
+  /** Write the restated path to `elem`: every mutation of a segment starts here. */
+  materialize(): void
   segs: PathSegment[]
   selected_pts: number[]
   first_seg: PathSegment | null

@@ -32,11 +32,11 @@ The node editor (`Path#init`, `opencloseSubPath`, delete-node) models a closed
 subpath as `M A … L(back to A) Z`; the closing lineto is A's only grip. Do
 **not** "dedupe" it away (that was tried and removed every drawn path's start
 node grip). `ensureExplicitClosingSegments()` in `path-method.js` repairs
-`Z`-only subpaths (external SVGs, or saved by the reverted change) whenever a
-path enters the editor. It only reads absolute end-point segments, which is
+`Z`-only subpaths (external SVGs, or saved by the reverted change) in the node
+editor's reading of a path (`readingOf`), written with its first edit. It only reads absolute end-point segments, which is
 enough because `prepareSvg` (`selection.ts`) rewrites every loaded path to absolute
 commands first (`H`/`V` and relative segments included; pinned in
-`tests/unit/path-closed-node-model.test.js`). `Path#init` also rewrites arcs, quadratics and `S` / `T` as cubics
+`tests/unit/path-closed-node-model.test.js`). The reading also restates arcs, quadratics and `S` / `T` as cubics
 (`ensureLinesAndCubics`), so node commands only ever handle `M L C Z`; keep it that way.
 
 ## Tier 0 follow-ups (VectorCraft port, 2026-10-10)
@@ -185,12 +185,3 @@ of the kind and the next full suite. The change in progress touched path data on
 the object's box takes it (VectorCraft's `marquee_with` constrains its probe by the clip regions). A group holding a nested
 `<svg>` or `<switch>` falls back to its whole box. Curves are sampled (at most 800 points), so a very long path's sharp
 corners are cut by a few units. Small each; the clip one is the only one a drawing is likely to meet.
-
-## Node editing rewrites a path on entry (2026-12-26)
-
-Entering node editing converts the whole `d` to absolute lines and cubics (`ensureLinesAndCubics` /
-`ensureExplicitClosingSegments` in `PathObject.init`, `core/path-method.ts`): `S` becomes `C`, `z` becomes `Z`, and the undo
-stack gains a step although nothing was edited (the document is not reported as changed). The shape is the same. The proper
-fix is for the node editor to write the converted data with the first real edit, not on entry.
-`FUZZ_SEED=2022692401 npm run e2e -- gesture-fuzz -g "path: rotate"` fails on it (two still presses on the path enter node
-editing: "a press that never became a drag changed the element").

@@ -426,7 +426,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
 
         if (this.ctrlpts) {
           if (full) {
-            this.item = (this.path as PathObject).elem.pathSegList.getItem(this.index)
+            this.item = (this.path as PathObject).segList().getItem(this.index)
             this.type = this.item.pathSegType
           }
           getControlPointsMethod(this)
@@ -441,6 +441,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
     }
 
     move (dx: number, dy: number): void {
+      ;(this.path as PathObject).materialize()
       const { item } = this
 
       item.x += dx
@@ -480,6 +481,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
     }
 
     setLinked (num: number): void {
+      ;(this.path as PathObject).materialize()
       let seg: PathSegment | null; let anum: number; let pt: PathSegItem
       if (num === 2) {
         anum = 1
@@ -508,6 +510,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
     }
 
     moveCtrl (num: number, dx: number, dy: number): void {
+      ;(this.path as PathObject).materialize()
       const { item } = this
       item['x' + num] += dx
       item['y' + num] += dy
@@ -522,6 +525,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
     }
 
     setType (newType: number, pts: number[]): void {
+      ;(this.path as PathObject).materialize()
       const path = this.path as PathObject
       replacePathSegMethod(newType, this.index, pts, path.elem)
       this.type = newType
@@ -568,9 +572,32 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
   }
 
   /**
+   * The path as the node editor reads it: lines and cubics, each closed subpath ending on its start. The element itself
+   * when it is written that way already, else a loose copy that is. Looking at a path's nodes is not editing it, so this
+   * reading reaches the drawing only with the first edit (`Path#materialize`).
+   */
+  const restated = (doc: Document, d: string): PathElement => {
+    const copy = doc.createElementNS(NS.SVG, 'path') as PathElement
+    copy.setAttribute('d', d)
+    ensureLinesAndCubics(copy)
+    ensureExplicitClosingSegments(copy)
+    return copy
+  }
+
+  const readingOf = (elem: PathElement): PathElement => {
+    const d = elem.getAttribute('d') ?? ''
+    const copy = restated(elem.ownerDocument, d)
+    return copy.getAttribute('d') === d ? elem : copy
+  }
+
+  /** Path data with its spelling set aside (spacing, `z` for `Z`), to tell an edit from a restatement. */
+  const spelled = (d: string): string => (d.match(/[a-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? [])
+    .map((t) => /^[a-z]$/i.test(t) ? t.toUpperCase() : String(Number(t))).join(' ')
+
+  /**
    * The node editor works on lines and cubics only: splitting, deleting, smoothing and retyping a node have no meaning for
    * an arc, a quadratic or a shorthand curve (whose shape hangs on the segment before it). A path written with any other
-   * command is rewritten, same outline, as it enters the editor.
+   * command is restated, same outline, on the element given (`readingOf`).
    */
   const ensureLinesAndCubics = (elem: PathElement): void => {
     const segList = elem.pathSegList
@@ -605,6 +632,27 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
       this.init()
     }
 
+    /** what `segs` were read from: `elem`, or a restated copy of it not yet written (`readingOf`) */
+    reading!: PathElement
+
+    segList (): PathElement['pathSegList'] {
+      return this.reading.pathSegList
+    }
+
+    /** Point each segment at its item of the current reading (the selection and grips stay). */
+    bind (): void {
+      this.reading = readingOf(this.elem)
+      const list = this.segList()
+      this.segs.forEach((seg, i) => { seg.item = list.getItem(i) })
+    }
+
+    /** An edit is about to change the path: from here on it is written as the editor reads it. */
+    materialize (): void {
+      if (this.reading === this.elem) return
+      restoreAttr(this.elem, 'd', this.reading.getAttribute('d') ?? '')
+      this.bind()
+    }
+
     /** Reset path data. */
     init (): PathObject {
     // Hide all grips, etc
@@ -616,9 +664,8 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         el.setAttribute('display', 'none')
       })
 
-      ensureLinesAndCubics(this.elem)
-      ensureExplicitClosingSegments(this.elem)
-      const segList = this.elem.pathSegList
+      this.reading = readingOf(this.elem)
+      const segList = this.segList()
       const len = segList.numberOfItems
       this.segs = []
       this.selected_pts = []
@@ -702,6 +749,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
 
     addSeg (index: number): void {
     // Adds a new segment
+      this.materialize()
       const seg = this.segs[index]
       if (!seg.prev) { return }
 
@@ -928,11 +976,6 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
       // (an outgoing `c1`), and must stay drawn while it is dragged.
       if (ctrlNum) { this.dragctrl = ctrlNum }
       this.addPtsToSelection(pt as number)
-      if (ctrlNum) {
-        if (svgCanvas.getLinkControlPts()) {
-          this.segs[pt as number].setLinked(ctrlNum)
-        }
-      }
     }
 
     /** Update position of all points. */
@@ -957,8 +1000,9 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         this.imatrix = null
       }
 
+      const list = this.segList()
       this.eachSeg(function (i) {
-        this.item = elem.pathSegList.getItem(i)
+        this.item = list.getItem(i)
         this.update()
       })
 
@@ -987,6 +1031,12 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
       const after = this.elem.getAttribute('d')
       // Nothing changed (Smooth on a smooth node, a grip press that did not move it): no undo step.
       if (before !== null && before === after) return
+      // nor when all that changed is how the path is written (a drag back to where it began): it goes back as it was
+      if (before !== null && after !== null && spelled(restated(this.elem.ownerDocument, before).getAttribute('d') ?? '') === spelled(after)) {
+        restoreAttr(this.elem, 'd', before)
+        this.bind()
+        return
+      }
       // The edit was made on the live path (the grips follow it); the model is handed the result as the step. The live path is put
       // back first so the step starts from the path as it was, and the renderer writes the new `d` again.
       if (this.elem.id && before !== null && after !== null && before !== after) {

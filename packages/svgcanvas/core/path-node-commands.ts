@@ -82,17 +82,18 @@ export const createNodeCommands = (svgCanvas: SvgCanvas, session: NodeEditSessio
     if (selPts.length !== 1) { return }
 
     const { elem } = path
-    const list = (elem as PathElement).pathSegList
     // Like every other pathedit action (move/clone/delete/toggle-seg-type/
     // smooth), bracket the direct pathSegList mutation below with
     // storeD()/endChanges() so an open/close toggle gets a real undo-history
     // entry instead of Ctrl+Z silently undoing whatever came before it.
     path.storeD()
     const beforeD = path.last_d
+    path.materialize()
 
     // const len = list.numberOfItems;
 
     const index = selPts[0]
+    const list = (elem as PathElement).pathSegList
 
     let openPt: number | boolean | null = null as number | false | null
     let startItem = null as PathSegItem | null
