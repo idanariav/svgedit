@@ -165,7 +165,7 @@ test.describe('Eyedropper copy style', () => {
     await page.evaluate(() => {
       const c = window.svgEditor.svgCanvas
       const src = document.getElementById('src')
-      src.setAttributeNS('http://svgedit.org/se-1.0', 'se:fill-swatch', 'p1')
+      src.setAttributeNS('http://svg-edit.googlecode.com', 'se:fill-swatch', 'p1')
       c.selectOnly([src], true)
       c.paintLayers.setBaseStroke({ align: 'inside' })
       c.paintLayers.add({ kind: 'stroke', paint: '#ff00ff', width: 3 })

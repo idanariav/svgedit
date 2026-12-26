@@ -459,14 +459,8 @@ export interface Centerline {
   total: number
 }
 
-/**
- * @param d path data of a single subpath
- * @param tol flatness tolerance
- * @returns null when there is no line to follow
- */
-export const centerline = (d: string, tol = 0.2): Centerline | null => {
-  const sp = parseAnchors(d || '', CLOSE_TOL)[0]
-  if (!sp || sp.anchors.length < 2) return null
+const centerlineOf = (sp: SubPath, tol: number): Centerline | null => {
+  if (sp.anchors.length < 2) return null
   const { pts } = flatten(sp, tol)
   if (pts.length < 2) return null
   const cum = [0]
@@ -474,6 +468,25 @@ export const centerline = (d: string, tol = 0.2): Centerline | null => {
   for (let i = 0; i < (sp.closed ? n : n - 1); i++) cum.push(cum[i] + dist(pts[i], pts[(i + 1) % n]))
   return cum[cum.length - 1] > 1e-12 ? { pts, closed: sp.closed, cum, total: cum[cum.length - 1] } : null
 }
+
+/**
+ * @param d path data of a single subpath
+ * @param tol flatness tolerance
+ * @returns null when there is no line to follow
+ */
+export const centerline = (d: string, tol = 0.2): Centerline | null => {
+  const sp = parseAnchors(d || '', CLOSE_TOL)[0]
+  return sp ? centerlineOf(sp, tol) : null
+}
+
+/**
+ * The centerline of every piece of a path: a profile runs along each.
+ * @param d path data
+ * @param tol flatness tolerance
+ * @returns the pieces with a line to follow
+ */
+export const centerlines = (d: string, tol = 0.2): Centerline[] =>
+  parseAnchors(d || '', CLOSE_TOL).map((sp) => centerlineOf(sp, tol)).filter((c): c is Centerline => !!c)
 
 /**
  * The point at fraction `t` of the centerline, with its left normal (the side a profile's `left` factor is on).

@@ -184,6 +184,11 @@ class SeTaperSettings extends SeSettingsPopover {
     this.$preset.value = profile ? presetId(profile) : ''
     this.$apply.textContent = existing ? 'Update' : 'Apply'
     this.$remove.style.display = existing ? '' : 'none'
+    // a closed path has no tips: it takes profiles (and Remove), not the Start / End taper
+    const canvas = requireOwnerEditor(this).svgCanvas
+    const closed = canvas.getSelectedElements().some((el) => /z/i.test(el?.getAttribute('se:taper-d') ?? ''))
+    ;(this._shadowRoot.querySelector('.row2') as HTMLElement).style.display = closed ? 'none' : ''
+    this.$apply.style.display = closed ? 'none' : ''
     super.open()
   }
 }

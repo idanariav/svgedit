@@ -77,10 +77,19 @@ export default defineFeature({
       }
     }
 
+    /** A `<line>` given a taper or width profile: a filled outline around its two-point centerline. */
+    const isWidthLine = (el: Element): boolean => el.tagName === 'path' && centerEnds(el) !== null
+    /** The two ends of a width stroke's straight centerline, or null when it is anything else. */
+    const centerEnds = (el: Element): Array<{ x: number, y: number }> | null => {
+      const m = /^\s*M\s*([-\d.e]+)[\s,]+([-\d.e]+)\s*L\s*([-\d.e]+)[\s,]+([-\d.e]+)\s*$/i.exec(el.getAttribute('se:taper-d') ?? '')
+      return m ? [{ x: Number(m[1]), y: Number(m[2]) }, { x: Number(m[3]), y: Number(m[4]) }] : null
+    }
+
     /** All elements that carry a binding (new lines + legacy polylines). */
     const getBoundConnectors = () => {
       const svgContent = svgCanvas.getSvgContent()
-      return Array.from(svgContent.querySelectorAll('line, polyline')).filter((el) => {
+      return Array.from(svgContent.querySelectorAll('line, polyline, path')).filter((el) => {
+        if (el.tagName === 'path' && !isWidthLine(el)) return false
         const { start, end } = getBindIds(el)
         return start || end
       })
@@ -152,7 +161,7 @@ export default defineFeature({
         // Exclude our own overlay and connector lines.
         if (el.id?.startsWith('conn_') || el.id?.startsWith('se_conn_')) return false
         // Lines/polylines are strokes, not bindable shapes — never a target.
-        if (el.tagName === 'line' || el.tagName === 'polyline') return false
+        if (el.tagName === 'line' || el.tagName === 'polyline' || isWidthLine(el)) return false
         // Must be a descendant of svgcontent (possibly inside a layer <g>).
         let node = el.parentNode
         while (node) {
@@ -470,7 +479,8 @@ export default defineFeature({
       if (!startBB && !endBB) return
 
       // An aligned head is drawn on a trimmed line: the ends to move are the real ones.
-      const real = svgCanvas.getArrowSourcePoints(line)
+      const width = line.tagName === 'path'
+      const real = width ? centerEnds(line) : svgCanvas.getArrowSourcePoints(line)
       let x1 = real ? real[0].x : Number(line.getAttribute('x1'))
       let y1 = real ? real[0].y : Number(line.getAttribute('y1'))
       let x2 = real ? real[1].x : Number(line.getAttribute('x2'))
@@ -500,12 +510,13 @@ export default defineFeature({
           line.setAttribute('y2', String(y2))
         }
       }
-      if (real) svgCanvas.setArrowSourcePoints(line, [{ x: x1, y: y1 }, { x: x2, y: y2 }])
+      if (width) svgCanvas.redrawWidthStroke(line, { 'se:taper-d': `M${x1},${y1} L${x2},${y2}` })
+      else if (real) svgCanvas.setArrowSourcePoints(line, [{ x: x1, y: y1 }, { x: x2, y: y2 }])
     }
 
     /** Re-routes any connector (new line or legacy polyline) from cached bboxes. */
     const routeAny = (line: Element) => {
-      if (line.tagName === 'line') {
+      if (line.tagName !== 'polyline') {
         routeLineBinding(line)
       } else {
         const dataStorage = svgCanvas.getDataStorage()
@@ -526,7 +537,7 @@ export default defineFeature({
         bb.x = sx + diffX
         bb.y = sy + diffY
         dataStorage.put(line, `${pre}_bb`, bb)
-        if (line.tagName === 'line') {
+        if (line.tagName !== 'polyline') {
           routeLineBinding(line)
         } else {
           const altPre = isStart ? 'end' : 'start'
@@ -610,7 +621,7 @@ export default defineFeature({
         bb.y = sy
         dataStorage.put(line, `${pre}_bb`, bb)
 
-        if (line.tagName === 'line') {
+        if (line.tagName !== 'polyline') {
           routeLineBinding(line)
         } else {
           const altPre = isStart ? 'end' : 'start'

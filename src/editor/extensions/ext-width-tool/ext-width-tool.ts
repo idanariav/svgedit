@@ -17,8 +17,10 @@
  * is found again by its place, so Delete and the bar never act on a point that is no longer the one on show.
  *
  * Acts on the selected stroke, or with none selected on the one under the pointer. A line or polyline
- * becomes a path the first time a width point is made. Not done: several points at once, a copy by Alt-dragging
- * the diamond, steps (dropping a point on another) and compound paths — see `roadmap/appearance.md`.
+ * becomes a path the first time a width point is made. The profile runs along every piece of a compound path, and each
+ * shows the points. On a closed piece the two ends of the profile are one place: they are widened together and do not
+ * slide. Not done: several points at once, a copy by Alt-dragging the diamond and steps (dropping a point on another) —
+ * see `roadmap/appearance.md`.
  *
  * Ported from VectorCraft (https://github.com/storytold/vectorcraft), `crates/tools/src/distort/width.rs`,
  * MIT OR Apache-2.0.
@@ -26,7 +28,7 @@
  * @license MIT
  */
 
-import { centerline, pointAt, locate, type Centerline } from '@svgedit/svgcanvas/core/width-outline.ts'
+import { centerlines, pointAt, locate, type Centerline } from '@svgedit/svgcanvas/core/width-outline.ts'
 import { profileAt, withPoint, withoutPoint, movedPoint, editPoint, isProfile, taperProfile, parseTaper, SAME_T, TAPER_ATTR, type PointChange, type WidthPoint } from '@svgedit/svgcanvas/core/width-profile.ts'
 import { invert } from '@svgedit/svgcanvas/core/gradient-edit.ts'
 import { toolSpace } from '../../toolSpace.ts'
@@ -52,8 +54,8 @@ export default defineFeature({
 
     interface Target {
       el: Element
-      /** the centerline (see `centerline`) */
-      line: Centerline
+      /** the centerline of each piece (see `centerlines`) */
+      lines: Centerline[]
       /** half the stroke's full width */
       half: number
       /** `[t, left, right]` per width point */
@@ -73,13 +75,13 @@ export default defineFeature({
      * points there were). Read it through `selection()`: the drawing may have changed under it (undo, a command).
      */
     let selected: { el: Element, t: number, index: number, count: number } | null = null
-    let drag: { mode: 'width' | 'move', index: number, /** the point pressed on, -1 for a new one */ existing: number, side: (('left' | 'right') | null), t: number, points0: WidthPoint[], moved: boolean, press: { x: number, y: number }, create?: boolean } | null = null
+    let drag: { mode: 'width' | 'move', /** the piece pressed on */ piece: number, index: number, /** the point pressed on, -1 for a new one */ existing: number, side: (('left' | 'right') | null), t: number, points0: WidthPoint[], moved: boolean, press: { x: number, y: number }, create?: boolean } | null = null
     /** the numeric editor's two switches (kept for the session, like the Blend tool's defaults) */
     const editing = { linked: false, adjoining: false }
     const tr = (key: string) => svgEditor.i18next.t(`${name}:${key}`)
     type Pt = { x: number, y: number }
-    type Mark = { index: number, t: number, p: Pt, n: Pt, l: Pt, r: Pt }
-    type Hit = { kind: 'center', m: Mark } | { kind: 'handle', side: 'left' | 'right', m: Mark } | { kind: 'stroke', loc: ReturnType<typeof locate> }
+    type Mark = { index: number, piece: number, t: number, p: Pt, n: Pt, l: Pt, r: Pt }
+    type Hit = { kind: 'center', m: Mark } | { kind: 'handle', side: 'left' | 'right', m: Mark } | { kind: 'stroke', piece: number, loc: ReturnType<typeof locate> }
     /**
      * A point's mark: where, and the two side edges (local coordinates).
      * */
@@ -108,13 +110,13 @@ export default defineFeature({
         d = pts ? pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ') : el.getAttribute('d')
         width = parseFloat(el.getAttribute('stroke-width') ?? '')
       }
-      const line = centerline(d ?? '')
-      if (!line || !(width > 0)) return null
+      const lines = centerlines(d ?? '')
+      if (!lines.length || !(width > 0)) return null
       const matrix = space.localToDoc(el)
       if (!matrix) return null
       const inverse = invert(matrix) ?? { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
       const points = svgCanvas.getWidthProfile(el) ?? taperProfile(parseTaper(el.getAttribute(TAPER_ATTR))) ?? UNIFORM.map((p) => ([...p] as [number, number, number]))
-      return { el, line, half: width / 2, points, matrix, inverse }
+      return { el, lines, half: width / 2, points, matrix, inverse }
     }
 
     /** Select the point at `index` of an element's stroke (nothing when there is none). */
@@ -152,18 +154,30 @@ export default defineFeature({
     /** The stroke a press or hover is about: the selected one, else the one under the pointer. */
     const pickTarget = (ev: import('@svgedit/svgcanvas').ToolEvent) => selectedTarget() ?? targetFor(svgCanvas.getMouseTarget(ev.event))
 
-    /** The width points as the tool shows them: where, the left normal and the two side edges (local coordinates). */
-    const marks = (t: Target): Mark[] => t.points.map(([pt, l, r], index) => {
-      const { p, n } = pointAt(t.line, pt)
+    /** The width points as the tool shows them, on every piece: where, the left normal and the two side edges (local coordinates). */
+    const marks = (t: Target): Mark[] => t.lines.flatMap((line, piece) => t.points.map(([pt, l, r], index) => {
+      const { p, n } = pointAt(line, pt)
       return {
         index,
+        piece,
         t: pt,
         p,
         n,
         l: { x: p.x + n.x * t.half * l, y: p.y + n.y * t.half * l },
         r: { x: p.x - n.x * t.half * r, y: p.y - n.y * t.half * r }
       }
-    })
+    }))
+
+    /** Whether point `index` sits where a closed path's two ends meet. */
+    const atSeam = (t: Target, points: ReadonlyArray<WidthPoint>, index: number): boolean =>
+      t.lines.every((line) => line.closed) && (points[index][0] <= SAME_T || points[index][0] >= 1 - SAME_T)
+
+    /** The ends of a closed path are one place: the other takes the widths of the one edited. */
+    const joinSeam = (t: Target, points: WidthPoint[], index: number): WidthPoint[] => {
+      if (index < 0 || !atSeam(t, points, index)) return points
+      const [at, left, right] = points[index]
+      return points.map((p): WidthPoint => Math.abs(p[0] - (1 - at)) <= SAME_T ? [p[0], left, right] : p)
+    }
 
     const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
 
@@ -181,11 +195,16 @@ export default defineFeature({
         if (dist(m.l, at) <= grab) return { kind: 'handle', side: 'left', m }
         if (dist(m.r, at) <= grab) return { kind: 'handle', side: 'right', m }
       }
-      const loc = locate(t.line, apply(t.inverse, at))
+      const local = apply(t.inverse, at)
+      const near = t.lines.map((line, piece) => {
+        const loc = locate(line, local)
+        return { piece, loc, away: dist(apply(t.matrix, loc.p), at) }
+      }).reduce((best, next) => next.away < best.away ? next : best)
+      const { loc } = near
       const half = t.half * Math.max(...profileAt(t.points, loc.t))
       const on = apply(t.matrix, loc.p)
       const edge = apply(t.matrix, { x: loc.p.x + loc.n.x * half, y: loc.p.y + loc.n.y * half })
-      if (dist(on, at) <= dist(on, edge) + NEAR_PX / zoom) return { kind: 'stroke', loc }
+      if (near.away <= dist(on, edge) + NEAR_PX / zoom) return { kind: 'stroke', piece: near.piece, loc }
       return null
     }
 
@@ -242,10 +261,12 @@ export default defineFeature({
     /** The profile for the drag at pointer `q` (local coordinates). */
     const profileFor = (t: Target, q: Pt, alt: boolean) => {
       const d = drag as NonNullable<typeof drag>
+      const line = t.lines[d.piece]
       if (d.mode === 'move') {
-        return movedPoint(d.points0, d.existing, locate(t.line, q).t)
+        // the seam stays where the ends meet
+        return atSeam(t, d.points0, d.existing) ? d.points0 : movedPoint(d.points0, d.existing, locate(line, q).t)
       }
-      const { p, n } = pointAt(t.line, d.t)
+      const { p, n } = pointAt(line, d.t)
       const off = ((q.x - p.x) * n.x + (q.y - p.y) * n.y) / t.half // + on the left side
       // an existing point by its index: the two halves of a step share a place
       const [l0, r0] = d.existing >= 0 ? [d.points0[d.existing][1], d.points0[d.existing][2]] : profileAt(d.points0, d.t)
@@ -261,7 +282,7 @@ export default defineFeature({
         right = Math.abs(off)
       }
       if (d.existing < 0) return withPoint(d.points0, d.t, left, right)
-      return d.points0.map((point, i): WidthPoint => i === d.existing ? [point[0], left, right] : point)
+      return joinSeam(t, d.points0.map((point, i): WidthPoint => i === d.existing ? [point[0], left, right] : point), d.existing)
     }
 
     const write = (el: Element, points: Array<[number, number, number]>) => svgCanvas.drawWidthProfile(el, points, true)
@@ -330,14 +351,14 @@ export default defineFeature({
         const points0 = target.points.map((p): WidthPoint => [p[0], p[1], p[2]])
         svgCanvas.setCursorHint(h.kind === 'center' ? 'grabbing' : null)
         if (h.kind === 'center') {
-          drag = { mode: 'move', index: h.m.index, existing: h.m.index, side: null, t: h.m.t, points0, moved: false, press }
+          drag = { mode: 'move', piece: h.m.piece, index: h.m.index, existing: h.m.index, side: null, t: h.m.t, points0, moved: false, press }
           select(target.el, h.m.index)
         } else if (h.kind === 'handle') {
-          drag = { mode: 'width', index: h.m.index, existing: h.m.index, side: h.side, t: h.m.t, points0, moved: false, press }
+          drag = { mode: 'width', piece: h.m.piece, index: h.m.index, existing: h.m.index, side: h.side, t: h.m.t, points0, moved: false, press }
           select(target.el, h.m.index)
         } else {
           // A double-click makes a point where it lands (no drag needed): the press becomes the point, kept on release.
-          drag = { mode: 'width', index: -1, existing: -1, side: null, t: h.loc.t, points0, moved: false, press, create: ev.event.detail >= 2 }
+          drag = { mode: 'width', piece: h.piece, index: -1, existing: -1, side: null, t: h.loc.t, points0, moved: false, press, create: ev.event.detail >= 2 }
         }
         draw(ctx)
       },
@@ -401,7 +422,12 @@ export default defineFeature({
         ev.preventDefault()
         const { t: { el, points }, index } = at
         if (points.length <= 2) return true
-        svgCanvas.transact('Delete width point', () => write(el, withoutPoint(points, index)))
+        // the two points of a closed path's seam go together
+        const t = at.t
+        const other = atSeam(t, points, index) ? points.findIndex((p) => Math.abs(p[0] - (1 - points[index][0])) <= SAME_T) : -1
+        const gone = other < 0 || points.length <= 3 ? [index] : [index, other]
+        const rest = gone.sort((x, y) => y - x).reduce((left, i) => withoutPoint(left, i), points)
+        svgCanvas.transact('Delete width point', () => write(el, rest))
         selected = null
         target = targetFor(el)
         finish([el])
@@ -437,6 +463,7 @@ export default defineFeature({
         const n = Number(value)
         if (!at || !Number.isFinite(n)) return
         const { t: { el, half, points: profile }, index } = at
+        if (id === 'pos' && atSeam(at.t, profile, index)) return
         const change: PointChange | null = {
           pos: { t: n / 100 },
           left: { left: n / half },
@@ -444,7 +471,7 @@ export default defineFeature({
           total: { total: n / half }
         }[id] ?? null
         if (!change) return
-        const next = editPoint(profile, index, change, editing)
+        const next = joinSeam(at.t, editPoint(profile, index, change, editing), index)
         if (JSON.stringify(next) === JSON.stringify(profile)) return
         svgCanvas.transact('Width point', () => write(el, next))
         select(el, index)

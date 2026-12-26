@@ -249,7 +249,7 @@ export const remapTaperSource = (
     const rad = brush.angle * Math.PI / 180
     const tip = remap(Math.cos(rad), Math.sin(rad))
     const angle = Math.atan2(tip.y - o.y, tip.x - o.x) * 180 / Math.PI
-    elem.setAttribute(BRUSH_ATTR, formatBrushSpec({ ...brush, angle: Math.round(angle * 1e4) / 1e4, size: Math.round(width * 1e4) / 1e4 }))
+    elem.setAttribute(BRUSH_ATTR, formatBrushSpec({ ...brush, angle: Math.round(angle * 1e4) / 1e4, ...(det < 0 ? { angleVar: { ...brush.angleVar, amount: -brush.angleVar.amount } } : {}), size: Math.round(width * 1e4) / 1e4 }))
   }
   const outline = outlineOf(elem, absSrc, width)
   if (outline) elem.setAttribute('d', elem.hasAttribute(WIDTH_PROFILE_ATTR) || elem.hasAttribute(BRUSH_ATTR) ? outline : toAbsolutePathData(outline, svgCanvas))
@@ -364,7 +364,12 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     const path = elem.ownerDocument.createElementNS(NS.SVG, 'path')
     const d = straightData(elem)
     const drop = ['x1', 'y1', 'x2', 'y2', 'points', 'se:arrow-pts', 'se:arrow-trim']
-    for (const attr of elem.attributes) if (!drop.includes(attr.name)) path.setAttribute(attr.name, attr.value)
+    for (const attr of elem.attributes) {
+      if (drop.includes(attr.name)) continue
+      // a namespaced attribute keeps its namespace, or `getAttributeNS` readers lose it until the next load
+      if (attr.namespaceURI) path.setAttributeNS(attr.namespaceURI, attr.name, attr.value)
+      else path.setAttribute(attr.name, attr.value)
+    }
     path.setAttribute('d', d)
     path.append(...elem.childNodes) // its title and description
     elem.before(path)
@@ -562,9 +567,10 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
 
   /** Draw a width stroke again after its heads changed (no history). */
   const redrawWidthStroke = (elem: Element, attrs: Record<string, string | null> = {}): boolean => {
-    const srcD = elem.getAttribute(TAPER_SOURCE_ATTR)
+    const view = attrView(elem, attrs)
+    const srcD = view.getAttribute(TAPER_SOURCE_ATTR)
     const style = taperStyleOf(elem)
-    const outline = srcD && style ? outlineOf(attrView(elem, attrs), srcD, style.width) : null
+    const outline = srcD && style ? outlineOf(view, srcD, style.width) : null
     if (outline) commitPlan(elem, { attrs, d: outline })
     return !!outline
   }

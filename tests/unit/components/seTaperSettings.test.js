@@ -21,7 +21,7 @@ describe('se-taper-settings', () => {
   })
 
   it('open() with no existing taper hides Remove and labels the button "Apply"', () => {
-    installMockSvgEditor({ svgCanvas: { getTaperParams: () => null } })
+    installMockSvgEditor({ svgCanvas: { getSelectedElements: () => [], getTaperParams: () => null } })
     const el = mountElement('se-taper-settings')
     el.open()
     expect(el.$apply.textContent).toBe('Apply')
@@ -30,7 +30,7 @@ describe('se-taper-settings', () => {
   })
 
   it('open() seeds fields from an existing taper, shows Remove, labels button "Update"', () => {
-    installMockSvgEditor({ svgCanvas: { getTaperParams: () => ({ start: 80, end: 20 }) } })
+    installMockSvgEditor({ svgCanvas: { getSelectedElements: () => [], getTaperParams: () => ({ start: 80, end: 20 }) } })
     const el = mountElement('se-taper-settings')
     el.open()
     expect(el.shadowRoot.querySelector('#taper_start').value).toBe('80')
@@ -41,7 +41,7 @@ describe('se-taper-settings', () => {
 
   it('apply() calls applyTaperStroke with parsed clamped values and closes', () => {
     const applyTaperStroke = vi.fn()
-    installMockSvgEditor({ svgCanvas: { applyTaperStroke } })
+    installMockSvgEditor({ svgCanvas: { applyTaperStroke, getSelectedElements: () => [] } })
     const el = mountElement('se-taper-settings')
     el.open()
     el.shadowRoot.querySelector('#taper_start').value = '70'
@@ -53,7 +53,7 @@ describe('se-taper-settings', () => {
 
   it('apply() clamps out-of-range values to [0, 100]', () => {
     const applyTaperStroke = vi.fn()
-    installMockSvgEditor({ svgCanvas: { applyTaperStroke } })
+    installMockSvgEditor({ svgCanvas: { applyTaperStroke, getSelectedElements: () => [] } })
     const el = mountElement('se-taper-settings')
     el.shadowRoot.querySelector('#taper_start').value = '150'
     el.shadowRoot.querySelector('#taper_end').value = '-30'
@@ -63,7 +63,7 @@ describe('se-taper-settings', () => {
 
   it('apply() falls back to defaults (100/0) for non-numeric field values', () => {
     const applyTaperStroke = vi.fn()
-    installMockSvgEditor({ svgCanvas: { applyTaperStroke } })
+    installMockSvgEditor({ svgCanvas: { applyTaperStroke, getSelectedElements: () => [] } })
     const el = mountElement('se-taper-settings')
     el.shadowRoot.querySelector('#taper_start').value = 'abc'
     el.shadowRoot.querySelector('#taper_end').value = 'xyz'
@@ -73,7 +73,7 @@ describe('se-taper-settings', () => {
 
   it('clicking Remove calls removeTaperStroke and closes', () => {
     const removeTaperStroke = vi.fn()
-    installMockSvgEditor({ svgCanvas: { removeTaperStroke } })
+    installMockSvgEditor({ svgCanvas: { removeTaperStroke, getSelectedElements: () => [] } })
     const el = mountElement('se-taper-settings')
     el.open()
     el.$remove.dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -82,7 +82,7 @@ describe('se-taper-settings', () => {
   })
 
   it('does not throw when applyTaperStroke/removeTaperStroke are absent', () => {
-    installMockSvgEditor({ svgCanvas: {} })
+    installMockSvgEditor({ svgCanvas: { getSelectedElements: () => [] } })
     const el = mountElement('se-taper-settings')
     expect(() => el.$apply.dispatchEvent(new MouseEvent('click', { bubbles: true }))).not.toThrow()
     expect(() => el.$remove.dispatchEvent(new MouseEvent('click', { bubbles: true }))).not.toThrow()

@@ -396,6 +396,69 @@ test.describe('Width tool', () => {
     })
     expect(plain).toEqual({ profile: null, stroke: '#000000', fill: 'none', d: 'M100,200 L500,200' })
   })
+
+  const addPath = (page, id, d) => page.evaluate(([i, data]) => {
+    const c = window.svgEditor.svgCanvas
+    c.addSVGElementsFromJson({ element: 'path', attr: { id: i, d: data, stroke: '#000000', 'stroke-width': 10, fill: 'none' } })
+  }, [id, d])
+
+  test('a path of several pieces takes width points on every piece', async ({ page }) => {
+    await addPath(page, 'two', 'M100,60 L500,60 M100,130 L500,130')
+    await select(page, 'two')
+    await tool(page)
+    await drag(page, { x: 300, y: 130 }, { x: 300, y: 115 }) // on the second piece
+    const p = await profile(page, 'two')
+    expect(p).toHaveLength(3)
+    expect(p[1][0]).toBeCloseTo(0.5, 2)
+    expect(p[1][1]).toBeCloseTo(3, 1)
+    await drag(page, { x: 300, y: 60 }, { x: 400, y: 60 }) // the same point, grabbed on the first
+    expect((await profile(page, 'two'))[1][0]).toBeCloseTo(0.75, 2)
+  })
+
+  test('the two ends of a closed path are widened together and do not slide', async ({ page }) => {
+    await addPath(page, 'loop', 'M100,40 L300,40 L300,140 L100,140 Z')
+    await page.evaluate(() => document.getElementById('loop').setAttribute('stroke-width', 40))
+    await select(page, 'loop')
+    await tool(page)
+    await drag(page, { x: 200, y: 40 }, { x: 200, y: 5 })
+    await drag(page, { x: 100, y: 60 }, { x: 100, y: 90 }) // the side handle at the seam
+    let p = await profile(page, 'loop')
+    expect(p[0][1]).toBeGreaterThan(2)
+    expect(p.at(-1).slice(1)).toEqual(p[0].slice(1))
+    await drag(page, { x: 100, y: 40 }, { x: 180, y: 40 }) // its diamond
+    p = await profile(page, 'loop')
+    expect([p[0][0], p.at(-1)[0]]).toEqual([0, 1])
+  })
+
+  test('the taper popover offers a closed width stroke profiles only, no Start / End', async ({ page }) => {
+    await addPath(page, 'loop', 'M100,40 L300,40 L300,140 L100,140 Z')
+    await select(page, 'loop')
+    await page.evaluate(() => window.svgEditor.svgCanvas.applyWidthProfile([[0, 1, 1], [0.5, 2, 2], [1, 1, 1]]))
+    const shown = await page.evaluate(() => {
+      const root = document.querySelector('#tool_taper').shadowRoot
+      root.querySelector('.trigger').click()
+      return ['.row2', '.apply', '.remove'].map((s) => root.querySelector(s).style.display !== 'none')
+    })
+    expect(shown).toEqual([false, false, true])
+  })
+
+  test('a tapered connector keeps following the shape it is bound to', async ({ page }) => {
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const el = document.getElementById('ln')
+      el.setAttributeNS('http://svg-edit.googlecode.com', 'se:bind-end', 'box')
+      c.selectOnly([el], true)
+      c.applyTaperStroke({ start: 100, end: 20 })
+    })
+    const end = () => page.evaluate(() => document.getElementById('ln').getAttribute('se:taper-d').match(/-?[\d.]+/g).map(Number).slice(2))
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([document.getElementById('box')], true)
+      c.moveSelectedElements([0], [200], true)
+    })
+    await expect.poll(async () => (await end())[1]).toBeGreaterThan(240)
+    expect(await page.evaluate(() => document.getElementById('ln').getBBox().height)).toBeGreaterThan(40)
+  })
 })
 
 // A stroke inside a transformed group: the point is added where the pointer is on the page, whether the group is entered or not.
@@ -469,4 +532,28 @@ test.describe('Width tool: a scaled stroke', () => {
     expect(await hint()).toBe('grab')
     expect((await page.locator('#toolOverlay path').first().boundingBox()).width).toBeLessThan(20) // 10 and its outline; ten times that before
   })
+})
+
+test('a mirror baked into a brush turns the nib the other way, its variation included', async ({ page }) => {
+  await visitAndApproveStorage(page)
+  const nib = await page.evaluate(() => {
+    const c = window.svgEditor.svgCanvas
+    const el = c.addSVGElementsFromJson({
+      element: 'path',
+      attr: {
+        id: 'brushed',
+        d: 'M0,0 L100,0 L100,6 Z',
+        fill: '#000000',
+        'se:taper-d': 'M0,0 L100,0',
+        'se:taper-style': '6|#000000',
+        'se:nib': 'kind=calligraphic;size=6;angle=30;roundness=20;taperStart=0;taperEnd=0;sizeVar=fixed:0;angleVar=random:40;roundVar=fixed:0'
+      }
+    })
+    const m = c.getSvgRoot().createSVGMatrix()
+    m.a = -1
+    c.remapElement(el, {}, m)
+    return el.getAttribute('se:nib')
+  })
+  expect(nib).toContain('angle=150')
+  expect(nib).toContain('angleVar=random:-40')
 })
