@@ -99,3 +99,42 @@ test.describe('node editing: dragging the outline', () => {
     expect(Math.abs(to[1] - from[1] - 20)).toBeLessThan(1.5)
   })
 })
+
+test.describe('node editing: the outline says it can be dragged', () => {
+  test.beforeEach(async ({ page }) => { await visitAndApproveStorage(page) })
+
+  const hint = (page) => page.evaluate(() => window.svgEditor.svgCanvas.getCursorHint())
+  /** The CSS cursor of whatever is under the point. */
+  const cursorAt = (page, [x, y]) => page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y])
+  const hover = async (page, at) => { await page.mouse.move(...at) }
+
+  test('over the outline the pointer is the reshape cursor, elsewhere and on a node it is not', async ({ page }) => {
+    await load(page, ARCH)
+    const outline = await onScreen(page, 250, 150)
+    await hover(page, outline)
+    expect(await hint(page)).toBe('reshape')
+    expect(await cursorAt(page, outline)).toContain('url(')
+    for (const [x, y] of [[250, 250], [100, 300], [30, 30]]) { // the fill, a node, empty canvas
+      await hover(page, await onScreen(page, x, y))
+      expect(await hint(page), `at ${x},${y}`).toBeNull()
+    }
+    await hover(page, outline)
+    await page.evaluate(() => window.svgEditor.svgCanvas.pathActions.toSelectMode())
+    expect(await hint(page)).toBeNull()
+  })
+
+  test('a thin unfilled outline is grabbed within a few pixels of it', async ({ page }) => {
+    await load(page, ARCH)
+    await page.evaluate(() => { const el = document.getElementById('S'); el.setAttribute('fill', 'none'); el.setAttribute('stroke-width', '1') })
+    const [x, y] = await onScreen(page, 250, 150)
+    await hover(page, [x, y - 5])
+    expect(await hint(page)).toBe('reshape')
+    await drag(page, [x, y - 5], 0, 40)
+    expect((await numbers(page)).slice(2, 6)).toEqual([150, 153, 350, 153])
+    // and a click that near is still only a click
+    const before = await state(page)
+    const [mx, my] = await onScreen(page, 250, 190)
+    await page.mouse.click(mx, my - 5)
+    expect(await state(page)).toEqual(before)
+  })
+})

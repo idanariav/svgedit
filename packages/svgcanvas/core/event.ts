@@ -133,6 +133,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     // if the mouse is move without dragging an element, just return.
     if (!svgCanvas.getStarted()) {
       svgCanvas.toolHover?.(evt) // registered tools that asked for hover (core/tool-registry.js)
+      svgCanvas.pathActions.hoverOutline(evt)
       hoverSnap(evt)
       return
     }

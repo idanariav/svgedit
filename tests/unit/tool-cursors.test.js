@@ -55,13 +55,13 @@ describe('tool cursors (cursorForMode)', () => {
   })
 
   it('a hint swaps in the cursor of <mode>_<hint>, with the tool tip as hotspot; no hint, or an unknown one, is the mode\'s own', () => {
-    expect(hinted.sort()).toEqual(['curvature_add', 'curvature_close', 'curvature_continue', 'curvature_convert', 'fhpath_continue', 'gradient_add', 'path_add', 'path_close', 'path_continue', 'path_convert', 'path_delete', 'path_join', 'path_reshape', 'select_move', 'width_add'])
+    expect(hinted.sort()).toEqual(['curvature_add', 'curvature_close', 'curvature_continue', 'curvature_convert', 'fhpath_continue', 'gradient_add', 'path_add', 'path_close', 'path_continue', 'path_convert', 'path_delete', 'path_join', 'path_reshape', 'pathedit_reshape', 'select_move', 'width_add'])
     for (const name of hinted) {
       const [mode, hint] = name.split('_')
       expect(cursorOf(mode, hint), name).not.toBe(cursorOf(mode))
       expect(cursorOf(mode, hint), name).toBe(cursorOf(name))
-      // a tool's variants keep its working tip; the select tool's move cursor has the default arrow to replace
-      if (mode !== 'select') expect(hotspotOf(cursorOf(mode, hint)), name).toEqual(hotspotOf(cursorOf(mode)))
+      // a tool's variants keep its working tip; Select and node editing have only the default arrow to replace
+      if (mode !== 'select' && mode !== 'pathedit') expect(hotspotOf(cursorOf(mode, hint)), name).toEqual(hotspotOf(cursorOf(mode)))
     }
     expect(cursorOf('path', 'nonsense')).toBe(cursorOf('path'))
     expect(cursorOf('path', null)).toBe(cursorOf('path'))

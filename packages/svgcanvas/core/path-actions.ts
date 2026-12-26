@@ -75,6 +75,8 @@ export interface PathActionsApi {
   /** The path Add Subpath is drawing a loop for (the Pen's finish appends to it), or null. */
   subpathTarget: () => Element | null
   hover: (mouseX: number | null, mouseY: number | null) => void
+  /** Node editing, no button down: set the reshape cursor hint over an outline that a drag would move. */
+  hoverOutline: (evt: MouseEvent) => void
 }
 
 export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
@@ -209,11 +211,12 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         svgCanvas.logDebugEvent?.('path-node-select', {
           elemId: path.elem.id, index: curPt, kind: 'ctrl', ctrlNum, shiftKey: evt.shiftKey
         })
-      } else if (mouseTarget === path.elem || evt.target === path.elem) {
-      // Pressed the path itself (between grips). The outline runs right under the control handles, so a near-miss
-      // here must NOT marquee-select, reselect a neighbouring node, or exit edit mode: a click does nothing. A drag of
-      // the outline reshapes the segment under it (path-segment-drag.ts).
-        this.#segmentDrag = hitSegment(path, { x: startX, y: startY }, svgCanvas.getZoom(), this.#halfStroke(path.elem))
+      } else if (mouseTarget === path.elem || evt.target === path.elem ||
+        (mouseTarget === svgCanvas.getSvgRoot() && this.#outlineAt(evt, path))) {
+      // Pressed the path itself (between grips), or close enough to its outline. The outline runs right under the control
+      // handles, so a near-miss here must NOT marquee-select, reselect a neighbouring node, or exit edit mode: a click
+      // does nothing. A drag of the outline reshapes the segment under it (path-segment-drag.ts).
+        this.#segmentDrag = this.#outlineAt(evt, path)
         if (!this.#segmentDrag) {
           this.#downOnPath = true
           return undefined
@@ -243,6 +246,25 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         }, 100)
       }
       return undefined
+    }
+
+    /** The segment whose outline is under the pointer (where it is on screen: a grid does not move a press off it). */
+    #outlineAt (evt: MouseEvent, path: PathObject): SegmentDrag | null {
+      const at = svgCanvas.frames.docPoint(evt.clientX, evt.clientY)
+      if (!at) return null
+      const zoom = svgCanvas.getZoom()
+      return hitSegment(path, { x: at.x * zoom, y: at.y * zoom }, zoom, this.#halfStroke(path.elem))
+    }
+
+    /** The pointer moved with no button down while nodes are edited: say when a drag from here would reshape the path. */
+    hoverOutline (evt: MouseEvent): void {
+      if (svgCanvas.getCurrentMode() !== 'pathedit') return
+      const path = this.current()
+      const target = evt.target as Element
+      // a grip is its own target, and another object's outline is not this one's
+      const free = path && !/^(path|ctrl)pointgrip_/.test(target.id) &&
+        (target === path.elem || svgCanvas.getMouseTarget(evt) === svgCanvas.getSvgRoot())
+      svgCanvas.setCursorHint(free && this.#outlineAt(evt, path) ? 'reshape' : null)
     }
 
     mouseMove (mouseX: number, mouseY: number, snap: boolean = false): void {
@@ -422,6 +444,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       })
       const pathElem = path.elem
       const selPath = (elem === pathElem)
+      svgCanvas.setCursorHint(null)
       svgCanvas.setCurrentMode('select')
       path.show(false)
       this.#currentPath = false
