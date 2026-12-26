@@ -171,7 +171,7 @@ export const createStretch = (svgCanvas: Host): Stretch => {
   }
 
   const refreshSelectors = (selected: Element[]): void => {
-    for (const el of selected) svgCanvas.selectorManager.requestSelector(el).resize()
+    svgCanvas.selectorManager.resizeSelectors(selected)
     if (selected.length > 1) svgCanvas.updateGroupSelector()
   }
 

@@ -53,6 +53,16 @@ describe('tool registry (registerTool)', () => {
 
   afterEach(() => { document.body.textContent = '' })
 
+  it('tells the current tool when the window loses focus, so no key stays held', () => {
+    const blur = vi.fn()
+    canvas.registerTool(makeTool({ blur }).tool)
+    window.dispatchEvent(new Event('blur'))
+    expect(blur).not.toHaveBeenCalled()
+    canvas.setMode('dragrect')
+    window.dispatchEvent(new Event('blur'))
+    expect(blur).toHaveBeenCalledTimes(1)
+  })
+
   describe('registration', () => {
     it('needs an id, and a pointerDown that is a function when it has one', () => {
       expect(() => canvas.registerTool({ pointerDown () {} })).toThrow(TypeError)

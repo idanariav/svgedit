@@ -52,6 +52,11 @@ export interface TransactionOptions {
   /** `false` skips capturing/restoring the selection. */
   selection?: boolean
   /**
+   * The changes are a preview the user has not confirmed (a dialog with OK and Cancel): until `commit()`, a save leaves
+   * them out (`unconfirmedBase`).
+   */
+  preview?: boolean
+  /**
    * Called when the transaction is ended *for* its owner, not by it: undo/redo cancelled it (the drawing is already
    * reverted), or the drawing was replaced (`clear`/`setSvgString`). A transaction held across many pointer gestures
    * (a tool session) uses it to drop its own state; it is not called by the owner's own `commit()`/`cancel()`.
@@ -71,6 +76,8 @@ interface Session {
   grips: boolean
   /** the drawing at begin (a model snapshot) */
   before: ModelElement
+  /** the drawing as it was before a preview that is waiting to be confirmed (`preview`), while one is */
+  unconfirmed: ModelElement | null
   onAbort: (() => void) | undefined
 }
 
@@ -81,10 +88,15 @@ export interface TransactionApi {
    * Nested calls join the outermost transaction. `commit()` returns the pushed
    * batch, or null when nothing net-changed; `cancel()` restores the drawing and selection.
    */
-  beginTransaction(label: string, options?: { selection?: boolean, onAbort?: () => void }): { label: string, commit(): HistoryCommand | null, cancel(): void, relabel(label: string): void }
+  beginTransaction(label: string, options?: { selection?: boolean, preview?: boolean, onAbort?: () => void }): { label: string, commit(): HistoryCommand | null, cancel(): void, relabel(label: string): void }
   /** Run `fn` as one undo step; a throw rolls the drawing back and rethrows. `fn` must be synchronous. */
   transact<T>(label: string, fn: () => T): T
   inTransaction(): boolean
+  /**
+   * The drawing without the preview a dialog is showing (`beginTransaction`'s `preview`), or null when there is none:
+   * what a save writes.
+   */
+  unconfirmedBase(): ModelElement | null
 }
 
 export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
@@ -165,17 +177,21 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
         onAbort: options.onAbort,
         selection: options.selection === false ? [] : svgCanvas.getSelectedElements().filter(Boolean),
         grips: svgCanvas.selectorManager?.selectorGripsGroup?.getAttribute('display') !== 'none',
-        before: history().current()
+        before: history().current(),
+        unconfirmed: null
       }
     }
     const owner = session
     owner.depth++
+    const isPreview = options.preview === true && !owner.unconfirmed
+    if (isPreview) owner.unconfirmed = history().current()
     let done = false
     return {
       label,
       commit () {
         if (done || owner.closed) return null
         done = true
+        if (isPreview) owner.unconfirmed = null // confirmed: an enclosing transaction holds it like any change
         if (--owner.depth > 0) return null
         if (owner.doomed) { doCancel(); return null }
         return doCommit()
@@ -248,6 +264,7 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
   return {
     beginTransaction,
     transact,
-    inTransaction: () => session !== null
+    inTransaction: () => session !== null,
+    unconfirmedBase: () => session?.unconfirmed ?? null
   }
 }

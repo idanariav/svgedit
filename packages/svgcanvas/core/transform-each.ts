@@ -198,7 +198,7 @@ export const applyAffines = (svgCanvas: ApplyHost, label: string, entries: Array
     svgCanvas.selectorManager.requestSelector(el).resize()
   }
   if (stated.length) svgCanvas.setElementsAttributes(label, stated)
-  for (const { el } of stated) svgCanvas.selectorManager.requestSelector(el).resize()
+  svgCanvas.selectorManager.resizeSelectors(stated.map((s) => s.el))
 }
 
 /**

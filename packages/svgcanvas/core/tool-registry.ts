@@ -234,6 +234,8 @@ export interface ToolDef {
    * a held key (Space moves the anchor the Pen is placing) never misses its release.
    */
   keyUp?: (ctx: ToolContext, ev: KeyboardEvent) => void
+  /** The window lost focus: forget any key held down, whose release may never arrive. */
+  blur?: (ctx: ToolContext) => void
   /** the gesture was rolled back (Escape, mode switch, `'cancel'`, an error): reset the tool's own state */
   cancel?: (ctx: ToolContext) => void
   /**
@@ -655,6 +657,8 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
   // tool took in keyDown, or Alt / Shift a tool reads as a mode, must not stay "down" if the key goes up unseen).
   const abort = svgCanvas.destroyAbort?.signal
   window.addEventListener('keyup', toolKeyUp, abort ? { signal: abort } : undefined)
+  // A key let go in another window is never heard of: losing this one ends every hold.
+  window.addEventListener('blur', () => { tools.get(svgCanvas.getCurrentMode())?.blur?.(ctx) }, abort ? { signal: abort } : undefined)
 
   /** Called by `setMode()`. */
   const toolModeChanged = (prev: string, next: string): void => {

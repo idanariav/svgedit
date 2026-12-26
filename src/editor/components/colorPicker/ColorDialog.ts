@@ -185,7 +185,7 @@ export class SeColorDialog extends HTMLElement {
 
     this._shadowRoot.innerHTML = `
       <div class="cp-backdrop" part="backdrop"></div>
-      <div class="cp-modal" role="dialog" aria-modal="true" aria-label="Change ${typeLabel} color">
+      <div class="cp-modal" role="dialog" ${this._popover ? '' : 'aria-modal="true"'} aria-label="Change ${typeLabel} color">
         <div class="cp-head">
           <span class="cp-head-title">
             <span class="cp-head-pre">Change</span>

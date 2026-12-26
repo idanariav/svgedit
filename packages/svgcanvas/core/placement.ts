@@ -14,7 +14,7 @@ import { parseMatrix, multiply } from './model/matrix.ts'
 import type { Matrix6 } from './model/matrix.ts'
 import type { ModelElement, ModelNode } from './model/node.ts'
 import { setAttr, element } from './model/node.ts'
-import { findById, pathOfId, setAttrsById, withChildren } from './model/edit.ts'
+import { findById, pathOfId, sameLayout, setAttrsById, withChildren } from './model/edit.ts'
 import { rotationFirst } from './rotation-first.ts'
 
 /**
@@ -339,7 +339,8 @@ const scaledText = (node: ModelElement, s: number, e: number, f: number, fontSiz
 
 const replaceElement = (root: ModelElement, id: string, next: ModelElement): ModelElement => {
   const path = pathOfId(root, id) as number[]
-  return withChildren(root, path.slice(0, -1), (children) => children.map((c, i) => (i === path[path.length - 1] ? next : c)))
+  // the same element with other attributes and positions: every id stays where it was
+  return sameLayout(root, withChildren(root, path.slice(0, -1), (children) => children.map((c, i) => (i === path[path.length - 1] ? next : c))))
 }
 
 /**

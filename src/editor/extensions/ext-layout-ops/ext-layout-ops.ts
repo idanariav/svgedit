@@ -67,7 +67,7 @@ export default defineFeature({
         fields: fields.map((f) => ({ ...f, label: label(f.id) })),
         onChange (values: Record<string, unknown>) {
           rollBack()
-          tx = svgCanvas.beginTransaction(tr(`${kind}.undo`))
+          tx = svgCanvas.beginTransaction(tr(`${kind}.undo`), { preview: true })
           apply(values)
         },
         onOk () {

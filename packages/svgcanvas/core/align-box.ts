@@ -112,9 +112,7 @@ export interface AlignBox {
 export const createAlignBox = (svgCanvas: Host): AlignBox => {
   /** Redraw the selection boxes, which show a group's alignment box. */
   const refresh = (): void => {
-    for (const el of svgCanvas.getSelectedElements()) {
-      if (el) svgCanvas.selectorManager.requestSelector(el).resize()
-    }
+    svgCanvas.selectorManager.resizeSelectors(svgCanvas.getSelectedElements().filter(Boolean) as Element[])
   }
   return {
     set (child) {

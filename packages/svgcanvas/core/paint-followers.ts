@@ -16,8 +16,18 @@
 export const followsPaint = (attr: (name: string) => string | null | undefined): boolean =>
   attr('se:draw-inside-stroke') != null || attr('se:layer') === 'base-stroke'
 
-/** The copies that follow `el`'s paint: beside it, in the wrapper that holds them. */
-export const paintFollowers = (el: Element): Element[] => {
-  if (el.tagName === 'g' || el.hasAttribute('se:layer') || el.hasAttribute('se:draw-inside-stroke')) return []
-  return Array.from(el.parentElement?.children ?? []).filter((c) => followsPaint((name) => c.getAttribute(name)))
+/**
+ * The copies that follow the paint of any of `els`: beside each, in the wrapper that holds them. Each parent is read once
+ * however many of its children are asked for (a layer of thousands of shapes scanned per shape is quadratic).
+ */
+export const paintFollowersOf = (els: readonly Element[]): Element[] => {
+  const parents = new Set<Element>()
+  for (const el of els) {
+    if (el.tagName === 'g' || el.hasAttribute('se:layer') || el.hasAttribute('se:draw-inside-stroke')) continue
+    if (el.parentElement) parents.add(el.parentElement)
+  }
+  return Array.from(parents).flatMap((p) => Array.from(p.children).filter((c) => followsPaint((name) => c.getAttribute(name))))
 }
+
+/** The copies that follow `el`'s paint. */
+export const paintFollowers = (el: Element): Element[] => paintFollowersOf([el])

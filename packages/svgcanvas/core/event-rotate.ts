@@ -105,7 +105,7 @@ export const init = (canvas: SvgCanvas): {
 
   /** The selection boxes and grips follow the elements (after the release, or after a roll-back put them back). */
   const refreshSelectors = (state: RotateState): void => {
-    state.elems.forEach((elem) => { svgCanvas.selectorManager.requestSelector(elem).resize() })
+    svgCanvas.selectorManager.resizeSelectors(state.elems)
     if (state.group) svgCanvas.updateGroupSelector()
   }
 

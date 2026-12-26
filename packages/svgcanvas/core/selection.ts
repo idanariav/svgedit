@@ -6,7 +6,7 @@
  */
 
 import { NS } from './namespaces.ts'
-import { requireBBox } from './bbox-utils.ts'
+import { getBBox, requireBBox } from './bbox-utils.ts'
 import {
   transformPoint,
   transformListToTransform,
@@ -125,6 +125,9 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
       ++firstNull
     }
 
+    // every new box is read before the first selector is drawn (see `resizeSelectors`)
+    const boxes = new Map(Array.from(elemsToAdd, (el) => [el, elemsToAdd.length > 1 && (el as Partial<SVGGraphicsElement>)?.getBBox ? getBBox(el) : null]))
+
     // now add each element consecutively
     let i = elemsToAdd.length
     while (i--) {
@@ -150,7 +153,7 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
         // only the first selectedBBoxes element is ever used in the codebase these days
         // if (j === 0) selectedBBoxes[0] = utilsGetBBox(elem);
         firstNull++
-        const sel = svgCanvas.selectorManager.requestSelector(elem)
+        const sel = svgCanvas.selectorManager.requestSelector(elem, boxes.get(elem))
 
         if (selectedElements.length > 1) {
           sel.showGrips(false)

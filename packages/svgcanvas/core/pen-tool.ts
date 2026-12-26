@@ -677,6 +677,10 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
       if (ev.code === 'Space') space = false
     },
 
+    blur () {
+      space = false
+    },
+
     cancel (ctx) {
       // Escape, a stray press or a mode switch took the press back (the transaction rolled its changes back): so goes its
       // part of the draft

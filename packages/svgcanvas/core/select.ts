@@ -46,6 +46,7 @@ export interface SelectorManagerApi {
   groupSelectorRect: Element | null
   initGroup: () => void
   requestSelector: (elem: Element | null | undefined, bbox?: BBoxObject | null) => SelectorApi
+  resizeSelectors: (elems: readonly Element[]) => void
   releaseSelector: (elem: Element) => void
   getRubberBandBox: () => SVGRectElement
   showGroupSelector: (contentBBox: BBoxObject | null, angle?: number) => void
@@ -601,6 +602,15 @@ export const createSelect = (canvas: SvgCanvas): SelectApi => {
       this.selectorParentGroup.append(this.selectors[N].selectorGroup)
       this.selectorMap[elem.id] = this.selectors[N]
       return this.selectors[N]
+    }
+
+    /**
+  * Redraw the selectors of many elements. Every box is read before any selector is written: a read after a write lays the
+  * drawing out again, once per element, which is quadratic over a large selection.
+  */
+    resizeSelectors (elems: readonly Element[]): void {
+      const boxes = elems.map((el) => getBBox(el))
+      elems.forEach((el, i) => this.requestSelector(el, boxes[i]).resize(boxes[i]))
     }
 
     /**

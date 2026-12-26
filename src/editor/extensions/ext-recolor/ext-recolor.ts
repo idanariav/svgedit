@@ -14,7 +14,7 @@
  */
 import { collectColors, applyColors } from '@svgedit/svgcanvas/core/recolor.ts'
 import { BLEND_ATTR } from '@svgedit/svgcanvas/core/blend-canvas.ts'
-import { paintFollowers } from '@svgedit/svgcanvas/core/paint-followers.ts'
+import { paintFollowersOf } from '@svgedit/svgcanvas/core/paint-followers.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { placeSection } from '../../panels/panelSections.ts'
 
@@ -37,7 +37,7 @@ export default defineFeature({
     const targets = (): Element[] => {
       const sel = selection()
       // a preview writes the DOM, so the generated copies of a shape's stroke are recoloured with it
-      if (sel.length) return sel.flatMap((el) => [el, ...paintFollowers(el)])
+      if (sel.length) return [...sel, ...paintFollowersOf(sel)]
       return Array.from(svgCanvas.getSvgContent().children).filter((c) => c.tagName === 'g' && c.classList.contains('layer'))
     }
 
@@ -70,7 +70,7 @@ export default defineFeature({
         onChange (plan: Map<string, string>) {
           rollBack()
           if (!plan.size) return
-          tx = svgCanvas.beginTransaction(tr('undo'))
+          tx = svgCanvas.beginTransaction(tr('undo'), { preview: true })
           applyColors(scope, els, plan, () => svgCanvas.getNextId())
           // a blend's steps follow its keys now, so the preview is what OK keeps
           for (const g of scope.querySelectorAll('g')) {

@@ -114,7 +114,7 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
         for (const { id, entry, mx, my } of shifts) out = moveElement(out, id, entry, mx, my) ?? out
         return out
       })
-      for (const el of bySelf) svgCanvas.selectorManager.requestSelector(el).resize()
+      svgCanvas.selectorManager.resizeSelectors([...bySelf])
     }
     selectedElements.forEach((selected, i) => {
       // an element this move leaves where it is (align: the one already on the line) gets nothing, not a translate(0 0)

@@ -318,19 +318,21 @@ export class SnapshotHistory {
    */
   changedSince (prev: ModelElement, shown: ModelElement): Element[] {
     const content = this.target.content()
-    return changedPaths(prev, shown).map((path) => this.elementAt(content, path)).filter((el): el is Element => el !== null)
+    // each parent's children are listed once: listed again for every changed child, a change to all of them was quadratic
+    const listed = new Map<Node, Node[]>()
+    return changedPaths(prev, shown).map((path) => this.elementAt(content, path, listed)).filter((el): el is Element => el !== null)
   }
 
   /** The element at a model path under `content` (ephemeral overlays are not in the model, so they are not counted). */
-  private elementAt (content: Element, path: NodePath): Element | null {
+  private elementAt (content: Element, path: NodePath, listed: Map<Node, Node[]>): Element | null {
     let node: Node = content
     for (const index of path) {
-      let i = -1
-      let found: Node | null = null
-      for (const child of Array.from(node.childNodes)) {
-        if (child.nodeType === 1 && (child as Element).hasAttribute(EPHEMERAL_ATTR)) continue
-        if (++i === index) { found = child; break }
+      let children = listed.get(node)
+      if (!children) {
+        children = Array.from(node.childNodes).filter((c) => c.nodeType !== 1 || !(c as Element).hasAttribute(EPHEMERAL_ATTR))
+        listed.set(node, children)
       }
+      const found: Node | undefined = children[index]
       if (!found) return null
       node = found
     }

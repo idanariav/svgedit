@@ -88,6 +88,31 @@ export const isTypingTarget = (): boolean => {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el as HTMLElement).isContentEditable === true
 }
 
+/** A `<dialog>` shown with `showModal()`: the rest of the page is inert behind it. */
+const isModalDialog = (el: Element): boolean => {
+  if (el.tagName !== 'DIALOG' || !(el as HTMLDialogElement).open) return false
+  try { return el.matches(':modal') } catch { return true } // a DOM without `:modal`
+}
+
+/** Whether `el`, or anything in it or in its shadow tree, is an open modal. The drawing itself holds none. */
+const holdsModal = (el: Element): boolean => {
+  if (el.id === 'svgcanvas') return false
+  if (isModalDialog(el) || (el.getAttribute('aria-modal') === 'true' && isShown(el))) return true
+  for (const child of el.shadowRoot?.children ?? []) if (holdsModal(child)) return true
+  for (const child of el.children) if (holdsModal(child)) return true
+  return false
+}
+
+/**
+ * Whether a modal is open over the editor in `container`: one of its own dialogs or overlays, or a `<dialog>` a component
+ * appended to `<body>`. It has the keyboard then, wherever focus is (a click on its title leaves focus on `<body>`), so no
+ * shortcut reaches the drawing behind it. A new modal needs nothing but `showModal()` or `aria-modal="true"`.
+ * (VectorCraft's shortcuts stand down the same way, on whether a dialog is open: `any_dialog_open`, crates/ui-egui.)
+ */
+export const modalOpen = (container: Element | null | undefined): boolean =>
+  (container instanceof Element && holdsModal(container)) ||
+  Array.from(document.body.children).some((el) => (el.tagName === 'DIALOG' || el.tagName.startsWith('SE-')) && holdsModal(el))
+
 /**
  * Whether a document-level key event whose native target is `target` belongs
  * to the editor whose container is `container`: the target is `<body>` (no
@@ -107,7 +132,7 @@ export const isTypingTarget = (): boolean => {
  */
 export const ownsKeyEvent = (container: Element, target: EventTarget | null): boolean => {
   const owned = target === document.body || target === container || !!container?.contains((target as Node))
-  return owned && !isTypingTarget()
+  return owned && !isTypingTarget() && !modalOpen(container)
 }
 
 /**

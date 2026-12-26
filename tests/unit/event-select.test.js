@@ -25,6 +25,7 @@ const makeCanvas = () => withSession({
   showSnapOverlay: () => {},
   getCurConfig: () => ({}),
   getCurrentGroup: () => null,
+  selectorManager: { resizeSelectors: () => {} },
   call: () => {}
 })
 
@@ -59,7 +60,7 @@ describe('event-select down() background click', () => {
       setCurrentMode: () => calls.push('setCurrentMode'),
       getRubberBox: () => rubberBox,
       requireRubberBox: () => rubberBox,
-      selectorManager: { getRubberBandBox: () => rubberBox },
+      selectorManager: { getRubberBandBox: () => rubberBox, resizeSelectors: () => {} },
       getRStartX: () => 0,
       getRStartY: () => 0,
       setRStartX: () => {},
@@ -177,7 +178,7 @@ describe('event-select up() after a rubber-band selection', () => {
       setCurBBoxes: () => {},
       setCurrentMode: () => {},
       setCurProperties: () => {},
-      selectorManager: { requestSelector: () => ({ showGrips: () => {} }) },
+      selectorManager: { requestSelector: () => ({ showGrips: () => {} }), resizeSelectors: () => {} },
       getRStartX: () => 0,
       getRStartY: () => 0,
       bakeDrag: () => { calls.push('bakeDrag'); return false },
@@ -290,7 +291,7 @@ describe('event-select up() click without a drag', () => {
       getCurrentMode: () => 'select',
       pathActions: { clear: () => calls.push('clear'), select: (el) => calls.push(['armPath', el.id]) },
       selectOnly: (els) => calls.push(['selectOnly', els.map((el) => el.id)]),
-      selectorManager: { requestSelector: () => ({ showGrips: () => {}, resize: () => {} }) },
+      selectorManager: { requestSelector: () => ({ showGrips: () => {}, resize: () => {} }), resizeSelectors: () => {} },
       setCurProperties: () => {},
       getRStartX: () => 0,
       getRStartY: () => 0,
@@ -346,7 +347,7 @@ describe('event-select a move cancelled before its release', () => {
       pathActions: { clear: () => {} },
       snap: { end: () => {} },
       showSnapOverlay: () => {},
-      selectorManager: { requestSelector: () => ({ resize () {} }) },
+      selectorManager: { requestSelector: () => ({ resize () {} }), resizeSelectors () {} },
       call: () => {}
     })
     const { down } = eventSelectInit(svgCanvas)

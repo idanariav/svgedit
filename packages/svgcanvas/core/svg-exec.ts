@@ -5,6 +5,7 @@
  * @copyright 2011 Jeff Schiller
  */
 
+import { renderNode } from './model-render.ts'
 import * as history from './history.js'
 import { error, warn as logWarn } from '../common/logger.ts'
 import { text2xml, toXml, hashCode } from './encoding-utils.ts'
@@ -54,6 +55,24 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
   const { convertUnit, shortFloat, convertToNum } = getUnits(canvas)
 
   /**
+   * A detached copy of the drawing, which every output is made from (the saved file and the exports). A preview a dialog
+   * has not confirmed is on the DOM but not in the drawing, so it is left out (`transaction.ts`, `unconfirmedBase`;
+   * VectorCraft saves and exports without a live preview the same way).
+   */
+  const drawingCopy = (): SVGSVGElement => {
+    const live = svgCanvas.getSvgContent()
+    const base = svgCanvas.unconfirmedBase()
+    if (!base) return live.cloneNode(true) as SVGSVGElement
+    const copy = renderNode(live.ownerDocument, base) as SVGSVGElement
+    // where the view has scrolled to is no part of a model; the outputs read the root as the DOM has it
+    for (const name of ['x', 'y', 'width', 'height']) {
+      const value = live.getAttribute(name)
+      if (value !== null) copy.setAttribute(name, value)
+    }
+    return copy
+  }
+
+  /**
  * Main function to set up the SVG content for output. It writes a copy: saving changes nothing in the drawing.
  * @returns The SVG image for output
  */
@@ -77,7 +96,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       }
     }
 
-    const content = svgCanvas.getSvgContent().cloneNode(true) as SVGSVGElement
+    const content = drawingCopy()
     purgeUnusedDefs(content)
 
     // Keep SVG-Edit comment on top
@@ -1073,8 +1092,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
  * @param opts - `crop` narrows it to one region (a frame's bounds)
  */
   const exportClone = (opts: RasterExportOptions): { clone: SVGSVGElement, width: number, height: number } => {
-    const svgElement = svgCanvas.getSvgContent()
-    const clone = svgElement.cloneNode(true) as SVGSVGElement
+    const clone = drawingCopy()
 
     // The editor's own `se:` attributes need their prefix declared, or the serialised XML is not well formed and the
     // image fails to load. The live root only has it when the drawing came with it (a file from another tool does
@@ -1102,7 +1120,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     // The size is the one the saved file is shown at (core/page-frame.ts).
     const res = svgCanvas.getResolution()
     const page = opts.crop ?? { x: 0, y: 0, w: res.w, h: res.h }
-    const pageScale = getPageScale(svgElement)
+    const pageScale = getPageScale(svgCanvas.getSvgContent())
     const width = outputLength(page.w, pageScale.x)
     const height = outputLength(page.h, pageScale.y)
     clone.setAttribute('viewBox', `${page.x} ${page.y} ${page.w} ${page.h}`)

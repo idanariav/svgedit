@@ -51,6 +51,34 @@ describe('undo transactions', () => {
     document.body.textContent = ''
   })
 
+  describe('a preview waiting to be confirmed', () => {
+    it('is on the DOM and left out of a save until it is committed', () => {
+      const saved = canvas.getSvgString()
+      const tx = canvas.beginTransaction('Scale', { preview: true })
+      rect.setAttribute('width', '400')
+      make('circle', { id: 'c2', cx: 5, cy: 5, r: 2 })
+      expect(canvas.getSvgString()).toBe(saved)
+      expect(rect.getAttribute('width')).toBe('400')
+      tx.commit()
+      expect(canvas.getSvgString()).toContain('width="400"')
+      expect(canvas.unconfirmedBase()).toBeNull()
+    })
+
+    it('inside another transaction keeps that one\'s changes, and goes when either ends', () => {
+      const outer = canvas.beginTransaction('Session')
+      rect.setAttribute('x', '33')
+      const inner = canvas.beginTransaction('Preview', { preview: true })
+      rect.setAttribute('width', '400')
+      expect(canvas.getSvgString()).toContain('x="33"')
+      expect(canvas.getSvgString()).not.toContain('width="400"')
+      inner.commit()
+      expect(canvas.getSvgString()).toContain('width="400"')
+      outer.cancel()
+      expect(canvas.unconfirmedBase()).toBeNull()
+      expect(rect.getAttribute('width')).toBe('40')
+    })
+  })
+
   describe('attributes', () => {
     it('records changes as one undo step that undo/redo restore', () => {
       const before = html()

@@ -706,7 +706,15 @@ export default defineFeature({
     // Every element that differs is re-checked (a step can change several: a multi-element drag, a multi-delete), whatever
     // path the change took, including an edit whose code never called 'changed'.
     svgCanvas.bind('documentChanged', (_win: Window, opts: DocumentChangedDetail) => {
-      for (const elem of opts.elems) handleOneChangedElement(elem)
+      // the connectors are routed one by one; the shapes they may be bound to together, so the drawing is searched for
+      // connectors once, not once per changed shape
+      const shapes: Element[] = []
+      for (const elem of opts.elems) {
+        const { start, end } = getBindIds(elem)
+        if (start || end) handleOneChangedElement(elem)
+        else shapes.push(elem)
+      }
+      if (shapes.length) updateConnectors(shapes)
     })
 
     // Fires on every mousemove while elements are being dragged/resized.

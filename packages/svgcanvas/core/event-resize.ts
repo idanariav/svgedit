@@ -194,7 +194,7 @@ const resizeGroup = (svgCanvas: SvgCanvas, state: ResizeState, x: number, y: num
   const plan = state.plan
   if (plan) {
     svgCanvas.previewAfter(plan, { a: sx, d: sy, e: ax - sx * ax, f: ay - sy * ay })
-    for (const elem of starts.keys()) svgCanvas.selectorManager.requestSelector(elem).resize()
+    svgCanvas.selectorManager.resizeSelectors([...starts.keys()])
   }
   starts.forEach((startMatrix, elem) => {
     if (plan) return
@@ -304,7 +304,7 @@ export const init = (canvas: SvgCanvas): {
         svgCanvas.dragLiveResizeBox = undefined
         svgCanvas.setStarted(false)
         svgCanvas.setCurrentMode('select')
-        elems.forEach((elem) => { svgCanvas.selectorManager.requestSelector(elem).resize() })
+        svgCanvas.selectorManager.resizeSelectors(elems)
         svgCanvas.updateGroupSelector()
       }
     })

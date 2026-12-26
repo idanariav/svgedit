@@ -397,6 +397,7 @@ export default defineFeature({
         document.addEventListener('keyup', (e) => {
           if (e.code === 'Space') spaceHeld = false
         }, { signal: svgEditor.listenerAbort?.signal })
+        window.addEventListener('blur', () => { spaceHeld = false }, { signal: svgEditor.listenerAbort?.signal })
         // Leaving the tool drops a popover that was never confirmed.
         document.addEventListener('modeChange', (e) => {
           if (popover && !isFamilyMode((e as CustomEvent).detail?.getMode?.())) closePopover()

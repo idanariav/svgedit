@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseSvg, getAt, element } from '../../packages/svgcanvas/core/model/index.ts'
-import { pathOfId, findById, moveToEnd, moveToStart, moveNextTo, swapSiblings, removeIds, withChildren, addDefinition, setPaintById } from '../../packages/svgcanvas/core/model/edit.ts'
+import { pathOfId, findById, moveToEnd, moveToStart, moveNextTo, swapSiblings, removeIds, withChildren, addDefinition, setPaintById, setAttrsById } from '../../packages/svgcanvas/core/model/edit.ts'
 
 const doc = (inner) => parseSvg(`<svg xmlns="http://www.w3.org/2000/svg"><g id="L" class="layer"><title>L</title>${inner}</g><g id="M" class="layer"><title>M</title><rect id="m1"/></g></svg>`).root
 const idsIn = (root, layer) => findById(root, layer).children.filter((c) => c.kind === 'element').map((c) => c.attrs.find((a) => a.name === 'id')?.value ?? c.name)
@@ -153,5 +153,22 @@ describe('model edits: definitions and paint', () => {
     const s = findById(setPaintById(root, 's', 'fill', 'url(#g)'), 's')
     expect(s.attrs.find((a) => a.name === 'style').value).toBe('fill: url(#g)')
     expect(s.attrs.find((a) => a.name === 'fill').value).toBe('url(#g)')
+  })
+})
+
+describe('the id map behind pathOfId', () => {
+  const base = doc('<g id="G"><rect id="x"/></g><rect id="y"/>')
+
+  it('stays right through attribute edits, id changes and moves', () => {
+    expect(pathOfId(base, 'y')).toEqual([0, 2])
+    const painted = setAttrsById(base, 'x', { fill: 'red' })
+    expect(findById(painted, 'x').attrs.some((a) => a.name === 'fill')).toBe(true)
+    const renamed = setAttrsById(painted, 'y', { id: 'z' })
+    expect(pathOfId(renamed, 'y')).toBeUndefined()
+    expect(pathOfId(renamed, 'z')).toEqual([0, 2])
+    const moved = moveToEnd(renamed, ['G'])
+    expect(pathOfId(moved, 'z')).toEqual([0, 1])
+    expect(pathOfId(moved, 'x')).toEqual([0, 2, 0])
+    expect(pathOfId(base, 'y')).toEqual([0, 2]) // the old drawing still answers for itself
   })
 })

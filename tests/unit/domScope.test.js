@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { setActiveEditor, clearActiveEditor, isActiveEditor, ownsInput, unregisterEditorRoot, getActiveRoot, registerEditorRoot, ownerEditor, requireOwnerEditor } from '../../src/editor/domScope.ts'
+import { setActiveEditor, clearActiveEditor, isActiveEditor, ownsInput, unregisterEditorRoot, getActiveRoot, registerEditorRoot, ownerEditor, requireOwnerEditor, modalOpen, ownsKeyEvent as ownsKey } from '../../src/editor/domScope.ts'
 
 describe('domScope active-editor tracking', () => {
   afterEach(() => {
@@ -245,5 +245,44 @@ describe('ownerEditor', () => {
     const inA = mount(a).appendChild(document.createElement('span'))
     expect(requireOwnerEditor(inA)).toBe(a)
     expect(() => requireOwnerEditor(document.createElement('se-spin-input'))).toThrow('No editor owns <se-spin-input>')
+  })
+})
+
+describe('modalOpen', () => {
+  const container = () => {
+    document.body.textContent = ''
+    const el = document.body.appendChild(document.createElement('div'))
+    el.innerHTML = '<div id="svgcanvas"><div aria-modal="true"></div></div><se-thing></se-thing>'
+    el.querySelector('se-thing').attachShadow({ mode: 'open' })
+    return el
+  }
+
+  it('is false with nothing open, and never looks into the drawing', () => {
+    expect(modalOpen(container())).toBe(false)
+    expect(modalOpen(undefined)).toBe(false)
+  })
+
+  it('finds an open overlay or modal dialog in a shadow root, and takes the keyboard from the drawing', () => {
+    const el = container()
+    const shadow = el.querySelector('se-thing').shadowRoot
+    expect(ownsKey(el, document.body)).toBe(true)
+    shadow.innerHTML = '<div role="dialog" aria-modal="true"></div>'
+    expect(modalOpen(el)).toBe(true)
+    expect(ownsKey(el, document.body)).toBe(false)
+    shadow.innerHTML = '<dialog></dialog>'
+    expect(modalOpen(el)).toBe(false) // a closed <dialog> holds nothing
+    shadow.querySelector('dialog').setAttribute('open', '')
+    shadow.querySelector('dialog').matches = () => true // jsdom has no :modal
+    expect(modalOpen(el)).toBe(true)
+  })
+
+  it('counts a component dialog appended to <body>, not the host page\'s own overlays', () => {
+    const el = container()
+    const hostOverlay = document.body.appendChild(document.createElement('div'))
+    hostOverlay.setAttribute('aria-modal', 'true')
+    expect(modalOpen(el)).toBe(false)
+    const own = document.body.appendChild(document.createElement('se-alert'))
+    own.attachShadow({ mode: 'open' }).innerHTML = '<div aria-modal="true"></div>'
+    expect(modalOpen(el)).toBe(true)
   })
 })

@@ -128,7 +128,7 @@ describe('svgCanvas.alignBox', () => {
     return {
       ...measure,
       snapshotHistory: { edit },
-      selectorManager: { requestSelector: () => ({ resize }) },
+      selectorManager: { requestSelector: () => ({ resize }), resizeSelectors: (els) => els.forEach(resize) },
       getSelectedElements: () => []
     }
   }

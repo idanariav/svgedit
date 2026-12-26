@@ -525,6 +525,8 @@ class EditorStartup {
     let lastX = 0; let lastY = 0
     let panning = false; let keypan = false
     let previousMode = 'select'
+    /** the Space-drag under way switched the tool to panning, so letting Space go switches it back */
+    let spaceSwitched = false
 
     $req('svgcanvas').addEventListener('mouseup', (evt) => {
       if (panning === false) { return true }
@@ -586,7 +588,9 @@ class EditorStartup {
         // prDefault to avoid firing of browser's panning on mousewheel
         evt.preventDefault()
         panning = true
-        previousMode = this.svgCanvas.getMode()
+        // a second drag under the same hold must not take panning for the tool to go back to
+        if (!spaceSwitched) previousMode = this.svgCanvas.getMode()
+        if (keypan) spaceSwitched = previousMode !== 'ext-panning'
         this.svgCanvas.setMode('ext-panning')
         this.workarea.style.cursor = 'grab'
         lastX = evt.clientX
@@ -784,21 +788,27 @@ class EditorStartup {
       if ((e as InputEvent).inputType.startsWith('history') && e.composedPath()[0] !== deepActiveElement()) e.preventDefault()
     }, { capture: true, signal: this.listenerAbort.signal })
 
+    // Lets Space-pan go. A release that is never heard must not leave the hand on, so this does not ask where the key came
+    // up, and losing the window ends the hold too (the key can go up in another one).
+    const releaseSpace = (): void => {
+      // A Space press an extension claimed in its keyDown hook (the shape-family
+      // tools use it to move the shape being drawn) never armed pan, so there
+      // is no tool to go back to; switching would end the drag in progress.
+      this.svgCanvas.gesture.spaceKey = keypan = false
+      if (spaceSwitched && this.svgCanvas.getMode() === 'ext-panning') this.svgCanvas.setMode(previousMode)
+      spaceSwitched = false
+    }
     document.addEventListener('keyup', (e) => {
-      if (!ownsInput(this, e.target)) return
+      const owned = ownsInput(this, e.target)
       if (e.code.toLowerCase() === 'space') {
-        // A Space press an extension claimed in its keyDown hook (the shape-family
-        // tools use it to move the shape being drawn) never armed pan, so there
-        // is no mode to restore; resetting it would end the drag in progress.
-        const panArmed = keypan
-        this.svgCanvas.gesture.spaceKey = keypan = false
-        if (panArmed) this.svgCanvas.setMode(previousMode === 'ext-panning' ? 'select' : previousMode ?? 'select')
-        e.preventDefault()
-      } else if ((e.key.toLowerCase() === 'shift') && (this.svgCanvas.getMode() === 'zoom')) {
+        if (keypan || owned) releaseSpace()
+        if (owned) e.preventDefault()
+      } else if (owned && (e.key.toLowerCase() === 'shift') && (this.svgCanvas.getMode() === 'zoom')) {
         this.workarea.style.cursor = zoomInIcon
         e.preventDefault()
       }
     }, { signal: this.listenerAbort.signal })
+    window.addEventListener('blur', () => { if (keypan) releaseSpace() }, { signal: this.listenerAbort.signal })
 
     /** @function module:SVGthis.setPanning */
     this.setPanning = (active: boolean): void => {

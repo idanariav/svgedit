@@ -14,7 +14,7 @@
 
 import { walkTree } from './dom-utils.ts'
 import { NS } from './namespaces.ts'
-import { paintFollowers } from './paint-followers.ts'
+import { paintFollowersOf } from './paint-followers.ts'
 import type Paint from './paint.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
@@ -78,7 +78,7 @@ export const createPaintPreview = (canvas: SvgCanvas): PaintPreview => {
   /** The shapes selected themselves, with the generated copies that paint their stroke. */
   const shown = (type: PaintProperty): Element[] => {
     const out = paintTargets(selected().filter((el) => el.tagName !== 'g'), type)
-    return type === 'stroke' ? [...out, ...out.flatMap(paintFollowers)] : out
+    return type === 'stroke' ? [...out, ...paintFollowersOf(out)] : out
   }
 
   const clear = (type: PaintProperty) => {

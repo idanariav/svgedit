@@ -232,7 +232,7 @@ export const init = (canvas: SvgCanvas): {
           svgCanvas.setStarted(false)
           svgCanvas.setJustSelected(null) // the release that reads it is not coming
           svgCanvas.setCurrentMode('select')
-          for (const el of svgCanvas.getSelectedElements()) if (el) svgCanvas.selectorManager.requestSelector(el).resize()
+          svgCanvas.selectorManager.resizeSelectors(svgCanvas.getSelectedElements().filter(Boolean) as Element[])
           svgCanvas.updateGroupSelector()
         }
       })
@@ -445,13 +445,10 @@ export const init = (canvas: SvgCanvas): {
       state.pending = { dx, dy }
       const { plan } = state
       if (plan) svgCanvas.previewDrag(plan, ldx, ldy)
-      selectedElements.forEach((el) => {
-        if (el) {
-          if (!plan) updateTransformList(svgRoot, el, ldx, ldy)
-          // update our internal bbox that we're tracking while dragging
-          svgCanvas.selectorManager.requestSelector(el).resize()
-        }
-      })
+      const dragged = selectedElements.filter(Boolean) as Element[]
+      if (!plan) for (const el of dragged) updateTransformList(svgRoot, el, ldx, ldy)
+      // update our internal bbox that we're tracking while dragging
+      svgCanvas.selectorManager.resizeSelectors(dragged)
       // Live readout for the position panels (attributes stay untouched
       // until mouseup's recalculateDimensions, so panels need this delta
       // to show the in-progress position instead of the pre-drag value).
@@ -643,11 +640,7 @@ export const init = (canvas: SvgCanvas): {
           // instead of the pre-drag ones.
         }
 
-        const len = selectedElements.length
-        for (let i = 0; i < len; ++i) {
-          if (!selectedElements[i]) { break }
-          svgCanvas.selectorManager.requestSelector(selectedElements[i]).resize()
-        }
+        svgCanvas.selectorManager.resizeSelectors(selectedElements.filter(Boolean) as Element[])
         // refresh the group box around the (now consolidated) multi-selection
         svgCanvas.updateGroupSelector()
         // no change in position/size, so maybe we should move to pathedit

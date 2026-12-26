@@ -14,20 +14,43 @@ import type { ModelElement, ModelNode, NodePath } from './node.ts'
 
 const idOf = (n: ModelNode): string | undefined => (n.kind === 'element' ? n.attrs.find((a) => a.name === 'id')?.value : undefined)
 
-/** The path to the first element with this id (document order), or undefined. */
-export const pathOfId = (root: ModelElement, id: string): NodePath | undefined => {
-  const go = (node: ModelElement, path: number[]): NodePath | undefined => {
+/**
+ * Where each id is, per drawing. A model is never edited in place, so a map stays true of its root; an edit that keeps
+ * every element where it was hands it on to the new root (`sameLayout`), so editing every shape of a drawing one after
+ * another does not search it once per shape.
+ */
+const indexes = new WeakMap<ModelElement, Map<string, NodePath>>()
+
+const indexOf = (root: ModelElement): Map<string, NodePath> => {
+  let index = indexes.get(root)
+  if (index) return index
+  const made = new Map<string, NodePath>()
+  const go = (node: ModelElement, path: number[]) => {
     for (let i = 0; i < node.children.length; i++) {
       const c = node.children[i]
       if (c.kind !== 'element') continue
-      if (idOf(c) === id) return [...path, i]
-      const deeper = go(c, [...path, i])
-      if (deeper) return deeper
+      const id = idOf(c)
+      const at = [...path, i]
+      if (id !== undefined && !made.has(id)) made.set(id, at)
+      go(c, at)
     }
-    return undefined
   }
-  return idOf(root) === id ? [] : go(root, [])
+  go(root, [])
+  index = made
+  indexes.set(root, index)
+  return index
 }
+
+/** `next` differs from `root` in attributes and text only (the same ids at the same paths): it can use its id map. */
+export const sameLayout = (root: ModelElement, next: ModelElement): ModelElement => {
+  const index = indexes.get(root)
+  if (index) indexes.set(next, index)
+  return next
+}
+
+/** The path to the first element with this id (document order), or undefined. */
+export const pathOfId = (root: ModelElement, id: string): NodePath | undefined =>
+  idOf(root) === id ? [] : indexOf(root).get(id)
 
 /** The element with this id, or undefined. */
 export const findById = (root: ModelElement, id: string): ModelElement | undefined => {
@@ -154,12 +177,13 @@ export const removeIds = (root: ModelElement, ids: readonly string[]): ModelElem
 export const setAttrsById = (root: ModelElement, id: string, attrs: Readonly<Record<string, string | null>>): ModelElement => {
   const path = pathOfId(root, id)
   if (!path) return root
-  return updateAt(root, path, (n) => {
+  const next = updateAt(root, path, (n) => {
     if (n.kind !== 'element') return n
     let out: ModelElement = n
     for (const [name, value] of Object.entries(attrs)) out = setAttr(out, name, value)
     return out
   })
+  return 'id' in attrs ? next : sameLayout(root, next)
 }
 
 /**

@@ -134,22 +134,26 @@ export default defineFeature({
       return clone
     }
 
-    /** Find the live twin of an element (the element mirroring `src`). */
-    const findTwin = (src: Element) => {
-      if (!src.id) return null
+    /**
+     * Each linked source's twin (the element mirroring it), by the source's id. Read once for a whole batch of
+     * elements: searched for per element, a change to every shape walked the drawing once per shape.
+     */
+    const twinsBySource = (): Map<string, Element> => {
+      const twins = new Map<string, Element>()
       for (const el of svgCanvas.getSvgContent().querySelectorAll('g > *')) {
-        if (el.getAttribute(MIRROR_OF_ATTR) === src.id) return el
+        const source = el.getAttribute(MIRROR_OF_ATTR)
+        if (source && !twins.has(source)) twins.set(source, el)
       }
-      return null
+      return twins
     }
 
     /**
      * Find the linked partner of a still-linked source or twin: a twin's
-     * source (via its `se:mirror-of` id), or a source's twin (via `findTwin`).
+     * source (via its `se:mirror-of` id), or a source's twin (from `twins`).
      */
-    const findLinkedPartner = (el: Element): Element | null => {
+    const findLinkedPartner = (el: Element, twins: Map<string, Element>): Element | null => {
       const srcId = el.getAttribute(MIRROR_OF_ATTR)
-      return srcId ? $id(srcId) : findTwin(el)
+      return srcId ? $id(srcId) : twins.get(el.id) ?? null
     }
 
     /**
@@ -194,6 +198,8 @@ export default defineFeature({
      */
     const handleLinkedElems = (elems: Element[], interactive: boolean): void => {
       if (busy) return
+      const twins = twinsBySource()
+      const changed = new Set(elems)
       for (const el of elems) {
         if (!el || el.nodeType !== 1 || el.tagName === 'svg') continue
         if (el.hasAttribute(MIRROR_OF_ATTR)) {
@@ -203,10 +209,10 @@ export default defineFeature({
           }
           continue
         }
-        const twin = findTwin(el)
+        const twin = twins.get(el.id)
         // Skip when source and twin move together (both selected): the twin
         // is being dragged in its own right, not shadowing the source.
-        if (twin && !elems.includes(twin)) syncTwin(el, twin)
+        if (twin && !changed.has(twin)) syncTwin(el, twin)
       }
     }
 
@@ -238,10 +244,13 @@ export default defineFeature({
     const origDeleteSelected = svgCanvas.deleteSelectedElements.bind(svgCanvas)
     svgCanvas.deleteSelectedElements = () => {
       const selected = svgCanvas.getSelectedElements().filter(Boolean)
+      const twins = twinsBySource()
+      const taken = new Set(selected)
       const extra: Element[] = []
       for (const el of selected) {
-        const partner = findLinkedPartner(el)
-        if (partner && !selected.includes(partner) && !extra.includes(partner)) {
+        const partner = findLinkedPartner(el, twins)
+        if (partner && !taken.has(partner)) {
+          taken.add(partner)
           extra.push(partner)
         }
       }
