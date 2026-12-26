@@ -227,8 +227,10 @@ export interface ToolDef {
    * model (the JSON `addSVGElementsFromJson` takes; nothing is drawn until then, so the tool's preview is an overlay).
    * With `created` / `create`, `select: false` leaves the new element unselected and the tool armed (a sketching tool that
    * draws many strokes in a row), and `stayInTool` keeps the tool armed whatever the keys held at release (default: Alt does).
+   * `{ pick }` is a click that drew nothing but landed on an object: the gesture is rolled back, then `pick` is selected
+   * in Select. Selecting from inside `pointerUp` does not last: a roll back restores the selection of the press.
    */
-  pointerUp?: (ctx: ToolContext, ev: ToolEvent) => void | 'cancel' | { created?: Element, create?: SVGElementJSON, select?: boolean, stayInTool?: boolean }
+  pointerUp?: (ctx: ToolContext, ev: ToolEvent) => void | 'cancel' | { created?: Element, create?: SVGElementJSON, select?: boolean, stayInTool?: boolean, pick?: Element }
   /**
    * return true when handled.
    * Escape never reaches this: the registry cancels the gesture and lets the editor leave the tool.
@@ -597,8 +599,14 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
       gesture.cancel('the tool declined on release')
       return true
     }
-    if (!tool.keepOverlays) clearOverlays()
     const finish = result && typeof result === 'object' ? result : {}
+    if (finish.pick) {
+      gesture.cancel('a click that picked an object')
+      svgCanvas.setMode('select')
+      svgCanvas.selectOnly([finish.pick], true)
+      return true
+    }
+    if (!tool.keepOverlays) clearOverlays()
     let created = finish.created
     if (finish.create) {
       created = svgCanvas.insertElementFromJson(finish.create) ?? undefined

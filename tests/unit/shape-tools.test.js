@@ -90,6 +90,28 @@ describe('shape tools', () => {
     expect(undoSize()).toBe(0)
   })
 
+  it('a press under DRAG_PX is a click: no shape, no step (an image is placed by one)', () => {
+    for (const mode of ['rect', 'square', 'circle', 'ellipse', 'line', 'frame', 'fhrect', 'fhellipse']) {
+      drag(mode, [20, 20], [22, 22])
+    }
+    expect(layer.querySelectorAll('rect, circle, ellipse, line, polyline')).toHaveLength(0)
+    expect(undoSize()).toBe(0)
+    drag('image', [20, 20], [20, 20])
+    expect(drawn('image')).toHaveLength(1)
+  })
+
+  it('a drag with one side zero draws nothing: SVG would not render it', () => {
+    for (const mode of ['rect', 'ellipse', 'frame']) drag(mode, [20, 20], [80, 20])
+    expect(layer.querySelectorAll('rect, ellipse')).toHaveLength(0)
+    expect(undoSize()).toBe(0)
+  })
+
+  it('a small box is kept in document units, however small', () => {
+    canvas.setRootSctm({ a: 0.05, b: 0, c: 0, d: 0.05, e: 0, f: 0 }) // zoomed in 20 times
+    drag('rect', [1460, 1460], [1470, 1470])
+    expect(drawn('rect')[0].getAttribute('width')).toBe('0.5')
+  })
+
   it('Escape mid-drag takes the preview away', () => {
     press('rect', 10, 10)
     move(60, 40)

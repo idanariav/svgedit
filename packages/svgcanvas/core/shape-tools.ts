@@ -24,7 +24,9 @@ interface ShapeKind {
   tag: string
   press: (ev: ToolEvent) => Element
   drag: (shape: Element, ev: ToolEvent) => void
-  /** the element to keep, or null for a press that drew nothing */
+  /** a click places it: it takes its size later, so its release does not ask for a drag */
+  placedByClick?: boolean
+  /** the element to keep, or null for a drag that drew nothing */
   release: (preview: Element) => Element | null
 }
 
@@ -51,6 +53,8 @@ const getBsplinePoint = (svgCanvas: SvgCanvas, t: number): Point => {
 export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
   /** The preview of the gesture in progress. */
   let preview: Element | null = null
+  /** What the press landed on: read at the release, when the pointer is on the preview or past a removed one. */
+  let pressed: Element | null = null
 
   /** A preview element of the shape being drawn: half as opaque as the shape will be, never part of the drawing. */
   const draw = (element: string, attr: SVGElementJSON['attr'], curStyles = true): Element => svgCanvas.addSVGElementsFromJson({
@@ -82,7 +86,8 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
     }
     assignAttributes(shape, { width, height, x, y }, 1000)
   }
-  const keepSized = (el: Element): Element | null => (num(el, 'width') >= 1 || num(el, 'height') >= 1 ? el : null)
+  /** SVG renders nothing with either side zero; in document units, so no minimum: zoomed in, a small box is a real one. */
+  const keepSized = (el: Element): Element | null => (num(el, 'width') > 0 && num(el, 'height') > 0 ? el : null)
 
   const rect = (mode: 'rect' | 'square'): ShapeKind => ({
     tag: 'rect',
@@ -132,6 +137,7 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
       return el
     },
     drag: dragBox('image'),
+    placedByClick: true,
     release: (el) => el // kept at any size: it takes the picture's own dimensions later
   }
 
@@ -185,7 +191,7 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
       shape.setAttribute('rx', String(Math.abs(ev.x - centre.x)))
       shape.setAttribute('ry', String(Math.abs(ev.mods.shift ? ev.x - centre.x : ev.y - centre.y)))
     },
-    release: (el) => (num(el, 'rx') || num(el, 'ry') ? el : null)
+    release: (el) => (num(el, 'rx') && num(el, 'ry') ? el : null)
   }
 
   // ---- freehand rect / ellipse ------------------------------------------------
@@ -274,17 +280,12 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
   }
 
   /**
-   * A press that drew nothing on an element is a click on it: select it, in Select.
-   * A child of a group stands for the group just below the layer.
+   * The object a click with a drawing tool picks (the press never became a drag): what Select would pick there, so a
+   * child of the current layer or entered group, never a locked object; null for empty canvas and the selector's grips.
    */
-  const clickThrough = (target: Element | null): void => {
-    let el = target
-    while ((el?.parentNode?.parentNode as Element | null | undefined)?.tagName === 'g') el = el?.parentNode as Element
-    // WebKit returns <div> when the canvas is clicked, Firefox/Opera return <svg>
-    if (el && (el.parentNode as Element | null)?.id !== 'selectorParentGroup' && el.id !== 'svgcanvas' && el.id !== 'svgroot') {
-      svgCanvas.setMode('select')
-      svgCanvas.selectOnly([el], true)
-    }
+  const clickTarget = (): Element | null => {
+    const el = svgCanvas.getMouseTargetFromNode(pressed)
+    return el && el !== svgCanvas.getSvgRoot() && el !== svgCanvas.selectorManager.selectorParentGroup ? el : null
   }
 
   /** A position of the gesture in canvas pixels, as the gesture events carry it. */
@@ -301,6 +302,7 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
     snapFrom: id === 'line' ? () => (preview ? { x: svgCanvas.getStartX(), y: svgCanvas.getStartY() } : null) : undefined,
 
     pointerDown (_ctx, ev) {
+      pressed = ev.event.target as Element | null
       preview = kind.press(ev)
       svgCanvas.setStartX(ev.x)
       svgCanvas.setStartY(ev.y)
@@ -327,14 +329,15 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
     pointerUp (ctx, ev) {
       if (!preview) return 'cancel'
       const drawn = preview
-      const kept = kind.release(drawn)
+      // a press that never became a drag is a click (core/pointer-intent.ts): it draws nothing
+      const kept = ev.dragging || kind.placedByClick ? kind.release(drawn) : null
       const at = onCanvas(ctx, ev)
       svgCanvas.call('gestureReleased', { event: ev.event, mouse_x: at.x, mouse_y: at.y, element: kept ?? drawn } satisfies GestureReleasedPayload)
       preview = null
       if (!kept) {
         discard(drawn)
-        clickThrough(ev.event.target as Element | null)
-        return 'cancel'
+        const pick = ev.dragging ? null : clickTarget()
+        return pick ? { pick } : 'cancel'
       }
       // an image keeps its tool armed: selecting it in that mode asks for the picture's address
       return { created: kept, stayInTool: id === 'image' || undefined }
