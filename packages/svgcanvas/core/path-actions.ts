@@ -266,16 +266,22 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
           let moveY = diffY
           if ((snap || svgCanvas.getCurConfig().smartSnapping !== false) && curSeg?.item) {
             const exclude = [path.cur_pt as number, ...path.selected_pts]
-            const targets = collectPathNodeTargets(path, exclude)
+            // Nodes line up, and the guides are drawn, in document space (`path.matrix`: the path's own transform and
+            // its parents'); the path data they move is in the path's own.
+            const { matrix, imatrix } = path
+            const toDoc = <T extends { x: number, y: number }>(p: T): T => (matrix ? { ...p, ...transformPoint(p.x, p.y, matrix) } : p)
+            const targets = collectPathNodeTargets(path, exclude).map(toDoc)
             const tol = 8 / zoom // ~8 screen px
             const raw = { x: curSeg.item.x + diffX - this.#snapOffset.x, y: curSeg.item.y + diffY - this.#snapOffset.y }
-            const match = snapPathNodeToTargets(raw.x, raw.y, targets, tol)
+            const shown = toDoc(raw)
+            const match = snapPathNodeToTargets(shown.x, shown.y, targets, tol)
             if (match.x || match.y) this.#snappedDuringDrag = true
-            const to = snap ? { x: match.x?.pos ?? raw.x, y: match.y?.pos ?? raw.y } : raw
+            const lands = snap && (match.x || match.y) ? { x: match.x?.pos ?? shown.x, y: match.y?.pos ?? shown.y } : null
+            const to = lands ? (imatrix ? transformPoint(lands.x, lands.y, imatrix) : lands) : raw
             this.#snapOffset = { x: to.x - raw.x, y: to.y - raw.y }
             moveX = to.x - curSeg.item.x
             moveY = to.y - curSeg.item.y
-            svgCanvas.showSnapOverlay?.(nodeGuideMarks(match.x, match.y, to))
+            svgCanvas.showSnapOverlay?.(nodeGuideMarks(match.x, match.y, lands ?? shown))
           } else {
             svgCanvas.showSnapOverlay?.(null)
           }

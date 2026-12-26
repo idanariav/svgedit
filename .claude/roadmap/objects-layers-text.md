@@ -141,3 +141,15 @@ The text and its sibling path act as one object (`core/text-path-follow.ts`). No
 - The angle field reads 0 after a turn: the turn goes into the path's `d`, so there is no angle to read.
 - A path with feature data (`se:*`) keeps a `transform`, and the text is laid out again only on reload.
 - A clipped or masked text or path is left to the old behaviour (the transform stays on the text).
+
+## Editing inside a transformed group (found by the smart-guides bug hunt, 2026-12-26)
+
+The pointer is in document space and an entered group's children are in the group's. The snaps, the guides and the rotate
+gesture's pivot convert (`getMatrixToContent`); these still do not:
+- **A resize inside a scaled or turned group** adds the pointer's travel in document units to a size in the group's units,
+  so under `scale(2)` the edge moves twice as far as the pointer. `event-resize.ts` should take `dx` / `dy` through the
+  group's linear part (as `toCurrentGroupLocalDelta` does for a move).
+- **The selection box of a multi-selection inside a moved group** is drawn at the children's own coordinates:
+  `showGroupSelector` takes a content-space box, and `selection.ts`, the resize and the group turn hand it a box in the
+  parent's space.
+- **A turn inside a turned group** snaps to, and labels, the object's own angle, not the angle seen on screen.

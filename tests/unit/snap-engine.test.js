@@ -64,6 +64,13 @@ describe('snapMoveBox', () => {
     expect(r).toMatchObject({ dx: 0, dy: 0 })
   })
 
+  it('goes back to where the drag began under a Shift lock, however far the pointer strays off the axis', () => {
+    const on = readSnapSettings({ snapLastLocation: true })
+    const r = snapMoveBox(targets(), on, { box: box(10, 10, 20, 20), dx: 3, dy: 40, tol: 8, axis: 'x' })
+    expect(r.dx).toBe(0)
+    expect(r.marks.some((m) => m.t === 'ring')).toBe(true)
+  })
+
   it('lands on an equal gap when spacing is on', () => {
     const t = targets({ boxes: [box(0, 0, 10, 10), box(30, 0, 10, 10)] })
     const r = snapMoveBox(t, S, { box: box(0, 0, 10, 10), dx: 58, dy: 0, tol: 8 })
@@ -100,6 +107,12 @@ describe('snapPoint', () => {
     expect(labelled.marks.some((m) => m.t === 'label')).toBe(true)
     const quiet = snapPoint(t, readSnapSettings({ snapLabels: false }), { pt: { x: 52, y: 49 }, tol: 8 })
     expect(quiet.marks.some((m) => m.t === 'label')).toBe(false)
+  })
+
+  it('a locked axis takes no line for a grab by the centre', () => {
+    const t = targets({ xLines: [{ pos: 80 }] })
+    const r = snapPoint(t, S, { pt: { x: 82, y: 49 }, tol: 8, axis: 'x', pointsOnly: true })
+    expect(r).toMatchObject({ x: 82, how: null, marks: [] })
   })
 
   it('a locked axis slides along it: only it snaps', () => {

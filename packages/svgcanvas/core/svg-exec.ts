@@ -557,7 +557,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         )
       }
 
-      svgCanvas.getSvgRoot().append(svgCanvas.getSvgContent())
+      // where the old one was, not last: the overlays in #svgroot (snap marks, ruler guides) stay above the drawing
+      svgCanvas.getSvgRoot().insertBefore(svgCanvas.getSvgContent(), nextSibling)
       const content = svgCanvas.getSvgContent()
       foldTransformOrigins(content)
 

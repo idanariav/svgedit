@@ -125,8 +125,9 @@ export const snapMoveBox = (targets: SnapTargets, s: SnapSettings, input: MoveIn
   const result: MoveResult = { dx, dy, marks: [], snapped: { x: false, y: false } }
   const free = { x: axis !== 'y', y: axis !== 'x' }
 
-  if (s.lastLocation && Math.abs(dx) <= tol && Math.abs(dy) <= tol && (free.x || free.y) && (Math.abs(dx) > 1e-9 || Math.abs(dy) > 1e-9)) {
-    // within reach of where it began on every axis that is free
+  // how far the drag is from where it began, on the axes a Shift lock leaves (the other one is dropped by the caller)
+  const off = { x: free.x ? Math.abs(dx) : 0, y: free.y ? Math.abs(dy) : 0 }
+  if (s.lastLocation && off.x <= tol && off.y <= tol && Math.max(off.x, off.y) > 1e-9) {
     const back = { x: free.x ? 0 : dx, y: free.y ? 0 : dy }
     return {
       dx: back.x,
@@ -265,7 +266,7 @@ const SMALL = 1e-9
  */
 export const snapPoint = (targets: SnapTargets, s: SnapSettings, input: PointInput): PointResult => {
   const { pt, tol, from = null, axis = null } = input
-  if (axis) return snapAlong(targets, s, pt, tol, axis)
+  if (axis) return snapAlong(targets, s, pt, tol, axis, input.pointsOnly)
 
   const hits = pointsNear(targets, pt, tol, s)
   if (hits.length) {
@@ -344,7 +345,7 @@ export const snapPoint = (targets: SnapTargets, s: SnapSettings, input: PointInp
  * A point that can only slide along `axis` (a Shift lock): it lands on the lines that cross its path and on the point targets
  * within reach of it (only the coordinate along the axis changes).
  */
-const snapAlong = (targets: SnapTargets, s: SnapSettings, pt: Pt, tol: number, axis: Axis): PointResult => {
+const snapAlong = (targets: SnapTargets, s: SnapSettings, pt: Pt, tol: number, axis: Axis, pointsOnly = false): PointResult => {
   const x = axis === 'x'
   const sorted = x ? targets.xLines : targets.yLines
   const hits = pointsNear(targets, pt, tol, s).filter((p) => (x ? Math.abs(p.y - pt.y) : Math.abs(p.x - pt.x)) <= tol)
@@ -353,7 +354,7 @@ const snapAlong = (targets: SnapTargets, s: SnapSettings, pt: Pt, tol: number, a
     const at = x ? { x: p.x, y: pt.y } : { x: pt.x, y: p.y }
     return { ...none(at), how: 'point', point: p, marks: ringMarks(p, p.kind, s) }
   }
-  const line = nearestLine(sorted, x ? pt.x : pt.y, tol, s)
+  const line = pointsOnly ? null : nearestLine(sorted, x ? pt.x : pt.y, tol, s)
   if (!line) return none(pt)
   const at = x ? { x: line.pos, y: pt.y } : { x: pt.x, y: line.pos }
   return { ...at, how: 'line', point: null, xLine: x ? line : null, yLine: x ? null : line, marks: [lineMark(axis, line, at)] }

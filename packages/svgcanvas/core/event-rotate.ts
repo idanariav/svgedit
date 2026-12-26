@@ -11,7 +11,7 @@
  * @license MIT
  */
 import { requireBBox } from './bbox-utils.ts'
-import { transformPoint, getMatrix, getTransformList, transformListToTransform, matrixMultiply } from './math.ts'
+import { transformPoint, getMatrix, getMatrixToContent, getTransformList, transformListToTransform, matrixMultiply } from './math.ts'
 import { restoreTransformAttr, getRotationAngle, normalTransform } from './dom-utils.ts'
 import { isDrag } from './pointer-intent.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -109,6 +109,13 @@ export const init = (canvas: SvgCanvas): {
     if (state.group) svgCanvas.updateGroupSelector()
   }
 
+  /**
+   * (`x`, `y`), in `elem`'s parent space, as a document point: where the pointer is read and the snap label is drawn. The
+   * two differ inside a moved group being edited.
+   */
+  const inDocument = (elem: Element | undefined, x: number, y: number): { x: number, y: number } =>
+    elem?.parentElement ? transformPoint(x, y, getMatrixToContent(elem.parentElement)) : { x, y }
+
   /** The pointer's angle about (`cx`, `cy`), in degrees, 0 straight up and clockwise, as the rotate handle reads it. */
   const pointerAngle = (cx: number, cy: number, x: number, y: number): number =>
     ((Math.atan2(cy - y, cx - x) * (180 / Math.PI)) - 90) % 360
@@ -186,7 +193,7 @@ export const init = (canvas: SvgCanvas): {
     }
     // multi-selection: rotate the whole group rigidly about the union center
     if (state.group) {
-      const { x: cx, y: cy } = state.group.center
+      const { x: cx, y: cy } = inDocument(state.elems[0], state.group.center.x, state.group.center.y)
       state.pressAngle ??= state.press ? pointerAngle(cx, cy, state.press.x, state.press.y) : 0
       let angle = wrap(pointerAngle(cx, cy, x, y) - state.pressAngle)
       if (evt.shiftKey) { angle = Math.round(angle / 15) * 15 } else { angle = svgCanvas.snap.turn(angle, { x: cx, y: cy }, { exclude: state.elems, axesOnly: true }) }
@@ -198,8 +205,7 @@ export const init = (canvas: SvgCanvas): {
     let cy = box.y + box.height / 2
     const m = getMatrix(selected)
     const center = transformPoint(cx, cy, m)
-    cx = center.x
-    cy = center.y
+    ;({ x: cx, y: cy } = inDocument(selected, center.x, center.y))
     // the turn follows the pointer from where it was pressed: a handle not exactly above the centre (a press beside its
     // middle, a box of a skewed shape) must not snap the shape to the pointer's absolute angle
     state.pressAngle ??= state.press ? pointerAngle(cx, cy, state.press.x, state.press.y) : state.startAngle

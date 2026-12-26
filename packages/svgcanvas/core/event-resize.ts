@@ -19,6 +19,7 @@ import { consolidateRotationFirst, getRotationAngle } from './dom-utils.ts'
 import { getMatrixToContent, hasMatrixTransform, getTransformList, transformBox, transformListToTransform, matrixMultiply } from './math.ts'
 import { proportionalScale } from './placement.ts'
 import { isDrag } from './pointer-intent.ts'
+import { boxToContent } from './snap-targets.ts'
 import type { Box } from './snap-targets.ts'
 import {
   isAreaText, getAreaBox, getWrapHeight, setAreaBox, TEXT_LINE_HEIGHT
@@ -87,14 +88,16 @@ const singleSnapFrame = (elem: Element, selectionBox: BBoxObject): ScaleSnapFram
   if (Math.abs(m.b) > 1e-9 || Math.abs(m.c) > 1e-9 || m.a <= 0 || m.d <= 0) return null
   const local = requireBBox(elem)
   const geo = transformBox(local.x, local.y, local.width, local.height, m).aabox
+  // the selection box is in the parent's space (a moved group being edited): the reach is between two content boxes
+  const outer = boxToContent(selectionBox, parent ? getMatrixToContent(parent) : null)
   const reach = (v: number): number => Math.max(0, v)
   return {
     box: { x: geo.x, y: geo.y, width: geo.width, height: geo.height },
     margin: {
-      l: reach(geo.x - selectionBox.x),
-      t: reach(geo.y - selectionBox.y),
-      r: reach(selectionBox.x + selectionBox.width - (geo.x + geo.width)),
-      b: reach(selectionBox.y + selectionBox.height - (geo.y + geo.height))
+      l: reach(geo.x - outer.x),
+      t: reach(geo.y - outer.y),
+      r: reach(outer.x + outer.width - (geo.x + geo.width)),
+      b: reach(outer.y + outer.height - (geo.y + geo.height))
     },
     fixed: false
   }
