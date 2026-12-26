@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { parseSvg } from '../../packages/svgcanvas/core/model/index.ts'
 import { parseMatrix, multiply, applyToPoint, similarityScale, isIdentityMatrix } from '../../packages/svgcanvas/core/model/matrix.ts'
+import { parseAffine } from '../../packages/svgcanvas/core/placement.ts'
 import { geometricBounds, strokedBounds } from '../../packages/svgcanvas/core/model/bounds.ts'
 
 const root = (markup) => parseSvg(`<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`).root
@@ -20,6 +21,18 @@ describe('matrix', () => {
     expect(parseMatrix('wobble(1)')).toBeNull()
     const turned = parseMatrix('rotate(90 10 10)')
     expect(applyToPoint(turned, [20, 10]).map((v) => Math.round(v))).toEqual([10, 20])
+  })
+
+  it('reads every spelling a browser does (minified files write no separators)', () => {
+    expect(parseMatrix('matrix(1 0 0-1 0 10)')).toEqual([1, 0, 0, -1, 0, 10])
+    expect(parseMatrix('translate (10-20)')).toEqual([1, 0, 0, 1, 10, -20])
+    expect(parseMatrix('scale(.5.25),translate( 2 , 4 )')).toEqual([0.5, 0, 0, 0.25, 1, 1])
+    for (const bad of ['translate(1,)', 'translate(,1)', 'translate(1,,2)', 'translate(0x10)', 'scale()']) expect(parseMatrix(bad), bad).toBeNull()
+  })
+
+  it('the placement planner reads the same grammar (parseAffine)', () => {
+    expect(parseAffine('translate (10-5),scale(.5.25)')).toEqual({ a: 0.5, d: 0.25, e: 10, f: -5 })
+    expect(parseAffine('rotate(3)')).toBeNull()
   })
 
   it('multiplies with the right-hand matrix applied first', () => {

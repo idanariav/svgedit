@@ -16,7 +16,7 @@ import type { Bounds } from './bounds.ts'
 import { IDENTITY_MATRIX, applyToPoint, multiply, parseMatrix } from './matrix.ts'
 import type { Matrix6 } from './matrix.ts'
 import type { ModelElement } from './node.ts'
-import { ownProperty } from './style.ts'
+import { inheritedProperty, ownProperty } from './style.ts'
 import { estimateTextBounds, resolveTextStyle } from './text-metrics.ts'
 
 /** [x, y, width, height] in document units, rounded to a thousandth. */
@@ -35,7 +35,7 @@ export interface ObjectBox {
   visual: Box | null
   /** `exact`: worked out from the attributes; `estimate`: a text, from its characters; `unknown`: only a layout engine can say */
   source: 'exact' | 'estimate' | 'unknown'
-  /** the object, its group or its layer is not displayed */
+  /** the object, its group or its layer is not displayed, or its `visibility` is hidden */
   hidden: boolean
   /** its visual box lies entirely outside the page (only said when the drawing has a size) */
   outside: boolean
@@ -91,6 +91,8 @@ export const layoutOf = (root: ModelElement): Layout => {
       const cchain = [...chain, child]
       const id = child.attrs.find((a) => a.name === 'id')?.value
       const isHidden = hidden || ownProperty(child, 'display') === 'none'
+      // `visibility` is inherited and a child can show itself again; `display="none"` takes the whole subtree
+      const unseen = isHidden || ['hidden', 'collapse'].includes(inheritedProperty(cchain, 'visibility') ?? '')
       if (id !== undefined) {
         let box: Bounds | undefined
         let visual: Bounds | undefined
@@ -114,7 +116,7 @@ export const layoutOf = (root: ModelElement): Layout => {
           box: box ? toBox(box) : null,
           visual: visual ? toBox(visual) : box ? toBox(box) : null,
           source,
-          hidden: isHidden,
+          hidden: unseen,
           outside
         })
       }

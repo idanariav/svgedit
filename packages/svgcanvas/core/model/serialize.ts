@@ -20,12 +20,14 @@ export interface SerializeOptions { format?: 'preserve' | 'indent' }
 
 /** Attribute values keep their tabs and line breaks as character references (a raw one is normalised to a space on parse). */
 const attrValue = (v: string) => toXml(v).replace(/\t/g, '&#9;').replace(/\n/g, '&#10;').replace(/\r/g, '&#13;')
+/** A carriage return is kept as a reference too: a raw one reads back as a line break (XML end-of-line handling). */
+const textValue = (v: string) => toXml(v).replace(/\r/g, '&#13;')
 const attrs = (el: ModelElement) => el.attrs.map((a) => ` ${a.name}="${attrValue(a.value)}"`).join('')
 
 /** A node that is not an element. */
 const leaf = (node: ModelNode | ModelMisc): string => {
   switch (node.kind) {
-    case 'text': return toXml(node.value)
+    case 'text': return textValue(node.value)
     case 'cdata': return `<![CDATA[${node.value}]]>`
     case 'comment': return `<!--${node.value}-->`
     case 'pi': return node.value ? `<?${node.target} ${node.value}?>` : `<?${node.target}?>`
@@ -48,7 +50,7 @@ const indented = (el: ModelElement, depth: number, inText = false): string => {
     if (child.kind === 'element') out += within ? indented(child, depth + 1, true) : `\n${indented(child, depth + 1)}`
     else if (child.kind === 'text') {
       const t = !within ? child.value.trim() : isLayoutSpace(child.value) ? '' : child.value
-      if (t) { out += toXml(t); inline = true }
+      if (t) { out += textValue(t); inline = true }
     } else out += (within ? '' : `\n${' '.repeat(depth + 1)}`) + leaf(child)
   }
   return out + (inline ? '' : `\n${pad}`) + `</${el.name}>`

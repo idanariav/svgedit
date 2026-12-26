@@ -38,6 +38,16 @@ describe('estimateTextBounds', () => {
   })
 })
 
+describe('estimateTextBounds: mixed content', () => {
+  it('counts the text beside an inline tspan, not the tspan alone', () => {
+    const r = root('<text id="t" x="0" y="0" font-size="10">hello <tspan font-weight="bold">x</tspan></text>')
+    const { el, chain } = firstText(r)
+    const box = estimateTextBounds(el, resolveTextStyle(chain))
+    expect(box.width).toBeCloseTo(7 * 5.5)
+    expect(box.height).toBeCloseTo(12)
+  })
+})
+
 describe('TextMetricsCache', () => {
   const r = root('<text id="t" x="0" y="0">hello</text><text id="u" x="0" y="30">world</text>')
   const [t, u] = textsIn(r)

@@ -61,10 +61,14 @@ export const resolveTextStyle = (chain: readonly ModelElement[]): TextStyle => {
 const textOf = (el: ModelElement): string =>
   el.children.map((c: ModelNode) => (c.kind === 'text' || c.kind === 'cdata' ? c.value : c.kind === 'element' ? textOf(c) : '')).join('')
 
-/** The rows of a text: one per `<tspan>` child when it has them (the editor's multi-line storage), else its lines. */
+/**
+ * The rows of a text: one per `<tspan>` child when it has them (the editor's multi-line storage), else its lines. A text
+ * with characters of its own beside its tspans holds inline runs, not rows (as `drawing.ts` reads its content).
+ */
 const rowsOf = (el: ModelElement): string[] => {
   const tspans = el.children.filter((c): c is ModelElement => c.kind === 'element' && c.name === 'tspan')
-  return tspans.length ? tspans.map(textOf) : textOf(el).split('\n')
+  const hasText = el.children.some((c) => c.kind === 'text' && c.value.trim() !== '')
+  return tspans.length && !hasText ? tspans.map(textOf) : textOf(el).split('\n')
 }
 
 /** The box of `el` (a `<text>`) estimated from its characters alone, in its own coordinate system, as `getBBox` would give it. */

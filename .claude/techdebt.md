@@ -188,3 +188,15 @@ corners are cut by a few units. Small each; the clip one is the only one a drawi
 nothing. It fails the same way without that day's region-selection change, and `FUZZ_CASE` with the shrunk ops passes, so it
 depends on what the earlier sequences of the run left behind. Unconfirmed guess: the press follows the last sequence's at
 the same point closely enough to count as a double press.
+
+## The model parser and number lists: what is left (2026-12-26)
+
+- `parseSvg` refuses a well-formed drawing that uses entities declared in its own DTD (`<!ENTITY ns_svg "…">`, as Adobe
+  Illustrator writes them): `saxes` does not read the internal subset, so `npm run cli` says "undefined entity". The
+  editor itself loads them (the browser's parser). The fix is to hand the declared entities to `saxes` (`parser.ENTITIES`)
+  from the doctype, with a real DTD reader rather than a regex. It fails loudly, so nothing is lost.
+- Some editor-side readers of `points` still split on spaces and commas (`placement.ts`, `hit.ts`, `corner-radius.ts`,
+  `taper-stroke.ts`, `dash-fit.ts`, `snap-targets.ts`), so a minified `10-5` is one bad number to them. Route them through
+  `scanNumbers` (`model/matrix.ts`) when touched.
+- The model's `GROUP_ROLES` (`model/drawing.ts`) does not name a paint-layers group (`se:layers`), which the Layers panel
+  shows as one row; it reads as a plain group. Derive the roles from `se-attrs.ts` `leaf`.

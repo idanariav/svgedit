@@ -3,7 +3,7 @@
  *
  * `readDrawing(doc)` follows the editor's own conventions (`draw.js` `identifyLayers`, `object-state.js`): a layer is a
  * top-level `<g class="layer">` named by its `<title>`; objects are what the Layers panel lists (not `<title>`,
- * `<defs>`, paint servers…); a hidden object has `display="none"`, a locked one `se:locked="true"`, a tracing-template
+ * `<defs>`, paint servers…); a hidden object has `display="none"` or a hidden `visibility`, a locked one `se:locked="true"`, a tracing-template
  * layer `se:template="true"`. Every item keeps its `path` (child indexes from the root, whitespace text nodes
  * included), so a change is `updateAt(doc.root, item.path, …)` and the view is read again.
  *
@@ -15,6 +15,8 @@
 import { parseAnchors } from '../anchor-path.ts'
 import { parseGuides } from '../guides.ts'
 import { getAttr } from './node.ts'
+import { scanNumbers } from './matrix.ts'
+import { SOFT_ATTR, WRAP_WIDTH_ATTR } from '../text-frame.ts'
 import { readFeatures } from './features.ts'
 
 import type { ModelNode, ModelElement, ModelDocument, NodePath } from './node.ts'
@@ -29,7 +31,7 @@ interface ItemBase {
   name?: string
   /** the `transform` attribute as written */
   transform?: string
-  /** `display="none"` */
+  /** `display="none"`, or a hidden or collapsed `visibility` of its own */
   hidden: boolean
   /** `se:locked="true"` on the object itself (a locked group above it is not looked at) */
   locked: boolean
@@ -105,6 +107,27 @@ const seAttrs = (el: ModelElement): Record<string, string> => {
 
 const textOf = (el: ModelElement): string => el.children.map((c) => (c.kind === 'text' || c.kind === 'cdata' ? c.value : c.kind === 'element' ? textOf(c) : '')).join('')
 
+/** `display="none"`, or `visibility` hidden or collapsed (`object-state.ts` `isObjectHidden`). */
+const isHidden = (el: ModelElement): boolean =>
+  getAttr(el, 'display') === 'none' || ['hidden', 'collapse'].includes(getAttr(el, 'visibility') ?? '')
+
+/**
+ * The content of a text as the editor reads it (`text-rows.ts` `getTextWithNewlines`): a row per `<tspan>`, the rows an
+ * area text's wrapping added (`se:soft`) joined back with the spaces their break swallowed. A text with characters of its
+ * own beside its tspans (another tool's inline runs) is one flow.
+ */
+const textContent = (el: ModelElement): string => {
+  const rows = el.children.filter((c): c is ModelElement => c.kind === 'element' && c.name === 'tspan')
+  const hasText = el.children.some((c) => c.kind === 'text' && c.value.trim() !== '')
+  if (!rows.length || hasText) return textOf(el)
+  const area = parseFloat(getAttr(el, WRAP_WIDTH_ATTR) ?? '') > 0 && !el.children.some((c) => c.kind === 'element' && c.name === 'textPath')
+  return rows.map((row, i) => {
+    const soft = area ? getAttr(row, SOFT_ATTR) : undefined
+    const before = i === 0 ? '' : soft === undefined ? '\n' : ' '.repeat(Math.max(0, parseInt(soft, 10) || 0))
+    return before + textOf(row)
+  }).join('')
+}
+
 const hasClass = (el: ModelElement, cls: string): boolean => (getAttr(el, 'class') ?? '').split(/\s+/).includes(cls)
 
 /** The attributes that hold a plain number. */
@@ -121,9 +144,10 @@ const numbers = (el: ModelElement, names: readonly string[]): Record<string, num
 
 /** `value` is a `points` attribute. */
 const parsePoints = (value: string): [number, number][] => {
-  const nums = value.trim().split(/[\s,]+/).filter(Boolean).map(Number)
+  // as a browser draws it: the whole pairs before the first thing that is not a number
+  const nums = scanNumbers(value).values
   const pts: [number, number][] = []
-  for (let i = 0; i + 1 < nums.length; i += 2) if (Number.isFinite(nums[i]) && Number.isFinite(nums[i + 1])) pts.push([nums[i], nums[i + 1]])
+  for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i], nums[i + 1]])
   return pts
 }
 
@@ -138,7 +162,7 @@ const base = (el: ModelElement, path: NodePath): ItemBase => {
     ...(id === undefined ? {} : { id }),
     ...(name === undefined ? {} : { name }),
     ...(transform === undefined ? {} : { transform }),
-    hidden: getAttr(el, 'display') === 'none',
+    hidden: isHidden(el),
     locked: getAttr(el, 'se:locked') === 'true',
     generated: getAttr(el, 'se:repeat-copy') !== undefined || getAttr(el, 'se:draw-inside-stroke') !== undefined || getAttr(el, 'se:layer') !== undefined,
     se,
@@ -163,10 +187,7 @@ const readItem = (el: ModelElement, path: NodePath): Item => {
   }
   if (tag === 'path') return { ...b, kind: 'path', d: getAttr(el, 'd') ?? '' }
   if (tag === 'text') {
-    const rows = el.children.filter((c) => c.kind === 'element' && c.name === 'tspan' && getAttr(c, 'se:soft') === undefined)
-    const hasText = el.children.some((c) => c.kind === 'text' && c.value.trim() !== '')
-    const content = rows.length && !hasText ? rows.map((r) => textOf(r as ModelElement)).join('\n') : textOf(el)
-    return { ...b, kind: 'text', content, onPath: el.children.some((c) => c.kind === 'element' && c.name === 'textPath') }
+    return { ...b, kind: 'text', content: textContent(el), onPath: el.children.some((c) => c.kind === 'element' && c.name === 'textPath') }
   }
   if (tag === 'image') return { ...b, kind: 'image', href: getAttr(el, 'href') ?? getAttr(el, 'xlink:href') ?? '', geometry: numbers(el, GEOMETRY_ATTRS) }
   if (tag === 'use') return { ...b, kind: 'use', href: getAttr(el, 'href') ?? getAttr(el, 'xlink:href') ?? '' }

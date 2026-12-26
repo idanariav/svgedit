@@ -10,7 +10,7 @@
  * @license MIT
  */
 import SvgPath from 'svgpath'
-import { parseMatrix, multiply } from './model/matrix.ts'
+import { parseMatrix, multiply, transformTerms } from './model/matrix.ts'
 import type { Matrix6 } from './model/matrix.ts'
 import type { ModelElement, ModelNode } from './model/node.ts'
 import { setAttr, element } from './model/node.ts'
@@ -43,20 +43,16 @@ const compose = composeAffine
  * `scale`, `matrix`), in the order SVG applies them (the last term first); null for anything else (a rotation, a skew).
  */
 export const parseAffine = (transform: string | null): Affine | null => {
-  let rest = (transform ?? '').trim()
+  const terms = transformTerms(transform)
+  if (!terms) return null
   let out = IDENTITY
-  while (rest) {
-    const term = /^(translate|scale|matrix)\(([^)]*)\)\s*/.exec(rest)
-    if (!term) return null
-    const v = term[2].split(/[\s,]+/).filter(Boolean).map(Number)
-    if (!v.length || !v.every(Number.isFinite)) return null
+  for (const { name, values: v } of terms) {
     let next: Affine
-    if (term[1] === 'translate') next = { a: 1, d: 1, e: v[0], f: v[1] ?? 0 }
-    else if (term[1] === 'scale') next = { a: v[0], d: v[1] ?? v[0], e: 0, f: 0 }
-    else if (v.length === 6 && v[1] === 0 && v[2] === 0) next = { a: v[0], d: v[3], e: v[4], f: v[5] }
+    if (name === 'translate') next = { a: 1, d: 1, e: v[0], f: v[1] ?? 0 }
+    else if (name === 'scale') next = { a: v[0], d: v[1] ?? v[0], e: 0, f: 0 }
+    else if (name === 'matrix' && v.length === 6 && v[1] === 0 && v[2] === 0) next = { a: v[0], d: v[3], e: v[4], f: v[5] }
     else return null
     out = compose(out, next)
-    rest = rest.slice(term[0].length)
   }
   return out
 }

@@ -113,6 +113,12 @@ describe('model: serialize', () => {
     expect(getAttr(parseSvg(src).root.children[0], 'style')).toBe('a\tb\nc\rd')
   })
 
+  it('keeps a carriage return in text, which a raw one would not survive (end-of-line handling)', () => {
+    const src = '<svg><text>a&#13;b</text></svg>'
+    expect(roundTrip(src)).toBe(src)
+    expect(parseSvg(roundTrip(src, { format: 'indent' }))).toEqual(parseSvg(' <svg>\n <text>a&#13;b</text>\n</svg>'.trim()))
+  })
+
   it('preserve mode keeps whitespace text (mixed content is not touched)', () => {
     const src = '<svg>\n <text>a <tspan>b</tspan> c</text>\n</svg>'
     expect(roundTrip(src)).toBe(src)

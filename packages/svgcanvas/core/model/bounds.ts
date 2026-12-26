@@ -20,7 +20,7 @@
  * @license MIT
  */
 import SvgPath from 'svgpath'
-import { IDENTITY_MATRIX, applyToPoint, isIdentityMatrix, multiply, parseMatrix, similarityScale } from './matrix.ts'
+import { IDENTITY_MATRIX, applyToPoint, isIdentityMatrix, multiply, parseMatrix, scanNumbers, similarityScale } from './matrix.ts'
 import { inheritedProperty, ownProperty, userLength } from './style.ts'
 import type { Matrix6 } from './matrix.ts'
 import type { ModelElement } from './node.ts'
@@ -191,8 +191,8 @@ const boxOfSubs = (subs: readonly Sub[]): Bounds | undefined => {
 }
 
 const pointsOf = (el: ModelElement): Sub | undefined => {
-  const nums = (el.attrs.find((a) => a.name === 'points')?.value ?? '').trim().split(/[\s,]+/).filter(Boolean).map(Number)
-  if (nums.length < 4 || nums.length % 2 || !nums.every(Number.isFinite)) return undefined
+  const { values: nums, complete } = scanNumbers(el.attrs.find((a) => a.name === 'points')?.value ?? '')
+  if (!complete || nums.length < 4 || nums.length % 2) return undefined
   const pts: Pt[] = []
   for (let i = 0; i < nums.length; i += 2) pts.push([nums[i], nums[i + 1]])
   const segs: Seg[] = []

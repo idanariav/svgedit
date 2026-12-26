@@ -90,6 +90,17 @@ describe('svgedit-cli: bounds', () => {
     expect(byId.u).toMatchObject({ source: 'unknown', box: null, visual: null })
   })
 
+  it('knows visibility="hidden" (inherited, and a child can show itself again)', () => {
+    const got = bounds('<svg width="10" height="10"><g id="g" visibility="hidden"><rect id="a" width="1" height="1"/><rect id="b" visibility="visible" width="2" height="2"/></g></svg>')
+    expect(got.objects.map((o) => [o.id, o.hidden])).toEqual([['g', true], ['a', true], ['b', false]])
+    expect(got.extent).toEqual([0, 0, 2, 2])
+  })
+
+  it('measures a minified drawing (no separators in transforms or points)', () => {
+    const got = bounds('<svg><rect id="r" transform="matrix(1 0 0-1 0 10)" width="4" height="5"/><polygon id="p" points="0 0 10-5 10 5"/></svg>')
+    expect(got.objects.map((o) => [o.id, o.source, o.box])).toEqual([['r', 'exact', [0, 5, 4, 5]], ['p', 'exact', [0, -5, 10, 10]]])
+  })
+
   it('takes the extent of the displayed objects only', () => {
     expect(out.extent).toEqual([8, 8, 497, 497])
   })

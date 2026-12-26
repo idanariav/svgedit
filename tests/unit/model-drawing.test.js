@@ -6,8 +6,10 @@ import {
 } from '../../packages/svgcanvas/core/model/index.ts'
 import { hasLockMark, isObjectHidden, isPanelObject } from '../../packages/svgcanvas/core/object-state.ts'
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
+import { getTextWithNewlines } from '../../packages/svgcanvas/core/text-rows.ts'
 
 const SE = NS.SE
+
 const read = (svg) => readDrawing(parseSvg(svg))
 const svg = (inner, attrs = '') => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:se="${SE}" width="640" height="480"${attrs}>${inner}</svg>`
 
@@ -99,10 +101,30 @@ describe('readDrawing: items', () => {
     expect(one('<polygon points="0,0 10,0 10,10 5"/>').points).toEqual([[0, 0], [10, 0], [10, 10]])
   })
 
-  it('reads hard rows of a text, leaving the soft (wrapped) rows out', () => {
-    const t = one('<text><tspan>one</tspan><tspan se:soft="1">wrapped</tspan><tspan>two</tspan></text>')
-    expect(t.content).toBe('one\ntwo')
+  // the editor's reading (`text-rows.ts` getTextWithNewlines): a wrapped row is content, only its break is not
+  it('joins the soft (wrapped) rows of an area text with the spaces their break swallowed', () => {
+    const t = one('<text se:wrap-width="80"><tspan>one</tspan><tspan se:soft="1">wrapped</tspan><tspan se:soft="0">word</tspan><tspan>two</tspan></text>')
+    expect(t.content).toBe('one wrappedword\ntwo')
+    // without a box the mark means nothing: one row per line
+    expect(one('<text><tspan>a</tspan><tspan se:soft="1">b</tspan></text>').content).toBe('a\nb')
     expect(one('<text><textPath href="#p">on a path</textPath></text>')).toMatchObject({ onPath: true, content: 'on a path' })
+  })
+
+  it('reads an area text as the editor does', () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com"><text se:wrap-width="80"><tspan>the quick</tspan><tspan se:soft="1">brown</tspan><tspan>fox</tspan></text></svg>'
+    const dom = new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('text')
+    expect(read(svg).orphans[0].content).toBe(getTextWithNewlines(dom))
+  })
+
+  it('reads points written without separators, up to the first error', () => {
+    expect(one('<polyline points="0,0 10-5 20.5.5"/>').points).toEqual([[0, 0], [10, -5], [20.5, 0.5]])
+    expect(one('<polyline points="0,0 x,y 1,1"/>').points).toEqual([[0, 0]])
+  })
+
+  it('counts visibility="hidden" and "collapse" as hidden, as the Layers panel does', () => {
+    expect(one('<rect visibility="hidden"/>').hidden).toBe(true)
+    expect(one('<rect visibility="collapse"/>').hidden).toBe(true)
+    expect(one('<rect visibility="visible"/>').hidden).toBe(false)
   })
 
   it('reads use/href with either spelling, and treats other tags as other', () => {
