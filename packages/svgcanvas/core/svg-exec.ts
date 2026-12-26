@@ -6,6 +6,7 @@
  */
 
 import { renderNode } from './model-render.ts'
+import { setAttr } from './model/index.ts'
 import * as history from './history.js'
 import { error, warn as logWarn } from '../common/logger.ts'
 import { text2xml, toXml, hashCode } from './encoding-utils.ts'
@@ -63,13 +64,13 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     const live = svgCanvas.getSvgContent()
     const base = svgCanvas.unconfirmedBase()
     if (!base) return live.cloneNode(true) as SVGSVGElement
-    const copy = renderNode(live.ownerDocument, base) as SVGSVGElement
     // where the view has scrolled to is no part of a model; the outputs read the root as the DOM has it
+    let root = base
     for (const name of ['x', 'y', 'width', 'height']) {
       const value = live.getAttribute(name)
-      if (value !== null) copy.setAttribute(name, value)
+      if (value !== null) root = setAttr(root, name, value)
     }
-    return copy
+    return renderNode(live.ownerDocument, root) as SVGSVGElement
   }
 
   /**
