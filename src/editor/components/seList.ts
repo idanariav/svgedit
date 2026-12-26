@@ -74,6 +74,9 @@ label {
 }
 #options-container {
   position: fixed;
+  /* shown as a popover: in the top layer, so no toolbar paints over a list opened upwards */
+  inset: auto;
+  margin: 0;
   background: var(--chrome-bg, #FFFFFF);
   border: 1px solid var(--chrome-border, #E6E8EC);
   border-radius: 10px;
@@ -96,7 +99,7 @@ label {
   <label>Label</label>
   <div id="select-container" tabindex="0">
     <div id="selected-value"></div>
-    <div id="options-container">
+    <div id="options-container" popover="manual">
       <slot></slot>
     </div>
   </div>
@@ -320,11 +323,15 @@ export class SeList extends HTMLElement {
   openDropdown = () => {
     this.isDropdownOpen = true
     this.$optionsContainer.classList.remove('closed')
+    const list = this.$optionsContainer
+    if (list.isConnected && typeof list.showPopover === 'function' && !list.matches(':popover-open')) list.showPopover()
   }
 
   closeDropdown = () => {
     this.isDropdownOpen = false
     this.$optionsContainer.classList.add('closed')
+    const list = this.$optionsContainer
+    if (list.isConnected && typeof list.showPopover === 'function' && list.matches(':popover-open')) list.hidePopover()
   }
 
   setDropdownListPosition = () => {

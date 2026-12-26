@@ -31,6 +31,8 @@ import { registerElementCheck } from './drawing-invariants.ts'
 export interface AttrView {
   getAttribute: (name: string) => string | null
   hasAttribute: (name: string) => boolean
+  /** the element a view (`attrView`) is of, for a stage that reads what the element's drawing holds */
+  element?: Element
 }
 
 export interface LiveStageDef {
@@ -65,6 +67,7 @@ export const getLiveStage = (id: string): LiveStageDef | null => stages.get(id) 
  * `elem` with some attributes read as other values (`null` = absent): what the element would be after a change.
  */
 export const attrView = (elem: AttrView, set: Record<string, string | null> = {}): AttrView => ({
+  element: elem.element ?? elem as unknown as Element,
   getAttribute: (name: string) => (name in set ? set[name] : elem.getAttribute(name)),
   hasAttribute: (name: string) => (name in set ? set[name] != null : elem.hasAttribute(name))
 })

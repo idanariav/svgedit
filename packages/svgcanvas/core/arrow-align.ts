@@ -39,6 +39,8 @@ import type { RemapPoint } from './geometry-remap-registry.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
 
 export const ARROW_ALIGN_ATTR = 'se:arrow-align'
+/** The same choice on a width stroke, whose heads are drawn into its outline. */
+export const HEAD_ALIGN_ATTR = 'se:head-align'
 export const ARROW_PTS_ATTR = 'se:arrow-pts'
 export const ARROW_D_ATTR = 'se:arrow-d'
 export const ARROW_TRIM_ATTR = 'se:arrow-trim'
@@ -257,7 +259,8 @@ export const createArrowAlign = (canvas: SvgCanvas): ArrowAlignApi => {
   }
 
   const getArrowAlign = (elem: Element | null | undefined): 'tip' | 'extend' | null => {
-    const mode = elem?.getAttribute(ARROW_ALIGN_ATTR)
+    // a width stroke's heads are part of its outline, and keep their alignment beside them (width-heads.ts)
+    const mode = elem?.getAttribute(elem.hasAttribute('se:taper-d') ? HEAD_ALIGN_ATTR : ARROW_ALIGN_ATTR)
     return mode === 'tip' || mode === 'extend' ? mode : null
   }
 
@@ -351,6 +354,9 @@ export const createArrowAlign = (canvas: SvgCanvas): ArrowAlignApi => {
    * @returns Whether the element took it.
    */
   const setArrowAlign = (elem: Element, mode: 'tip' | 'extend' | null): boolean => {
+    if (elem?.hasAttribute('se:taper-d')) {
+      return svgCanvas.redrawWidthStroke(elem, { [HEAD_ALIGN_ATTR]: mode })
+    }
     if (!mode) {
       if (!elem?.hasAttribute(ARROW_ALIGN_ATTR)) return true
       restore(elem)

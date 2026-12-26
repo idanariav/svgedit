@@ -48,6 +48,8 @@ import type { RemapPoint } from './geometry-remap-registry.ts'
 import { registerLiveStage, canAddStage, commitPlan, attrView } from './live-stack.ts'
 import type { AttrView } from './live-stack.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
+import { outlineWithHeads, headMoves } from './width-heads.ts'
+import { HEAD_ALIGN_ATTR } from './arrow-align.ts'
 import { widthOutline, outlineOptionsOf } from './width-outline.ts'
 import type { OutlineOptions } from './width-outline.ts'
 import { parseDashes } from './dash-fit.ts'
@@ -174,13 +176,26 @@ const outlineOptions = (elem: AttrView): OutlineOptions => outlineOptionsOf((nam
  * @param srcD the centerline
  * @param width the full stroke width
  */
-const outlineOf = (elem: AttrView, srcD: string, width: number): string | null => {
+const strokeOutline = (elem: AttrView, srcD: string, width: number): string | null => {
   const brush = parseBrushSpec(elem.getAttribute(BRUSH_ATTR))
   if (brush) return brushOutline(srcD, brush, parseControls(elem.getAttribute(BRUSH_CONTROLS_ATTR)), buildBrushOutline)
   const profile = parseProfile(elem.getAttribute(WIDTH_PROFILE_ATTR))
   if (profile) return widthOutline(srcD, width, profile, outlineOptions(elem))
   const [start = 100, end = 0] = (elem.getAttribute(TAPER_ATTR) || '').split(',').map(Number)
   return buildTaperOutline(srcD, width, start, end)
+}
+
+/** `strokeOutline` with the stroke's arrowheads (`width-heads.ts`). */
+const outlineOf = (elem: AttrView, srcD: string, width: number): string | null =>
+  outlineWithHeads(elem, srcD, width, (d) => strokeOutline(elem, d, width))
+
+/** The attributes that hand a stroke's markers to its outline: `se:head-*` for `marker-*`, and the head alignment. */
+const takeHeads = (elem: Element): Record<string, string | null> => {
+  const align = elem.getAttribute('se:arrow-align')
+  return {
+    ...headMoves(elem, true),
+    ...(align ? { 'se:arrow-align': null, 'se:arrow-d': null, 'se:arrow-trim': null, [HEAD_ALIGN_ATTR]: align } : {})
+  }
 }
 
 /**
@@ -271,6 +286,8 @@ export interface TaperStrokeApi {
    * `keepTips`: the points go on from a three-point taper the stroke has, so its round tips stay.
    */
   drawWidthProfile(elem: Element, points: Array<[number, number, number]>, keepTips?: boolean): boolean
+  /** Draw a width stroke again after its arrowheads changed, writing `attrs` with it; no history. */
+  redrawWidthStroke(elem: Element, attrs?: Record<string, string | null>): boolean
   /** Give the selected strokes a width profile as one undo step; returns the elements that took it. */
   applyWidthProfile(points: WidthPoint[]): Element[]
   applyTaperStroke(opts?: { start?: number, end?: number }): void
@@ -346,7 +363,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     if (elem.tagName === 'path') return elem
     const path = elem.ownerDocument.createElementNS(NS.SVG, 'path')
     const d = straightData(elem)
-    const drop = ['x1', 'y1', 'x2', 'y2', 'points', 'se:arrow-align', 'se:arrow-pts', 'se:arrow-trim']
+    const drop = ['x1', 'y1', 'x2', 'y2', 'points', 'se:arrow-pts', 'se:arrow-trim']
     for (const attr of elem.attributes) if (!drop.includes(attr.name)) path.setAttribute(attr.name, attr.value)
     path.setAttribute('d', d)
     path.append(...elem.childNodes) // its title and description
@@ -370,18 +387,21 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     const srcD = elem.getAttribute(TAPER_SOURCE_ATTR) ||
       (elem.tagName === 'path' ? elem.getAttribute('se:arrow-d') || elem.getAttribute('d') as string : straightData(elem))
     // drawn before anything is touched: a stroke that cannot be tapered is left exactly as it was
-    const outline = buildTaperOutline(srcD, width, start, end)
-    if (!outline) {
+    const draw = (el: Element) => outlineWithHeads(attrView(el, takeHeads(el) as Record<string, string>), srcD, width, (d) => buildTaperOutline(d, width, start, end))
+    if (!buildTaperOutline(srcD, width, start, end)) {
       warn('Selection is not taperable (needs open stroked subpaths with a length)', null, 'taper-stroke')
       return null
     }
     // line / polyline → equivalent <path> (they can't hold an outline `d`).
     const swapped = elem.tagName !== 'path'
     elem = asPath(elem)
+    const heads = takeHeads(elem)
+    const outline = draw(elem) as string
     // the three-point taper draws no dashes: a profile's go back to the stroke, where Remove finds them
     const dash = elem.hasAttribute(WIDTH_PROFILE_ATTR) ? parseTaperDash(elem.getAttribute(TAPER_DASH_ATTR)) : null
 
     const tapered = {
+      ...heads,
       [WIDTH_PROFILE_ATTR]: null, // the sliders replace a width profile
       [TAPER_DASH_ATTR]: null,
       ...(dash ? { 'stroke-dasharray': dash.array.join(','), 'stroke-dashoffset': dash.offset ? String(dash.offset) : null } : {}),
@@ -417,7 +437,10 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     const paint = style.paint
 
     const dash = parseTaperDash(elem.getAttribute(TAPER_DASH_ATTR))
+    const align = elem.getAttribute(HEAD_ALIGN_ATTR)
     const restored: Record<string, string | null> = {
+      ...headMoves(elem, false),
+      [HEAD_ALIGN_ATTR]: null,
       [TAPER_DASH_ATTR]: null,
       ...(dash ? { 'stroke-dasharray': dash.array.join(','), 'stroke-dashoffset': dash.offset ? String(dash.offset) : null } : {}),
       [WIDTH_PROFILE_ATTR]: null,
@@ -433,12 +456,16 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       [TAPER_SOURCE_ATTR]: null,
       [TAPER_STYLE_ATTR]: null
     }
-    if (svgCanvas.setElementAttributes('Remove taper', elem, restored)) {
-      svgCanvas.selectOnly([elem], true)
-      return elem
+    if (align) {
+      // the heads go back on the line, which is trimmed under them again, in the same step
+      svgCanvas.transact('Remove taper', () => {
+        commitPlan(elem, { attrs: restored, d: null })
+        svgCanvas.setArrowAlign(elem, align as 'tip' | 'extend')
+      })
+    } else if (!svgCanvas.setElementAttributes('Remove taper', elem, restored)) {
+      commitPlan(elem, { attrs: restored, d: null })
+      svgCanvas.undoMgr.record('Remove taper')
     }
-    commitPlan(elem, { attrs: restored, d: null })
-    svgCanvas.undoMgr.record('Remove taper')
     svgCanvas.selectOnly([elem], true)
     return elem
   }
@@ -473,12 +500,13 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
    */
   const drawWidthProfile = (elem: Element, points: WidthPoint[], keepTips = false): boolean => {
     if (!isProfile(points)) return false
-    if (svgCanvas.getArrowAlign(elem)) svgCanvas.setArrowAlign(elem, null) // the centerline is the real, untrimmed one
     const style = taperStyleOf(elem)
     const width = (style ? style.width : parseFloat(elem.getAttribute('stroke-width') ?? '')) || 1
     const paint = style ? style.paint : elem.getAttribute('stroke')
     const opacity = style ? style.opacity ?? null : elem.getAttribute('stroke-opacity')
-    const srcD = (elem.getAttribute(TAPER_SOURCE_ATTR) || elem.getAttribute('d')) as string
+    // the centerline is the real, untrimmed one
+    const srcD = (elem.getAttribute(TAPER_SOURCE_ATTR) || elem.getAttribute('se:arrow-d') || elem.getAttribute('d')) as string
+    const heads = takeHeads(elem)
     // A stroke that was dashed keeps its dashes: they move into the outline's source, as the stroke's width and paint do.
     // A three-point taper leaves them on the element (it cannot draw them); a border's dashes are the border's own.
     const dormant = !elem.hasAttribute(WIDTH_PROFILE_ATTR) && (!elem.hasAttribute(TAPER_SOURCE_ATTR) || (elem.getAttribute('stroke') || 'none') === 'none')
@@ -491,10 +519,12 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     const taper = keepTips && !elem.hasAttribute(WIDTH_PROFILE_ATTR) ? parseTaper(elem.getAttribute(TAPER_ATTR)) : null
     // the taper draws a round tip on an end wider than 2% (`buildTaperOutline`)
     const tips: Record<string, string> = taper && Math.max(taper.start, taper.end) > 2 ? { 'stroke-linecap': 'round' } : {}
-    const outline = widthOutline(srcD, width, points, outlineOptions(attrView(elem, tips)))
+    const view = attrView(elem, { ...tips, ...heads } as Record<string, string>)
+    const outline = outlineWithHeads(view, srcD, width, (d) => widthOutline(d, width, points, outlineOptions(view)))
     if (!outline) return false
     commitPlan(elem, {
       attrs: {
+        ...heads,
         ...tips,
         fill: paint as string,
         'fill-opacity': opacity,
@@ -528,6 +558,15 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       svgCanvas.selectOnly(done, true)
     }
     return done
+  }
+
+  /** Draw a width stroke again after its heads changed (no history). */
+  const redrawWidthStroke = (elem: Element, attrs: Record<string, string | null> = {}): boolean => {
+    const srcD = elem.getAttribute(TAPER_SOURCE_ATTR)
+    const style = taperStyleOf(elem)
+    const outline = srcD && style ? outlineOf(attrView(elem, attrs), srcD, style.width) : null
+    if (outline) commitPlan(elem, { attrs, d: outline })
+    return !!outline
   }
 
   const getBrushSpec = (elem: Element | undefined = svgCanvas.getSelectedElements().filter(Boolean)[0]): BrushSpec | null =>
@@ -566,6 +605,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     canWidthStroke,
     getWidthProfile,
     widthStrokeAsPath: asPath,
+    redrawWidthStroke,
     drawWidthProfile,
     applyWidthProfile,
     applyTaperStroke,

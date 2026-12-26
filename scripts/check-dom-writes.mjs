@@ -25,6 +25,8 @@ const EXEMPT = new Set(['packages/svgcanvas/core/model-render.ts', 'packages/svg
   // the paint preview writes only its own <defs> on the svg root, outside the drawing
   'packages/svgcanvas/core/paint-preview.ts',
   'packages/svgcanvas/core/key-object.ts', 'packages/svgcanvas/core/marquee-view.ts', 'src/editor/extensions/ext-smart-guides/guideOverlay.ts',
+  // the arrowheads of a width stroke are built from paper.js scratch paths: its removals never touch the drawing
+  'packages/svgcanvas/core/width-heads.ts',
   // these rewrite only content on its way in (a load, an import), before the history has it
   'packages/svgcanvas/core/page-frame.ts', 'packages/svgcanvas/core/transform-origin.ts', 'packages/svgcanvas/core/text-space.ts'])
 const WRITE = /\.(?:setAttribute|setAttributeNS|removeAttribute|removeAttributeNS|append|appendChild|prepend|insertBefore|insertAdjacentElement|removeChild|replaceChild|replaceWith|replaceChildren|before|after)\s*\(|\.remove\s*\(\s*\)/g

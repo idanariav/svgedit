@@ -188,6 +188,9 @@ const refAttrs = [
   'marker-mid',
   'marker-start',
   'mask',
+  'se:head-end',
+  'se:head-mid',
+  'se:head-start',
   'stroke'
 ]
 

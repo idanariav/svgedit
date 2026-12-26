@@ -101,8 +101,13 @@ export default defineFeature({
  * @param elem - A graphic element will have an attribute like marker-start
  * @returns The marker element that is linked to the graphic element
      */
+    /** What a head of `elem` is painted with: a width stroke is a filled outline, so its paint is the fill. */
+    const paintOf = (elem: Element): string | null => elem.getAttribute(elem.hasAttribute('se:taper-d') ? 'fill' : 'stroke')
+    /** Where `elem` names its head: `marker-*`, or `se:head-*` on a width stroke, whose outline draws it. */
+    const refAttr = (elem: Element, attr: 'marker-start' | 'marker-mid' | 'marker-end'): string =>
+      elem.hasAttribute('se:taper-d') ? attr.replace('marker-', 'se:head-') : attr
     const getLinked = (elem: Element, attr: 'marker-start' | 'marker-mid' | 'marker-end'): Element | null => {
-      const str = elem.getAttribute(attr)
+      const str = elem.getAttribute(refAttr(elem, attr))
       if (!str) { return null }
       const m = str.match(/\(#(.*)\)/)
       // "url(#mkr_end_svg_1)" would give m[1] = "mkr_end_svg_1"
@@ -140,7 +145,7 @@ export default defineFeature({
       let marker: Element | null | undefined = svgCanvas.getElement(id)
       if (marker) { return undefined }
       if (seType === '' || seType === 'nomarker') { return undefined }
-      const color = el.getAttribute('stroke')
+      const color = paintOf(el)
       const strokeWidth = 10
       const refX = 50
       const refY = 50
@@ -201,7 +206,8 @@ export default defineFeature({
       svgCanvas.transact('Marker size', () => {
         marker.setAttribute('markerWidth', size)
         marker.setAttribute('markerHeight', size)
-        svgCanvas.syncArrowAlign(el)
+        if (el.hasAttribute('se:taper-d')) svgCanvas.redrawWidthStroke(el)
+        else svgCanvas.syncArrowAlign(el)
       })
       svgCanvas.selectorManager.requestSelector(el).resize()
     }
@@ -264,21 +270,23 @@ export default defineFeature({
         let el = selElems[0]
         const marker = getLinked(el, markerName)
         if (marker) { marker.remove() }
-        el.removeAttribute(markerName)
+        const ref = refAttr(el, markerName)
+        el.removeAttribute(ref)
         let val = markerType
         if (val === '') { val = 'nomarker' }
         if (val !== 'nomarker') {
           // Set marker on element
           const id = 'mkr_' + pos + '_' + el.id
           addMarker(id, val)
-          svgCanvas.changeSelectedAttribute(markerName, 'url(#' + id + ')')
+          svgCanvas.changeSelectedAttribute(ref, 'url(#' + id + ')')
           if (el.tagName === 'line' && pos === 'mid') {
             el = convertline(el)
           }
         }
         // New heads go tip-on-end; an aligned element follows its markers.
         if (pos !== 'mid' && val !== 'nomarker' && !svgCanvas.getArrowAlign(el)) svgCanvas.setArrowAlign(el, 'tip')
-        svgCanvas.syncArrowAlign(el)
+        if (el.hasAttribute('se:taper-d')) svgCanvas.redrawWidthStroke(el)
+        else svgCanvas.syncArrowAlign(el)
       })
     }
 
@@ -287,7 +295,7 @@ export default defineFeature({
      *   the associated markers to be the same color.
      */
     const colorChanged = (elem: Element): void => {
-      const color = elem.getAttribute('stroke')
+      const color = paintOf(elem)
 
       mtypes.forEach((pos) => {
         const marker = getLinked(elem, `marker-${pos}`)
@@ -313,15 +321,16 @@ export default defineFeature({
         const markerName = `marker-${pos}` as 'marker-start' | 'marker-mid' | 'marker-end'
         const marker = getLinked(el, markerName)
         if (!marker || !marker.hasAttribute('se_type')) { return } // not created by this extension
-        const url = el.getAttribute(markerName)
+        const ref = refAttr(el, markerName)
+        const url = el.getAttribute(ref)
         // Mirror twins stay linked to their source and share its markers on purpose.
         const partners = (other: Element) => other.getAttribute('se:mirror-of') === el.id || el.getAttribute('se:mirror-of') === other.id
         const shared = Array.from(svgCanvas.getSvgContent().querySelectorAll('*'))
-          .some((other) => other !== el && other.getAttribute(markerName) === url && !partners(other))
+          .some((other) => other !== el && other.getAttribute(ref) === url && !partners(other))
         const newMarkerId = 'mkr_' + pos + '_' + el.id
         if (shared && url !== `url(#${newMarkerId})`) {
           addMarker(newMarkerId, (marker.getAttribute('se_type') as string), el)
-          svgCanvas.changeSelectedAttribute(markerName, 'url(#' + newMarkerId + ')', [el])
+          svgCanvas.changeSelectedAttribute(ref, 'url(#' + newMarkerId + ')', [el])
           svgCanvas.syncArrowAlign(el)
           svgCanvas.call('changed', selElems)
         }
@@ -345,7 +354,7 @@ export default defineFeature({
     })
 
     const hasMarkers = (elem: Element): boolean => Boolean(
-      elem.getAttribute('marker-start') || elem.getAttribute('marker-mid') || elem.getAttribute('marker-end'))
+      mtypes.some((pos) => elem.getAttribute(refAttr(elem, `marker-${pos}`))))
 
     // Derived from each element that differs: the trimmed geometry follows the stroke width, the markers or the source; a
     // marker's colour follows the stroke.

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { setSvgSource, visitAndApproveStorage } from './helpers.js'
+import { openPanel, setSvgSource, visitAndApproveStorage } from './helpers.js'
 
 // Taper stroke (core/taper-stroke.ts, the <se-taper-settings> popover): applying it keeps the whole drawing, and a
 // transform baked into a width stroke (or live corners) keeps its size and shape.
@@ -178,5 +178,89 @@ test.describe('Taper stroke', () => {
     // the end that was thin on its upper side still is: the outline is redrawn from the profile, not just moved
     await on(page, 'two', (c, el) => { c.drawWidthProfile(el, c.getWidthProfile(el)) })
     expect(await drawn(page, 'two')).toEqual(moved)
+  })
+})
+
+test.describe('arrowheads on a width stroke', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await openPanel(page, 'appearance')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const el = c.addSVGElementsFromJson({ element: 'line', attr: { id: 'arrow', x1: 100, y1: 100, x2: 300, y2: 100, stroke: '#000000', 'stroke-width': 6 } })
+      c.selectOnly([el])
+    })
+    await page.locator('#end_marker_list_opts').click()
+    await page.locator('#mkr_end_rightarrow').click()
+  })
+
+  const state = (page) => page.evaluate(() => {
+    const el = document.getElementById('arrow')
+    const box = el.getBBox()
+    return {
+      tag: el.tagName,
+      markerEnd: el.getAttribute('marker-end'),
+      headEnd: el.getAttribute('se:head-end'),
+      align: el.getAttribute('se:head-align') ?? el.getAttribute('se:arrow-align'),
+      right: Math.round(box.x + box.width),
+      height: Math.round(box.height),
+      findings: window.svgEditor.svgCanvas.checkDrawing()
+    }
+  })
+
+  for (const [what, apply] of [
+    ['a taper', () => window.svgEditor.svgCanvas.applyTaperStroke({ start: 100, end: 0 })],
+    ['a width profile', () => window.svgEditor.svgCanvas.applyWidthProfile([[0, 0.2, 0.2], [1, 1, 1]])]
+  ]) {
+    test(`${what} draws the head where the line had it, and removing it gives the marker back`, async ({ page }) => {
+      const before = await state(page)
+      expect(before.markerEnd).toContain('mkr_end_arrow')
+      await page.evaluate(apply)
+      const after = await state(page)
+      expect(after).toMatchObject({ tag: 'path', markerEnd: null, headEnd: before.markerEnd, align: before.align, findings: [] })
+      // the head is 5 stroke widths, 80% of it wide, at the end of the line: far taller than the stroke
+      expect(after.height).toBeGreaterThanOrEqual(23)
+      expect(after.right).toBeGreaterThanOrEqual(268)
+      expect(after.right).toBeLessThanOrEqual(301)
+
+      await page.evaluate(() => window.svgEditor.svgCanvas.removeTaperStroke())
+      expect(await state(page)).toMatchObject({ markerEnd: before.markerEnd, headEnd: null, align: before.align, findings: [] })
+      expect(await page.evaluate(() => document.querySelector('#mkr_end_arrow path').getAttribute('fill'))).toBe('#000000')
+    })
+  }
+
+  test('the Markers section changes and removes the head of a width stroke, and it survives save and load', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.svgCanvas.applyWidthProfile([[0, 1, 1], [1, 1, 1]]))
+    const plain = await state(page)
+    await page.locator('#end_marker_list_opts').click()
+    await page.locator('#mkr_end_nomarker').click()
+    expect((await state(page)).height).toBeLessThanOrEqual(7)
+    await page.locator('#end_marker_list_opts').click()
+    await page.locator('#mkr_end_rightarrow').click()
+    expect((await state(page)).height).toBe(plain.height)
+
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.setSvgString(c.getSvgString())
+    })
+    const loaded = await state(page)
+    expect(loaded.headEnd).toContain('mkr_end_arrow')
+    expect(await page.locator('marker#mkr_end_arrow').count()).toBe(1)
+  })
+
+  test('a duplicate has a head marker of its own, and an export or save keeps it', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.svgCanvas.applyWidthProfile([[0, 1, 1], [1, 1, 1]]))
+    const copy = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      window.svgEditor.commands.run('tool_clone')
+      const el = c.getSelectedElements()[0]
+      const ref = el.getAttribute('se:head-end')
+      return { id: el.id, ref, has: !!c.getElement(/#([^)]+)/.exec(ref)?.[1]), saved: c.getSvgString(), height: Math.round(el.getBBox().height) }
+    })
+    expect(copy.id).not.toBe('arrow')
+    expect(copy.ref).not.toBe((await state(page)).headEnd)
+    expect(copy.has).toBe(true)
+    expect(copy.saved).toContain(copy.ref)
+    expect(copy.height).toBe((await state(page)).height)
   })
 })

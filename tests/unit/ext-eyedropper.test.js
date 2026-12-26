@@ -21,7 +21,6 @@ describe('ext-eyedropper', () => {
       getMode: vi.fn(() => 'eyedropper'),
       getSelectedElements: vi.fn(() => []),
       transact: vi.fn((label, fn) => fn()),
-      getSelectedElements: vi.fn(() => []),
       paintLayers: { applyAppearance: vi.fn() },
       getElement: vi.fn((id) => document.getElementById(id)),
       setMode: vi.fn(),
