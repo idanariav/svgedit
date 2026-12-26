@@ -829,6 +829,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       } else {
       // convert string into XML document
         const newDoc = text2xml(xmlString)
+        // text that is not an SVG would come in as the parser's error message
+        if (newDoc.getElementsByTagName('parsererror').length || newDoc.documentElement.namespaceURI !== NS.SVG) return null
 
         reportRemoved(svgCanvas.prepareSvg(newDoc))
 

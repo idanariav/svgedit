@@ -92,7 +92,6 @@
   "src/editor/dialogs/seAlertDialog.ts",
   "src/editor/dialogs/seConfirmDialog.ts",
   "src/editor/dialogs/seParamsDialog.ts",
-  "src/editor/dialogs/sePromptDialog.ts",
   "src/editor/dialogs/seRecolorDialog.ts",
   "src/editor/dialogs/seSelectDialog.ts",
   "src/editor/dialogs/seTextPromptDialog.ts",

@@ -979,7 +979,6 @@ export default {
     featNotSupported: 'Feature not supported',
     enterNewImgURL: 'Enter the new image URL',
     defsFailOnSave: 'NOTE: Due to a bug in your browser, this image may appear wrong (missing gradients or elements). It will however appear correct once actually saved.',
-    loadingImage: 'Loading image, please wait...',
     saveFromBrowser: "Select 'Save As...' in your browser (possibly via file menu or right-click context-menu) to save this image as a {{type}} file.",
     noteTheseIssues: 'Also note the following issues: ',
     exportFailed: 'The image could not be exported.',

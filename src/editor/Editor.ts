@@ -914,21 +914,20 @@ contents to paste, bypassing the sessionStorage snapshot (see
 `pasteElements`'s `data` param).
    */
   pasteInCenter (data?: unknown[]): void {
-    const { workarea } = this
-    const zoom = this.svgCanvas.getZoom()
-    const x =
-      (workarea.scrollLeft +
-        parseFloat(getComputedStyle(workarea, null).width.replace('px', '')) /
-          2) /
-        zoom -
-      this.svgCanvas.contentW
-    const y =
-      (workarea.scrollTop +
-        parseFloat(getComputedStyle(workarea, null).height.replace('px', '')) /
-          2) /
-        zoom -
-      this.svgCanvas.contentH
+    const { x, y } = this.viewCentre()
     this.svgCanvas.pasteElements('point', x, y, data)
+  }
+
+  /** The middle of the work area on screen. */
+  viewCentreOnScreen (): { x: number, y: number } {
+    const box = this.workarea.getBoundingClientRect()
+    return { x: box.left + this.workarea.clientWidth / 2, y: box.top + this.workarea.clientHeight / 2 }
+  }
+
+  /** The document point in the middle of the view, whatever the zoom, scroll and padding of the work area. */
+  viewCentre (): { x: number, y: number } {
+    const { x, y } = this.viewCentreOnScreen()
+    return this.svgCanvas.frames.docPoint(x, y) ?? { x: 0, y: 0 }
   }
 
   moveUpDownSelected (dir: 'Up' | 'Down'): void {

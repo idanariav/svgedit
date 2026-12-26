@@ -274,10 +274,6 @@ class EditorStartup {
       const alertBox = document.createElement('se-alert-dialog')
       alertBox.setAttribute('id', 'se-alert-dialog')
       this.$container.append(alertBox)
-      // promptDialog added to DOM
-      const promptBox = document.createElement('se-prompt-dialog')
-      promptBox.setAttribute('id', 'se-prompt-dialog')
-      this.$container.append(promptBox)
       // on-brand text prompt dialog (replaces native window.prompt)
       const textPromptBox = document.createElement('se-text-prompt-dialog')
       textPromptBox.setAttribute('id', 'se-text-prompt-dialog')

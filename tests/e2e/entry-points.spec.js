@@ -19,15 +19,16 @@ const centreOf = (page, id) => page.evaluate((i) => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
 }, id)
 
-/** The centre of the visible workarea, in document units (Editor.pasteInCenter's formula). */
+/** The centre of the visible workarea, in document units, measured from where the page is on screen. */
 const viewCentre = (page) => page.evaluate(() => {
   const e = window.svgEditor
-  const wa = e.workarea
+  const wa = e.workarea.getBoundingClientRect()
+  const root = document.querySelector('#svgroot').getBoundingClientRect()
+  const content = document.querySelector('#svgcontent')
   const zoom = e.svgCanvas.getZoom()
-  const cs = getComputedStyle(wa)
   return {
-    x: (wa.scrollLeft + parseFloat(cs.width) / 2) / zoom - e.svgCanvas.contentW,
-    y: (wa.scrollTop + parseFloat(cs.height) / 2) / zoom - e.svgCanvas.contentH
+    x: (wa.left + e.workarea.clientWidth / 2 - root.left - Number(content.getAttribute('x'))) / zoom,
+    y: (wa.top + e.workarea.clientHeight / 2 - root.top - Number(content.getAttribute('y'))) / zoom
   }
 })
 

@@ -40,7 +40,6 @@ interface HTMLElementTagNameMap {
   'se-image-import-dialog': import('./dialogs/imageImportDialog.js').SeImageImportDialog
   'se-img-prop-dialog': import('./dialogs/imagePropertiesDialog.js').SeImgPropDialog
   'se-params-dialog': import('./dialogs/seParamsDialog.js').default
-  'se-prompt-dialog': import('./dialogs/sePromptDialog.js').SePromptDialog
   'se-recolor-dialog': import('./dialogs/seRecolorDialog.js').default
   'se-text-prompt-dialog': import('./dialogs/seTextPromptDialog.js').SeTextPromptDialog
   'se-trace-dialog': import('./dialogs/seTraceDialog.js').SeTraceDialog

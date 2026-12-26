@@ -144,14 +144,14 @@ test.describe('shape-family tools', () => {
     o = await origin(page)
     expect(o.z).toBeCloseTo(2, 1)
     await pick(page, 'arc')
-    await page.mouse.move(...at(100, 100))
+    await page.mouse.move(...at(200, 200))
     await page.mouse.down()
-    await page.mouse.move(...at(160, 140), { steps: 5 })
+    await page.mouse.move(...at(260, 240), { steps: 5 })
     await page.mouse.up()
     const d = await layer(page).locator('> path').getAttribute('d')
     const nums = d.match(/-?\d+(?:\.\d+)?/g).map(Number)
-    expect(nums[0]).toBeCloseTo(100, 0) // starts at the press point
-    expect(nums[1]).toBeCloseTo(100, 0)
+    expect(nums[0]).toBeCloseTo(200, 0) // starts at the press point
+    expect(nums[1]).toBeCloseTo(200, 0)
     // absolute or relative, the arc ends one drag away from where it began
     const box = await page.evaluate(() => {
       const b = document.querySelector('#svgcontent g.layer > path').getBBox()

@@ -27,7 +27,7 @@ const DIALOGS = {
 }
 
 // Elements in dialogs/ that are not themed surfaces themselves.
-const NOT_A_SURFACE = new Set(['se-prompt-dialog']) // wraps se-plain-alert-dialog
+const NOT_A_SURFACE = new Set([])
 
 const selectorOf = (css, marker) => {
   const at = css.indexOf(marker)

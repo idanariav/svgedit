@@ -29,6 +29,13 @@ const detailValue = (e: Event): string => (e as CustomEvent).detail.value
 /** The value of the control a `change` event came from (a `se-spin-input` or `se-input`). */
 const targetValue = (e: Event): string => (e.target as HTMLInputElement).value
 
+/**
+ * The dash pattern the Dash list shows for `el`: a fitted stroke's is the one it was fitted from (its own list is
+ * stretched to the shape), a width-profiled stroke keeps its dashes in `se:taper-dash`.
+ */
+const shownDash = (el: Element): string => el.getAttribute('se:dash-fit') ||
+  (el.getAttribute('se:taper-dash') ?? '').split('|')[0] || el.getAttribute('stroke-dasharray') || 'none'
+
 /*
  * register actions for left panel
  */
@@ -117,12 +124,7 @@ class TopPanel {
 
             $req('stroke_width').value =
               this.selectedElement.getAttribute('stroke-width') || 1
-            // A fitted stroke shows the pattern it was fitted from (its own list is stretched to the shape); a width-profiled
-            // stroke keeps its dashes in `se:taper-dash`, not on a stroke it does not have.
-            $req('stroke_style').value =
-              this.selectedElement.getAttribute('se:dash-fit') ||
-              (this.selectedElement.getAttribute('se:taper-dash') ?? '').split('|')[0] ||
-              this.selectedElement.getAttribute('stroke-dasharray') || 'none'
+            $req('stroke_style').value = shownDash(this.selectedElement)
             $req('stroke_style').setAttribute('value', $req('stroke_style').value)
             this.updateDashFitButton()
           }
@@ -157,7 +159,8 @@ class TopPanel {
 
   /**
    * The Join and Cap lists show what the selection is drawn with (a group's members included), or nothing when they
-   * differ. With nothing selected they keep their value, as the other stroke fields do.
+   * differ; with several shapes selected so do the Width and Dash fields (one shape's are filled by `update`). With
+   * nothing selected they keep their value.
    */
   updateStrokeStyleLists (): void {
     const shapes: Element[] = []
@@ -165,8 +168,16 @@ class TopPanel {
       if (el.tagName !== 'g' && el.tagName !== 'a') shapes.push(el)
       else Array.from(el.children).filter(c => c.tagName !== 'title' && c.tagName !== 'desc').forEach(collect)
     }
-    this.editor.svgCanvas.getSelectedElements().forEach(el => { if (el) collect(el) })
+    const selected = this.editor.svgCanvas.getSelectedElements().filter(Boolean) as Element[]
+    selected.forEach(collect)
     if (!shapes.length) return
+    if (selected.length > 1 || shapes[0] !== selected[0]) {
+      const shared = (values: string[]) => values.every(value => value === values[0]) ? values[0] : ''
+      this.editor.$req('stroke_width').value = shared(shapes.map(el => el.getAttribute('stroke-width') ?? '1'))
+      const dash = shared(shapes.map(shownDash))
+      this.editor.$req('stroke_style').value = dash
+      this.editor.$req('stroke_style').setAttribute('value', dash)
+    }
     const styles = shapes.map(el => getComputedStyle(el))
     for (const [id, prop] of [['stroke_linejoin', 'strokeLinejoin'], ['stroke_linecap', 'strokeLinecap']] as const) {
       const [first, ...rest] = styles.map(style => style[prop])

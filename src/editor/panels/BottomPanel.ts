@@ -73,20 +73,9 @@ class BottomPanel {
           // In pathedit mode, use zoomImage to update path points correctly.
           this.editor.zoomImage(newZoom / zoom)
         } else {
-          const { workarea } = this.editor
-          // Use helper function to compute center only once.
-          const center = getWorkareaCenter(workarea, zoom)
-          this.editor.zoomChanged(
-            window,
-            {
-              width: 0,
-              height: 0,
-              x: center.x,
-              y: center.y,
-              zoom: newZoom
-            },
-            true
-          )
+          // the middle of the view stays put
+          const { x, y } = this.editor.viewCentreOnScreen()
+          this.editor.svgCanvas.zoomAtPoint(newZoom, x, y)
         }
       }
     }
@@ -255,16 +244,6 @@ class BottomPanel {
       this.editor.selectedElement,
       apply
     )
-  }
-}
-
-// Helper function to get the center of the workarea
-const getWorkareaCenter = (workarea: Element, zoom: number) => {
-  const width = parseFloat(getComputedStyle(workarea).width.replace('px', ''))
-  const height = parseFloat(getComputedStyle(workarea).height.replace('px', ''))
-  return {
-    x: (workarea.scrollLeft + width / 2) / zoom,
-    y: (workarea.scrollTop + height / 2) / zoom
   }
 }
 

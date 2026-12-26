@@ -29,7 +29,7 @@ const { registerPanelCommands } = await import('../../../src/editor/panelCommand
 const buildContainer = () => {
   const container = document.createElement('div')
   const ids = [
-    'se-cmenu_canvas', 'angle', 'blur', 'selected_x', 'selected_y', 'stroke_linejoin', 'stroke_linecap',
+    'se-cmenu_canvas', 'angle', 'blur', 'selected_x', 'selected_y', 'stroke_linejoin', 'stroke_linecap', 'stroke_width', 'stroke_style',
     'image_width', 'image_height',
     'tool_undo', 'tool_redo', 'selLayerNames', 'arrange_switch',
     'selection_bar', 'sb_x', 'sb_y', 'sb_w', 'sb_h'

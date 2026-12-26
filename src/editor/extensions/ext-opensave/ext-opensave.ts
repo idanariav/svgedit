@@ -49,8 +49,6 @@ export default defineFeature({
       // shift is the menu entry's: a drop has none, and must not inherit the last import's
       const preserveDimension = e.type !== 'drop' && shiftKey
 
-      $req('se-prompt-dialog').title = svgEditor.i18next.t('notification.loadingImage')
-      $req('se-prompt-dialog').setAttribute('close', 'false')
       // Detected an image
       // svg handling
       let reader: FileReader
@@ -68,7 +66,7 @@ export default defineFeature({
           })
           // highlight imported element, otherwise we get strange empty selectbox
           if (newElement) svgCanvas.selectOnly([newElement])
-          $req('se-prompt-dialog').setAttribute('close', 'true')
+          else seAlert(svgEditor.i18next.t('opensave.import_failed'))
           resetFileInput()
         }
         reader.readAsText(file)
@@ -77,7 +75,6 @@ export default defineFeature({
         reader = new FileReader()
         reader.onloadend = () => {
           insertImageFromHref(svgEditor, String(reader.result))
-          $req('se-prompt-dialog').setAttribute('close', 'true')
           resetFileInput()
         }
         reader.readAsDataURL(file)

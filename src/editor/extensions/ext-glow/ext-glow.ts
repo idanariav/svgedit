@@ -22,7 +22,7 @@
 
 import { createFxComposer } from '../fx-filter.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
-import { wireDisclosures, resetDisclosures, syncDisclosure, isTypingIn } from '../fxDisclosure.ts'
+import { wireDisclosures, resetDisclosures, syncDisclosure } from '../fxDisclosure.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
 import { placeSection } from '../../panels/panelSections.ts'
 
@@ -136,20 +136,25 @@ export default defineFeature({
       if (!panel) return
       panel.style.display = on ? '' : 'none'
       if (!on || !elem) return
+      // the field being typed in keeps its text: "2." read back from the drawing is "2"
+      const put = (id: string, value: string) => {
+        const input = field(id)
+        if (input !== panel.ownerDocument.activeElement) input.value = value
+      }
       const glow = getGlowFromElement(elem) || { outer: null, inner: null }
       for (const kind of (['outer', 'inner'] as GlowKind[])) {
         const g = glow[kind]
         // Blur 0 when off, so the panel reads "no glow" rather than showing
         // phantom active values.
-        field(`glow_${kind}_blur`).value = String(g?.blur ?? 0)
-        field(`glow_${kind}_opacity`).value = String(Math.round((g?.opacity ?? DEFAULTS[kind].opacity) * 100))
-        field(`glow_${kind}_color`).value = g?.color ?? DEFAULTS[kind].color
-        if (kind === 'outer') field('glow_outer_spread').value = String(g?.spread ?? 0)
+        put(`glow_${kind}_blur`, String(g?.blur ?? 0))
+        put(`glow_${kind}_opacity`, String(Math.round((g?.opacity ?? DEFAULTS[kind].opacity) * 100)))
+        put(`glow_${kind}_color`, g?.color ?? DEFAULTS[kind].color)
+        if (kind === 'outer') put('glow_outer_spread', String(g?.spread ?? 0))
         ;(panel.querySelector(`[data-glow="${kind}"]`) as Element).toggleAttribute('data-off', !g)
       }
-      field('glow_inner_source').value = glow.inner?.source ?? DEFAULTS.inner.source
+      put('glow_inner_source', glow.inner?.source ?? DEFAULTS.inner.source)
       const { feather, grayscale } = fx.readEffects(elem)
-      field('glow_feather_radius').value = String(feather?.radius ?? 0)
+      put('glow_feather_radius', String(feather?.radius ?? 0))
       ;(panel.querySelector('[data-glow="feather"]') as Element).toggleAttribute('data-off', !feather)
       ;($req('glow_grayscale') as HTMLInputElement).checked = Boolean(grayscale)
       panel.querySelectorAll('.fx_section').forEach(syncDisclosure)
@@ -180,7 +185,7 @@ export default defineFeature({
       opts.elems.forEach(el => fx.refreshRegion(el))
       // the panel follows the drawing whatever changed it (a class, "apply style")
       const panel = $id('glow_panel')
-      if (shownFor?.isConnected && panel && panel.style.display !== 'none' && !isTypingIn(panel)) showPanel(true, shownFor)
+      if (shownFor?.isConnected && panel && panel.style.display !== 'none') showPanel(true, shownFor)
     })
 
     return {

@@ -175,12 +175,6 @@ mouse events did not reproduce it). That stroke is the one in the test not padde
 `[{"kind":"resize","grip":"e","out":-0.39,"out2":0.27,"shift":false}]`. Replaying that `FUZZ_CASE` passes, as do 25 runs
 of the kind and the next full suite. The change in progress touched path data only, not text.
 
-## ext-opensave: the loading dialog's Cancel does nothing, and a failed import says nothing
-
-`se-prompt-dialog` shows "Loading image" with a Cancel button, but no caller listens to it: the file is imported anyway (it
-takes milliseconds). An SVG that cannot be imported just leaves the drawing as it was. Small: drop the dialog, or wire
-Cancel to the `FileReader` and alert on a null `importSvgString` result.
-
 ## Blend steps drop their keys' blend mode
 
 `blend_make` between two shapes with `mix-blend-mode: multiply` draws the in-between steps in Normal (`keyStyle` in
@@ -192,25 +186,3 @@ Reproduced 2026-12-26. Deferred: what two keys with different modes give is a Bl
 A group's opacity and blur are pushed down to its children on ungroup, its `mix-blend-mode` is not (`group-ops.ts`
 `pushGroupProperty` / `inheritFromGroup`), so the drawing changes look. Reproduced 2026-12-26. Illustrator and VectorCraft
 discard it too, and children that blend one by one do not look like the group did: keep, push down or warn is a decision.
-
-## A dropdown keeps the keyboard after a pick
-
-After a pick in an `se-select` (Blend mode, Dash…), Cmd/Ctrl+Z and the other shortcuts do nothing until a click elsewhere
-(`isTypingTarget`). `EditorStartup` means to blur selects on change, but its `$qa('select')` does not reach the select in
-the shadow root. Reproduced 2026-12-26 on Blend mode. Deferred: blurring on `change` also throws out a keyboard user who
-steps through the list with the arrows (Windows / Linux fire `change` per step).
-
-## The view centre is computed from an assumed canvas offset
-
-`pasteInCenter` (`Editor.ts`) takes the canvas to be three times the drawing (offset = `contentW * zoom`) and both it and
-the zoom controls' centre (`BottomPanel.ts`) ignore `#workarea`'s padding. Reproduced 2026-12-26 for paste: the copy lands
-12 px off centre at 100% and about 340 px off at 25%, where the canvas is the work area's width. One helper for "the
-document point in the middle of the view", measured from `#svgroot`'s screen box as `zoomAtPoint` and the rulers now do,
-would serve both.
-
-## Stroke width and Dash keep the last single shape's value on a multi-selection
-
-`TopPanel.update` runs for a single selection only, so with several shapes selected the Width and Dash fields still show
-what the last single selection had (Join, Cap and opacity follow the selection: `updateStrokeStyleLists`,
-`updateMultiOpacity`). Found 2026-12-26 while fixing `se-list`. The proper fix is one "what the selection shares" reader
-for every stroke field, blank when they differ, run where `updateStrokeStyleLists` runs.

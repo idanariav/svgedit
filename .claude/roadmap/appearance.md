@@ -208,7 +208,6 @@ From the ext-outline bug hunt (2026-12-26). Open:
   `outline_remove` command takes it off. Decide: show the panel whenever an outline is there, or skip such targets.
 - **A foreign filter under an effect is lost on save**: it is remembered in memory only, and the save drops the unreferenced
   definition.
-- **Glow's commit still refills its panel directly**, so typing a decimal there (`2.5`) is rewritten under the caret.
 
 ## Masks (`core/clip-mask.ts`, `core/mask-edit.ts`, `panels/clipMaskRow.ts`)
 

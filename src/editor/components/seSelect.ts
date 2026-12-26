@@ -119,10 +119,16 @@ export class SeSelect extends HTMLElement {
     this.$iconWrap = (this._shadowRoot.querySelector('.icon-wrap') as HTMLSpanElement)
     this.$wrap = (this._shadowRoot.querySelector('.field') as HTMLDivElement)
     // bound here, not on connect: a moved control would bind it again
+    // A pick made with the pointer hands the keyboard back to the drawing; one made with the keys keeps it, so the
+    // list can be stepped through with the arrows.
+    let pointerPick = false
+    this.$select.addEventListener('pointerdown', () => { pointerPick = true })
+    this.$select.addEventListener('keydown', () => { pointerPick = false })
     this.$select.addEventListener('change', () => {
       const value = this.$select.value
       this.dispatchEvent(new CustomEvent('change', { detail: { value } }))
       this.value = value
+      if (pointerPick) this.$select.blur()
     })
   }
 
