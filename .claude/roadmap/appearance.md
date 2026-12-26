@@ -37,6 +37,7 @@ OK, clone-on-write for gradients and filters something unselected also uses.
 
 Done: stroke alignment (inside / outside), extra fills / strokes with opacity, blend and visibility, a stroke's own blend mode, live Outline Stroke, the Appearance section, pattern paint (Pattern tab of the colour dialog), palette links (a palette colour painted on an object stays linked; editing the colour recolours the open drawing's objects; this replaced the per-drawing global swatches and their strip) and graphic styles (a class preset keeps the paint stack). Gradient spread and stop opacity already existed.
 
+- **Shade one side of a shape** (line shading is hand-traced otherwise): a command taking the selection, a side and a band width that adds the part of the shape within that band, painted with a stripe pattern (size 12, weight 2.4, angle -45, no ground is the host's usual hatch) on a shading layer. Pattern paint already hatches a whole shape. Small-medium.
 - **Gradient midpoints** are not a control: an extra stop gives the same curve in SVG.
 - **Stroke gradient along / across a path** (VectorCraft's sliced stroke) is not done: an SVG gradient is in the shape's box. A real along-path gradient needs the stroke outlined and cut into slices.
 - **Knockout groups** (a group whose members do not show through each other) are deferred: they need a mask or filter per group; blend modes cover the common case.
