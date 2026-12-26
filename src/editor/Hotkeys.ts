@@ -188,6 +188,16 @@ export const tooltipText = (name: string, rawShortcut: string | null): string =>
 }
 
 /**
+ * The key a button (or other control) of action `id` shows: a key bound to the control itself, else the one bound to the
+ * command it is a view of (`command="<other id>"`), since a press runs that command.
+ * @returns canonical key, or undefined
+ */
+export const shownKey = (hotkeys: HotkeyManager, id: string): string | undefined => {
+  const command = hotkeys.getAction?.(id)?.el?.getAttribute?.('command')
+  return hotkeys.effectiveKeys(id)[0] ?? (command && command !== id ? hotkeys.effectiveKeys(command)[0] : undefined)
+}
+
+/**
  * Like `tooltipText`, but the key is the action's *effective* binding in the hotkey manager, so a
  * rebinding (or a removed key) shows in the tooltip. An action the manager does not know yet, or one with
  * a read-only hint such as "Z / Ctrl + wheel", keeps the authored `shortcut` attribute.
@@ -198,7 +208,7 @@ export const tooltipText = (name: string, rawShortcut: string | null): string =>
 export const boundTooltipText = (name: string, rawShortcut: string | null, hotkeys: HotkeyManager | undefined | null, id?: string): string => {
   const action = id ? hotkeys?.getAction(id) : undefined
   if (!hotkeys || !id || !action || action.decorative) return tooltipText(name, rawShortcut)
-  const key = hotkeys.effectiveKeys(id)[0]
+  const key = shownKey(hotkeys, id)
   return key ? `${name} [${formatCanonicalShortcut(key)}]` : name
 }
 
@@ -579,6 +589,9 @@ export default class HotkeyManager {
       this.editor.$id('text')?.focus({ preventScroll: true })
     }
     document.addEventListener('keydown', this._textFocus, { capture: true, signal: this.editor?.listenerAbort?.signal })
+    // Buttons connected before this wrote their tooltips without the saved bindings, and without the keys of the
+    // commands ingested since.
+    this._notify()
   }
 
   /** Remove the document keydown dispatcher (call before discarding the editor). */
@@ -620,6 +633,11 @@ export default class HotkeyManager {
       if (a && sameKeys(this.overrides[id], a.defaultKeys)) delete this.overrides[id]
     }
     this._persist()
+    this._notify()
+  }
+
+  /** Tell the `onChange` listeners that the bindings may differ from what they last read. */
+  _notify () {
     for (const fn of this._listeners) {
       try { fn() } catch (err) { logError('A hotkey change listener failed', err, 'Hotkeys') }
     }

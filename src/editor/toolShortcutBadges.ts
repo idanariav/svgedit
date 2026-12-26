@@ -8,7 +8,7 @@
  * it, so it shows that tool's key until it is bound itself.
  * @module toolShortcutBadges
  */
-import { formatBadgeKey } from './Hotkeys.ts'
+import { formatBadgeKey, shownKey } from './Hotkeys.ts'
 
 const TOOL_SELECTOR = 'se-button[id], se-flyingbutton[id], se-shape-library[id]'
 
@@ -17,10 +17,10 @@ const TOOL_SELECTOR = 'se-button[id], se-flyingbutton[id], se-shape-library[id]'
  * @returns the badge text, '' for none
  */
 export const badgeFor = (hotkeys: import('./Hotkeys.ts').default, el: Element): string => {
-  const own = hotkeys.effectiveKeys(el.id)[0]
+  const own = shownKey(hotkeys, el.id)
   if (own) return formatBadgeKey(own)
   const slot = (el as unknown as { activeSlot?: Element }).activeSlot
-  return slot?.id ? formatBadgeKey(hotkeys.effectiveKeys(slot.id)[0]) : ''
+  return slot?.id ? formatBadgeKey(shownKey(hotkeys, slot.id) ?? null) : ''
 }
 
 /**

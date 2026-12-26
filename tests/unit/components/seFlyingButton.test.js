@@ -39,6 +39,19 @@ describe('se-flyingbutton', () => {
     expect(el.shadowRoot.querySelector('.handle')).toBeTruthy()
   })
 
+  it('a click arms nothing while greyed out, and opens the variants while its face is', () => {
+    const el = mountFlyingButton()
+    const armed = vi.fn()
+    el.activeSlot.addEventListener('click', armed)
+    el.disabled = true
+    el.click()
+    expect([armed.mock.calls.length, el.pressed, el.opened]).toEqual([0, false, false])
+    el.disabled = false
+    el.activeSlot.disabled = true
+    el.click()
+    expect([armed.mock.calls.length, el.pressed, el.opened]).toEqual([0, false, true])
+  })
+
   it('captures the slotted se-button children as $elements', () => {
     const el = mountFlyingButton()
     expect(el.$elements.length).toBe(2)

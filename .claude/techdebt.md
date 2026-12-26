@@ -216,3 +216,12 @@ corners are cut by a few units. Small each; the clip one is the only one a drawi
 again until the release. A busy machine or a GC pause is enough, so `pencil-tool.spec.js` "the fitted curve is previewed
 while drawing" fails intermittently under load (seen on a clean tree). The committed stroke is unaffected. Fix: try the fit
 again after some moves, or decide on the stroke's length rather than the clock. Small; a product choice.
+
+## A button that views a command is also listed as a command of its own (2026-12-26)
+
+`se-button` registers every button with an id as a hotkey action, also one whose `command=` names another id
+(`arrange_raise` > `raise`, `align_left_btn` > `align_left`, `tool_hints_view` > `view_tool_hints`; 17 of them). Command
+Search and the Keyboard shortcuts dialog therefore list "Align Left", "Bring to Front" and the like twice. Not hidden yet
+because a few labels differ ("Bring Forward" / "Raise": hiding the button's row loses that search word) and the button ids
+are persisted (a user's own key or favorite on one must keep working). Proper shape: a button that is a view has no action
+of its own (as in VectorCraft, where a toolbar button only names a command); move the better label to the command.

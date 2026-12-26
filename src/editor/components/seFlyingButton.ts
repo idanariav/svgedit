@@ -407,7 +407,10 @@ export class FlyingButton extends HTMLElement {
       case 'SE-FLYINGBUTTON':
         // the menu's own background retargets to the host too, and does nothing
         if (ev.composedPath().includes(this.$menu)) break
-        if (this.pressed) {
+        // greyed out: inert, as a disabled se-button is
+        if (this.disabled) break
+        // a face that is unavailable arms nothing; its other variants may still be usable
+        if (this.pressed || this.activeSlot?.hasAttribute('disabled')) {
           this._open()
         } else {
           ;(this.activeSlot as HTMLElement).click()

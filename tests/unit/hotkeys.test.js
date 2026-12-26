@@ -31,6 +31,25 @@ describe('HotkeyManager over the command registry', () => {
     expect(hk.actions).toBe(editor.commands.table)
   })
 
+  it('a button that views a command of another id shows that command\'s key, unless bound itself', () => {
+    editor.commands.register({ id: 'raise', label: 'raise', keys: 'mod+]', run: () => {} })
+    const el = document.createElement('div')
+    el.setAttribute('command', 'raise')
+    hk.registerEl({ id: 'arrange_raise', el, label: 'Bring Forward' })
+    expect(boundTooltipText('Bring Forward', null, hk, 'arrange_raise')).toBe('Bring Forward [Ctrl+]]')
+    hk.addKey('arrange_raise', 'alt+f')
+    expect(boundTooltipText('Bring Forward', null, hk, 'arrange_raise')).toBe('Bring Forward [Alt+F]')
+  })
+
+  it('tells listeners once it has loaded the saved bindings', () => {
+    localStorage.setItem('svg-edit-hotkeys', JSON.stringify({ sc: ['alt+f'] }))
+    editor.commands.register({ id: 'sc', label: 'sc', keys: 'x', run: () => {} })
+    const seen = []
+    hk.onChange(() => seen.push(hk.effectiveKeys('sc')))
+    hk.register()
+    expect(seen).toEqual([['alt+f']])
+  })
+
   it('ingests editor shortcuts as commands (fn -> run, key -> default keys, pd kept)', () => {
     const fn = vi.fn()
     hk.ingestEditorShortcuts([

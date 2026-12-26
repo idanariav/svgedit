@@ -84,6 +84,10 @@ class LeftPanel {
 or the se-flyingbutton host for a shape variant)
    */
   lockTool (visibleEl: Element): void {
+    // A disabled button blocks its click but not the double-click (or Shift+Enter) that follows: it armed nothing,
+    // and locking would lock whichever tool is still armed.
+    const face = (visibleEl as { activeSlot?: Element }).activeSlot
+    if (visibleEl.hasAttribute('disabled') || face?.hasAttribute('disabled')) return
     this.editor.svgCanvas.setToolLocked(true)
     visibleEl.setAttribute('locked', 'true')
     // close the flyout menu that a double-click may have opened
