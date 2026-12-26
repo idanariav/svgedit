@@ -11,7 +11,7 @@
  * @license MIT
  */
 
-import { parseAnchors, anchorsToD, CLOSE_TOL } from './anchor-path.ts'
+import { parseAnchors, anchorsToD, sameAnchorGeometry, CLOSE_TOL } from './anchor-path.ts'
 import type { SubPath } from './anchor-path.ts'
 import { markAnchorsNear, smoothRegion, BRUSH_CORNER_ANGLE } from './path-fit.ts'
 import { LIVE_ATTRS } from './path-join.ts'
@@ -22,6 +22,8 @@ export const isSmoothable = (el: Element | null | undefined): el is Element =>
 
 interface Target {
   el: Element
+  /** `d` as it was at the press */
+  d: string
   subpaths: SubPath[]
   marks: boolean[][]
   inverse: DOMMatrix
@@ -53,9 +55,10 @@ export const createSmoothBrush = (radius: () => number, tolerance: () => number,
     const ctm = (el as SVGGraphicsElement).getScreenCTM?.()
     const det = ctm ? ctm.a * ctm.d - ctm.b * ctm.c : 0
     if (!ctm || !Number.isFinite(det) || det === 0) return null
-    const subpaths = parseAnchors(el.getAttribute('d') || '', CLOSE_TOL)
+    const d = el.getAttribute('d') || ''
+    const subpaths = parseAnchors(d, CLOSE_TOL)
     if (!subpaths.length) return null
-    return { el, subpaths, marks: subpaths.map((sp) => sp.anchors.map(() => false)), inverse: ctm.inverse(), scale: Math.sqrt(Math.abs(det)), touched: false }
+    return { el, d, subpaths, marks: subpaths.map((sp) => sp.anchors.map(() => false)), inverse: ctm.inverse(), scale: Math.sqrt(Math.abs(det)), touched: false }
   }
 
   return {
@@ -68,8 +71,12 @@ export const createSmoothBrush = (radius: () => number, tolerance: () => number,
         const a = new DOMPoint(from.x, from.y).matrixTransform(t.inverse)
         const b = new DOMPoint(to.x, to.y).matrixTransform(t.inverse)
         if (!markAnchorsNear(t.subpaths, t.marks, a, b, radius() / t.scale)) continue
-        t.touched = true
-        t.el.setAttribute('d', anchorsToD(smoothRegion(t.subpaths, t.marks, tolerance() / t.scale, { smoothness: smoothness(), radius: radius() / t.scale, cornerAngleDeg: BRUSH_CORNER_ANGLE })))
+        const smoothed = smoothRegion(t.subpaths, t.marks, tolerance() / t.scale, { smoothness: smoothness(), radius: radius() / t.scale, cornerAngleDeg: BRUSH_CORNER_ANGLE })
+        // A part with nothing to smooth (a straight line) is left as written: no rewrite, no undo step.
+        const touched = !sameAnchorGeometry(smoothed, t.subpaths, 1e-6)
+        if (!touched && !t.touched) continue
+        t.touched = touched
+        t.el.setAttribute('d', touched ? anchorsToD(smoothed) : t.d)
         changed = true
       }
       return changed

@@ -98,6 +98,20 @@ test.describe('Smooth tool', () => {
     expect(await page.evaluate(() => window.svgEditor.svgCanvas.getMode())).toBe('smooth')
   })
 
+  test('brushing where there is nothing to smooth writes nothing', async ({ page }) => {
+    await setSvgSource(page, `<svg width="800" height="480" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer"><title>Layer 1</title><path id="line" d="m100 200 l200 0" fill="none" stroke="#000000" stroke-width="2"/></g>
+    </svg>`)
+    await select(page, 'line')
+    await tool(page)
+    const before = await page.locator('#svgcontent #line').getAttribute('d')
+    const undo0 = await undoSize(page)
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 100, y: 200 }]))
+    await brush(page, { x: 100, y: 200 }, { x: 300, y: 200 })
+    expect(await page.locator('#svgcontent #line').getAttribute('d')).toBe(before)
+    expect(await undoSize(page)).toBe(undo0)
+  })
+
   test('paths with live geometry are left alone', async ({ page }) => {
     const before = await page.locator('#svgcontent #fx').getAttribute('d')
     await page.evaluate((d) => document.getElementById('fx').setAttribute('se:orig-d', d), before)

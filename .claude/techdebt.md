@@ -162,3 +162,9 @@ popover with its own code: check that it cannot cover its button in a short wind
 With only a caret (no range), Bold, font, size and the like go through `changeSelectedAttribute`, which calls
 `textActions.toSelectMode` (`undo.ts`, inherited from upstream). The next letter typed is then a tool shortcut. With a
 range selected the edit goes on (`setTextRangeStyle`). Keeping the edit open for the whole text is a behaviour decision.
+
+## Flaky e2e: `pencil-continue` › "a stroke away from the ends … makes a new path"
+
+About 1 run in 100 under `--repeat-each`, the first (unselected-end) stroke creates no path (2 found, 3 expected). Seen with and without
+the 2026-12-26 Smooth-brush fix, so it predates it; the cause is unknown (360 runs instrumented with `automation.inspect()` and the
+mouse events did not reproduce it). That stroke is the one in the test not padded with `settle()`, which is the first thing to try.

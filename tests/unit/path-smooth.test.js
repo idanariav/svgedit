@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseAnchors, anchorsToD, flattenSubpaths, polyline } from '../../packages/svgcanvas/core/anchor-path.ts'
-import { markAnchorsNear, smoothRegion } from '../../packages/svgcanvas/core/path-fit.ts'
+import { markAnchorsNear, smoothRegion, gaussianSmooth } from '../../packages/svgcanvas/core/path-fit.ts'
 
 const P = (x, y) => ({ x, y })
 
@@ -168,5 +168,25 @@ describe('smoothRegion options (Smoothness, corner keep) and segment sampling', 
     expect(marks[0]).toEqual([true, true])
     const far = [[false, false]]
     expect(markAnchorsNear([sp], far, P(100, 50), P(100, 60), 3)).toBe(false)
+  })
+})
+
+describe('gaussianSmooth', () => {
+  const bend = Array.from({ length: 101 }, (_, i) => P(i, 3 * Math.sin(i / 3) + 0.02 * i * i))
+
+  it('smooths a run the same from either end, and keeps both ends', () => {
+    const forward = gaussianSmooth(bend, 6)
+    const back = gaussianSmooth([...bend].reverse(), 6).reverse()
+    forward.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(back[i].x, 6)
+      expect(p.y).toBeCloseTo(back[i].y, 6)
+    })
+    expect(forward[0]).toEqual(bend[0])
+    expect(forward[100]).toEqual(bend[100])
+  })
+
+  it('does not drag the samples next to either end along the path', () => {
+    const line = Array.from({ length: 101 }, (_, i) => P(i, 0))
+    gaussianSmooth(line, 6).forEach((p, i) => expect(p.x).toBeCloseTo(i, 1))
   })
 })

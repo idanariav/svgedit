@@ -68,9 +68,10 @@ const segsToSubpath = (segs: Seg[], closed: boolean): SubPath | null => {
 const turnDeg = (a: Seg, b: Seg): number => Math.acos(Math.max(-1, Math.min(1, dot(endTangent(a.c), startTangent(b.c))))) * 180 / Math.PI
 
 /**
- * Smooth a sampled run of points along its length: each point becomes the average of the stroke within about `3 sigma` of
- * it, weighted by a Gaussian of the arc length between them. The ends stay where they are: the run is mirrored in its end
- * points before averaging, so the average at an end is the end itself and the stroke leaves it the way it did.
+ * Smooth a sampled run of points along its length: each point becomes the average of the stroke around it, weighted by a
+ * Gaussian of the arc length between them. The window is centred on the point, reaches `3 sigma` to each side and narrows
+ * towards either end of the run, so the ends stay where they are and a run smooths the same from either direction
+ * (VectorCraft, `craft-libs` `crates/pathops/src/edit.rs`, `smooth_points`).
  * @param sigma the Gaussian's spread, in user units (arc length); 0 returns the points as they are
  */
 export const gaussianSmooth = (pts: Pt[], sigma: number): Pt[] => {
@@ -80,52 +81,28 @@ export const gaussianSmooth = (pts: Pt[], sigma: number): Pt[] => {
   for (let i = 1; i < n; i++) s.push(s[i - 1] + dist(pts[i - 1], pts[i]))
   const total = s[n - 1]
   if (!(total > 0)) return pts
-  const reach = 3 * sigma
-  // the run mirrored in its end points, as far as the kernel reaches (or the run goes)
-  const xs: number[] = []
-  const ps: Pt[] = []
-  const pad = (k: number, from: number, sign: 1 | -1): void => {
-    const e = pts[from]
-    const m = pts[k]
-    const t = sign === 1 ? 2 * s[n - 1] - s[k] : -s[k]
-    xs.push(t)
-    ps.push({ x: 2 * e.x - m.x, y: 2 * e.y - m.y })
-  }
-  for (let k = n - 1; k >= 1 && s[k] <= reach; k--) pad(k, 0, -1)
-  for (let k = 0; k < n; k++) {
-    xs.push(s[k])
-    ps.push(pts[k])
-  }
-  for (let k = n - 2; k >= 0 && total - s[k] <= reach; k--) pad(k, n - 1, 1)
-  const m = xs.length
-  const out: Pt[] = new Array(n)
-  // padding was pushed nearest-first on each side: order the whole thing by arc position
-  const order = xs.map((_, i) => i).sort((a, b) => xs[a] - xs[b])
-  const X = order.map((i) => xs[i])
-  const P = order.map((i) => ps[i])
-  for (let i = 0; i < n; i++) {
-    if (i === 0 || i === n - 1) {
-      out[i] = pts[i]
-      continue
-    }
+  return pts.map((p, i) => {
     const c = s[i]
+    const reach = Math.min(3 * sigma, c, total - c)
+    if (!(reach > 1e-9)) return p
+    const spread = reach / 3
+    // a sample exactly `reach` away counts on both sides, whatever the rounding of the running length
+    const limit = reach * (1 + 1e-9)
+    let j = i
+    while (j > 0 && c - s[j - 1] <= limit) j--
     let wsum = 0
     let x = 0
     let y = 0
-    for (let j = 0; j < m; j++) {
-      if (X[j] < c - reach) continue
-      if (X[j] > c + reach) break
+    for (; j < n && s[j] - c <= limit; j++) {
       // trapezoid weight: half the distance to each neighbour
-      const left = j > 0 ? X[j] - X[j - 1] : 0
-      const right = j + 1 < m ? X[j + 1] - X[j] : 0
-      const w = Math.exp(-((X[j] - c) ** 2) / (2 * sigma * sigma)) * (left + right) / 2
+      const span = s[Math.min(j + 1, n - 1)] - s[Math.max(j - 1, 0)]
+      const w = Math.exp(-((s[j] - c) ** 2) / (2 * spread * spread)) * span / 2
       wsum += w
-      x += w * P[j].x
-      y += w * P[j].y
+      x += w * pts[j].x
+      y += w * pts[j].y
     }
-    out[i] = wsum > 0 ? { x: x / wsum, y: y / wsum } : pts[i]
-  }
-  return out
+    return wsum > 0 ? { x: x / wsum, y: y / wsum } : p
+  })
 }
 
 const simplifySubpath = (sp: SubPath, tol: number, cornerAngleDeg: number, sigma = 0): SubPath => {

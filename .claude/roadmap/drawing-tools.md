@@ -128,7 +128,8 @@ Done: a pencil stroke that starts on an end of the single selected open path ext
 ## Smooth tool (ext-smooth-tool): follow-ups from T2.16
 
 Done: the brush smooths the anchors it passes over, live, in one undo step. Remaining:
-- **Anchors, not segments, are what the brush reaches**: a long segment the drag crosses between two anchors outside the radius is left alone (already smooth enough to have no anchors there). Sampling along segments would let a brush over a sparse curve pull in its neighbours.
+- **A closed loop brushed all over keeps a bump at its seam**: with no corner, `simplifySubpath` opens the loop at anchor 0, and the blur pins that point and each side keeps its own end tangent. VectorCraft blends two runs started half a loop apart (`smooth_loop_points`, `craft-libs` `pathops/src/edit.rs`) and would need a shared seam tangent here too.
+- **A lone-point subpath (`M x,y Z`, a dot with round caps) is deleted** when anything else in its path is rewritten: `parseAnchors` drops subpaths of one anchor, for every anchor-model writer, not just the brush.
 - **The neighbouring unmarked anchors keep their handle directions**, so a fit that has to leave an anchor at a steep angle (a jittery stroke right at the edge of the brush) keeps some wiggle there: the edge of the brush is smoothed less than the middle. Freeing the end tangents would smooth more but break the join.
 - **A closed path whose first anchor is smoothed starts at a different anchor afterwards** (it is opened at the first unmarked anchor), which moves the dash pattern's phase.
 - **Targets are the selected paths, else the one under the press**: pressing a few pixels beside a thin path with nothing selected does nothing (no nearest-path search).
