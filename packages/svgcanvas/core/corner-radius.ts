@@ -30,7 +30,7 @@
  * VectorCraft (https://github.com/storytold/vectorcraft),
  * `crates/geom/src/corners.rs`, MIT OR Apache-2.0.
  *
- * `remapCornerSource(elem, remap, scalew, scaleh)` is registered with
+ * `remapCornerSource(elem, remap)` is registered with
  * `geometry-remap-registry.js` (from this module's own `init`) and run by
  * `coords.js` `remapElement` when a transform is baked into a cut path: it
  * remaps the stored source, scales the radii uniformly, and regenerates `d` —
@@ -43,8 +43,8 @@
 
 import type SvgCanvas from '../svgcanvas.ts'
 import { NS } from './namespaces.ts'
-import { registerGeometryRemap } from './geometry-remap-registry.ts'
-import type { RemapPoint, RemapScale } from './geometry-remap-registry.ts'
+import { registerGeometryRemap, remapDeterminant } from './geometry-remap-registry.ts'
+import type { RemapPoint } from './geometry-remap-registry.ts'
 import { registerLiveStage, stackSource, canAddStage, planStack, removalSet, commitPlan } from './live-stack.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
 import { parseAnchors, hasIn, hasOut, isLineSegment, sameAnchorGeometry, CLOSE_TOL, drawsInk } from './anchor-path.ts'
@@ -347,7 +347,7 @@ export const isCornerStateCurrent = (elem: Element): boolean => {
  * uniform scale factor, regenerate `d`.
  * @param remap - `(x, y) → {x, y}` from remapElement.
  */
-export const remapCornerSource = (elem: Element, remap: RemapPoint, scalew: RemapScale, scaleh: RemapScale): void => {
+export const remapCornerSource = (elem: Element, remap: RemapPoint): void => {
   const src = elem.getAttribute(CORNER_SOURCE_ATTR)
   if (!src) return
   const subpaths = parseSource(src)
@@ -359,7 +359,7 @@ export const remapCornerSource = (elem: Element, remap: RemapPoint, scalew: Rema
   for (const sp of subpaths) {
     sp.anchors = sp.anchors.map((a) => ({ p: map(a.p), hIn: map(a.hIn), hOut: map(a.hOut) }))
   }
-  const k = Math.sqrt(Math.abs(scalew(1) * scaleh(1)))
+  const k = Math.sqrt(Math.abs(remapDeterminant(remap)))
   const spec = parseCornerSpec(elem.getAttribute(CORNER_RADIUS_ATTR))
   const scaled = {
     uniform: spec.uniform != null ? round6(spec.uniform * k) : null,

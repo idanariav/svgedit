@@ -43,8 +43,8 @@ import type { BrushSpec, BrushControl } from './brush-model.ts'
 import { buildBrushOutline } from './brush-stroke.ts'
 import { warn } from '../common/logger.ts'
 import { getPaperScope, toAbsolutePathData } from './paper-utils.ts'
-import { registerGeometryRemap } from './geometry-remap-registry.ts'
-import type { RemapPoint, RemapScale } from './geometry-remap-registry.ts'
+import { registerGeometryRemap, remapDeterminant } from './geometry-remap-registry.ts'
+import type { RemapPoint } from './geometry-remap-registry.ts'
 import { registerLiveStage, canAddStage, commitPlan, attrView } from './live-stack.ts'
 import type { AttrView } from './live-stack.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
@@ -69,63 +69,71 @@ export const profile = (t: number, s: number, e: number): number => (1 - t) * (1
 const CAP_ANGLES = [30, 60, 90, 120, 150]
 
 /**
- * Build the filled-outline `d` for a centerline with a tapered width.
- * @param d - Centerline path data (single open subpath).
+ * The closed outline of one open subpath with a tapered width, or null when nothing could be drawn.
+ */
+const taperSubpath = (sc: paper.PaperScope, child: paper.Path, width: number, s: number, e: number): string | null => {
+  const origin = new sc.Point(0, 0) // paper's `rotate` takes its centre; the origin is what it defaults to
+  const total = child.length
+  const steps = Math.max(48, Math.min(220, Math.round(total / 3)))
+  const left: paper.Point[] = []
+  const right: paper.Point[] = []
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const off = Math.min(total, total * t)
+    const p = child.getPointAt(off)
+    const n = child.getNormalAt(off)
+    if (!p || !n) continue
+    const hw = Math.max(0.01, width * profile(t, s, e)) / 2
+    left.push(p.add(n.multiply(hw)))
+    right.push(p.subtract(n.multiply(hw)))
+  }
+  if (left.length < 2) return null
+
+  // Round caps at tips that still have width. The sweep sign is chosen so
+  // rotating the normal passes through the outward tangent direction.
+  const n0 = child.getNormalAt(0)
+  const t0 = child.getTangentAt(0)
+  const nE = child.getNormalAt(total)
+  const sign = n0.rotate(90, origin).subtract(t0).length < n0.rotate(-90, origin).subtract(t0).length ? 1 : -1
+  const p0 = child.getPointAt(0)
+  const pE = child.getPointAt(total)
+  const hw0 = Math.max(0.01, width * profile(0, s, e)) / 2
+  const hwE = Math.max(0.01, width * profile(1, s, e)) / 2
+  const endCap = e > 0.02
+    ? CAP_ANGLES.map((a) => pE.add(nE.multiply(hwE).rotate(sign * a, origin)))
+    : []
+  const startCap = s > 0.02
+    ? CAP_ANGLES.map((a) => p0.add(n0.multiply(-hw0).rotate(sign * a, origin)))
+    : []
+
+  const outline = new sc.Path({
+    segments: [...left, ...endCap, ...right.reverse(), ...startCap],
+    closed: true
+  })
+  outline.simplify(0.4)
+  const out = outline.pathData
+  outline.remove()
+  return out || null
+}
+
+/**
+ * Build the filled-outline `d` for a centerline with a tapered width: each of its subpaths gets the profile.
+ * @param d - Centerline path data (open subpaths).
  * @param width - Full stroke width.
  * @param startPct - Tip width at the start, % of full (0–100).
  * @param endPct - Tip width at the end, % of full (0–100).
- * @returns Outline path data, or null when not taperable.
+ * @returns Outline path data, or null when not taperable (a closed subpath, no length, no width).
  */
 export const buildTaperOutline = (d: string, width: number, startPct: number, endPct: number): string | null => {
   const sc = getPaperScope()
-  const origin = new sc.Point(0, 0) // paper's `rotate` takes its centre; the origin is what it defaults to
   const compound = new sc.CompoundPath(d)
   try {
-    const child = (compound.children?.length ? compound.children[0] : compound) as paper.Path
-    if (!child.length || child.closed || !(width > 0)) return null
+    const subpaths = ((compound.children?.length ? compound.children : [compound]) as paper.Path[]).filter((p) => p.length)
+    if (!subpaths.length || subpaths.some((p) => p.closed) || !(width > 0)) return null
     const s = Math.max(0, Math.min(1, startPct / 100))
     const e = Math.max(0, Math.min(1, endPct / 100))
-    const total = child.length
-    const steps = Math.max(48, Math.min(220, Math.round(total / 3)))
-    const left: paper.Point[] = []
-    const right: paper.Point[] = []
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps
-      const off = Math.min(total, total * t)
-      const p = child.getPointAt(off)
-      const n = child.getNormalAt(off)
-      if (!p || !n) continue
-      const hw = Math.max(0.01, width * profile(t, s, e)) / 2
-      left.push(p.add(n.multiply(hw)))
-      right.push(p.subtract(n.multiply(hw)))
-    }
-    if (left.length < 2) return null
-
-    // Round caps at tips that still have width. The sweep sign is chosen so
-    // rotating the normal passes through the outward tangent direction.
-    const n0 = child.getNormalAt(0)
-    const t0 = child.getTangentAt(0)
-    const nE = child.getNormalAt(total)
-    const sign = n0.rotate(90, origin).subtract(t0).length < n0.rotate(-90, origin).subtract(t0).length ? 1 : -1
-    const p0 = child.getPointAt(0)
-    const pE = child.getPointAt(total)
-    const hw0 = Math.max(0.01, width * profile(0, s, e)) / 2
-    const hwE = Math.max(0.01, width * profile(1, s, e)) / 2
-    const endCap = e > 0.02
-      ? CAP_ANGLES.map((a) => pE.add(nE.multiply(hwE).rotate(sign * a, origin)))
-      : []
-    const startCap = s > 0.02
-      ? CAP_ANGLES.map((a) => p0.add(n0.multiply(-hw0).rotate(sign * a, origin)))
-      : []
-
-    const outline = new sc.Path({
-      segments: [...left, ...endCap, ...right.reverse(), ...startCap],
-      closed: true
-    })
-    outline.simplify(0.4)
-    const out = outline.pathData
-    outline.remove()
-    return out || null
+    const outlines = subpaths.map((p) => taperSubpath(sc, p, width, s, e))
+    return outlines.every(Boolean) ? outlines.join(' ') : null
   } catch (err) {
     warn('Taper outline failed', err, 'taper-stroke')
     return null
@@ -182,7 +190,7 @@ const outlineOf = (elem: AttrView, srcD: string, width: number): string | null =
  * @param remap - `(x, y) → {x, y}` from remapElement.
  */
 export const remapTaperSource = (
-  elem: Element, remap: RemapPoint, scalew: RemapScale, scaleh: RemapScale, svgCanvas: SvgCanvas
+  elem: Element, remap: RemapPoint, _scalew: unknown, _scaleh: unknown, svgCanvas: SvgCanvas
 ): void => {
   const src = elem.getAttribute(TAPER_SOURCE_ATTR)
   const style = elem.getAttribute(TAPER_STYLE_ATTR)
@@ -200,8 +208,8 @@ export const remapTaperSource = (
   if (!newSrc) return
 
   const sep = style.indexOf('|')
-  const width = (parseFloat(style.slice(0, sep)) || 1) *
-    Math.sqrt(Math.abs(scalew(1) * scaleh(1)))
+  const det = remapDeterminant(remap)
+  const width = (parseFloat(style.slice(0, sep)) || 1) * Math.sqrt(Math.abs(det))
   const paint = style.slice(sep + 1)
   // Normalize before storing: this source is also restored verbatim onto
   // `d` by removeTaperStroke, so it needs to be node-edit-safe too, not
@@ -217,9 +225,17 @@ export const remapTaperSource = (
     const nominal = parseDashes(elem.getAttribute('se:dash-fit'))
     if (nominal) elem.setAttribute('se:dash-fit', nominal.map((v) => Math.round(v * factor * 1e5) / 1e5).join(','))
   }
-  // a brush stroke's size is its own: it follows the width the remap scaled
+  // a mirror puts the left side of the direction of travel on the right
+  const profile = det < 0 ? parseProfile(elem.getAttribute(WIDTH_PROFILE_ATTR)) : null
+  if (profile) elem.setAttribute(WIDTH_PROFILE_ATTR, formatProfile(profile.map(([t, left, right]): WidthPoint => [t, right, left])))
+  // a brush stroke's size is its own: it follows the width the remap scaled, and its nib turns (or mirrors) with the shape
   const brush = parseBrushSpec(elem.getAttribute(BRUSH_ATTR))
-  if (brush) elem.setAttribute(BRUSH_ATTR, formatBrushSpec({ ...brush, size: Math.round(width * 1e4) / 1e4 }))
+  if (brush) {
+    const rad = brush.angle * Math.PI / 180
+    const tip = remap(Math.cos(rad), Math.sin(rad))
+    const angle = Math.atan2(tip.y - o.y, tip.x - o.x) * 180 / Math.PI
+    elem.setAttribute(BRUSH_ATTR, formatBrushSpec({ ...brush, angle: Math.round(angle * 1e4) / 1e4, size: Math.round(width * 1e4) / 1e4 }))
+  }
   const outline = outlineOf(elem, absSrc, width)
   if (outline) elem.setAttribute('d', elem.hasAttribute(WIDTH_PROFILE_ATTR) || elem.hasAttribute(BRUSH_ATTR) ? outline : toAbsolutePathData(outline, svgCanvas))
 }
@@ -280,7 +296,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
   registerAttrValidator(TAPER_DASH_ATTR, validateTaperDash)
   registerAttrValidator(BRUSH_ATTR, validateBrushSpec)
   registerAttrValidator(BRUSH_CONTROLS_ATTR, validateControls)
-  registerAttrValidator(TAPER_STYLE_ATTR, (value) => (/^[\d.]+\|.+$/.test(value) ? true : 'is not "width|paint"'))
+  registerAttrValidator(TAPER_STYLE_ATTR, (value) => (/^[\d.]+\|.+$/.test(value) && parseFloat(value) > 0 ? true : 'is not "width|paint" with a width above nothing'))
 
   /**
    * Whether the taper tool applies to this element right now: an already
@@ -294,7 +310,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     if (!['line', 'polyline', 'path'].includes(elem.tagName)) return false
     if ((elem.getAttribute('stroke') || 'none') === 'none') return false
     if (elem.tagName !== 'line' && (elem.getAttribute('fill') || 'none') !== 'none') return false
-    if (elem.tagName === 'path' && /[zZ]\s*$/.test(elem.getAttribute('d') || '')) return false
+    if (elem.tagName === 'path' && /z/i.test(elem.getAttribute('d') || '')) return false // a closed piece has no tips
     return true
   }
 
@@ -309,63 +325,66 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     return { start: start ?? 100, end: end ?? 0 }
   }
 
+  /** The path data of a line or polyline, from its real ends when arrowhead alignment trimmed them. */
+  const straightData = (elem: Element): string => {
+    let pts: Array<{ x: number, y: number }> | null = svgCanvas.getArrowSourcePoints(elem)
+    if (!pts && elem.tagName === 'line') {
+      pts = [{ x: Number(elem.getAttribute('x1')), y: Number(elem.getAttribute('y1')) }, { x: Number(elem.getAttribute('x2')), y: Number(elem.getAttribute('y2')) }]
+    } else if (!pts) {
+      const c = (elem.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number)
+      pts = []
+      for (let i = 0; i + 1 < c.length; i += 2) pts.push({ x: c[i], y: c[i + 1] })
+    }
+    return pts.map((p: { x: number, y: number }, i: number) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ')
+  }
+
+  /**
+   * A line or polyline as the equivalent `<path>` (keeping its id and attributes), in place and without
+   * history: for use inside an open transaction. Any path is returned as it is.
+   */
+  const asPath = (elem: Element): Element => {
+    if (elem.tagName === 'path') return elem
+    const path = elem.ownerDocument.createElementNS(NS.SVG, 'path')
+    const d = straightData(elem)
+    const drop = ['x1', 'y1', 'x2', 'y2', 'points', 'se:arrow-align', 'se:arrow-pts', 'se:arrow-trim']
+    for (const attr of elem.attributes) if (!drop.includes(attr.name)) path.setAttribute(attr.name, attr.value)
+    path.setAttribute('d', d)
+    path.append(...elem.childNodes) // its title and description
+    elem.before(path)
+    elem.remove()
+    return path
+  }
+
   /**
    * Apply (or re-apply) a taper to the selected stroked path as one undo
-   * step. Lines/polylines are swapped for a `<path>` in the same batch.
+   * step. Lines/polylines become a `<path>` with the same id in the same step.
    * @param params - Tip widths, % of full.
    */
   const applyTaperStroke = ({ start = 100, end = 0 }: { start?: number, end?: number } = {}): Element | null => {
     let [elem] = svgCanvas.getSelectedElements().filter(Boolean)
     if (!elem || !canTaperStroke(elem)) return null
-    let swapped = false
-    const doc = elem.ownerDocument
-
-    // line / polyline → equivalent <path> (they can't hold an outline `d`).
-    if (elem.tagName === 'line' || elem.tagName === 'polyline') {
-      let d: string
-      // Arrowhead alignment belongs to the line: the tapered path starts from the real, untrimmed ends.
-      const dropAttrs = ['x1', 'y1', 'x2', 'y2', 'points', 'se:arrow-align', 'se:arrow-pts', 'se:arrow-trim']
-      const real = svgCanvas.getArrowSourcePoints(elem)
-      if (real) {
-        d = real.map((p: { x: number, y: number }, i: number) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ')
-      } else if (elem.tagName === 'line') {
-        d = `M${elem.getAttribute('x1')},${elem.getAttribute('y1')} L${elem.getAttribute('x2')},${elem.getAttribute('y2')}`
-      } else {
-        const coords = (elem.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number)
-        if (coords.length < 4) return null
-        d = ''
-        for (let i = 0; i + 1 < coords.length; i += 2) {
-          d += `${i === 0 ? 'M' : 'L'}${coords[i]},${coords[i + 1]} `
-        }
-        d = d.trim()
-      }
-      const path = doc.createElementNS(NS.SVG, 'path')
-      for (const attr of elem.attributes) {
-        if (dropAttrs.includes(attr.name)) continue
-        path.setAttribute(attr.name, attr.value)
-      }
-      path.setAttribute('d', d)
-      path.id = svgCanvas.getNextId()
-      elem.before(path)
-      swapped = true
-      elem.remove()
-      elem = path
-    }
-
     const style = taperStyleOf(elem)
     const width = (style ? style.width : parseFloat(elem.getAttribute('stroke-width') ?? '')) || 1
     const paint = style ? style.paint : elem.getAttribute('stroke')
     const opacity = style ? style.opacity ?? null : elem.getAttribute('stroke-opacity')
-    const srcD = (elem.getAttribute(TAPER_SOURCE_ATTR) || elem.getAttribute('se:arrow-d') || elem.getAttribute('d')) as string
+    const srcD = elem.getAttribute(TAPER_SOURCE_ATTR) ||
+      (elem.tagName === 'path' ? elem.getAttribute('se:arrow-d') || elem.getAttribute('d') as string : straightData(elem))
+    // drawn before anything is touched: a stroke that cannot be tapered is left exactly as it was
     const outline = buildTaperOutline(srcD, width, start, end)
     if (!outline) {
-      warn('Selection is not taperable (needs a single open stroked subpath)', null, 'taper-stroke')
+      warn('Selection is not taperable (needs open stroked subpaths with a length)', null, 'taper-stroke')
       return null
     }
+    // line / polyline → equivalent <path> (they can't hold an outline `d`).
+    const swapped = elem.tagName !== 'path'
+    elem = asPath(elem)
+    // the three-point taper draws no dashes: a profile's go back to the stroke, where Remove finds them
+    const dash = elem.hasAttribute(WIDTH_PROFILE_ATTR) ? parseTaperDash(elem.getAttribute(TAPER_DASH_ATTR)) : null
 
     const tapered = {
       [WIDTH_PROFILE_ATTR]: null, // the sliders replace a width profile
-      [TAPER_DASH_ATTR]: null, // and the three-point taper has no dashes
+      [TAPER_DASH_ATTR]: null,
+      ...(dash ? { 'stroke-dasharray': dash.array.join(','), 'stroke-dashoffset': dash.offset ? String(dash.offset) : null } : {}),
       d: toAbsolutePathData(outline, svgCanvas),
       fill: paint as string,
       'fill-opacity': opacity,
@@ -447,29 +466,6 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     parseProfile(elem?.getAttribute(WIDTH_PROFILE_ATTR))
 
   /**
-   * A line or polyline as the equivalent `<path>` (keeping its id and attributes), in place and without
-   * history: for use inside an open transaction. Any path is returned as it is.
-   */
-  const asPath = (elem: Element): Element => {
-    if (elem.tagName === 'path') return elem
-    let pts: Array<{ x: number, y: number }> | null = svgCanvas.getArrowSourcePoints(elem)
-    if (!pts && elem.tagName === 'line') {
-      pts = [{ x: Number(elem.getAttribute('x1')), y: Number(elem.getAttribute('y1')) }, { x: Number(elem.getAttribute('x2')), y: Number(elem.getAttribute('y2')) }]
-    } else if (!pts) {
-      const c = (elem.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number)
-      pts = []
-      for (let i = 0; i + 1 < c.length; i += 2) pts.push({ x: c[i], y: c[i + 1] })
-    }
-    const path = elem.ownerDocument.createElementNS(NS.SVG, 'path')
-    const drop = ['x1', 'y1', 'x2', 'y2', 'points', 'se:arrow-align', 'se:arrow-pts', 'se:arrow-trim']
-    for (const attr of elem.attributes) if (!drop.includes(attr.name)) path.setAttribute(attr.name, attr.value)
-    path.setAttribute('d', pts.map((p: { x: number, y: number }, i: number) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' '))
-    elem.before(path)
-    elem.remove()
-    return path
-  }
-
-  /**
    * Draw `elem` (a path that can take a width profile) with the profile, regenerating the outline from its stored
    * centerline. Records no history: use it inside `transact` or a tool gesture.
    * @param keepTips edit of a stroke that only has a three-point taper: its tips are round whatever `stroke-linecap` says, so say so
@@ -484,7 +480,9 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     const opacity = style ? style.opacity ?? null : elem.getAttribute('stroke-opacity')
     const srcD = (elem.getAttribute(TAPER_SOURCE_ATTR) || elem.getAttribute('d')) as string
     // A stroke that was dashed keeps its dashes: they move into the outline's source, as the stroke's width and paint do.
-    const dashed = !elem.hasAttribute(TAPER_SOURCE_ATTR) ? parseDashes(elem.getAttribute('stroke-dasharray')) : null
+    // A three-point taper leaves them on the element (it cannot draw them); a border's dashes are the border's own.
+    const dormant = !elem.hasAttribute(WIDTH_PROFILE_ATTR) && (!elem.hasAttribute(TAPER_SOURCE_ATTR) || (elem.getAttribute('stroke') || 'none') === 'none')
+    const dashed = dormant ? parseDashes(elem.getAttribute('stroke-dasharray')) : null
     if (dashed?.some((v) => v > 0)) {
       elem.setAttribute(TAPER_DASH_ATTR, formatTaperDash({ array: dashed, offset: parseFloat(elem.getAttribute('stroke-dashoffset') ?? '') || 0 }))
       elem.removeAttribute('stroke-dasharray')

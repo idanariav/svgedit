@@ -15,7 +15,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'zero-width-stroke'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -314,5 +314,12 @@ describe('repair-drawings: dangling-marker', () => {
     const bad = doc(`${kept}<line id="a" marker-end="url(#mkr_end_a)" stroke="#000"/>`)
     expect(repair.run(bad)).toBe(doc(`${kept}<line id="a" stroke="#000"/>`))
     expect(repair.run(repair.run(bad))).toBe(repair.run(bad))
+  })
+
+  it('zero-width-stroke keeps the outline of a width stroke that lost its width, and leaves the others', () => {
+    const repair = REPAIRS.find((r) => r.name === 'zero-width-stroke')
+    const lost = '<path id="a" d="M0,0 L1,1 z" fill="#000000" stroke="none" se:taper="100,0" se:taper-d="M0,0 L1,1" se:taper-style="0|#000000"/>'
+    const kept = '<path id="b" d="M0,0 L1,1 z" se:taper-d="M0,0 L1,1" se:taper-style="0.5|#000000"/>'
+    expect(repair.run(lost + kept)).toBe('<path id="a" d="M0,0 L1,1 z" fill="#000000" stroke="none"/>' + kept)
   })
 })

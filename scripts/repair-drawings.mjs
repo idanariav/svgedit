@@ -230,6 +230,15 @@ export const REPAIRS = [
     name: 'dangling-marker',
     run: (source) => source.replace(/\smarker-(?:start|mid|end)="url\(#(mkr_(?:start|mid|end)_[^)"]+)\)"/g, (attr, id) =>
       source.includes(`id="${id}"`) ? attr : '')
+  },
+  {
+    // A turn baked into a width stroke scaled its width by the matrix's diagonal, which a quarter turn takes to zero
+    // (checkDrawing's `se:taper-style` rule). The outline drawn is still right but the width is lost and the next edit
+    // would draw it 1 unit wide: drops the live data and keeps the outline as a plain filled path.
+    name: 'zero-width-stroke',
+    run: (source) => source.replace(/<path\b[^>]*>/g, (tag) => /\sse:taper-style="0\|/.test(tag)
+      ? tag.replace(/\sse:(?:taper|taper-d|taper-style|taper-dash|width-profile|nib|nib-c|orig-d|corner-radius|fx|fx-d)="[^"]*"/g, '')
+      : tag)
   }
 ]
 

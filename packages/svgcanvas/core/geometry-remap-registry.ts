@@ -25,6 +25,18 @@ export type GeometryRemapFn = (elem: Element, remap: RemapPoint, scalew: RemapSc
 const registry = new Map<string, GeometryRemapFn>()
 
 /**
+ * The determinant of the affine map behind `remap`: negative for a mirror, and its square root (of the absolute value) is
+ * what a size with no direction (a stroke width, a radius) scales by. `scalew` / `scaleh` are only the matrix's diagonal,
+ * which a turn takes to zero: never size a width or a radius from them.
+ */
+export const remapDeterminant = (remap: RemapPoint): number => {
+  const o = remap(0, 0)
+  const x = remap(1, 0)
+  const y = remap(0, 1)
+  return (x.x - o.x) * (y.y - o.y) - (y.x - o.x) * (x.y - o.y)
+}
+
+/**
  * Register a remap hook for elements carrying `attrName`.
  * @function module:geometry-remap-registry.registerGeometryRemap
  * @param attrName - Attribute that marks an element as owned by this hook, e.g. `se:orig-d`.

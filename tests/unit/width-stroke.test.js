@@ -38,6 +38,14 @@ describe('width profiles on the canvas', () => {
     element, attr: { id: svgCanvas.getNextId(), stroke: '#336699', 'stroke-width': 10, fill: 'none', ...attr }
   })
 
+  it('checkDrawing flags a width stroke that lost its width', () => {
+    const flagged = () => svgCanvas.checkDrawing().filter((p) => p.message.includes('se:taper-style'))
+    const el = make('path', { d: 'M0,0 L10,0', 'se:taper-style': '2.5|#000000' })
+    expect(flagged()).toHaveLength(0)
+    el.setAttribute('se:taper-style', '0|#000000')
+    expect(flagged()).toHaveLength(1)
+  })
+
   it('which elements can take a profile', () => {
     expect(svgCanvas.canWidthStroke(make('line', { x1: 0, y1: 0, x2: 50, y2: 0 }))).toBe(true)
     expect(svgCanvas.canWidthStroke(make('polyline', { points: '0,0 10,10 30,0' }))).toBe(true)
