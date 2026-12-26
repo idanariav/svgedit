@@ -15,7 +15,7 @@ import { getPaperScope, scaleStrokeWidth, toAbsolutePathData } from './paper-uti
 import { buildPlanarMap } from './planar-map.ts'
 import { pathfinderPieces, MIN_SHAPES } from './pathfinder.ts'
 import type { PathfinderOp } from './pathfinder.ts'
-import { elementToShape, intoContentFrame, intoParentFrame, lookOfShape, parentFrameScale } from './shape-input.ts'
+import { elementToShape, intoContentFrame, intoParentFrame, lookOfShape, parentFrameScale, ownFilter } from './shape-input.ts'
 import type { MapShape } from './planar-map.ts'
 
 export { collectLeaves, getAncestorMatrix, getStyleSourceElem, getBakedStyleScale } from './shape-input.ts'
@@ -68,6 +68,8 @@ const performPathfinder = (op: PathfinderOp, canvas: SvgCanvas): PathfinderOutco
       const dest = elems[piece.at]
       const attrs = { ...styles[piece.style] }
       scaleStrokeWidth(attrs, 1 / parentFrameScale(dest))
+      const filter = ownFilter(attrs, dest, () => canvas.getNextId())
+      if (filter) canvas.insertLooseElements([{ parent: canvas.findDefs(), el: filter }])
       const path = canvas.addSVGElementsFromJson({
         element: 'path',
         attr: { id: canvas.getNextId(), d: toAbsolutePathData(intoParentFrame(piece.d, dest), canvas), ...attrs }

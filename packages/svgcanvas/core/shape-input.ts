@@ -3,8 +3,11 @@
  * and the Shape Builder (`shape-builder.ts`): a path-convertible element, or a `<g>`/`<a>` whose (recursive) leaves
  * together make one shape, each leaf positioned in the group's frame with the group's own transform applied last, and
  * filled by its own `fill-rule`. Hidden members take no part; a group holding something that is not a shape (text, an
- * image) is no shape at all, since replacing it would lose that. Also the style rules both tools share: the look a result
- * takes from a shape, and the stroke correction for the transforms baked into the geometry.
+ * image) is no shape at all, since replacing it would lose that. A `clip-path` on an operand or a member cuts it to what
+ * shows; a `mask` cannot be turned into an outline, so a masked shape is refused. Also the style rules both tools share:
+ * the look a result takes from a shape (its filter included, cloned per result) and the stroke correction for the
+ * transforms baked into the geometry. Cutting operands by their clip follows VectorCraft
+ * (https://github.com/storytold/vectorcraft), `crates/engine/src/cmd/pathops.rs` (`clipped_pf_leaves`), MIT OR Apache-2.0.
  *
  * @module shape-input
  * @license MIT
@@ -133,6 +136,74 @@ export const getBakedStyleScale = (styleElem: Element, elem: Element): number =>
   return scale
 }
 
+const urlId = (value: string | null): string | null => /url\(["']?#([^"')]+)/.exec(value ?? '')?.[1] ?? null
+
+/** The element `id` of the drawing `el` is in (not another editor's in the same page). */
+const byIdBeside = (el: Element, id: string): Element | null => {
+  let root = el
+  while (root.parentElement && root.parentElement.namespaceURI === el.namespaceURI) root = root.parentElement
+  return root.querySelector(`[id="${id}"]`)
+}
+
+const ownMatrix = (el: Element): SVGMatrix => (el as SVGGraphicsElement).transform?.baseVal?.numberOfItems
+  ? transformListToTransform(getTransformList(el)).matrix
+  : matrixMultiply()
+
+/**
+ * What the `<clipPath>` referenced by `node` lets show, in the frame of `elem`'s parent; null when it cannot be told as
+ * an outline (a box-relative or nested clip, or one drawn with text or a `<use>`).
+ */
+const clipOutline = (node: Element, elem: Element, scope: paper.PaperScope): paper.PathItem | null => {
+  const id = urlId(own(node, 'clip-path'))
+  const clip = id ? byIdBeside(node, id) : null
+  if (!clip || clip.getAttribute('clipPathUnits') === 'objectBoundingBox' || clip.hasAttribute('clip-path')) return null
+  let frame = matrixMultiply()
+  for (let el: Element | null = node; el && el !== elem.parentElement; el = el.parentElement) frame = matrixMultiply(ownMatrix(el), frame)
+  frame = matrixMultiply(frame, ownMatrix(clip))
+  let area: paper.PathItem | null = null
+  for (const child of clip.children) {
+    if (UNPAINTED.has(child.tagName) || own(child, 'display') === 'none') continue
+    if (!SHAPE_TAGS.has(child.tagName) || child.hasAttribute('clip-path')) return null
+    const item = svgToPaper(child, scope, { asCompoundPath: true, detached: true })
+    if (!item) continue
+    item.fillRule = own(child, 'clip-rule') === 'evenodd' ? 'evenodd' : 'nonzero'
+    area = area ? area.unite(item, { insert: false }) : item
+  }
+  // nothing drawn in the clip hides everything
+  area ??= new scope.Path()
+  area.transform(new scope.Matrix(frame.a, frame.b, frame.c, frame.d, frame.e, frame.f))
+  return area
+}
+
+/**
+ * `item` (the outline of `leaf`, in the frame of `elem`'s parent) as the clips on it and on the groups up to `elem` show
+ * it; null when a mask, or a clip that is not an outline, decides what shows.
+ */
+const clipped = (item: paper.PathItem, rule: FillRule, leaf: Element, elem: Element, scope: paper.PaperScope): { item: paper.PathItem, rule: FillRule } | null => {
+  let out = { item, rule }
+  for (let node: Element | null = leaf; node && node !== elem.parentElement; node = node.parentElement) {
+    if (own(node, 'mask') && own(node, 'mask') !== 'none') return null
+    const ref = own(node, 'clip-path')
+    if (!ref || ref === 'none') continue
+    const area = clipOutline(node, elem, scope)
+    if (!area) return null
+    out.item.fillRule = out.rule
+    out = { item: out.item.intersect(area, { insert: false }), rule: 'nonzero' }
+  }
+  return out
+}
+
+/** Give a result a filter of its own: the one its look names is the replaced shape's, sized to it. */
+export const ownFilter = (attrs: Record<string, string>, beside: Element, newId: () => string): Element | null => {
+  const id = urlId(attrs.filter ?? null)
+  const filter = id ? byIdBeside(beside, id) : null
+  if (!filter) return null
+  const copy = filter.cloneNode(true) as Element
+  copy.id = newId()
+  attrs.filter = `url(#${copy.id})`
+  return copy
+}
+
 /**
  * The look of `elem` as attributes for a `<path>` that replaces it, in the content root's frame. A group's look is that of
  * its bottom-most shape as the groups up to and including `elem` paint it: what the shape inherits from them, their
@@ -152,6 +223,8 @@ export const lookOfShape = (elem: Element): Record<string, string> => {
     const mode = blendModeOf(group)
     if (mode !== 'normal') attrs.style = `mix-blend-mode: ${mode}`
   }
+  const filter = own(elem, 'filter') ?? own(source, 'filter')
+  if (filter && filter !== 'none') attrs.filter = filter
   // the transforms baked into the geometry (its own, and its parents') carry over to the stroke
   scaleStrokeWidth(attrs, getBakedStyleScale(source, elem) * parentFrameScale(elem), source)
   return attrs
@@ -173,14 +246,15 @@ export type CloseOpen = 'all' | 'filled' | 'none'
  */
 export const elementToShape = (elem: Element, scope: paper.PaperScope, closeOpen: CloseOpen): MapShape | null => {
   const container = CONTAINER_TAGS.has(elem.tagName)
-  const items: Array<paper.Path | paper.CompoundPath> = []
+  const items: paper.PathItem[] = []
+  const rules: FillRule[] = []
+  const kept: Element[] = []
   const parts: MapShape['parts'] = []
   const leaves = container ? shownLeaves(elem) : [elem]
   if (container && leaves.some((leaf) => !SHAPE_TAGS.has(leaf.tagName) || leaf.hasAttribute('data-frame'))) return null
   for (const leaf of leaves) {
     const item = svgToPaper(leaf, scope, { asCompoundPath: true, detached: true })
     if (!item) continue
-    items.push(item)
     if (container) {
       const m = getAncestorMatrix(leaf, elem)
       if (!isIdentity(m)) item.transform(new scope.Matrix(m.a, m.b, m.c, m.d, m.e, m.f))
@@ -190,9 +264,10 @@ export const elementToShape = (elem: Element, scope: paper.PaperScope, closeOpen
         if (!child.closed) child.closePath()
       }
     }
-    parts.push({ item, rule: fillRuleOf(leaf) })
+    items.push(item)
+    rules.push(fillRuleOf(leaf))
+    kept.push(leaf)
   }
-  if (!parts.length) return null
   if (container) {
     const tlist = getTransformList(elem)
     if (tlist && tlist.numberOfItems > 0) {
@@ -200,5 +275,11 @@ export const elementToShape = (elem: Element, scope: paper.PaperScope, closeOpen
       for (const item of items) item.transform(new scope.Matrix(m.a, m.b, m.c, m.d, m.e, m.f))
     }
   }
+  for (const [i, item] of items.entries()) {
+    const shown = clipped(item, rules[i], kept[i], elem, scope)
+    if (!shown) return null
+    parts.push({ item: shown.item as paper.CompoundPath, rule: shown.rule })
+  }
+  if (!parts.length) return null
   return { parts }
 }

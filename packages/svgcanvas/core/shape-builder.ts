@@ -23,7 +23,7 @@ import { getPaperScope, scaleStrokeWidth, toAbsolutePathData } from './paper-uti
 import { buildPlanarMap } from './planar-map.ts'
 import type { PlanarMap } from './planar-map.ts'
 import { MIN_PIECE_AREA } from './pathfinder.ts'
-import { elementToShape, intoContentFrame, intoParentFrame, lookOfShape, parentFrameOf, parentFrameScale } from './shape-input.ts'
+import { elementToShape, intoContentFrame, intoParentFrame, lookOfShape, parentFrameOf, parentFrameScale, ownFilter } from './shape-input.ts'
 import type { MapShape } from './planar-map.ts'
 import type { PathfinderFailure } from './boolean-ops.ts'
 
@@ -132,6 +132,8 @@ export const createShapeBuilder = (canvas: SvgCanvas): ShapeBuilder => {
     const makePath = (d: string, attrs: Record<string, string> | null, dest: Element): Element => {
       const own = attrs ? { ...attrs } : null
       if (own) scaleStrokeWidth(own, 1 / parentFrameScale(dest))
+      const filter = own ? ownFilter(own, canvas.getSvgContent(), () => canvas.getNextId()) : null
+      if (filter) canvas.insertLooseElements([{ parent: canvas.findDefs(), el: filter }])
       const abs = toAbsolutePathData(intoParentFrame(d, dest), canvas)
       return canvas.addSVGElementsFromJson(own
         ? { element: 'path', attr: { id: canvas.getNextId(), d: abs, ...own } }

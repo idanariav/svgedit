@@ -392,6 +392,47 @@ test.describe('Pathfinder keeps the look and the content', () => {
       .toEqual([{ fill: '#ff0000', stroke: '#000000', 'stroke-width': '3', opacity: '0.5', style: 'mix-blend-mode: multiply' }])
   })
 
+  const CLIP = `<defs><clipPath id="half" clipPathUnits="userSpaceOnUse"><rect x="0" y="0" width="30" height="300"/></clipPath>
+    <mask id="soft"><rect x="0" y="0" width="300" height="300" fill="#888888"/></mask></defs>`
+  const withDefs = (body) => layer(body).replace('<g class="layer">', `${CLIP}<g class="layer">`)
+
+  test('a clipped shape, or a member of a clipped group, takes part as it shows', async ({ page }) => {
+    for (const operand of [
+      '<rect id="a" x="0" y="0" width="100" height="100" fill="#ff0000" clip-path="url(#half)"/>',
+      '<g id="a" clip-path="url(#half)"><rect x="0" y="0" width="100" height="100" fill="#ff0000"/></g>'
+    ]) {
+      await load(page, withDefs(`${operand}<rect id="r" x="200" y="0" width="50" height="50" fill="#ff0000"/>`))
+      await select(page, ['a', 'r'])
+      await run(page, 'bool_union')
+      expect(await fillsAt(page, 15, 50)).toHaveLength(1)
+      expect(await fillsAt(page, 70, 50)).toEqual([])
+      expect(await fillsAt(page, 220, 20)).toHaveLength(1)
+    }
+  })
+
+  test('a masked shape is refused instead of losing its mask', async ({ page }) => {
+    await load(page, withDefs(`<rect id="a" x="0" y="0" width="100" height="100" fill="#ff0000" mask="url(#soft)"/>
+      <rect id="r" x="40" y="40" width="50" height="50" fill="#00ff00"/>`))
+    await stubAlerts(page)
+    await select(page, ['a', 'r'])
+    await run(page, 'bool_union')
+    expect(await page.locator('#svgcontent path').count()).toBe(0)
+    expect(await page.evaluate(() => window.__alerts.length)).toBe(1)
+  })
+
+  test('every result keeps the effects of the shape it takes its look from, with a filter of its own', async ({ page }) => {
+    await load(page, layer(`<rect id="a" x="0" y="0" width="100" height="100" fill="#ff0000"/>
+      <rect id="b" x="50" y="50" width="100" height="100" fill="#00ff00"/>`))
+    await page.evaluate(() => window.svgEditor.outlineApi.apply(document.getElementById('b'), { width: 4, color: '#000000', opacity: 1 }))
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_divide')
+    const filtered = await page.evaluate(() => [...document.querySelectorAll('#svgcontent path[filter]')]
+      .map((p) => ({ ref: p.getAttribute('filter'), there: !!document.querySelector(p.getAttribute('filter').slice(4, -1)) })))
+    expect(filtered.length).toBe(2)
+    expect(filtered.every((f) => f.there)).toBe(true)
+    expect(new Set(filtered.map((f) => f.ref)).size).toBe(2)
+  })
+
   test('a group holding text is refused instead of losing the text', async ({ page }) => {
     await load(page, layer(`<g id="grp"><rect x="0" y="0" width="60" height="60" fill="#ff0000" /><text id="t" x="5" y="30">hello</text></g>
       <rect id="r" x="40" y="40" width="50" height="50" fill="#00ff00" />`))
