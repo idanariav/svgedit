@@ -139,6 +139,7 @@
   "core/path-node-guides.ts",
   "core/path-offset.ts",
   "core/path-seg-shim.js",
+  "core/path-segment-drag.ts",
   "core/path-simplify.ts",
     "core/preview-stand-in.ts",
   "core/path-utils.ts",

@@ -29,7 +29,7 @@ drawings nobody edited.
 ## Checklist
 - [x] R1 Entry writes nothing — S/M — deps: none
 - [x] R2 Drag threshold for node and handle drags — S — deps: none
-- [ ] R3 Segment reshape by drag — M — deps: R2
+- [x] R3 Segment reshape by drag — M — deps: R2 (not ported: Shift = perpendicular or keep-angles bend, a segment selection, a reshape cursor)
 
 ## Logged elsewhere (out of scope)
 - none

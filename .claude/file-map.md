@@ -145,6 +145,7 @@
 | `path-node-guides.ts` | Path-node alignment guides — node-to-node alignment math for pathedit mode |
 | `path-offset.ts` | Path offset / inset and stroke-to-path operations |
 | `path-seg-shim.js` | Replacement for the deprecated `SVGPathSeg`/`SVGPathSegList` DOM API, removed from browsers around 2016 and previously restored here via the `pathseg` npm polyfill |
+| `path-segment-drag.ts` | Dragging a segment of the path whose nodes are edited: a curve bends so the grabbed point follows the pointer, a straight segment moves with its two nodes |
 | `path-simplify.ts` | Path simplification / smoothing, on the corner-keeping Bézier fit in `path-fit.js` (sharp turns stay corners; tolerances are distances in user units), and on the Curvature rule (`curvature-spline.ts`) for the mode that… |
 | `path-types.ts` | Types of the path node editor: a path segment as `path-seg-shim.js` models it, the `Segment` and `Path` wrappers that `path-method.ts` builds over it, and the `pathSegList` API of a path element |
 | `path-utils.ts` | Path `d`-attribute construction and element-to-path conversion utilities |

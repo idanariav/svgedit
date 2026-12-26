@@ -6,6 +6,8 @@
  * @copyright 2011 Alexis Deveria, 2011 Jeff Schiller
  */
 
+import { dragSegment, hitSegment } from './path-segment-drag.ts'
+import type { SegmentDrag } from './path-segment-drag.ts'
 import { NS } from './namespaces.ts'
 import { getUnits } from './units.ts'
 import {
@@ -93,6 +95,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     #nodes = createNodeCommands(svgCanvas, { current: () => this.current(), require: () => this.#requirePath() })
     #currentPath: (Element | false) | null = null
     #hasMoved = false
+    #segmentDrag: SegmentDrag | null = null
     #downOnPath = false
     // Whether the node-alignment snap (see mouseMove's smartSnapping branch)
     // applied at any point during the drag currently in progress — reset at
@@ -150,6 +153,12 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       assignAttributes(ring, { cx: shown.x * zoom, cy: shown.y * zoom, display: 'inline' })
     }
 
+    /** Half the painted stroke of `elem` in screen pixels (0 without one). */
+    #halfStroke (elem: Element): number {
+      const style = getComputedStyle(elem)
+      return style.stroke === 'none' ? 0 : (Number.parseFloat(style.strokeWidth) || 0) * svgCanvas.getZoom() / 2
+    }
+
     #hideEndHint () {
       svgCanvas.getElement(END_HINT_ID)?.setAttribute('display', 'none')
       svgCanvas.setCursorHint(null)
@@ -163,6 +172,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
 
       const { id } = evt.target as Element
       this.#downOnPath = false
+      this.#segmentDrag = null
       let curPt
       if (id.startsWith('pathpointgrip_')) {
       // Select this point
@@ -200,11 +210,18 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
           elemId: path.elem.id, index: curPt, kind: 'ctrl', ctrlNum, shiftKey: evt.shiftKey
         })
       } else if (mouseTarget === path.elem || evt.target === path.elem) {
-      // Clicked the path's own stroke (between grips), not a grip. The stroke
-      // runs right under the control handles, so a near-miss here must NOT
-      // marquee-select, reselect a neighbouring node, or exit edit mode —
-      // only the node/handle grips themselves change the selection.
-        this.#downOnPath = true
+      // Pressed the path itself (between grips). The outline runs right under the control handles, so a near-miss
+      // here must NOT marquee-select, reselect a neighbouring node, or exit edit mode: a click does nothing. A drag of
+      // the outline reshapes the segment under it (path-segment-drag.ts).
+        this.#segmentDrag = hitSegment(path, { x: startX, y: startY }, svgCanvas.getZoom(), this.#halfStroke(path.elem))
+        if (!this.#segmentDrag) {
+          this.#downOnPath = true
+          return undefined
+        }
+        path.dragging = [startX, startY]
+        path.cur_pt = this.#segmentDrag.end
+        this.#snappedDuringDrag = false
+        this.#snapOffset = { x: 0, y: 0 }
         return undefined
       }
 
@@ -250,7 +267,9 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         const diffY = mpt.y - pt.y
         path.dragging = [mouseX, mouseY]
 
-        if (path.dragctrl) {
+        if (this.#segmentDrag) {
+          dragSegment(path, this.#segmentDrag, diffX, diffY, svgCanvas.getLinkControlPts())
+        } else if (path.dragctrl) {
           path.moveCtrl(diffX, diffY)
         } else {
         // Node-alignment guides: when the dragged anchor's x/y lines up with
@@ -335,8 +354,10 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         path.update()
         svgCanvas.showSnapOverlay?.(null)
 
+        const segment = this.#segmentDrag
+        this.#segmentDrag = null
         if (this.#hasMoved) {
-          path.endChanges('Move path point(s)', {
+          path.endChanges(segment ? 'Reshape path segment' : 'Move path point(s)', {
             index: lastPt,
             selectedPts: [...path.selected_pts],
             snapped: this.#snappedDuringDrag
@@ -344,7 +365,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         }
         this.#snappedDuringDrag = false
 
-        if (!evt.shiftKey && !this.#hasMoved) {
+        if (!segment && !evt.shiftKey && !this.#hasMoved) {
           path.selectPt(lastPt)
         }
       } else if (rubberBox && rubberBox.getAttribute('display') !== 'none') {
@@ -496,6 +517,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       if (!path) return
       path.dragging = false
       path.dragctrl = false
+      this.#segmentDrag = null
       if (!path.elem.isConnected) return
       try {
         path.init().show(true)

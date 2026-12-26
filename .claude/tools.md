@@ -174,7 +174,9 @@ A transient mode toolbar, so it stays in the top bar.
 | `tool_openclose_path` | Toggle open / closed |
 | `tool_add_subpath` | Add sub-path |
 
-**Click targets.** Only the node and handle **grips** change the selection. Clicking the path's own stroke is inert (it does not marquee, reselect a neighbour or exit edit mode), because the stroke runs under the handles and a near-miss must not steal the selection (the `#downOnPath` guard in `core/path-actions.js`). Empty canvas still exits to select mode; a marquee from empty canvas still multi-selects nodes.
+**Click targets.** Only the node and handle **grips** change the selection by a click. A click on the path itself is inert (it does not marquee, reselect a neighbour or exit edit mode), because the outline runs under the handles and a near-miss must not steal the selection (`#downOnPath` in `core/path-actions.ts`). Empty canvas still exits to select mode; a marquee from empty canvas still multi-selects nodes.
+
+**Dragging the outline** (`core/path-segment-drag.ts`, within `HIT_PX` or the stroke's painted half-width): a curve bends so the grabbed point follows the pointer, a straight segment moves with its two nodes; both end nodes get selected, and with control points linked a smooth node stays smooth (its handle across the node turns, keeping its length). Nodes, handles and the outline move only once the press travels `DRAG_PX`, and each drag is one undo step.
 
 **Grips.** Anchor nodes are **squares** (`NODE_GRIP_SIZE = 9`), bézier handles smaller **circles** (`r: 3`), so overlapping ones can be told apart. Handles show **only for the selected node(s)**: node `i` owns its incoming handle (`c2`) and the next segment's outgoing one (`c1`); `Path#refreshCtrlPtDisplay()` decides visibility from the selection (`core/path-method.js`: `addPointGrip`, `addCtrlGrip`, `Segment#showCtrlPt`).
 
