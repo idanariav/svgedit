@@ -134,7 +134,10 @@ export const insertSvgElements = (editor: EditorInstance, svgString: string, opt
 
   const parsed = new DOMParser().parseFromString(svgString, 'image/svg+xml')
   const root = parsed.documentElement
-  if (!root || root.getElementsByTagName('parsererror').length) return
+  if (!root || root.namespaceURI !== svgCanvas.NS.SVG || root.getElementsByTagName('parsererror').length) return
+  // another file's markup: nothing of it reaches the drawing unsanitized (a script or `onload` would run), and the user
+  // is told what was dropped
+  svgCanvas.sanitizeIncoming(parsed)
   // Source intrinsic size, used to fit the import onto opts.over when present.
   const srcW = parseFloat(root.getAttribute('width') ?? '') || 0
   const srcH = parseFloat(root.getAttribute('height') ?? '') || 0

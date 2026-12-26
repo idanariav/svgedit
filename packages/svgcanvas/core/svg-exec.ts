@@ -39,6 +39,9 @@ export interface SvgExecApi {
   /** What the last load, import or insert dropped from its file; empty when it kept everything. */
   getLoadReport(): RemovedContent[]
   importSvgString(xmlString: string, preserveDimension?: boolean): Element | null
+  /** The one door for another file's markup: sanitize the parsed document in place and say what that dropped. Every
+   *  caller that puts foreign elements into the drawing goes through it (or through a method above, which does). */
+  sanitizeIncoming(newDoc: XMLDocument): void
   // Content
   /** Insert raw SVG child markup into the current layer/group as one undoable
    *  step (selects it, fires `changed`). Returns the new elements, or null if
@@ -440,7 +443,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       if (elem.hasChildNodes()) {
         out.push('>')
         indent++
-        const inText = inline || elem.localName === 'text'
+        const inText = inline || elem.localName === 'text' || elem.localName === 'foreignObject'
         let bOneLine = inText
 
         for (let i = 0; i < childs.length; i++) {
@@ -457,7 +460,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
             // text node
               // inside a <text> the spaces at a node's edges are content (core/text-space.ts)
               const raw = child.nodeValue ?? ''
-              const str = !inText ? raw.replace(/^\s+|\s+$/g, '') : isLayoutSpace(raw) ? '' : raw
+              // (and in a <foreignObject>'s HTML every space may separate words)
+              const str = elem.closest('foreignObject') ? raw : !inText ? raw.replace(/^\s+|\s+$/g, '') : isLayoutSpace(raw) ? '' : raw
               if (str !== '') {
                 bOneLine = true
                 out.push(String(toXml(str)))
@@ -519,6 +523,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     loadReport = removed
     if (removed.length) svgCanvas.call('contentRemoved', removed)
   }
+
+  const sanitizeIncoming = (newDoc: XMLDocument): void => reportRemoved(svgCanvas.prepareSvg(newDoc))
 
   /**
  * This function sets the current drawing as the input SVG XML.
@@ -852,7 +858,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         // text that is not an SVG would come in as the parser's error message
         if (newDoc.getElementsByTagName('parsererror').length || newDoc.documentElement.namespaceURI !== NS.SVG) return null
 
-        reportRemoved(svgCanvas.prepareSvg(newDoc))
+        sanitizeIncoming(newDoc)
 
         // import new svg document into our document
         // If DOM3 adoptNode() available, use it. Otherwise fall back to DOM2 importNode()
@@ -981,7 +987,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       if (newDoc.getElementsByTagName('parsererror').length) {
         return null
       }
-      reportRemoved(svgCanvas.prepareSvg(newDoc))
+      sanitizeIncoming(newDoc)
       const wrapper = svgCanvas.getDOMDocument().adoptNode
         ? svgCanvas.getDOMDocument().adoptNode(newDoc.documentElement)
         : svgCanvas.getDOMDocument().importNode(newDoc.documentElement, true)
@@ -1271,6 +1277,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     getLoadReport: () => loadReport.map(entry => ({ ...entry })),
     importSvgString,
     insertSvgFragment,
+    sanitizeIncoming,
     svgCanvasToString, // Main function to set up the SVG content for output.
     svgToString, // Sub function ran on each SVG element to convert it to a string as desired.
     embedImage, // Converts a given image file to a data URL when possibl

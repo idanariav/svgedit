@@ -184,3 +184,19 @@ describe('checkDrawing', () => {
     }
   })
 })
+
+describe('checkDrawing: what a load or import must not leave', () => {
+  const codes = (inner) => checkDrawing(new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`, 'image/svg+xml').documentElement).map((f) => f.code).filter((c) => c !== 'layer-shape')
+
+  it('reports text loose in a group or the root, and none that is drawn or data', () => {
+    expect(codes('words')).toEqual(['stray-text'])
+    expect(codes('<g><![CDATA[y()]]><rect/></g>')).toEqual(['stray-text'])
+    expect(codes('<text><tspan>a</tspan> b</text><g><title>t</title><desc>d</desc></g><metadata><g>m</g></metadata>' +
+      '<style>.a { fill: red }</style><foreignObject><div xmlns="http://www.w3.org/1999/xhtml">h</div></foreignObject>')).toEqual([])
+  })
+
+  it('reports a script or an event handler', () => {
+    expect(codes('<rect onclick="x()"/>')).toEqual(['active-content'])
+    expect(codes('<script/>')).toEqual(['active-content'])
+  })
+})

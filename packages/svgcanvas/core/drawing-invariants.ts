@@ -208,6 +208,12 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
   }
   if (svgContent.getAttribute('id')) ids.set(svgContent.getAttribute('id') as string, 1)
 
+  const looseText = (el: Element): void => {
+    const node = Array.from(el.childNodes).find((n) => (n.nodeType === 3 || n.nodeType === 4) && /\S/.test(n.nodeValue ?? ''))
+    if (node) add('stray-text', `<${el.localName}> holds the loose text "${(node.nodeValue ?? '').trim().slice(0, 40)}"`, el)
+  }
+  if (svgContent.localName === 'svg') looseText(svgContent)
+
   for (const el of all) {
     const tag = el.localName
 
@@ -254,6 +260,16 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
           add('stray-text-in-defs', `<defs> holds the text "${(node.nodeValue ?? '').trim().slice(0, 40)}"`, el)
         }
       }
+    }
+
+    // stray-text: text loose in a group or the root is drawn by nothing and saved for ever (the text of a `<script>` or a
+    // `<flowRoot>` the load removed was left there, core/sanitize.ts)
+    if (tag === 'g' && !el.closest('foreignObject, metadata, text')) looseText(el)
+
+    // active-content: a script or an event handler in the drawing runs wherever the file is shown; another file's markup
+    // gets in through `svgCanvas.sanitizeIncoming` only
+    if (!el.closest('metadata') && (tag === 'script' || Array.from(el.attributes).some((a) => !a.namespaceURI && /^on/i.test(a.name)))) {
+      add('active-content', `<${tag}> holds a script or an event handler`, el)
     }
 
     // text-whitespace: layout whitespace between the rows of a text (the save layout indented them until 2026-12): under

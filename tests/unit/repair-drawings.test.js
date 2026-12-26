@@ -15,7 +15,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'zero-width-stroke'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'zero-width-stroke', 'active-content'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -336,5 +336,18 @@ describe('repair-drawings: clip-content', () => {
     expect(repair.run(bad)).toBe(fixed)
     expect(codes(fixed)).not.toContain('clip-content')
     expect(repair.run(fixed)).toBe(fixed)
+  })
+})
+
+describe('repair-drawings: what an unsanitized import left behind', () => {
+  const only = (name) => REPAIRS.filter((r) => r.name === name)
+  const codes = (source) => checkDrawing(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement).map((f) => f.code)
+
+  it('drops scripts and event handlers, and no other attribute', () => {
+    const bad = doc('<script><![CDATA[a("</script>")]]></script><rect onclick="x(\'>\')" font-family="a onb=\'c\'"/><image onerror="y()"/>')
+    expect(codes(bad)).toContain('active-content')
+    const fixed = repairSvg(bad, only('active-content')).source
+    expect(fixed).toBe(doc('<rect font-family="a onb=\'c\'"/><image/>'))
+    expect(codes(fixed)).not.toContain('active-content')
   })
 })

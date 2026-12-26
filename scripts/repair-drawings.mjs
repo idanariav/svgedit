@@ -274,6 +274,16 @@ export const REPAIRS = [
     run: (source) => source.replace(/<path\b[^>]*>/g, (tag) => /\sse:taper-style="0\|/.test(tag)
       ? tag.replace(/\sse:(?:taper|taper-d|taper-style|taper-dash|width-profile|nib|nib-c|orig-d|corner-radius|fx|fx-d)="[^"]*"/g, '')
       : tag)
+  },
+  {
+    // The image dialog's editable SVG import put the file's elements in the drawing unsanitized, so its scripts and event
+    // handlers were saved (checkDrawing's `active-content`). Drops them; opening the drawing does too, this is for the ones
+    // only shown in notes.
+    name: 'active-content',
+    run: (source) => source
+      .replace(/\s*<script\b(?:"[^"]*"|'[^']*'|[^'">])*?(?:\/>|>(?:<!\[CDATA\[[\s\S]*?\]\]>|[\s\S])*?<\/script>)/g, '')
+      .replace(/<[a-zA-Z](?:"[^"]*"|'[^']*'|[^'">])*>/g, (tag) =>
+        tag.replace(/(\s[\w:.-]+)\s*=\s*("[^"]*"|'[^']*')/g, (attr, name) => /^\son/i.test(name) ? '' : attr))
   }
 ]
 

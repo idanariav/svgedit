@@ -189,6 +189,25 @@ const sanitizeForeign = (node: Element, report?: LoadReport): void => {
 }
 
 /**
+ * The declarations of a `style` attribute as CSS applies them: comments dropped, a `;` or `:` inside quotes or
+ * parentheses part of the value, and the last declaration of a property winning unless an earlier one is `!important`.
+ */
+const cascadedStyle = (style: string): Map<string, string> => {
+  const won = new Map<string, { value: string, important: boolean }>()
+  const css = style.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\/\*[\s\S]*?(?:\*\/|$)/g, (_, quoted?: string) => quoted ?? ' ')
+  for (const part of css.match(/(?:"[^"]*"|'[^']*'|\([^)]*\)|[^;])+/g) ?? []) {
+    const colon = part.indexOf(':')
+    const name = (colon < 0 ? part : part.slice(0, colon)).trim()
+    const raw = colon < 0 ? '' : part.slice(colon + 1).trim()
+    // an attribute has no priority: `fill: #fff !important` is `fill="#fff"` (kept, the value is invalid and paints black)
+    const value = raw.replace(/\s*!\s*important$/i, '')
+    const important = value !== raw
+    if (name && (important || !won.get(name)?.important)) won.set(name, { value, important })
+  }
+  return new Map(Array.from(won, ([name, { value }]) => [name, value]))
+}
+
+/**
  * Sanitizes the input node and its children.
  * It only keeps what is allowed from our whitelist defined above.
  * @param svgCanvas - What the sanitizer reads: an element-by-id lookup, which has no canvas-free form
@@ -198,8 +217,9 @@ const sanitizeForeign = (node: Element, report?: LoadReport): void => {
 export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Element, report?: LoadReport): void => {
   // Cleanup text nodes
   if (node.nodeType === 3) { // 3 === TEXT_NODE
-    // inside a <text> white space is content: the whole text is normalized at once, below
-    if (node.parentElement?.closest('text')) return
+    // inside a <text> white space is content: the whole text is normalized at once, below. In a <foreignObject>'s HTML it
+    // is content too (`Hello <span>big</span> world`), and stays as the file has it
+    if (node.parentElement?.closest('text, foreignObject')) return
     // Trim whitespace
     node.nodeValue = (node.nodeValue as string).trim()
     // Remove if empty
@@ -263,26 +283,20 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
         // while `stroke` keeps the real colour (core/paint-layers.ts): the rewrite below would overwrite that colour
         const hiddenStroke = node.hasAttribute('stroke') && node.getAttribute('stroke') !== 'none' && !node.hasAttribute('se:layer') &&
           node.parentElement?.hasAttribute('se:layers') === true && /(^|;)\s*stroke\s*:\s*none\s*(;|$)/.test(attr.value)
-        const props = attr.value.split(';')
-        let p = props.length
-        while (p--) {
-          const [name, val] = props[p].split(':')
-          const styleAttrName = (name || '').trim()
-          // an attribute has no priority: `fill: #fff !important` is `fill="#fff"` (kept, the value is invalid and paints black)
-          const styleAttrVal = (val || '').trim().replace(/\s*!important$/i, '')
+        const declared = cascadedStyle(attr.value)
+        for (const [name, value] of declared) {
           // Now check that this attribute is supported
-          if (allowedAttrs.includes(styleAttrName) && !(hiddenStroke && styleAttrName === 'stroke')) {
-            node.setAttribute(styleAttrName, styleAttrVal)
+          if (value && allowedAttrs.includes(name) && !(hiddenStroke && name === 'stroke')) {
+            node.setAttribute(name, value)
           }
         }
         // what has no attribute form stays CSS: a blend mode, a group's isolation (core/transparency.ts)
-        const css = keptStyleDeclarations(attr.value, node.nodeName)
-        for (const prop of props) {
-          const name = prop.split(':')[0]?.trim() ?? ''
+        const css = keptStyleDeclarations(Array.from(declared, ([name, value]) => `${name}: ${value}`).join('; '), node.nodeName)
+        for (const name of declared.keys()) {
           // a vendor's own properties (`-inkscape-…`) change nothing outside its app
           // (and the root's own isolation is written again by every save)
           const regenerated = name === 'isolation' && node.parentNode === doc
-          if (name && !name.startsWith('-') && !regenerated && !allowedAttrs.includes(name) && !css.includes(name)) report?.add('attribute', name)
+          if (!name.startsWith('-') && !regenerated && !allowedAttrs.includes(name) && !css.includes(name)) report?.add('attribute', name)
         }
         const kept = [css, hiddenStroke ? 'stroke: none' : ''].filter(Boolean).join('; ')
         if (kept) node.setAttribute('style', kept)
@@ -293,7 +307,8 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
     // If legacy xlink:href is present but href is missing, mirror it to href for modern browsers
     const xlinkHref = node.getAttributeNS(NS.XLINK, 'href')
     if (xlinkHref) {
-      node.setAttribute('href', xlinkHref)
+      // a plain `href` wins over the legacy one, as every SVG 2 viewer reads it
+      if (!node.hasAttribute('href')) node.setAttribute('href', xlinkHref)
       node.removeAttributeNS(NS.XLINK, 'href')
     }
 
@@ -345,6 +360,9 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
     ['clip-path', 'fill', 'filter', 'marker-end', 'marker-mid', 'marker-start', 'mask', 'stroke'].forEach((attr) => {
       let val = node.getAttribute(attr)
       if (val) {
+        // `url( #id )` is the same local reference as `url(#id)`, the one form every reader of a reference knows
+        const local = val.replace(/^url\(\s*(["']?)\s*(#[^"')\s]+)\s*\1\s*\)/, (url, _quote, id: string) => /\s/.test(url) ? `url(${id})` : url)
+        if (local !== val) node.setAttribute(attr, val = local)
         val = getUrlFromAttr(val)
         // simply check for first character being a '#'
         if (val && val[0] !== '#') {
@@ -373,9 +391,14 @@ export const sanitizeSvg = (svgCanvas: Pick<SvgCanvas, 'getRefElem'>, node: Elem
     // TODO: in the case of animation elements this will hardly ever be correct
     warn(`element ${node.nodeName} not supported is removed: ${node.outerHTML}`, null, 'sanitize')
     report?.add('element', node.nodeName)
+    // its text goes with it unless it lands where text is drawn or read: loose in a group it is invisible junk every save
+    // keeps, and a script's source is never text
+    const keepsText = node.localName !== 'script' && Boolean((parent as Element).closest?.('text, title, desc, foreignObject'))
     const children: Node[] = []
     while (node.hasChildNodes()) {
-      children.push(parent.insertBefore(node.firstChild as ChildNode, node))
+      const child = node.firstChild as ChildNode
+      if (!keepsText && (child.nodeType === 3 || child.nodeType === 4)) child.remove() // text, CDATA
+      else children.push(parent.insertBefore(child, node))
     }
 
     // remove this node from the document altogether

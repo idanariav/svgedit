@@ -226,6 +226,7 @@ An **optional, feature-detected** global a host (the Obsidian plugin) may instal
 - **Appearance**: presentation properties are kept on any element, the root included (`core/sanitize.ts`); `transform-origin` is folded into `transform` (`core/transform-origin.ts`); `cleanupElement` drops a default only where no parent sets something else.
 - **Unused defs** the file already held stay (`data-se-kept-defs`, `core/svg-defs.ts`); only the editor's own leftovers are left out of a save.
 - **What is dropped is said** (`core/load-report.ts`): `getLoadReport()`, the `contentRemoved` canvas event, one message in the editor (not with `noAlert`), `content-removed` in the debug log.
+- **One door for another file's markup** (`svgCanvas.sanitizeIncoming`): sanitize, then report. Load, import and fragment insert use it, and so must any code that parses SVG itself and appends it (`insertSvgElements`). A `style` is read as CSS cascades it (last declaration wins, `!important` first, comments skipped). A removed element's text goes with it unless it lands in a text, title, desc or `<foreignObject>`; a `<foreignObject>`'s white space is content, loaded and saved as it is.
 
 `tests/e2e/foreign-roundtrip.spec.js` renders each file of `tests/e2e/fixtures/foreign/` before and after one load and save and compares the pixels: add a file there for anything a load or save gets wrong.
 
