@@ -21,6 +21,8 @@ describe('styleCopy', () => {
     transacted = []
     svgCanvas = {
       transact: vi.fn((label, fn) => { transacted.push(label); return fn() }),
+      getSelectedElements: () => [],
+      paintLayers: { applyAppearance: vi.fn() },
       getElement: (id) => document.getElementById(id),
       getSvgContent: () => root
     }
@@ -149,7 +151,7 @@ describe('styleCopy', () => {
     expect(target.getAttribute('stroke')).toBe('none')
   })
 
-  it('treats a layered object as one: its base takes the paint, its layers keep theirs', () => {
+  it('treats a layered object as one: its base takes the paint, and the source\'s stack replaces its layers', () => {
     const wrap = make('g', { 'se:layers': '1', opacity: '0.5' })
     const layer = make('rect', { 'se:layer': 'stroke', fill: 'none', stroke: '#ffff00', 'stroke-width': '12' }, wrap)
     const base = make('rect', { fill: '#ff0000' }, wrap)
@@ -170,6 +172,8 @@ describe('styleCopy', () => {
       expect(wrap.hasAttribute('opacity')).toBe(false)
       expect(wrap.hasAttribute('fill')).toBe(false)
     }
+    // a plain source's stack is empty: the canvas service takes the target's extra layers away (the DOM here is a mock)
+    expect(svgCanvas.paintLayers.applyAppearance).toHaveBeenLastCalledWith({ base: { align: 'center', blend: 'normal' }, layers: [] }, expect.anything())
   })
 
   it('takes no paint from an element that has none (an image, a use)', () => {

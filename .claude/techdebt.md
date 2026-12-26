@@ -174,15 +174,3 @@ mouse events did not reproduce it). That stroke is the one in the test not padde
 `gesture-fuzz` › "turned text" failed once (2026-12-26): `a text's resize stretched it 0.574 × 0.542` for
 `[{"kind":"resize","grip":"e","out":-0.39,"out2":0.27,"shift":false}]`. Replaying that `FUZZ_CASE` passes, as do 25 runs
 of the kind and the next full suite. The change in progress touched path data only, not text.
-
-## Blend steps drop their keys' blend mode
-
-`blend_make` between two shapes with `mix-blend-mode: multiply` draws the in-between steps in Normal (`keyStyle` in
-`blend-canvas.ts` copies `BLEND_STYLE_ATTRS` only; the mode is a `style` declaration), and Expand Blend keeps them so.
-Reproduced 2026-12-26. Deferred: what two keys with different modes give is a Blend tool decision.
-
-## Ungroup drops the group's blend mode
-
-A group's opacity and blur are pushed down to its children on ungroup, its `mix-blend-mode` is not (`group-ops.ts`
-`pushGroupProperty` / `inheritFromGroup`), so the drawing changes look. Reproduced 2026-12-26. Illustrator and VectorCraft
-discard it too, and children that blend one by one do not look like the group did: keep, push down or warn is a decision.

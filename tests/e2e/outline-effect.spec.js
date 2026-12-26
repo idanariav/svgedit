@@ -72,6 +72,19 @@ test.describe('outline effect', () => {
     }
   })
 
+  test('an outline put on a shape with no Outline section of its own can still be edited and removed', async ({ page }) => {
+    await addAndSelect(page, { element: 'rect', attr: { id: 'r1', x: 100, y: 100, width: 80, height: 60, fill: '#f00' } })
+    await expect(page.locator('#outline_panel')).toBeHidden()
+    await page.evaluate(() => {
+      const { svgCanvas: c, outlineApi } = window.svgEditor
+      const el = c.getElement('r1')
+      c.clearSelection()
+      c.transact('Apply style', () => outlineApi.apply(el, { width: 5, color: '#000000', opacity: 1 }))
+      c.selectOnly([el])
+    })
+    await expect(page.locator('#outline_panel')).toBeVisible()
+  })
+
   test('the effect panels follow effects put on the selection from elsewhere', async ({ page }) => {
     await addAndSelect(page, line)
     const read = () => page.evaluate(() => {

@@ -184,9 +184,7 @@ Done: **Apply style to selection** / **Apply selection's style to this** on the 
 - **Pixel sampling** (VectorCraft's Shift-click colour from the rendered canvas) is not done: it needs rasterising the drawing, and CORS-tainted images break it. Only on request.
 - **Tapered targets are skipped silently**, since writing `fill`/`stroke` would break the taper; no message tells the user. Copying into a taper means updating `se:taper-style` and `fill` together.
 - **Filters other than shadow / outline / glow / feather** (the Blur slider's `{id}_blur`, imported filters) are not copied.
-- **Appearance beyond the base paint is not copied**: a source's extra paint layers, stroke alignment and stroke blend stay behind (`paintLayers.capture` / `applyAppearance` is the whole-appearance path, as VectorCraft's `appearance.copyFrom` does). Decide whether Copy style should use it.
 - **A text target's styled runs keep their overrides** (as the panel's whole-text colour and font do), so a red word stays red.
-- **A swatch link (`se:fill-swatch`) is neither copied nor cleared**; `recolorSwatch` drops a stale one at the slot's next edit.
 - **Not a registry command**: the actions need a clicked source, so they live on the menu only; there is no keyless palette entry or hotkey for them.
 
 ## Glow (`fx-filter.ts` / ext-glow): follow-ups from T1.7
@@ -204,8 +202,6 @@ From the ext-outline bug hunt (2026-12-26). Open:
 
 - **Region, rare reaches not measured**: the stroke spikes of `<text>` glyphs and of `<use>` content (only half the width is
   padded), and a `stroke-width` changed on an ancestor group (the child's region follows at its next selection).
-- **An outline can reach a shape with no Outline panel** (a class or Copy style puts it on a rect or text); only the
-  `outline_remove` command takes it off. Decide: show the panel whenever an outline is there, or skip such targets.
 - **A foreign filter under an effect is lost on save**: it is remembered in memory only, and the save drops the unreferenced
   definition.
 

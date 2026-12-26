@@ -49,6 +49,7 @@ import { getTransformList, matrixMultiply } from './math.ts'
 import type { Track } from './art-brush.ts'
 import type { Pt, SubPath } from './anchor-path.ts'
 import type { BlendSpacing } from './blend.ts'
+import { blendModeOf } from './transparency.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import { BLEND_STYLE_ATTRS, EASE_KINDS, MAX_STEPS, colourParam, easeParam, pairPaths, pathAt, lerpStyle, stepCount, reverseSubpath, spineStops, centreOn, rotateSubpaths, pinSpine, reversePins } from './blend.ts'
 
@@ -265,7 +266,11 @@ const stepsBetween = (a: Element, b: Element, spacing: BlendSpacing, rail: Rail 
       if (rail.align) shape = rotateSubpaths(shape, angleAt(rail.track, at) - base)
       shape = centreOn(shape, frameAt(rail.track, at).p)
     }
-    return { d: anchorsToD(shape), attrs: lerpStyle(sa, sb, t, colourParam(spacing.colorShift, u)) }
+    const attrs = lerpStyle(sa, sb, t, colourParam(spacing.colorShift, u))
+    // a blend mode cannot be mixed: a step takes its nearer key's
+    const mode = blendModeOf(t < 0.5 ? a : b)
+    if (mode !== 'normal') attrs.style = `mix-blend-mode: ${mode}`
+    return { d: anchorsToD(shape), attrs }
   })
 }
 
@@ -282,7 +287,8 @@ const sameSteps = (container: Element, steps: Step[]): boolean => {
     const count = wanted.reduce((n, sp) => n + sp.anchors.length, 0)
     if (!sameAnchorGeometry(have, wanted, 0.1 + 0.01 * Math.sqrt(count))) return false
     // Only the interpolated attributes count: a step may carry others.
-    return BLEND_STYLE_ATTRS.every((n) => sameStepValue(el.getAttribute(n), want.attrs[n] ?? null))
+    return BLEND_STYLE_ATTRS.every((n) => sameStepValue(el.getAttribute(n), want.attrs[n] ?? null)) &&
+      blendModeOf(el) === (want.attrs.style?.split(': ')[1] ?? 'normal')
   })
 }
 
@@ -300,7 +306,7 @@ export const sameStepValue = (have: string | null, want: string | null): boolean
 
 /** What the steps of a gap are made from: both keys (shape, transform, paint), the spacing and the spine stretch. */
 const signature = (a: Element, b: Element, spacing: BlendSpacing, spine: string | null, rail: Rail | null): string => {
-  const key = (el: Element): string => `${getPathDFromElement(el)}~${el.getAttribute('transform') ?? ''}~${JSON.stringify(keyStyle(el))}`
+  const key = (el: Element): string => `${getPathDFromElement(el)}~${el.getAttribute('transform') ?? ''}~${JSON.stringify(keyStyle(el))}~${blendModeOf(el)}`
   const along = rail ? `${spine}@${rail.from.toFixed(3)},${rail.to.toFixed(3)}${rail.align ? 'a' : ''}` : ''
   return `${key(a)}|${key(b)}|${spacing.mode},${spacing.steps},${spacing.distance},${spacing.ease},${spacing.ramp},${spacing.colorShift}|${along}`
 }

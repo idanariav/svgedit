@@ -2,7 +2,8 @@
  * Copy the look of one element onto others (the eyedropper's "Apply style"
  * actions). Plain attributes are copied (an attribute the source lacks is
  * removed from the target, so the target ends up looking like the source), and
- * so is the blend mode (a `style` declaration);
+ * so are the blend mode (a `style` declaration), the palette link of each paint
+ * and the whole appearance (extra paint layers, stroke alignment and blend);
  * drop shadow, outline, glow and feather are re-built through the effect
  * extensions' APIs so each target gets its own `<filter>`; markers are cloned
  * per target (their ids are derived from the element id); gradient and pattern
@@ -14,20 +15,22 @@
  * and effects (generated layers keep their own). The source's paint is read as it
  * is *shown*, inherited values included; images and `<use>` have none to give.
  *
- * Not copied: geometry, the Blur slider (a separate filter), extra paint layers,
- * live-effect / corner-radius state. Tapered strokes are filled outlines, so a
+ * Not copied: geometry, the Blur slider (a separate filter), live-effect /
+ * corner-radius state. Tapered strokes are filled outlines, so a
  * tapered *source* is read as the stroke it stands for (`taperStyleOf`)
  * and a tapered *target* is skipped (writing `fill`/`stroke` would break it).
  *
  * Resolving a hit part to the object that owns the paint follows VectorCraft
  * (https://github.com/storytold/vectorcraft), `crates/engine/src/cmd/appearance.rs`
- * (`appearance.copyFrom`), MIT OR Apache-2.0.
+ * (`appearance.copyFrom`), which also copies the whole appearance stack, MIT OR
+ * Apache-2.0.
  *
  * @module styleCopy
  */
 
 import { TAPER_ATTR, TAPER_DASH_ATTR, parseTaperDash, taperStyleOf } from '@svgedit/svgcanvas/core/width-profile.ts'
-import { WRAP_ATTR, LAYER_ATTR } from '@svgedit/svgcanvas/core/paint-layers.ts'
+import { WRAP_ATTR, LAYER_ATTR, appearanceOf, type AppearanceSpec } from '@svgedit/svgcanvas/core/paint-layers.ts'
+import { NS } from '@svgedit/svgcanvas/core/namespaces.ts'
 import { DASH_FIT_ATTR, DASH_FIT_OFFSET_ATTR } from '@svgedit/svgcanvas/core/dash-fit.ts'
 import { relayoutText, getAreaBox } from '@svgedit/svgcanvas/core/text-rows.ts'
 import { isAreaText, getInset, TEXT_ASCENT } from '@svgedit/svgcanvas/core/text-frame.ts'
@@ -224,6 +227,18 @@ const copyMarkers = (svgCanvas: import('@svgedit/svgcanvas').default, source: El
   }
 }
 
+/** A paint's link to a palette colour goes with the paint; a target keeps none the source does not have. */
+const copySwatchLinks = (source: Element, target: Element): void => {
+  for (const prop of ['fill', 'stroke']) {
+    const id = source.getAttribute(`se:${prop}-swatch`)
+    if (id) target.setAttributeNS(NS.SE, `se:${prop}-swatch`, id)
+    else target.removeAttributeNS(NS.SE, `${prop}-swatch`)
+  }
+}
+
+/** A plain shape's stack: what a source without layers gives. */
+const PLAIN: AppearanceSpec = { base: { align: 'center', blend: 'normal' }, layers: [] }
+
 /** Copy shadow, outline, glow and feather through the effect extensions. */
 const copyEffects = (editor: EditorInstance, source: Element, target: Element): void => {
   // (the enclosing transaction records the change)
@@ -253,6 +268,8 @@ export const copyStyle = (editor: EditorInstance, source: Element, targets: Elem
   const style = readStyle(tag(from) === 'text' && from.contains(source) ? source : fromPaint, from)
   const mode = blendModeOf(from)
   const fitted = fromPaint.hasAttribute(DASH_FIT_ATTR)
+  // images and `<use>` have no paint to give, so they take no layers away either
+  const stack = NO_PAINT_TAGS.has(tag(fromPaint)) ? null : appearanceOf(from) ?? PLAIN
   svgCanvas.transact('Copy style', () => {
     for (const shape of shapes) {
       const paint = paintElementOf(shape)
@@ -268,11 +285,21 @@ export const copyStyle = (editor: EditorInstance, source: Element, targets: Elem
       if (isText) refont(paint, write)
       else write()
       if (fitted) svgCanvas.setDashFit(true, [paint])
-      const restyled = styleWithBlendMode(shape, mode)
-      if (restyled) shape.setAttribute('style', restyled)
-      else shape.removeAttribute('style')
+      copySwatchLinks(fromPaint, paint)
       copyMarkers(svgCanvas, fromPaint, paint)
-      copyEffects(editor, from, shape)
+      // the stack last: it wraps a bare shape, and the object's own look then belongs to the wrapper
+      let object = shape
+      if (stack && !isText) {
+        const selected = svgCanvas.getSelectedElements().includes(shape)
+        svgCanvas.paintLayers.applyAppearance(stack, shape)
+        object = styleObjectOf(svgCanvas.getElement(paint.id) ?? shape)
+        // the selection is the object: move it onto the wrapper that now stands for the shape
+        if (selected && object !== shape) svgCanvas.selectOnly([object], true)
+      }
+      const restyled = styleWithBlendMode(object, mode)
+      if (restyled) object.setAttribute('style', restyled)
+      else object.removeAttribute('style')
+      copyEffects(editor, from, object)
     }
   })
   return shapes.length

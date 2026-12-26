@@ -132,7 +132,7 @@ test.describe('Eyedropper copy style', () => {
     expect(after.rows).toBeGreaterThan(before.rows)
   })
 
-  test('a layered object is restyled through its base and its layers keep their paint', async ({ page }) => {
+  test('a layered object given a plain look loses its extra layers, and its base takes the paint', async ({ page }) => {
     await load(page, `<rect id="src" x="40" y="40" width="120" height="80" fill="#ff0000"/>
       <rect id="dst" x="300" y="40" width="120" height="80" fill="#0000ff"/>`)
     await select(page, 'dst')
@@ -140,10 +140,7 @@ test.describe('Eyedropper copy style', () => {
     await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('dst').parentNode], true))
     await pickUndoably(page, { x: 100, y: 80 }, 'styleToSelection', 'dst')
     expect((await attrs(page, 'dst')).fill).toBe('#ff0000')
-    expect(await page.evaluate(() => {
-      const layer = document.getElementById('dst').parentNode.querySelector('[*|layer="stroke"], [se\\:layer="stroke"]')
-      return [layer.getAttribute('fill'), layer.getAttribute('stroke')]
-    })).toEqual(['none', '#ffff00'])
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.paintLayers.rows(document.getElementById('dst')).filter((r) => r.role === 'layer'))).toEqual([])
   })
 
   test('a fitted dash follows the source: a fitted source fits the target, a solid one unfits it', async ({ page }) => {
@@ -162,5 +159,37 @@ test.describe('Eyedropper copy style', () => {
     await select(page, 'dst')
     await pickUndoably(page, { x: 40, y: 80 }, 'styleToSelection', 'dst')
     expect((await dash())[0]).toBe('7,3')
+  })
+
+  test('Copy style takes the whole appearance: paint layers, stroke alignment and palette links', async ({ page }) => {
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const src = document.getElementById('src')
+      src.setAttributeNS('http://svgedit.org/se-1.0', 'se:fill-swatch', 'p1')
+      c.selectOnly([src], true)
+      c.paintLayers.setBaseStroke({ align: 'inside' })
+      c.paintLayers.add({ kind: 'stroke', paint: '#ff00ff', width: 3 })
+    })
+    const stack = (id) => page.evaluate((i) => {
+      const c = window.svgEditor.svgCanvas
+      return c.paintLayers.rows(document.getElementById(i)).map(({ role, paint, width, align }) => ({ role, paint, width, align }))
+    }, id)
+    await select(page, 'dst')
+    const before = await undoSize(page)
+    await pickAndChoose(page, { x: 100, y: 80 }, 'styleToSelection')
+    expect(await stack('dst')).toEqual(await stack('src'))
+    expect(await page.evaluate(() => document.getElementById('dst').getAttribute('se:fill-swatch'))).toBe('p1')
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements()[0].contains(document.getElementById('dst')))).toBe(true)
+    expect(await undoSize(page)).toBe(before + 1)
+
+    // and back: a plain source takes the layers and the link away
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'plain', x: 40, y: 300, width: 100, height: 60, fill: '#123456' } })
+      c.selectOnly([document.getElementById('dst').parentElement], true)
+    })
+    await pickAndChoose(page, { x: 90, y: 330 }, 'styleToSelection')
+    expect((await stack('dst')).filter((r) => r.role === 'layer')).toEqual([])
+    expect(await page.evaluate(() => document.getElementById('dst').getAttribute('se:fill-swatch'))).toBeNull()
   })
 })

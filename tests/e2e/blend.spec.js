@@ -459,4 +459,25 @@ test.describe('Blend', () => {
       })
     })
   })
+
+  test('each step takes the blend mode of its nearer key', async ({ page }) => {
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const make = (id, x) => c.addSVGElementsFromJson({ element: 'rect', attr: { id, x, y: 300, width: 40, height: 40, fill: '#f00' } })
+      const a = make('keya', 40)
+      const b = make('keyb', 400)
+      a.setAttribute('style', 'mix-blend-mode: multiply')
+      c.clearSelection()
+      c.addToSelection([a, b], true)
+      window.svgEditor.commands.run('blend_make')
+    })
+    const modes = () => page.evaluate(() => [...document.getElementById('keya').closest('[se\\:blend]').querySelectorAll('path:not([id^="key"])')]
+      .filter((p) => !p.hasAttribute('se:blend-key') && !p.hasAttribute('se:blend-spine'))
+      .map((p) => p.getAttribute('style') ?? 'normal'))
+    const found = await modes()
+    expect(found.length).toBeGreaterThan(2)
+    expect(found[0]).toBe('mix-blend-mode: multiply')
+    expect(found.at(-1)).toBe('normal')
+    expect(await healthy(page)).toEqual([])
+  })
 })

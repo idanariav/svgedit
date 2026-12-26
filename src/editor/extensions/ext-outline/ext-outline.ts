@@ -113,17 +113,15 @@ export default defineFeature({
       }
     }
 
+    /** Whether the panel is for `elem`: a shape that takes an outline, or anything that has one (a class or Copy style). */
+    const takesPanel = (elem: Element) => outlineElems.includes(elem.tagName) || !!getOutlineFromElement(elem)
+
     /** the element the panel shows, or null while it is hidden */
     let shown: Element | null = null
     svgCanvas.bind('selectedChanged', (_win: Window, opts: { selectedElement: Element | null, multiselected: boolean }) => {
       if (opts.selectedElement) fx.refreshRegion(opts.selectedElement)
-      shown = !opts.multiselected && opts.selectedElement && outlineElems.includes(opts.selectedElement.tagName) ? opts.selectedElement : null
-      if (!opts.selectedElement || opts.multiselected) {
-        showPanel(false)
-        return
-      }
-      const show = outlineElems.includes(opts.selectedElement.tagName)
-      showPanel(show, show ? opts.selectedElement : null)
+      shown = !opts.multiselected && opts.selectedElement && takesPanel(opts.selectedElement) ? opts.selectedElement : null
+      showPanel(!!shown, shown)
     })
 
     // The effect filter region is an absolute box (see fx-filter setRegion), re-derived from the shape whenever the drawing

@@ -131,7 +131,8 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
 
   /**
  * Pushes all appropriate parent group properties down to its children, then
- * removes them from the group.
+ * removes them from the group. The group's blend mode is not pushed down: it goes with the group, as in VectorCraft
+ * (`object.ungroup`), since children blending one by one would not look like the group did.
  */
   const pushGroupProperty = (g: SVGAElement | SVGGElement): void => {
     const children = g.childNodes

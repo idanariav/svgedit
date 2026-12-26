@@ -592,8 +592,11 @@ export const appearanceOf = (wrap: Element | null | undefined): AppearanceSpec |
 export interface PaintLayers {
   /** The selected shape's paint stack as a style would keep it (null when it has none). */
   capture (): AppearanceSpec | null
-  /** Give the selected shape exactly this stack (its layers replaced), one undo step. */
-  applyAppearance (spec: AppearanceSpec): boolean
+  /**
+   * Give the selected shape, or `el`, exactly this stack (its layers replaced), one undo step. The selection follows the
+   * shape into its wrapper only when no `el` is named.
+   */
+  applyAppearance (spec: AppearanceSpec, el?: Element): boolean
   /** The layers wrapper `el` is, or is the base of (null for anything else). */
   wrapperOf (el: Element | null | undefined): Element | null
   /** Whether `el` can be given layers (a shape outside a generated group, in the drawn content). */
@@ -627,9 +630,8 @@ export const createPaintLayers = (canvas: Host): PaintLayers => {
     const sel = canvas.getSelectedElements().filter((e): e is Element => Boolean(e))
     return sel.length === 1 ? sel[0] : null
   }
-  /** The wrapper of the selection, or the shape to wrap. */
-  const subject = (): Element | null => {
-    const el = selected()
+  /** The wrapper of the selection (or of `el`), or the shape to wrap. */
+  const subject = (el: Element | null = selected()): Element | null => {
     return el && (isWrapEl(el) || isWrapEl(el.parentElement) || canLayer(el)) ? el : null
   }
 
@@ -669,8 +671,8 @@ export const createPaintLayers = (canvas: Host): PaintLayers => {
   const newId = (): string => canvas.getNextId()
 
   /** Wrap the subject (if it is a bare shape) and name its wrapper. */
-  const prepare = (): { wrapId: string, wrapped: (root: ModelElement) => ModelElement } | null => {
-    const el = subject()
+  const prepare = (of?: Element): { wrapId: string, wrapped: (root: ModelElement) => ModelElement } | null => {
+    const el = subject(of)
     if (!el) return null
     if (isWrapEl(el)) return { wrapId: el.id, wrapped: (r) => r }
     const parent = el.parentElement
@@ -719,10 +721,10 @@ export const createPaintLayers = (canvas: Host): PaintLayers => {
       return run('Add paint layer', (r) => addLayer(p.wrapped(r), p.wrapId, layerId, spec, newId), p.wrapId) ? layerId : null
     },
     capture: () => appearanceOf(stackOf(selected())),
-    applyAppearance (spec) {
-      const p = prepare()
+    applyAppearance (spec, el) {
+      const p = prepare(el)
       if (!p) return false
-      const baseEl = subject() as Element
+      const baseEl = subject(el) as Element
       const base = isWrapEl(baseEl) ? Array.from(baseEl.children).find((c) => BASE_TAGS.has(c.tagName) && !c.hasAttribute(LAYER_ATTR)) : baseEl
       if (!base) return false
       const baseId = base.id
@@ -741,7 +743,7 @@ export const createPaintLayers = (canvas: Host): PaintLayers => {
         return align === 'center' && spec.base.blend === 'normal' && !findById(r, `${baseId}:stroke`)
           ? r
           : patchLayer(r, `${baseId}:stroke`, { align, blend: spec.base.blend }, newId)
-      }, p.wrapId)
+      }, el ? undefined : p.wrapId)
     },
     update: (rowId, patch) => run('Change paint layer', (r) => patchLayer(r, rowId, patch, newId)),
     remove: (layerId) => run('Remove paint layer', (r) => removeLayer(r, layerId, newId)),
