@@ -564,6 +564,11 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
       space = false
     },
 
+    // a draft belongs to the drawing it was placed on: gone with it, never written
+    discard (ctx) {
+      clearSession(ctx)
+    },
+
     deactivate (ctx) {
       finishOutsideGesture(ctx, true)
       clearSession(ctx)

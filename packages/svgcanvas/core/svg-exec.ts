@@ -558,6 +558,9 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
       const removed = svgCanvas.prepareSvg(newDoc)
 
+      // while the outgoing drawing is still here
+      svgCanvas.endEditSessions()
+
       // remove old svg document
       const { nextSibling } = svgCanvas.getSvgContent()
 
@@ -805,6 +808,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       if (!preventUndo) svgCanvas.undoMgr.record('Change Source')
       // a load brings another drawing; a source edit (recorded) is the same one, changed
       else svgCanvas.call('documentReplaced')
+      svgCanvas.toolDocumentReplaced?.()
       svgCanvas.call('sourcechanged', [svgCanvas.getSvgContent()])
       reportRemoved(removed)
     } catch (e) {

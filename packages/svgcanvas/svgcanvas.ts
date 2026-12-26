@@ -1605,6 +1605,22 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   }
 
   /**
+   * What is being edited or drawn belongs to the drawing it is in: end it before that drawing is replaced. An open gesture
+   * is rolled back, node and text editing end, and the active tool drops its draft. The tool stays in hand
+   * (`toolDocumentReplaced` starts it over once the new drawing is in).
+   */
+  endEditSessions (): void {
+    this.cancelGesture?.('document replaced')
+    try {
+      this.pathActions.clear()
+      this.textActions.clear()
+    } catch (e) {
+      warn('svgedit: ending the edit session failed; continuing', e, 'svgcanvas')
+    }
+    this.toolDocumentLeaving?.()
+  }
+
+  /**
    * Sets the editor's mode to the given string.
    * @param name String with the new mode to change to
    */

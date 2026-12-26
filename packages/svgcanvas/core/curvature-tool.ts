@@ -454,6 +454,11 @@ export const registerCurvatureTool = (canvas: SvgCanvas, host: CurvatureHost): v
 
     // The registry calls this when its canvas leaves the tool; outside a gesture, so the finish is its own undo step, and the
     // user stays in the tool they picked.
+    // a draft belongs to the drawing it was placed on: gone with it, never written
+    discard (ctx) {
+      clearSession(ctx)
+    },
+
     deactivate (ctx) {
       finishOutsideGesture(ctx, true)
       clearSession(ctx)

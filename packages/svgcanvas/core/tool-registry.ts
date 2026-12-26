@@ -212,6 +212,11 @@ export interface ToolDef {
   activate?: (ctx: ToolContext) => void
   /** the mode is being left */
   deactivate?: (ctx: ToolContext) => void
+  /**
+   * the drawing under the tool is being replaced: forget what it holds of it, writing nothing (default: `deactivate`, which
+   * a tool that finishes a draft when it is left must not get). `activate` follows once the new drawing is in.
+   */
+  discard?: (ctx: ToolContext) => void
   /** return `false` to decline (legacy pipeline handles it); a tool without one never takes a press (Select: options, hover and keys only) */
   pointerDown?: (ctx: ToolContext, ev: ToolEvent) => void | false
   /** during a press; also on hover when `wantsHover` */
@@ -301,6 +306,10 @@ export interface ToolRegistryApi {
   /** Tell the active registered tool a key went up. */
   toolKeyUp(evt: KeyboardEvent): void
   toolModeChanged(prev: string, next: string): void
+  /** The drawing is about to be replaced: the active tool lets go of it (`discard`, else `deactivate`). */
+  toolDocumentLeaving(): void
+  /** The new drawing is in: the active tool starts over on it (`activate`). */
+  toolDocumentReplaced(): void
 }
 
 /** What `finishCreated` is told about the element a tool made. */
@@ -672,6 +681,15 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     try { into?.activate?.(ctx) } catch (err) { logError(`Tool "${next}" activate() failed`, err, LOG) }
   }
 
+  const toolDocumentLeaving = (): void => {
+    const tool = tools.get(svgCanvas.getCurrentMode())
+    try { (tool?.discard ?? tool?.deactivate)?.(ctx) } catch (err) { logError(`Tool "${tool?.id}" failed to let go of the drawing`, err, LOG) }
+  }
+  const toolDocumentReplaced = (): void => {
+    const tool = tools.get(svgCanvas.getCurrentMode())
+    try { tool?.activate?.(ctx) } catch (err) { logError(`Tool "${tool?.id}" activate() failed`, err, LOG) }
+  }
+
   // ---- public API ---------------------------------------------------------------
 
   /** Register a tool. Its id is the mode name `setMode(id)` switches to. */
@@ -739,6 +757,8 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     activeToolSnaps: () => Boolean(tools.get(svgCanvas.getCurrentMode())?.snap),
     toolKeyDown,
     toolKeyUp,
-    toolModeChanged
+    toolModeChanged,
+    toolDocumentLeaving,
+    toolDocumentReplaced
   }
 }

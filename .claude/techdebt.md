@@ -194,12 +194,14 @@ the object's box takes it (VectorCraft's `marquee_with` constrains its probe by 
 `<svg>` or `<switch>` falls back to its whole box. Curves are sampled (at most 800 points), so a very long path's sharp
 corners are cut by a few units. Small each; the clip one is the only one a drawing is likely to meet.
 
-## Gesture fuzz: a seeded failure on the path subject (2026-12-26)
+## Node editing rewrites a path on entry (2026-12-26)
 
-`FUZZ_SEED=2022692401 npm run e2e -- gesture-fuzz -g "path: rotate"` fails: the first move (`dy` 6) of a sequence moves
-nothing. It fails the same way without that day's region-selection change, and `FUZZ_CASE` with the shrunk ops passes, so it
-depends on what the earlier sequences of the run left behind. Unconfirmed guess: the press follows the last sequence's at
-the same point closely enough to count as a double press.
+Entering node editing converts the whole `d` to absolute lines and cubics (`ensureLinesAndCubics` /
+`ensureExplicitClosingSegments` in `PathObject.init`, `core/path-method.ts`): `S` becomes `C`, `z` becomes `Z`, and the undo
+stack gains a step although nothing was edited (the document is not reported as changed). The shape is the same. The proper
+fix is for the node editor to write the converted data with the first real edit, not on entry.
+`FUZZ_SEED=2022692401 npm run e2e -- gesture-fuzz -g "path: rotate"` fails on it (two still presses on the path enter node
+editing: "a press that never became a drag changed the element").
 
 ## The model parser and number lists: what is left (2026-12-26)
 
