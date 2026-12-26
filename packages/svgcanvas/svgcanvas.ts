@@ -695,7 +695,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
       selection: {
         elements: [], // Array with all the currently selected elements
         currentGroup: null, // pointer to current group (for in-group editing)
-        justSelected: null, // The DOM element that was just selected
         rubberBox: null, // DOM element for selection rectangle drawn by the user
         bboxes: [] // Array of current BBoxes, used in getIntersectionList().
       },
@@ -1340,10 +1339,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     return this.state.drawing.currentResizeMode
   }
 
-  getJustSelected () {
-    return this.state.selection.justSelected
-  }
-
   getParameter () {
     return this.parameter as number
   }
@@ -1422,10 +1417,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
 
   setControllPoint2 (key: 'x' | 'y', value: number) {
     this.state.drawing.controllPoint2[key] = value
-  }
-
-  setJustSelected (value: Element | null) {
-    this.state.selection.justSelected = value
   }
 
   setParameter (value: number) {

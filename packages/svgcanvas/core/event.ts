@@ -312,8 +312,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     const selectedElements = svgCanvas.getSelectedElements()
     const zoom = svgCanvas.getZoom()
 
-    const tempJustSelected = svgCanvas.getJustSelected()
-    svgCanvas.setJustSelected(null)
+    const tempJustSelected = move?.state.justSelected ?? null
 
     const pt = transformPoint(evt.clientX, evt.clientY, svgCanvas.requireRootSctm())
     const mouseX = pt.x * zoom
@@ -404,7 +403,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
   const dblClickEvent = (evt: MouseEvent): void => {
     // A drawing tool took the press that ended this double-click (the click that finishes a path): it is that tool's,
     // not a double-click on whatever lies under it, which would otherwise enter its group.
-    if (!DBLCLICK_MODES.has(pressMode)) return
+    if (!DBLCLICK_MODES.has(pressMode) || svgCanvas.gesture.spaceKey) return // Space held: the presses panned
     const evtTarget = evt.target as Element
     // The object that was hit, not a node inside it: a multi-line text is hit on a <tspan>, whose parent is the <text>.
     const hit = evtTarget.closest?.('text, foreignObject') ?? evtTarget
@@ -630,7 +629,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
    * or left. Null outside Select, over the selection's grips or empty canvas, or while a press is on.
    */
   const pressTargetUnder = (evt: MouseEvent): Element | null => {
-    if (svgCanvas.getCurrentMode() !== 'select' || svgCanvas.activeGesture()) return null
+    if (svgCanvas.getCurrentMode() !== 'select' || svgCanvas.activeGesture() || svgCanvas.gesture.spaceKey) return null
     const screenToDoc = svgCanvas.frames.screenToDoc()
     if (!screenToDoc) return null
     const pt = transformPoint(evt.clientX, evt.clientY, screenToDoc)

@@ -238,7 +238,7 @@ An **optional, feature-detected** global a host (the Obsidian plugin) may instal
 
 **An open modal has the keyboard** (`modalOpen`, part of `ownsKeyEvent`): an open `showModal()` dialog, or an element with `aria-modal="true"` that is on screen, anywhere in the editor's container or its shadow trees (and our own dialogs appended to `<body>`), stops every shortcut wherever focus is. A new modal only has to use one of the two; a popover that shortcuts should still reach must not say `aria-modal`.
 
-**A held key is let go on window `blur` too**: a release in another window or a panel field may never be heard. Space-pan (`EditorStartup.ts`), the shape tools' Space, and a registered tool's `blur` hook (the Pen's) drop their holds.
+**A pan (Space or the middle button) is not a mode switch**: `EditorStartup.ts` scrolls the workarea and the canvas ignores the press (`event.ts`), so the path or text being edited or drawn stays. **A held key is let go on window `blur` too**: a release in another window or a panel field may never be heard. Space-pan (`EditorStartup.ts`), the shape tools' Space, and a registered tool's `blur` hook (the Pen's) drop their holds.
 
 **Who gets a key.** While a text is edited (`textedit`), a typing key that lands outside any field is sent back to the edit's hidden input: a capture-phase listener in `Hotkeys.ts` focuses it, so a panel control or popover that took the focus never turns the next letter into a tool shortcut (a focused control keeps Space and the arrows). An open popover takes its own Escape (`escapeCloses`, `components/popoverPlacement.ts`), so one press closes one thing.
 

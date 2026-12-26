@@ -34,7 +34,6 @@ export const gestureLeftovers = (canvas: SvgCanvas): string[] => {
   const active = canvas.activeGesture?.()
   if (active) out.push(`active gesture: ${active.kind}`)
   if (canvas.getStarted()) out.push('started')
-  if (canvas.getJustSelected()) out.push('justSelected')
   const box = canvas.getRubberBox()
   if (box && box.getAttribute('display') !== 'none') out.push('rubberBox shown')
   if (canvas.stretch?.isActive()) out.push('stretch')

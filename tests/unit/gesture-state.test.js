@@ -5,7 +5,6 @@ import { createGestureState, gestureLeftovers } from '../../packages/svgcanvas/c
 const fakeCanvas = (over = {}) => ({
   gesture: createGestureState(),
   getStarted: () => false,
-  getJustSelected: () => null,
   getRubberBox: () => null,
   stretch: { isActive: () => false },
   inTransaction: () => false,
@@ -30,13 +29,12 @@ describe('gestureLeftovers (the gesture rest check)', () => {
     const box = { getAttribute: () => 'inline' }
     const c = fakeCanvas({
       getStarted: () => true,
-      getJustSelected: () => ({}),
       getRubberBox: () => box,
       stretch: { isActive: () => true },
       inTransaction: () => true,
       snapshotHistory: { previewing: true }
     })
-    expect(gestureLeftovers(c)).toEqual(['started', 'justSelected', 'rubberBox shown', 'stretch', 'transaction open', 'preview open'])
+    expect(gestureLeftovers(c)).toEqual(['started', 'rubberBox shown', 'stretch', 'transaction open', 'preview open'])
   })
 
   it('names a node-edit session left behind outside node editing, and accepts one inside it', () => {

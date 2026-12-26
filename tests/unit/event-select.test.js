@@ -328,11 +328,10 @@ describe('event-select up() click without a drag', () => {
   })
 })
 
-describe('event-select a move cancelled before its release', () => {
-  // Roadmap R13: a press that selected a shape, then lost its release (the tab hidden mid-drag, the window blurred), left
-  // `justSelected` behind for the next press to read.
-  it('forgets the shape the press selected', () => {
-    let justSelected = null
+describe('event-select the shape a press has just selected', () => {
+  // Roadmap R9 / R13: kept on the canvas, it outlived a press with no release of its own (a right-click, a lost release)
+  // and the next Shift-click did not deselect that shape.
+  const press = (ctx) => {
     const svgCanvas = withSession({
       gesture: createGestureState(),
       setStarted: () => {},
@@ -340,8 +339,6 @@ describe('event-select a move cancelled before its release', () => {
       setCurrentResizeMode: () => {},
       clearSelection: () => {},
       addToSelection: () => {},
-      setJustSelected: (el) => { justSelected = el },
-      getJustSelected: () => justSelected,
       getSelectedElements: () => [],
       updateGroupSelector: () => {},
       pathActions: { clear: () => {} },
@@ -351,10 +348,20 @@ describe('event-select a move cancelled before its release', () => {
       call: () => {}
     })
     const { down } = eventSelectInit(svgCanvas)
+    down({ shiftKey: false }, makeCtx({ svgRoot: {}, selectedElements: [], ...ctx }))
+    return svgCanvas
+  }
+
+  it('lives on the gesture of the press', () => {
     const shape = {}
-    down({ shiftKey: false }, makeCtx({ mouseTarget: shape, svgRoot: {}, selectedElements: [] }))
-    expect(justSelected).toBe(shape)
+    const svgCanvas = press({ mouseTarget: shape })
+    expect(svgCanvas.activeGesture().state.justSelected).toBe(shape)
     svgCanvas.cancelGesture('focus lost')
-    expect(justSelected).toBeNull()
+    expect(svgCanvas.activeGesture()).toBeNull()
+  })
+
+  it('is kept nowhere by a right-click, which has no gesture', () => {
+    // the mock has no setJustSelected: writing it anywhere else would throw
+    expect(press({ mouseTarget: {}, rightClick: true }).activeGesture()).toBeNull()
   })
 })

@@ -38,6 +38,8 @@ export interface MoveState {
   /** what the release selects if the press never became a drag (the topmost element a covered selection was preferred
    * over, or the clicked member of a multi-selection; event.ts mouseDown) */
   clickSelect: Element | null
+  /** the element this press added to the selection: its release does not take it out again on Shift */
+  justSelected: Element | null
   /** the first movement has happened: the start transforms are taken and the dummy translates are in (or the plan decided) */
   begun: boolean
   /** each dragged element's transform before the drag (what its undo goes back to) */
@@ -216,6 +218,7 @@ export const init = (canvas: SvgCanvas): {
         // Alt-drag duplicates: only armed here, the clone happens in move() once the drag passes the threshold
         clone: evt.altKey,
         clickSelect,
+        justSelected: null,
         begun: false,
         startTransforms: null,
         plan: null,
@@ -230,7 +233,6 @@ export const init = (canvas: SvgCanvas): {
         onCancel: () => {
           clearDragOverlays()
           svgCanvas.setStarted(false)
-          svgCanvas.setJustSelected(null) // the release that reads it is not coming
           svgCanvas.setCurrentMode('select')
           svgCanvas.selectorManager.resizeSelectors(svgCanvas.getSelectedElements().filter(Boolean) as Element[])
           svgCanvas.updateGroupSelector()
@@ -270,7 +272,10 @@ export const init = (canvas: SvgCanvas): {
           svgCanvas.clearSelection(true)
         }
         svgCanvas.addToSelection([mouseTarget])
-        svgCanvas.setJustSelected(mouseTarget)
+        // for this press's own release (a Shift-click deselects only what was selected before it). A right-click has no
+        // gesture and no release of its own, so nothing of it is left for the next press to read.
+        const move = currentMove()
+        if (move) move.state.justSelected = mouseTarget
         svgCanvas.pathActions.clear()
       }
       // else if it's a path, go into pathedit mode in mouseup

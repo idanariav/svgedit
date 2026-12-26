@@ -70,7 +70,6 @@ export interface CanvasState {
   selection: {
     elements: Element[]
     currentGroup: Element | null
-    justSelected: Element | null
     rubberBox: Element | null
     bboxes: ElementAndBBox[]
   }

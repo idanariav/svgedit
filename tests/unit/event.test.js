@@ -133,7 +133,6 @@ describe('event', () => {
       setStartTransform () {},
       clearSelection () {},
       setCurrentResizeMode () {},
-      setJustSelected () {},
       pathActions: {
         clear () {}
       },
@@ -556,7 +555,6 @@ describe('event', () => {
     contentGroup.append(rectElement)
 
     canvas.textActions = { init () {}, mouseUp () {} }
-    canvas.getJustSelected = () => null
     canvas.getId = () => 'svg_1'
     canvas.getElement = () => null
     canvas.getElement = () => null
