@@ -142,7 +142,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
     ['selectionPanels', () => {
       if (elem) {
         const elname = elem.nodeName
-        const isArcPath = elname === 'path' && elem.hasAttribute('data-arc')
+        const isArcPath = elname === 'path' && elem.hasAttribute('data-arc') && topPanel.editor.svgCanvas.isArcShape(elem)
 
         const angle = topPanel.editor.svgCanvas.getRotationAngle(elem)
         $req('angle').value = angle

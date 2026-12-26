@@ -550,7 +550,7 @@ class TopPanel {
 
     // For circle-arc paths, cx/cy/r must update both the data-* attr and the `d`
     const isArcPath = this.selectedElement?.tagName === 'path' &&
-      this.selectedElement.hasAttribute('data-arc')
+      this.selectedElement.hasAttribute('data-arc') && this.editor.svgCanvas.isArcShape(this.selectedElement)
     if (isArcPath && ['cx', 'cy', 'r', 'rx', 'ry'].includes(attr)) {
       this.editor.svgCanvas.setCircleArcAttr(attr, Number(val))
       return true

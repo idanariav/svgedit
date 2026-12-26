@@ -82,6 +82,18 @@ independent radii). Setting arc back to 360 converts the `<path>` back to a
 `<circle>` when `rx === ry`, else to an `<ellipse>`. Legacy arc paths that stored
 a single `data-r` are read with `data-r` as a fallback for both radii.
 
+**What the swap keeps.** Changing the arc never makes a new object: the element
+stays where it is in the tree with its children and every attribute except the
+old form's geometry (`swapShape`). In-place arc edits go through `writeArc`,
+which runs live effects / rounded corners / width stages over the new arc (the
+arc is their source). Such an arc stays a `<path>` at 360, since a `<circle>`
+cannot hold them.
+
+**When a path stops being an arc.** The `data-*` parameters are trusted only
+while `d` (or the stages' source) is still what they draw: `canvas.isArcShape()`.
+After node editing or another path tool it is a plain path, the arc fields are
+not shown and `setCircleArc` / `setCircleArcAttr` do nothing.
+
 **No x/y panel** (position expressed via cx/cy). Can still be rotated/styled like any other element.
 
 ---

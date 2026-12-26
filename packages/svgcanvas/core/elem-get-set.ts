@@ -5,6 +5,7 @@
  * @copyright 2011 Jeff Schiller
  */
 
+import SvgPath from 'svgpath'
 import Paint from './paint.ts'
 import { paintTargets } from './paint-preview.ts'
 import { readPattern, findPattern } from './pattern-paint.ts'
@@ -20,6 +21,8 @@ import type { BBoxObject } from './bbox-utils.ts'
 import type { Resolution } from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
 import { dropInnerIds } from './copy-elem.ts'
+import { activeStages, planStack, isStackCurrent } from './live-stack.ts'
+import { parseAnchors, anchorsToD, sameInk } from './anchor-path.ts'
 
 /** A bounding box to zoom to, optionally with the zoom/factor to use when the box is empty. */
 type ZoomBox = BBoxObject & { zoom?: number, factor?: number }
@@ -53,6 +56,8 @@ export interface ElemGetSetApi {
   /** Paint the selection's fill or stroke with a tiling pattern (the defs keep one `<pattern>` per set of settings). */
   setPattern(type: 'fill' | 'stroke', pattern: SVGPatternElement): void
   setPaint(type: 'fill' | 'stroke' | string, paint: unknown): void
+  /** Whether `elem` is a path that still is the arc its `data-arc` parameters describe. */
+  isArcShape(elem: Element): boolean
   setCircleArc(arcDegrees: number): void
   setCircleArcAttr(attr: string, val: number): void
 }
@@ -799,24 +804,16 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
   // ---------------------------------------------------------------------------
 
   /**
- * Presentational SVG attributes copied when converting circle/ellipse ↔ arc path.
- */
-  const ARC_PRES_ATTRS = [
-    'fill', 'fill-opacity', 'stroke', 'stroke-width',
-    'stroke-dasharray', 'stroke-linejoin', 'stroke-linecap',
-    'stroke-opacity', 'opacity', 'style'
-  ]
-
-  /**
  * Compute the SVG path `d` string for a symmetric pie-sector (pacman) arc.
  * Works for both circles (rx === ry) and ellipses (rx !== ry) — SVG's
  * elliptical-arc command takes independent radii.
  * The "mouth" is centred at 3-o'clock (angle 0, rightward).
  * A single SVG arc cannot represent a full ellipse (coincident start/end point),
- * so this function must only be called for arcDeg in the range [1, 359].
- * @param arcDeg - arc span in degrees (1–359)
+ * so 360 is drawn as two halves (an arc path keeps that form only while effects hold it, see `writeArc`).
+ * @param arcDeg - arc span in degrees (1–360)
  */
   const computeArcPathD = (cx: number, cy: number, rx: number, ry: number, arcDeg: number): string => {
+    if (arcDeg >= 360) return `M ${cx + rx} ${cy} A ${rx} ${ry} 0 1 1 ${cx - rx} ${cy} A ${rx} ${ry} 0 1 1 ${cx + rx} ${cy} Z`
     const halfGap = ((360 - arcDeg) / 2) * (Math.PI / 180)
     const startX = cx + rx * Math.cos(halfGap)
     const startY = cy + ry * Math.sin(halfGap)
@@ -832,7 +829,8 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
  * legacy arc paths used a single `data-r`, read as a fallback for both radii.
  */
   const readArcGeom = (elem: Element): { cx: number, cy: number, rx: number, ry: number } => {
-    const num = (a: string): number => Number(elem.getAttribute(a)) || 0
+    // a loaded shape may state its geometry with a unit or as a percentage
+    const num = (a: string): number => convertToNum(a, elem.getAttribute(a) ?? 0) || 0
     if (elem.tagName === 'circle') {
       const r = num('r')
       return { cx: num('cx'), cy: num('cy'), rx: r, ry: r }
@@ -851,6 +849,86 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
   }
 
   /**
+ * Path data as the commands to compare an arc by: absolute, `H` / `V` as lines, and without the line back to the start
+ * that saving writes before `Z`.
+ */
+  const arcCommands = (d: string): Array<[string, ...number[]]> => {
+    const out: Array<[string, ...number[]]> = []
+    new SvgPath(d).abs().iterate(([cmd, ...n], _i, x, y) => {
+      if (cmd === 'H') out.push(['L', n[0] as number, y])
+      else if (cmd === 'V') out.push(['L', x, n[0] as number])
+      else out.push([cmd, ...n as number[]])
+    })
+    const [, mx, my] = out[0] ?? []
+    return out.filter(([cmd, x, y], i) =>
+      !(cmd === 'L' && out[i + 1]?.[0] === 'Z' && Math.abs(x - mx) < 0.05 && Math.abs(y - my) < 0.05))
+  }
+
+  // The parameters say what the arc was drawn from. Node editing and the other path tools rewrite `d` and leave them
+  // behind, and drawing from them again would throw that work away: such a path is a plain path from then on.
+  const isArcShape = (elem: Element): boolean => {
+    if (elem.tagName !== 'path' || !elem.hasAttribute('data-arc')) return false
+    const { cx, cy, rx, ry } = readArcGeom(elem)
+    const drawn = computeArcPathD(cx, cy, rx, ry, Number(elem.getAttribute('data-arc')) || 360)
+    const root = activeStages(elem)[0]
+    if (root) {
+      // under effects or rounded corners the arc is their source (held as curves), and `d` has to be what they make of it.
+      // Saving rounds the parameters, which moves the ends of a half arc by up to about this much
+      const tol = 0.1 + Math.sqrt(0.03 * Math.max(rx, ry))
+      return isStackCurrent(elem, svgCanvas) &&
+        sameInk(parseAnchors(elem.getAttribute(root.srcAttr) ?? ''), parseAnchors(drawn), tol)
+    }
+    const own = arcCommands(elem.getAttribute('d') ?? '')
+    const expected = arcCommands(drawn)
+    return own.length === expected.length && own.every(([cmd, ...n], i) =>
+      cmd === expected[i][0] && n.every((v, j) => Math.abs(v - (expected[i][j + 1] as number)) < 0.05))
+  }
+
+  /** What says where a circle, an ellipse or an arc path is; everything else on it is the object's own. */
+  const SHAPE_GEOMETRY = new Set(['cx', 'cy', 'r', 'rx', 'ry', 'd', 'data-cx', 'data-cy', 'data-r', 'data-rx', 'data-ry', 'data-arc'])
+
+  /**
+ * The same object as a `tag` element: its place in the tree, its attributes (id, transform, paint, clip, filter,
+ * `se:` data…) and its children (`<title>`…), with `geometry` in place of the old form's.
+ *
+ * Inspired by VectorCraft (https://github.com/storytold/vectorcraft), `crates/tools/src/pie.rs` (a pie angle is a
+ * parameter of the object's live shape: `object.setLiveShape` never makes a new object), MIT OR Apache-2.0.
+ */
+  const swapShape = (elem: Element, tag: string, geometry: Record<string, string | number>): Element => {
+    const next = elem.ownerDocument.createElementNS(NS.SVG, tag)
+    for (const a of elem.attributes) {
+      // the node itself is copied: an `se:` attribute written without its namespace has a prefix `setAttributeNS` rejects
+      if (!SHAPE_GEOMETRY.has(a.name)) next.setAttributeNodeNS(a.cloneNode() as Attr)
+    }
+    for (const [name, value] of Object.entries(geometry)) next.setAttribute(name, String(value))
+    next.append(...elem.childNodes)
+    svgCanvas.clearSelection()
+    elem.replaceWith(next)
+    svgCanvas.addToSelection([next], true)
+    return next
+  }
+
+  /**
+ * Give an arc path new parameters as one undo step. Under live effects or rounded corners `d` is their output, so the
+ * arc is their source and they are run over it again (`core/live-stack.ts`); when they cannot be, nothing changes.
+ */
+  const writeArc = (elem: Element, label: string, data: Record<string, string>, arcD: string): void => {
+    const root = activeStages(elem)[0]
+    let attrs: Record<string, string | null> = { ...data, d: arcD }
+    if (root) {
+      const plan = planStack(elem, { ...data, [root.srcAttr]: anchorsToD(parseAnchors(arcD)) }, svgCanvas)
+      if (!plan?.d) return
+      attrs = { ...plan.attrs, d: plan.d }
+    }
+    if (!svgCanvas.setElementAttributes(label, elem, attrs)) {
+      for (const [name, value] of Object.entries(attrs)) {
+        if (value !== null) elem.setAttribute(name, value)
+      }
+      svgCanvas.undoMgr.record(label)
+    }
+  }
+
+  /**
  * Convert the selected circle/ellipse to a pie-sector arc path (or vice-versa)
  * based on the given arc angle in degrees.
  * - arcDegrees === 360 converts an arc path back to a <circle> (when rx === ry)
@@ -863,7 +941,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     const selected = svgCanvas.getSelectedElements()[0]
     if (!selected) return
     const { tagName } = selected
-    const isArcPath = tagName === 'path' && selected.hasAttribute('data-arc')
+    const isArcPath = isArcShape(selected)
     if (tagName !== 'circle' && tagName !== 'ellipse' && !isArcPath) return
 
     const arc = Math.max(1, Math.min(360, Math.round(Number(arcDegrees))))
@@ -873,51 +951,26 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     const currentArc = isArcPath ? Number(selected.getAttribute('data-arc')) : 360
     if (arc === currentArc) return
 
-    // Collect presentational attributes from elem
-    const collectPresAttrs = (elem: Element): Record<string, string> => ARC_PRES_ATTRS.reduce((o, a) => {
-      const v = elem.getAttribute(a)
-      if (v !== null) o[a] = v
-      return o
-    }, {} as Record<string, string>)
-
-    // Swap `selected` out for `replacement`, preserving id/transform, as one undo step.
-    const replaceSelected = (replacement: Element, label: string): void => {
-      const eltrans = selected.getAttribute('transform')
-      if (eltrans) replacement.setAttribute('transform', eltrans)
-      const { id } = selected
-      svgCanvas.clearSelection()
-      selected.remove()
-      replacement.setAttribute('id', id)
-      svgCanvas.addToSelection([replacement], true)
+    // Swap `selected` for its other form, as one undo step.
+    const replaceSelected = (tag: string, geometry: Record<string, string | number>, label: string): void => {
+      const replacement = swapShape(selected, tag, geometry)
       svgCanvas.undoMgr.record(label)
       svgCanvas.call('changed', [replacement])
     }
 
-    if (arc === 360) {
+    // Effects and rounded corners are held by a path only, so a full arc that has them stays one
+    if (arc === 360 && !activeStages(selected).length) {
     // arc path → full circle (rx === ry) or ellipse
       const isCircle = rx === ry
-      const shape = svgCanvas.addSVGElementsFromJson(
-        isCircle
-          ? { element: 'circle', attr: { cx, cy, r: rx, ...collectPresAttrs(selected) } }
-          : { element: 'ellipse', attr: { cx, cy, rx, ry, ...collectPresAttrs(selected) } }
-      )
-      replaceSelected(shape, isCircle ? 'Restore Circle' : 'Restore Ellipse')
+      if (isCircle) replaceSelected('circle', { cx, cy, r: rx }, 'Restore Circle')
+      else replaceSelected('ellipse', { cx, cy, rx, ry }, 'Restore Ellipse')
     } else if (tagName === 'circle' || tagName === 'ellipse') {
     // full circle/ellipse → arc path
       const d = computeArcPathD(cx, cy, rx, ry, arc)
-      const path = svgCanvas.addSVGElementsFromJson({
-        element: 'path',
-        attr: { d, 'data-cx': cx, 'data-cy': cy, 'data-rx': rx, 'data-ry': ry, 'data-arc': arc, ...collectPresAttrs(selected) }
-      })
-      replaceSelected(path, 'Create Arc')
+      replaceSelected('path', { d, 'data-cx': cx, 'data-cy': cy, 'data-rx': rx, 'data-ry': ry, 'data-arc': arc }, 'Create Arc')
     } else {
     // arc path → update arc in place
-      const newD = computeArcPathD(cx, cy, rx, ry, arc)
-      if (!svgCanvas.setElementAttributes('Arc', selected, { 'data-arc': String(arc), d: newD })) {
-        selected.setAttribute('data-arc', String(arc))
-        selected.setAttribute('d', newD)
-        svgCanvas.undoMgr.record('Arc')
-      }
+      writeArc(selected, 'Arc', { 'data-arc': String(arc) }, computeArcPathD(cx, cy, rx, ry, arc))
     }
   }
 
@@ -929,7 +982,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
  */
   const setCircleArcAttrMethod = (attr: 'cx' | 'cy' | 'r' | 'rx' | 'ry', val: number): void => {
     const selected = svgCanvas.getSelectedElements()[0]
-    if (!selected || selected.tagName !== 'path' || !selected.hasAttribute('data-arc')) return
+    if (!selected || !isArcShape(selected)) return
 
     const geom = readArcGeom(selected)
     // The data-* attributes this edit will write.
@@ -951,11 +1004,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     const arc = Number(selected.getAttribute('data-arc')) || 360
     const newD = computeArcPathD(geom.cx, geom.cy, geom.rx, geom.ry, arc)
     const values = Object.fromEntries(changedAttrs.map(a => [a, String(attr === 'r' ? val : geom[attr])]))
-    if (!svgCanvas.setElementAttributes(attr, selected, { ...values, d: newD })) {
-      changedAttrs.forEach(a => selected.setAttribute(a, values[a]))
-      selected.setAttribute('d', newD)
-      svgCanvas.undoMgr.record(attr)
-    }
+    writeArc(selected, attr, values, newD)
   }
 
   return {
@@ -981,6 +1030,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     setGradient: setGradientMethod, // Apply the current gradient to selected element's fill or stroke.
     setPattern: setPatternMethod, // Paint the selection with a tiling pattern.
     setPaint: setPaintMethod, // Set a color/gradient to a fill/stroke.
+    isArcShape,
     setCircleArc: setCircleArcMethod, // Convert a circle/ellipse to a pie-sector arc path (or back) with the given arc angle.
     setCircleArcAttr: setCircleArcAttrMethod // Update cx/cy/r/rx/ry on an arc path element.
   }

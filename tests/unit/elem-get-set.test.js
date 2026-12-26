@@ -77,6 +77,44 @@ describe('elem-get-set', () => {
     }
   })
 
+  it('setCircleArc() swaps the form of the object where it is, keeping what is its own', () => {
+    const circle = createSvgElement('circle')
+    for (const [name, value] of Object.entries({ id: 'a', cx: '5', cy: '5', r: '4', class: 'sun', 'clip-path': 'url(#c)' })) circle.setAttribute(name, value)
+    circle.setAttribute('se:comment', 'note') // no namespace, as a plain write leaves it
+    circle.append(createSvgElement('title'))
+    svgContent.append(circle, createSvgElement('rect'))
+    canvas.selectedElements = [circle]
+    canvas.clearSelection = () => { canvas.selectedElements = [] }
+    canvas.addToSelection = (els) => { canvas.selectedElements = els }
+
+    canvas.setCircleArc(270)
+    const arc = svgContent.firstElementChild
+    expect([...svgContent.children].map((el) => el.tagName)).toEqual(['path', 'rect'])
+    expect(arc.getAttribute('class')).toBe('sun')
+    expect(arc.getAttribute('clip-path')).toBe('url(#c)')
+    expect(arc.getAttribute('se:comment')).toBe('note')
+    expect(arc.firstElementChild.tagName).toBe('title')
+    expect(arc.hasAttribute('r')).toBe(false)
+    expect(historyStack).toEqual(['Create Arc'])
+  })
+
+  it('setCircleArc() leaves a path alone once its `d` is no longer the arc its data describes', () => {
+    const path = createSvgElement('path')
+    for (const [name, value] of Object.entries({ d: 'M 5 5 L 5 9 A 4 4 0 0 1 5 1 Z', 'data-cx': '5', 'data-cy': '5', 'data-rx': '4', 'data-ry': '4', 'data-arc': '180' })) path.setAttribute(name, value)
+    svgContent.append(path)
+    canvas.selectedElements = [path]
+    // as saved: a closing line written out, and `V` for a vertical one
+    path.setAttribute('d', 'M5 5V9A4 4 0 0 1 5 1L5 5z')
+    expect(canvas.isArcShape(path)).toBe(true)
+
+    path.setAttribute('d', 'M 5 7 L 5 9 A 4 4 0 0 1 5 1 Z') // a node moved
+    expect(canvas.isArcShape(path)).toBe(false)
+    canvas.setCircleArc(90)
+    canvas.setCircleArcAttr('r', 2)
+    expect(path.getAttribute('d')).toBe('M 5 7 L 5 9 A 4 4 0 0 1 5 1 Z')
+    expect(historyStack).toEqual([])
+  })
+
   it('stepStrokeWidth() moves each shape from its own width (a group by its shapes), clamped at 0, as one step', () => {
     const g = createSvgElement('g')
     const a = createSvgElement('rect')

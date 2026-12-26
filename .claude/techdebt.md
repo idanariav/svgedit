@@ -26,6 +26,20 @@ showed them scaled). Small: plan per element in `resizeGroup` and give the rest 
 arc's `angle` and radii alone, so an elliptical arc under a rotation or uneven scale gets a wrong box. Found by reading
 while fixing node edits on arcs; not reproduced. Rewriting with `toLinesAndCubicsD` (or `svgpath`'s `matrix`) first would fix it.
 
+## An arc under effects loses its parameters in a geometry bake (2026-12-26, found by reading)
+
+`remapElement` (`coords.ts`) reads an arc's `data-cx` / `cy` / `rx` / `ry` back from the baked `d`, which for an arc with
+effects or rounded corners is their output, not the pie. `isArcShape` then rejects the result, so nothing is redrawn from
+it: the shape is kept but its arc fields disappear. Remap the parameters from the stage's source instead. Small.
+
+## Smaller things seen in `elem-get-set.ts` (2026-12-26)
+
+- `setStrokeWidth` on a shape without `paint-order="stroke"` records two steps (reproduced through the canvas API; the
+  panel and tablet controls fold a visit into one, so only a host or script sees it). Wrap both writes in `transact`.
+- `setResolution('fit')` fits and moves the first layer only (`getVisibleElements()` with no parent), and records nothing
+  when the fitted size equals the old one. No editor control reaches it (by reading): fix or delete it with the unopened
+  image properties dialog.
+
 ## Closed subpaths must carry an explicit closing lineto
 
 The node editor (`Path#init`, `opencloseSubPath`, delete-node) models a closed
