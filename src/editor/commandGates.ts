@@ -47,6 +47,14 @@ export const canDistribute: Gate = (editor) => {
   return selectedOf(editor).length >= 3 ? true : 'Select three or more objects'
 }
 
+/** Set Clip needs two objects, the lower one able to clip */
+export const canClip: Gate = (editor) => {
+  const el = selectedOf(editor)
+  return el.length === 2 && editor.svgCanvas.clipMask.canClip(el)
+    ? true
+    : 'Select a shape, text or group over which to clip the object above (an image can only mask)'
+}
+
 /** Release works on an element that has a clip path or a mask */
 export const hasClipOrMask: Gate = (editor) => {
   const el = selectedOf(editor)

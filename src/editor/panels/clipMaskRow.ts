@@ -19,6 +19,24 @@ const show = (svg: Element, nodes: Element[], box: { x: number, y: number, width
 }
 
 /**
+ * The box of `elem` in document units, as `displayCopy` places its copy: its own box through every transform above it
+ * (`getStrokedBBox` stops at the parent's space, so an object in a moved group fell outside its thumbnail). It reads the
+ * canvas, not the thumbnail, so it holds while the panel is folded.
+ */
+const documentBox = (canvas: SvgCanvas, elem: Element): { x: number, y: number, width: number, height: number } | null => {
+  const m = canvas.frames.localToDoc(elem)
+  if (!m) return null
+  let b: DOMRect
+  try { b = (elem as SVGGraphicsElement).getBBox() } catch { return null }
+  const corners = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]
+  const xs = corners.map(([x, y]) => m.a * x + m.c * y + m.e)
+  const ys = corners.map(([x, y]) => m.b * x + m.d * y + m.f)
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+}
+
+/**
  * Bring the mask row up to date with `elem` (hidden when it has no mask): the masked element, or the one whose mask is being
  * edited. The mask view ends when its object is no longer the row's. While a mask is edited, Feather and Release (which act
  * on the selection, now a shape of the mask) are hidden.
@@ -57,7 +75,7 @@ export const updateClipMaskRow = (canvas: SvgCanvas, $id: (id: string) => HTMLEl
   // the object, masked as on the canvas, in document units
   const thumbObject = $id('clipmask_thumb_object')
   const copy = displayCopy(canvas, elem)
-  if (thumbObject) show(thumbObject, copy ? [copy] : [], copy ? canvas.getStrokedBBox([elem]) : null)
+  if (thumbObject) show(thumbObject, copy ? [copy] : [], copy ? documentBox(canvas, elem) : null)
 
   // the mask over the object's own box: white through the mask on black, in the object's own space
   let box: DOMRect | null = null

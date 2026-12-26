@@ -323,6 +323,12 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
       add('retraced-path', '<path> is a closed line that runs out and back over itself', el)
     }
 
+    // clip-content: a `<clipPath>` holding what cannot clip (a group, an image), so what it clips shows nothing. Set Clip once
+    // copied a group or an image in as it was (clip-mask.ts `clipShapes`).
+    if (tag === 'clipPath' && Array.from(el.children).some((c) => ['g', 'a', 'image', 'svg', 'foreignObject'].includes(c.tagName))) {
+      add('clip-content', '<clipPath> holds a group or an image, which clips everything away', el)
+    }
+
     // mask-feather-lost: a feathered mask whose silhouette lost its blur. Saving once dropped every `style` that began with the
     // editor's `pointer-events` state, and the feather is appended to exactly that style (clip-mask.ts `applyFeatherTo`; a load
     // turns it into a `filter` attribute). An inverted mask holds its silhouettes in one `data-mask-invert` group.

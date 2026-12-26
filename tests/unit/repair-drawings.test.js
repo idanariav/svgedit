@@ -15,7 +15,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'zero-width-stroke'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'zero-width-stroke'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -321,5 +321,20 @@ describe('repair-drawings: dangling-marker', () => {
     const lost = '<path id="a" d="M0,0 L1,1 z" fill="#000000" stroke="none" se:taper="100,0" se:taper-d="M0,0 L1,1" se:taper-style="0|#000000"/>'
     const kept = '<path id="b" d="M0,0 L1,1 z" se:taper-d="M0,0 L1,1" se:taper-style="0.5|#000000"/>'
     expect(repair.run(lost + kept)).toBe('<path id="a" d="M0,0 L1,1 z" fill="#000000" stroke="none"/>' + kept)
+  })
+})
+
+describe('repair-drawings: clip-content', () => {
+  const repair = REPAIRS.find((r) => r.name === 'clip-content')
+  const codes = (source) => checkDrawing(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement).map((f) => f.code)
+
+  it('takes a group\'s shapes into the clip path under its transform, and boxes an image', () => {
+    const clip = (content) => doc(`<defs><clipPath id="c">${content}</clipPath></defs><rect id="t" clip-path="url(#c)" width="9" height="9"/>`)
+    const bad = clip('<g transform="translate(5 0)"><g><rect width="2" height="2"/></g><circle r="1" transform="scale(2)"></circle><text x="1"><tspan>a</tspan></text></g><image x="1" y="2" width="3" height="4" href="data:,"></image>')
+    const fixed = clip('<rect width="2" height="2" transform="translate(5 0)"/><circle r="1" transform="translate(5 0) scale(2)"></circle><text x="1" transform="translate(5 0)"><tspan>a</tspan></text><rect x="1" y="2" width="3" height="4"/>')
+    expect(codes(bad)).toContain('clip-content')
+    expect(repair.run(bad)).toBe(fixed)
+    expect(codes(fixed)).not.toContain('clip-content')
+    expect(repair.run(fixed)).toBe(fixed)
   })
 })

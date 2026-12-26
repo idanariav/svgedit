@@ -15,7 +15,7 @@
  * @module panelCommands
  */
 
-import { canDeleteLayer, canMoveLayerDown, canMoveLayerUp, canMakeMask, canDrawInside, hasClipOrMask, hasMask, needsGroup, needsSelection, needsTwo, selectedOf } from './commandGates.ts'
+import { canClip, canDeleteLayer, canMoveLayerDown, canMoveLayerUp, canMakeMask, canDrawInside, hasClipOrMask, hasMask, needsGroup, needsSelection, needsTwo, selectedOf } from './commandGates.ts'
 import { registerLayerCommands } from './layerCommands.ts'
 import { registerAppearanceCommands } from './appearanceCommands.ts'
 import { registerPaletteCommands } from './paletteCommands.ts'
@@ -177,7 +177,7 @@ const TOP_PANEL: Array<[string, string, string, { enabled?: (editor: EditorInsta
   ['tool_make_link_multi', 'Group', 'makeHyperlink', { enabled: needsSelection }],
   ['tool_flip_h', 'Transform', 'clickFlipHorizontal', { enabled: needsSelection }],
   ['tool_flip_v', 'Transform', 'clickFlipVertical', { enabled: needsSelection }],
-  ['tool_clip_set', 'Mask', 'clickClipSet', { enabled: needsTwo }],
+  ['tool_clip_set', 'Mask', 'clickClipSet', { enabled: canClip }],
   ['tool_mask_set', 'Mask', 'clickMaskSet', { enabled: needsTwo }],
   ['clipmask_release', 'Mask', 'clickClipRelease', { enabled: hasClipOrMask }],
   ['clipmask_make', 'Mask', 'clickMakeMask', { enabled: canMakeMask }],

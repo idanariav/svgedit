@@ -12,6 +12,7 @@ describe('panel commands', () => {
     const spyOn = (...names) => Object.fromEntries(names.map((n) => [n, vi.fn()]))
     editor = {
       svgCanvas: {
+        clipMask: { canClip: () => true },
         getMode: () => state.mode,
         getColor: (k) => state[k],
         getSelectedElements: () => state.selected,

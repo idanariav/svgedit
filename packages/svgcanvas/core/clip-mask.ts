@@ -14,6 +14,10 @@
  * `<g data-mask-invert="true" filter="…">` whose filter flips the mask. The mask view (an overlay beside `#svgcontent`) and the
  * switch-off (an interaction-style mark) are editor state and never reach the drawing.
  *
+ * A `<clipPath>` holds shapes and text only, so a group clips through copies of its shapes and an image cannot clip
+ * (VectorCraft's `is_clipping_path_kind`, `crates/engine/src/cmd/object/compound.rs`). A mask two objects use is copied
+ * before one of them changes it, as VectorCraft's mask belongs to its object.
+ *
  * Each operation is one undo step.
  *
  * @module clip-mask
@@ -27,7 +31,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import { warn } from '../common/logger.ts'
 import { createMaskView } from './mask-view.ts'
 import { createMaskEdit } from './mask-edit.ts'
-import { getTransformList, transformListToTransform } from './math.ts'
+import { getTransformList, isIdentity, transformListToTransform } from './math.ts'
 
 // Stateless helpers (no per-instance state) stay at module scope and are shared.
 
@@ -47,37 +51,103 @@ const stripIds = (el: Element): void => {
 /** Extract the id from a `url(#id)` reference string. */
 const refId = (val: string): string => val.replace(/^url\(["']?#/, '').replace(/["']?\)$/, '')
 
+/** What would thin a mask's silhouette: its opacities and its stroke. */
+const THINNING = ['opacity', 'fill-opacity', 'stroke-opacity', 'stroke', 'stroke-width']
+
 /**
  * Prepare a clone to be a silhouette in an alpha mask (`mask-type="alpha"`): only where it is opaque counts, so it keeps
  * its own paint (a Luminance mask shows it) and loses what would thin the silhouette: its opacities and its stroke (a clip
- * ignores the stroke too). A shape with no fill gets a white one, so it still covers its area.
+ * ignores the stroke too). A shape with no fill gets a white one, so it still covers its area. A group's shapes each lose
+ * the same.
  */
 const toSilhouette = (el: Element, id?: string): void => {
-  for (const a of ['opacity', 'fill-opacity', 'stroke-opacity', 'stroke', 'stroke-width']) el.removeAttribute(a)
-  for (const p of ['opacity', 'fill-opacity', 'stroke-opacity', 'stroke', 'stroke-width']) (el as SVGElement).style?.removeProperty(p)
+  for (const node of [el, ...Array.from(el.querySelectorAll('*'))] as SVGElement[]) {
+    for (const a of THINNING) {
+      node.removeAttribute(a)
+      node.style?.removeProperty(a)
+    }
+    const fill = node.style?.getPropertyValue('fill') || node.getAttribute('fill')
+    if (fill === 'none' || fill === 'transparent') {
+      node.style?.removeProperty('fill')
+      node.setAttribute('fill', '#ffffff')
+    }
+  }
   // a clone gets a fresh id: the mask's shapes are edited by id (core/mask-edit.ts)
   for (const [k, v] of Object.entries({ stroke: 'none', ...(id ? { id } : {}) })) el.setAttribute(k, v)
-  const fill = (el as SVGElement).style?.getPropertyValue('fill') || el.getAttribute('fill')
-  if (fill === 'none' || fill === 'transparent') {
-    ;(el as SVGElement).style?.removeProperty('fill')
-    el.setAttribute('fill', '#ffffff')
+}
+
+/** What a `<clipPath>` may hold (a `<use>` only of one of these). A group, an image or a nested `<svg>` clips to nothing. */
+const CLIP_SHAPES = new Set(['rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'path', 'text'])
+
+/** What a shape takes from the groups above it that changes its silhouette, lost when its copy moves into `<defs>`. */
+const SILHOUETTE_INHERITS = ['clip-rule', 'fill-rule', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'letter-spacing', 'word-spacing']
+
+const prop = (el: Element, name: string): string | null => (el as SVGElement).style?.getPropertyValue(name) || el.getAttribute(name)
+
+/** A copy of one clip-able shape, carrying `transform` and what it inherited; its silhouette is what its `fill-rule` paints. */
+const clipCopy = (el: Element, transform: string): Element => {
+  const copy = el.cloneNode(true) as Element
+  stripIds(copy)
+  const own: Record<string, string> = transform ? { transform } : {}
+  for (const name of SILHOUETTE_INHERITS) {
+    const value = prop(el, name) ? null : el.parentElement?.closest(`[${name}]`)?.getAttribute(name)
+    if (value) own[name] = value
   }
+  const rule = prop(el, 'fill-rule') ?? own['fill-rule']
+  if (rule) {
+    (copy as SVGElement).style?.removeProperty('clip-rule')
+    own['clip-rule'] = rule
+  }
+  for (const [name, value] of Object.entries(own)) copy.setAttribute(name, value)
+  return copy
+}
+
+/** A shape that goes into a `<clipPath>`, with the transform that places it where its groups put it. */
+type ClipShape = [el: Element, transform: string]
+
+/**
+ * The silhouette of `el` as the children of a `<clipPath>`: a group gives its shapes (a paint-layers or Draw Inside group
+ * only its base shape). Null when part of it cannot clip (an image, a symbol, a group with a clip or mask of its own) or
+ * nothing of it can.
+ */
+const clipShapes = (el: Element, above = ''): ClipShape[] | null => {
+  const transform = [above, el.getAttribute('transform')].filter(Boolean).join(' ')
+  const tag = el.tagName
+  if (tag === 'use') {
+    const target = el.ownerDocument.getElementById((el.getAttribute('href') ?? el.getAttribute('xlink:href') ?? '').slice(1))
+    return target && CLIP_SHAPES.has(target.tagName) ? [[el, transform]] : null
+  }
+  if (CLIP_SHAPES.has(tag)) return [[el, transform]]
+  if ((tag !== 'g' && tag !== 'a') || el.hasAttribute('clip-path') || el.hasAttribute('mask')) return null
+  const out: ClipShape[] = []
+  for (const child of Array.from(el.children)) {
+    // not drawn, or a generated copy of the base shape
+    if (['title', 'desc', 'metadata', 'defs', 'style'].includes(child.tagName) || child.getAttribute('display') === 'none' ||
+      ['se:layer', 'se:draw-inside-art', 'se:draw-inside-stroke'].some((a) => child.hasAttribute(a))) continue
+    const shapes = clipShapes(child, transform)
+    if (!shapes) return null
+    out.push(...shapes)
+  }
+  return out.length ? out : null
 }
 
 /**
- * Make the silhouette clone align with the top element's coordinate system.
+ * Make a silhouette clone align with the top element's coordinate system.
  * A clip-path/mask with userSpaceOnUse is interpreted in the local space of the
  * element referencing it (i.e. after the top element's own transform). The clone
  * carries the bottom element's transform (parent/layer space), so when the top
  * element has its own transform we pre-multiply by its inverse to keep the
  * silhouette where the bottom shape visually sits.
  */
-const compensateTransform = (clone: Element, topElem: Element, bottomElem: Element): void => {
+const compensateTransform = (clone: Element, topElem: Element): void => {
   if (!topElem.getAttribute('transform')) return // top in layer space — clone already correct
   const tTop = transformListToTransform(getTransformList(topElem)).matrix
-  const tBottom = transformListToTransform(getTransformList(bottomElem)).matrix
-  const m = tTop.inverse().multiply(tBottom)
-  clone.setAttribute('transform', `matrix(${m.a},${m.b},${m.c},${m.d},${m.e},${m.f})`)
+  // (a detached clone has a transform list too)
+  const tClone = transformListToTransform(getTransformList(clone)).matrix
+  const m = tTop.inverse().multiply(tClone)
+  // the two transforms cancel out: no transform, not an identity one (checkDrawing's `identity-transform`)
+  if (isIdentity(m)) clone.removeAttribute('transform')
+  else clone.setAttribute('transform', `matrix(${m.a},${m.b},${m.c},${m.d},${m.e},${m.f})`)
 }
 
 // How much an inverse feather's interior shows: the masked shape stays partly visible inside (soft) while the rim is full
@@ -92,8 +162,9 @@ const FORCED = ['fill', 'fill-opacity', 'opacity', 'stroke', 'stroke-width']
  *   px > 0 : soft edge, the silhouette blurred so it fades out at the rim; its paint is its own.
  *   px < 0 : inverse rim, a faint white interior (soft) with a blurred white edge band (strong).
  *   px = 0 : the silhouette as it is.
+ * `unit` is what one drawing unit is in the silhouette's space (small in an `objectBoundingBox` mask).
  */
-const applyFeatherTo = (child: SVGElement, px: number): void => {
+const applyFeatherTo = (child: SVGElement, px: number, unit = 1): void => {
   for (const p of FORCED) child.style.removeProperty(p)
   if (px < 0) {
     const a = Math.abs(px)
@@ -101,10 +172,10 @@ const applyFeatherTo = (child: SVGElement, px: number): void => {
     child.style.setProperty('fill-opacity', INVERSE_INTERIOR, 'important')
     child.style.setProperty('opacity', '1', 'important')
     child.style.setProperty('stroke', '#ffffff', 'important')
-    child.style.setProperty('stroke-width', String(a), 'important')
-    child.style.setProperty('filter', `blur(${(a * 0.6).toFixed(1)}px)`)
+    child.style.setProperty('stroke-width', String(a * unit), 'important')
+    child.style.setProperty('filter', `blur(${(a * 0.6 * unit).toFixed(unit === 1 ? 1 : 5)}px)`)
   } else if (px > 0) {
-    child.style.setProperty('filter', `blur(${px}px)`)
+    child.style.setProperty('filter', `blur(${unit === 1 ? px : (px * unit).toFixed(5)}px)`)
   // a reload turned an earlier feather into a `filter` attribute (sanitize.ts): the style has to say there is none
   } else if (child.hasAttribute('filter')) {
     child.style.setProperty('filter', 'none')
@@ -145,13 +216,37 @@ const getFeather = (elem: Element | null | undefined): number => {
   return v ? Number(v) : 0
 }
 
+/** One drawing unit in the space of the shapes of `elem`'s mask: 1, unless they are in bounding-box units. */
+const featherUnit = (elem: Element, mask: Element | null): number => {
+  if (mask?.getAttribute('maskContentUnits') !== 'objectBoundingBox') return 1
+  const box = (elem as SVGGraphicsElement).getBBox()
+  const size = Math.sqrt(box.width * box.height)
+  return size > 0 ? 1 / size : 1
+}
+
+/**
+ * Carry what a `<clipPath>` says about one of its shapes onto the shape itself, so that it covers the same area in a mask:
+ * the clip path's own transform, and `clip-rule` (a mask paints, so it reads `fill-rule`).
+ */
+const fromClip = (child: Element, clipEl: Element): void => {
+  const transform = [clipEl.getAttribute('transform'), child.getAttribute('transform')].filter(Boolean).join(' ')
+  if (transform) child.setAttribute('transform', transform)
+  const rule = prop(child, 'clip-rule') || clipEl.closest('[clip-rule]')?.getAttribute('clip-rule') || 'nonzero'
+  if ((prop(child, 'fill-rule') || 'nonzero') !== rule) {
+    (child as SVGElement).style?.removeProperty('fill-rule')
+    child.setAttribute('fill-rule', rule)
+  }
+}
+
 /** What the clip / mask operations read from their canvas. */
-type Host = Pick<SvgCanvas, 'getElement' | 'getSvgContent' | 'getNextId' | 'addSVGElementsFromJson' | 'findDefs' | 'undoMgr' | 'clearSelection' | 'transact' | 'insertLooseElements' | 'buildElementFromJson' | 'setElementAttributes' | 'snapshotHistory' | 'selectOnly' | 'getSelectedElements' | 'getSvgRoot' | 'frames' | 'interactionStyle' | 'setContext' | 'leaveContext' | 'getCurrentGroup' | 'selectorManager'>
+type Host = Pick<SvgCanvas, 'getElement' | 'getSvgContent' | 'getNextId' | 'addSVGElementsFromJson' | 'findDefs' | 'undoMgr' | 'clearSelection' | 'transact' | 'insertLooseElements' | 'buildElementFromJson' | 'setElementAttributes' | 'snapshotHistory' | 'selectOnly' | 'getSelectedElements' | 'getSvgRoot' | 'frames' | 'interactionStyle' | 'setContext' | 'leaveContext' | 'getCurrentGroup' | 'selectorManager' | 'bind'>
 
 /** The clip / mask / feather operations of one canvas (`svgCanvas.clipMask`). */
 export interface ClipMask {
   /** Confine the top of two selected shapes to the silhouette of the bottom one (a `<clipPath>`). */
   setClip (): void
+  /** Whether `setClip` can use the lower of these two objects as the silhouette (an image, say, cannot clip). */
+  canClip (elems: Element[]): boolean
   /** Same, with a `<mask>` (the silhouette can be feathered, read by its brightness, inverted). */
   setMask (): void
   /** Drop the clip / mask reference of the selected element and its definition. */
@@ -254,12 +349,22 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
       return
     }
 
-    // Clone the bottom shape as the silhouette; it stays visible on the canvas
-    const clone = bottomElem.cloneNode(true) as SVGElement
-    stripIds(clone)
-    if (type === 'mask') toSilhouette(clone, svgCanvas.getNextId())
-    compensateTransform(clone, topElem, bottomElem)
-    container.append(clone)
+    // Copies of the bottom object as the silhouette; it stays visible on the canvas
+    let clones: Element[] | null
+    if (type === 'clip') {
+      clones = clipShapes(bottomElem)?.map(([el, transform]) => clipCopy(el, transform)) ?? null
+    } else {
+      const clone = bottomElem.cloneNode(true) as Element
+      stripIds(clone)
+      toSilhouette(clone, svgCanvas.getNextId())
+      clones = [clone]
+    }
+    if (!clones) {
+      warn('The lower object cannot clip (an image or a symbol); use Set Mask', null, 'clip-mask')
+      return
+    }
+    for (const clone of clones) compensateTransform(clone, topElem)
+    container.append(...clones)
 
     // The definition goes into <defs> and the reference onto the top element (the overlay being trimmed), through the model
     if (container.id && topElem.id) {
@@ -279,6 +384,33 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     svgCanvas.clearSelection()
     svgCanvas.undoMgr.record(type === 'clip' ? 'Set clip' : 'Set mask')
     svgCanvas.selectOnly([topElem], true)
+  }
+
+  /** The other elements that refer to the clip path or mask `id` (a duplicated layer shares its definitions). */
+  const sharersOf = (id: string, elem: Element): Element[] => Array.from(svgCanvas.getSvgContent().querySelectorAll('[clip-path], [mask]'))
+    .filter((n) => n !== elem && ['clip-path', 'mask'].some((a) => refId(n.getAttribute(a) ?? '') === id))
+
+  /**
+   * Before `elem`'s mask is changed: when other elements use it too, give `elem` a copy of its own (with its invert
+   * filter), so the change reaches only `elem`. Called inside the change's transaction.
+   */
+  const ownMask = (elem: Element): void => {
+    const def = maskOf(elem)
+    if (!def?.id || !elem.id || !sharersOf(def.id, elem).length) return
+    const copy = def.cloneNode(true) as Element
+    for (const node of [copy, ...Array.from(copy.querySelectorAll('[id]'))]) node.id = svgCanvas.getNextId()
+    const added = [{ parent: svgCanvas.findDefs(), el: copy }]
+    const wrapper = invertWrapper(copy)
+    const ref = wrapper?.getAttribute('filter')
+    const filter = ref ? svgCanvas.getElement(refId(ref)) : null
+    if (wrapper && filter) {
+      const own = filter.cloneNode(true) as Element
+      own.id = svgCanvas.getNextId()
+      wrapper.setAttribute('filter', `url(#${own.id})`)
+      added.unshift({ parent: svgCanvas.findDefs(), el: own })
+    }
+    svgCanvas.insertLooseElements(added)
+    svgCanvas.setElementAttributes('Set reference', elem, { mask: `url(#${copy.id})` })
   }
 
   /**
@@ -311,8 +443,7 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
 
     if (elem.id) {
       // The reference goes, and the definition with it unless something else uses it: one step, through the model
-      const stillUsed = container && svgCanvas.getSvgContent()
-        .querySelector(`[clip-path="url(#${id})"]:not([id="${elem.id}"]), [mask="url(#${id})"]:not([id="${elem.id}"])`)
+      const stillUsed = container && sharersOf(id, elem).length
       // an inverted mask's filter goes with it
       const invertFilter = container && invertWrapper(container)?.getAttribute('filter')
       const ids = container?.id && !stillUsed ? [container.id, ...(invertFilter ? [refId(invertFilter)] : [])] : []
@@ -341,36 +472,35 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
   }
 
   /**
-   * Convert a hard clip on `elem` into an equivalent mask, so it can be feathered.
-   * The clip's silhouette children are made alpha silhouettes and moved into a new `<mask>`.
+   * Convert a hard clip on `elem` into an equivalent mask, so it can be feathered: alpha silhouettes copied from the clip's
+   * shapes into a new `<mask>`. The clip path goes with its last user. Called inside the change's transaction.
    */
   const convertClipToMask = (elem: Element): void => {
     const clipEl = svgCanvas.getElement(refId(elem.getAttribute('clip-path') as string))
 
     const maskId = svgCanvas.getNextId()
-    const mask = svgCanvas.addSVGElementsFromJson({ element: 'mask', attr: { id: maskId, 'mask-type': 'alpha' } })
-    // See performSet()'s matching guard: addSVGElementsFromJson() can return
-    // null, and appending that would silently corrupt <defs> with a literal
-    // "undefined" text node rather than throw.
+    const units = clipEl?.getAttribute('clipPathUnits')
+    const mask = svgCanvas.buildElementFromJson({
+      element: 'mask',
+      attr: { id: maskId, 'mask-type': 'alpha', ...(units === 'objectBoundingBox' ? { maskContentUnits: units } : {}) }
+    })
+    // See performSet()'s matching guard: appending null would corrupt <defs> with a literal "undefined" text node.
     if (!mask) {
       warn('Unable to create mask', null, 'clip-mask')
       return
     }
-    svgCanvas.findDefs().append(mask)
 
-    if (clipEl) {
-      ;([...clipEl.children] as SVGElement[]).forEach((child) => {
-        toSilhouette(child)
-        mask.append(child)
-      })
-    }
+    mask.append(...Array.from(clipEl?.children ?? []).map((child) => {
+      const copy = child.cloneNode(true) as Element
+      stripIds(copy)
+      fromClip(copy, clipEl as Element)
+      toSilhouette(copy)
+      return copy
+    }))
 
-    elem.removeAttribute('clip-path')
-    elem.setAttribute('mask', `url(#${maskId})`)
-
-    if (clipEl && !clipEl.children.length) {
-      clipEl.remove()
-    }
+    if (clipEl?.id && !sharersOf(clipEl.id, elem).length) svgCanvas.snapshotHistory.edit('Feather', (root) => removeIds(root, [clipEl.id]))
+    svgCanvas.insertLooseElements([{ parent: svgCanvas.findDefs(), el: mask }])
+    svgCanvas.setElementAttributes('Set reference', elem, { 'clip-path': null, mask: `url(#${maskId})` })
   }
 
   /**
@@ -383,23 +513,23 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     const elem = svgCanvas.getSelectedElements().filter(Boolean)[0]
     if (!elem) return
 
-    if (!elem.getAttribute('mask')) {
-      if (elem.getAttribute('clip-path')) {
-        convertClipToMask(elem)
-      } else {
-        warn('Select a clipped or masked shape to feather', null, 'clip-mask')
-        return
-      }
+    const refAttr = elem.getAttribute('mask') ? 'mask' : elem.getAttribute('clip-path') ? 'clip-path' : null
+    if (!refAttr) {
+      warn('Select a clipped or masked shape to feather', null, 'clip-mask')
+      return
     }
 
-    maskChildrenOf(elem).forEach((child) => {
-      applyFeatherTo(child, px)
+    svgCanvas.transact('Feather', () => {
+      if (refAttr === 'clip-path') convertClipToMask(elem)
+      else ownMask(elem)
+
+      const unit = featherUnit(elem, maskOf(elem))
+      maskChildrenOf(elem).forEach((child) => {
+        applyFeatherTo(child, px, unit)
+      })
+
+      svgCanvas.setElementAttributes('Feather', elem, { 'data-feather': px === 0 ? null : String(px) })
     })
-
-    if (px === 0) elem.removeAttribute('data-feather')
-    else elem.setAttribute('data-feather', String(px))
-
-    svgCanvas.undoMgr.record('Feather')
     svgCanvas.selectOnly([elem], true)
   }
 
@@ -442,12 +572,17 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
   const setLuminance = (on: boolean): void => {
     const sel = selectedMask()
     if (!sel || isLuminance(sel.elem) === on) return
-    const { elem, mask } = sel
-    const filterId = invertFilterId(mask)
-    svgCanvas.snapshotHistory.edit(on ? 'Mask by brightness' : 'Mask by coverage', (root) => {
-      const out = setAttrsById(root, mask.id, { 'mask-type': on ? null : 'alpha' })
-      // an inverted mask's filter flips what the new type reads
-      return filterId ? replaceKids(out, filterId, () => invertPrimitives(!on)) : out
+    const { elem } = sel
+    const label = on ? 'Mask by brightness' : 'Mask by coverage'
+    svgCanvas.transact(label, () => {
+      ownMask(elem)
+      const mask = maskOf(elem) as Element
+      const filterId = invertFilterId(mask)
+      svgCanvas.snapshotHistory.edit(label, (root) => {
+        const out = setAttrsById(root, mask.id, { 'mask-type': on ? null : 'alpha' })
+        // an inverted mask's filter flips what the new type reads
+        return filterId ? replaceKids(out, filterId, () => invertPrimitives(!on)) : out
+      })
     })
     // while its mask is edited the selection is the mask's shapes
     if (!maskEdit.editing()) svgCanvas.selectOnly([elem], true)
@@ -456,22 +591,27 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
   const setInverted = (on: boolean): void => {
     const sel = selectedMask()
     if (!sel || isInverted(sel.elem) === on) return
-    const { elem, mask } = sel
-    const oldFilter = invertFilterId(mask)
-    const newFilter = on ? svgCanvas.getNextId() : null
-    const alpha = mask.getAttribute('mask-type') === 'alpha'
-    svgCanvas.snapshotHistory.edit(on ? 'Invert mask' : 'Uninvert mask', (root) => {
-      if (!newFilter) {
-        // the wrapper's children back into the mask, and its filter gone
-        const out = replaceKids(root, mask.id, (kids) => kids.flatMap((k) => k.kind === 'element' && k.attrs.some((a) => a.name === INVERT_ATTR) ? k.children : [k]))
-        return oldFilter ? removeIds(out, [oldFilter]) : out
-      }
-      const filter = element('filter', attrs({
-        id: newFilter, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB', ...INVERT_REGION
-      }), invertPrimitives(alpha))
-      // an empty attribute value is not saved (svg-exec.ts): the marker says `true`
-      const wrap = (kids: readonly ModelNode[]): ModelNode[] => [element('g', attrs({ [INVERT_ATTR]: 'true', filter: `url(#${newFilter})` }), kids)]
-      return replaceKids(addDefinition(root, filter), mask.id, wrap)
+    const { elem } = sel
+    const label = on ? 'Invert mask' : 'Uninvert mask'
+    svgCanvas.transact(label, () => {
+      ownMask(elem)
+      const mask = maskOf(elem) as Element
+      const oldFilter = invertFilterId(mask)
+      const newFilter = on ? svgCanvas.getNextId() : null
+      const alpha = mask.getAttribute('mask-type') === 'alpha'
+      svgCanvas.snapshotHistory.edit(label, (root) => {
+        if (!newFilter) {
+          // the wrapper's children back into the mask, and its filter gone
+          const out = replaceKids(root, mask.id, (kids) => kids.flatMap((k) => k.kind === 'element' && k.attrs.some((a) => a.name === INVERT_ATTR) ? k.children : [k]))
+          return oldFilter ? removeIds(out, [oldFilter]) : out
+        }
+        const filter = element('filter', attrs({
+          id: newFilter, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB', ...INVERT_REGION
+        }), invertPrimitives(alpha))
+        // an empty attribute value is not saved (svg-exec.ts): the marker says `true`
+        const wrap = (kids: readonly ModelNode[]): ModelNode[] => [element('g', attrs({ [INVERT_ATTR]: 'true', filter: `url(#${newFilter})` }), kids)]
+        return replaceKids(addDefinition(root, filter), mask.id, wrap)
+      })
     })
     // the shapes moved into (or out of) the wrapper: a mask being edited is entered again where they now are
     if (maskEdit.editing() === elem) maskEdit.edit(elem)
@@ -497,6 +637,27 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     return maskEdit.edit(elem)
   }
 
+  const editMask = (elem: Element): boolean => {
+    if (maskOf(elem)) svgCanvas.transact('Edit mask', () => ownMask(elem))
+    return maskEdit.edit(elem)
+  }
+
+  // A shape that joins a feathered mask while it is edited (drawn, pasted) is feathered like the others, in the step that
+  // brought it (checkDrawing's `mask-feather-lost`). An undo or redo brings the feather back with the shape.
+  svgCanvas.bind('documentChanged', (_win: Window, detail: { cause?: string }) => {
+    const host = maskEdit.editing()
+    const px = host ? getFeather(host) : 0
+    if (!host || !px || detail?.cause === 'history') return
+    const sharp = maskChildrenOf(host).filter((c) => c.id && !/blur\(/.test(`${c.getAttribute('style') ?? ''} ${c.getAttribute('filter') ?? ''}`))
+    if (!sharp.length) return
+    const unit = featherUnit(host, maskOf(host))
+    svgCanvas.snapshotHistory.derive((root) => sharp.reduce((acc, child) => {
+      const probe = child.cloneNode(false) as SVGElement
+      applyFeatherTo(probe, px, unit)
+      return setAttrsById(acc, child.id, { style: probe.getAttribute('style') })
+    }, root))
+  })
+
   // ── Display-only state: the mask view (core/mask-view.ts) and switched-off clips / masks (never saved, never an undo step) ──
 
   const disabled = new Set<Element>()
@@ -511,6 +672,7 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
 
   return {
     setClip: () => performSet('clip'),
+    canClip: (elems) => elems.length === 2 && !!clipShapes(sortByDomOrder(elems)[0]),
     setMask: () => performSet('mask'),
     releaseClipMask,
     setFeather,
@@ -527,7 +689,7 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
       maskEdit.refresh()
     },
     makeMask,
-    editMask: maskEdit.edit,
+    editMask,
     endMaskEdit: maskEdit.end,
     editedMask: maskEdit.editing,
     contextChanged: maskEdit.contextChanged,

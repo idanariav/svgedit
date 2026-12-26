@@ -36,6 +36,41 @@ for (const init of [liveEffectsDistortInit, warpInit, distortInit, rotate3dInit]
  */
 export const REPAIRS = [
   {
+    // Set Clip copied a group or an image into the <clipPath> as it was, which clips everything away: the clipped object
+    // vanished (checkDrawing's `clip-content`). The group's shapes go straight into the clip path, each under the group's
+    // transform, and an image becomes the rectangle of its box.
+    name: 'clip-content',
+    run: (source) => source.replace(/(<clipPath\b[^>]*(?<!\/)>)([\s\S]*?)(<\/clipPath>)/g, (whole, open, content, close) => {
+      if (!/<(?:g|a|image)\b/.test(content)) return whole
+      const above = []
+      let depth = 0
+      const placed = (tag) => {
+        const chain = above.filter(Boolean)
+        if (!chain.length) return tag
+        const own = /\stransform="([^"]*)"/.exec(tag)?.[1]
+        const transform = ` transform="${[...chain, own].filter(Boolean).join(' ')}"`
+        return own === undefined ? tag.replace(/(\s*\/?>)$/, `${transform}$1`) : tag.replace(/\stransform="[^"]*"/, transform)
+      }
+      const fixed = content.replace(/<(\/?)([a-zA-Z][\w:-]*)\b[^>]*?(\/?)>/g, (tag, end, name, selfClosing) => {
+        if (name === 'g' || name === 'a') {
+          if (end) above.pop()
+          else if (!selfClosing) above.push(/\stransform="([^"]*)"/.exec(tag)?.[1])
+          return ''
+        }
+        if (name === 'image') {
+          if (end) return ''
+          const kept = tag.match(/\s(?:id|x|y|width|height|transform)="[^"]*"/g)?.join('') ?? ''
+          return placed(`<rect${kept}/>`)
+        }
+        if (end) { depth--; return tag }
+        const top = depth === 0
+        if (!selfClosing) depth++
+        return top ? placed(tag) : tag
+      })
+      return open + fixed + close
+    })
+  },
+  {
     // The editor kept its interaction state on the drawing until roadmap R11 (it is a sheet outside the drawing now), and
     // saving stripped it only at the head of a `style`: a `pointer-events: inherit` it appended after a shape's own
     // declarations was saved, as was a layer's `pointer-events: all / none` and the `pointer-events: none` that replaced a
