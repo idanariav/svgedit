@@ -35,13 +35,16 @@ import type { DragEntry } from './model-commands.ts'
 export interface ResizeState {
   /** the elements being resized */
   elems: Element[]
-  /** the box the resize scales: the selection box at the press */
+  /** the box a selection of several scales: their painted box at the press */
   initBox: BBoxObject
   /** a selection of several scales as one: each element's matrix at the press */
   groupStart: Map<Element, SVGMatrix> | null
   /** the first movement has happened: the dummy transforms are in, or the model plan is decided */
   begun: boolean
-  /** the geometry box of the element a resize shown through the model began from */
+  /**
+   * the box of one element whose own geometry is not what the scale runs on: a `<text>` or `<use>`, a shape shown through
+   * the model, or one that keeps a matrix (its box through that matrix). Null: the element's geometry box.
+   */
   startBox: BBox | null
   /** an area text: its box resizes, its type keeps its size */
   area: { elem: Element, box: BBox, fixedHeight: boolean, anchor: string } | null
@@ -66,7 +69,7 @@ interface ScaleSnapFrame { box: Box, margin: { l: number, t: number, r: number, 
 
 const KIND = 'resize'
 
-interface DownContext { x: number, y: number, zoom: number, selectedElements: Element[], mouseTarget: Element }
+interface DownContext { x: number, y: number, selectedElements: Element[], mouseTarget: Element }
 interface MoveContext { selected: Element, x: number, y: number, svgRoot: SVGSVGElement, selectedElements: Element[] }
 
 /** The snap frame of a group scale: the selection's box, in content space when its parent adds no transform. */
@@ -266,7 +269,7 @@ export const init = (canvas: SvgCanvas): {
   }
 
   const down = (_evt: MouseEvent, ctx: DownContext): void => {
-    const { x, y, zoom, selectedElements, mouseTarget } = ctx
+    const { x, y, selectedElements, mouseTarget } = ctx
     const tlist = getTransformList(mouseTarget)
     if (!tlist) { return }
     svgCanvas.setStartX(x)
@@ -283,9 +286,6 @@ export const init = (canvas: SvgCanvas): {
       state.startTransforms = new Map(elems.map((elem) => [elem, elem.getAttribute('transform') || '']))
       state.snapFrame = groupSnapFrame(elems, state.initBox)
     } else {
-      // Getting the BBox from the selection box, since we know we want to orient around it
-      const selectedBox = requireBBox(svgCanvas.$id('selectedBox0') as Element)
-      state.initBox = { x: selectedBox.x / zoom, y: selectedBox.y / zoom, width: selectedBox.width / zoom, height: selectedBox.height / zoom }
       // an area text keeps its type and changes its box (rotated or transformed ones scale like any text)
       const [only] = elems
       if (only && isAreaText(only) && !getTransformList(only)?.numberOfItems) {
@@ -377,6 +377,14 @@ export const init = (canvas: SvgCanvas): {
       const entry = state.plan?.get(selected)
       if (entry?.matrix && !entry.anchored) state.plan = null
       state.startBox = !state.plan ? null : entry?.anchored ? anchoredBox(entry) : requireBBox(selected)
+      // The working transforms of a shape that keeps a matrix go in front of it, so they scale its box as that matrix places
+      // it (under the rotate()). Measured from the element: a selector's outline is padded, in content space, and the first
+      // of the pool may be another element's.
+      if (!state.plan && hasMatrix) {
+        const local = requireBBox(selected)
+        const { matrix } = transformListToTransform(tlist, pos, tlist.numberOfItems - 1)
+        state.startBox = transformBox(local.x, local.y, local.width, local.height, matrix).aabox as BBox
+      }
       if (state.snapFrame) state.snapFrame.fixed = Boolean(state.plan) && !anchored
       if (state.plan) {
         // nothing to insert
@@ -391,7 +399,7 @@ export const init = (canvas: SvgCanvas): {
       }
       state.begun = true
     }
-    const box = state.plan ? state.startBox as BBox : hasMatrix ? state.initBox : requireBBox(selected)
+    const box = state.startBox ?? requireBBox(selected)
     const { x: left, y: top, width, height } = box
     let dx = (x - svgCanvas.getStartX())
     let dy = (y - svgCanvas.getStartY())

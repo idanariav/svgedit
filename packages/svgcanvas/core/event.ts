@@ -812,7 +812,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         eventZoom.down(evt, { realX, realY, zoom })
         break
       case 'resize': {
-        eventResize.down(evt, { x, y, zoom, selectedElements, mouseTarget })
+        eventResize.down(evt, { x, y, selectedElements, mouseTarget })
         break
       }
       case 'text':

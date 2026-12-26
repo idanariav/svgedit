@@ -42,7 +42,6 @@ describe('event-resize', () => {
       setCurrentMode: vi.fn(),
       updateGroupSelector: vi.fn(),
       getStrokedBBoxDefaultVisible: vi.fn(() => ({ x: 100, y: 100, width: 250, height: 100 })),
-      $id: vi.fn(() => rect),
       snap: { settings: () => ({ bounds: 'visual' }), tolerance: () => 8, end: vi.fn(), scale: ({ sx, sy }) => ({ sx, sy }), move: (b, dx, dy) => ({ dx, dy }), turn: (a) => a },
       showSnapOverlay: vi.fn(),
       getCurConfig: vi.fn(() => ({ gridSnapping: false })),
@@ -107,7 +106,6 @@ describe('event-resize', () => {
     const g = handlers.current()
     expect(g.kind).toBe('resize')
     expect(g.state).toMatchObject({ elems: [rect], groupStart: null, begun: false, area: null })
-    expect(g.state.initBox).toEqual({ x: 100, y: 100, width: 100, height: 100 }) // the selection box at zoom 1
   })
 
   it('a cancelled resize puts the mode back and drops its state with it', () => {
