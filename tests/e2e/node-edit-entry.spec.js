@@ -87,3 +87,30 @@ test.describe('node editing: entry writes nothing', () => {
     expect(await state(page)).toEqual(before)
   })
 })
+
+test.describe('node editing: a press is a drag only once it travels (core/pointer-intent.ts)', () => {
+  test.beforeEach(async ({ page }) => { await visitAndApproveStorage(page) })
+
+  for (const [grip, what] of [['pathpointgrip_1', 'node'], ['ctrlpointgrip_1c2', 'handle']]) {
+    for (const snapping of [false, true]) {
+      test(`a 2 px wobble on a ${what} edits nothing${snapping ? ', grid snapping on' : ''}`, async ({ page }) => {
+        await load(page)
+        await page.evaluate((on) => window.svgEditor.setConfig({ gridSnapping: on, snappingStep: 25 }), snapping)
+        const before = await state(page)
+        await enter(page)
+        await press(page, 'pathpointgrip_1')
+        await press(page, grip, 2)
+        expect(await state(page)).toEqual(before)
+      })
+    }
+  }
+
+  test('past the threshold the node follows the whole drag, from where it was pressed', async ({ page }) => {
+    await load(page)
+    await enter(page)
+    const [x, y] = await at(page, 'pathpointgrip_1')
+    await press(page, 'pathpointgrip_1', 6)
+    const [nx, ny] = await at(page, 'pathpointgrip_1')
+    expect([Math.round(nx - x), Math.round(ny - y)]).toEqual([6, 6])
+  })
+})

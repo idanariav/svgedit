@@ -11,6 +11,8 @@
  * @module event-path-edit
  * @license MIT
  */
+import { createDragIntent } from './pointer-intent.ts'
+import type { DragIntent } from './pointer-intent.ts'
 import { assignAttributes } from './dom-utils.ts'
 import { snapToAngle } from './math.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -45,7 +47,8 @@ export const init = (canvas: SvgCanvas): {
     // The press armed a node or control-point drag (it only selected nodes, which is not the drawing): the drag is a gesture
     if (editing && svgCanvas.getPathObj()?.dragging) {
       svgCanvas.beginGesture(KIND, {
-        state: {},
+        // screen pixels, before any grid snapping: the same hand at any zoom or grid
+        state: { intent: createDragIntent(evt.clientX, evt.clientY) },
         label: 'Move path point(s)',
         onCancel: () => {
           svgCanvas.pathActions.endDrag()
@@ -56,6 +59,9 @@ export const init = (canvas: SvgCanvas): {
   }
 
   const move = (evt: MouseEvent, ctx: { x: number, y: number, realX: number, realY: number, zoom: number }): void => {
+    // a node or handle press that has not travelled is still a click (core/pointer-intent.ts)
+    const drag = current()
+    if (drag && !(drag.state as { intent: DragIntent }).intent.update(evt.clientX, evt.clientY)) return
     const { zoom } = ctx
     let { x, y, realX, realY } = ctx
     x *= zoom
