@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   parseProfile, formatProfile, validateProfile, isProfile, profileAt, profileAround, presetId, presetPoints, PRESETS,
-  withPoint, withoutPoint, movedPoint, endPercents, editPoint, adjustAdjoining, parseTaperDash, formatTaperDash, validateTaperDash, taperStyleOf
+  withPoint, withoutPoint, movedPoint, endPercents, editPoint, adjustAdjoining, parseTaperDash, formatTaperDash, validateTaperDash, taperStyleOf, taperProfile
 } from '../../packages/svgcanvas/core/width-profile.ts'
 
 describe('profile text', () => {
@@ -187,5 +187,14 @@ describe('taperStyleOf', () => {
     expect(taperStyleOf(el({ ...style, 'stroke-opacity': '0.4' })).opacity).toBe('0.4')
     // but a border added to the outline owns its stroke-opacity
     expect(taperStyleOf(el({ ...style, stroke: '#ff0000', 'stroke-opacity': '0.4' })).opacity).toBeUndefined()
+  })
+})
+
+describe('a three-point taper as width points', () => {
+  it('follows the taper curve from tip to tip', () => {
+    expect(taperProfile({ start: 100, end: 0 })).toEqual([[0, 1, 1], [0.25, 0.9375, 0.9375], [0.5, 0.75, 0.75], [0.75, 0.4375, 0.4375], [1, 0, 0]])
+    expect(taperProfile({ start: 0, end: 0 }).map((p) => p[1])).toEqual([0, 0.375, 0.5, 0.375, 0])
+    expect(isProfile(taperProfile({ start: 250, end: -5 }))).toBe(true)
+    expect(taperProfile(null)).toBeNull()
   })
 })

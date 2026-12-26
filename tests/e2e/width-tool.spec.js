@@ -268,6 +268,91 @@ test.describe('Width tool', () => {
     expect(a.profile).toMatch(/^0:1:1;0\.5:/)
   })
 
+  const has = (page, id) => page.evaluate((i) => Boolean(document.getElementById(i)), id)
+  const del = (page) => page.evaluate(() => window.svgEditor.automation.key('Delete'))
+  const click = (page, x, y) => page.evaluate(([px, py]) => window.svgEditor.automation.pointer([{ kind: 'click', x: px, y: py }]), [x, y])
+  const undo = (page) => page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+  const handles = (page) => page.locator('#toolOverlay circle')
+
+  test('Delete on a selected point that cannot go keeps the stroke', async ({ page }) => {
+    await select(page, 'ln')
+    await tool(page)
+    const undo0 = await undoSize(page)
+    await click(page, 100, 200) // the end diamond of a plain stroke
+    await del(page)
+    expect(await has(page, 'ln')).toBe(true)
+    expect(await undoSize(page)).toBe(undo0)
+    await page.evaluate(() => window.svgEditor.svgCanvas.applyWidthProfile([[0, 0, 0], [1, 1, 1]]))
+    await click(page, 500, 200) // one of the two points of a profile
+    await del(page)
+    expect(await profile(page, 'ln')).toEqual([[0, 0, 0], [1, 1, 1]])
+  })
+
+  test('after an undo, Delete removes the point that is still selected, not the one now at its place in the list', async ({ page }) => {
+    await select(page, 'ln')
+    await tool(page)
+    await drag(page, { x: 400, y: 200 }, { x: 400, y: 170 }) // A at 0.75
+    await drag(page, { x: 200, y: 200 }, { x: 200, y: 180 }) // B at 0.25
+    await click(page, 400, 200) // A selected
+    await undo(page) // B goes
+    await del(page)
+    expect(await profile(page, 'ln')).toEqual([[0, 1, 1], [1, 1, 1]])
+  })
+
+  test('the selected point stays selected when its move is undone', async ({ page }) => {
+    await select(page, 'ln')
+    await tool(page)
+    await drag(page, { x: 300, y: 200 }, { x: 300, y: 170 })
+    await drag(page, { x: 300, y: 200 }, { x: 400, y: 200 })
+    await undo(page)
+    await del(page)
+    expect(await profile(page, 'ln')).toEqual([[0, 1, 1], [1, 1, 1]])
+  })
+
+  test('Delete leaves the width points of a stroke that is no longer selected', async ({ page }) => {
+    await select(page, 'ln')
+    await tool(page)
+    await drag(page, { x: 300, y: 200 }, { x: 300, y: 170 })
+    await select(page, 'curve')
+    await del(page)
+    expect(await profile(page, 'ln')).toHaveLength(3)
+  })
+
+  test('the points stay on show after a gesture and follow an undo, without the pointer moving', async ({ page }) => {
+    await select(page, 'ln')
+    await tool(page)
+    await drag(page, { x: 300, y: 200 }, { x: 300, y: 170 })
+    await expect(handles(page)).toHaveCount(6)
+    await click(page, 300, 200)
+    await expect(handles(page)).toHaveCount(6)
+    await undo(page)
+    await expect(handles(page)).toHaveCount(4)
+    await expect.poll(() => bar(page)).toEqual({})
+  })
+
+  test('a tapered stroke keeps its taper when a width point is added', async ({ page }) => {
+    await select(page, 'ln')
+    const id = await page.evaluate(() => window.svgEditor.svgCanvas.applyTaperStroke({ start: 100, end: 0 }).id)
+    await tool(page)
+    await drag(page, { x: 200, y: 200 }, { x: 200, y: 180 })
+    const p = await profile(page, id)
+    expect(p[0]).toEqual([0, 1, 1])
+    expect(p.at(-1)).toEqual([1, 0, 0])
+    // halfway, the three-point curve is three quarters wide
+    expect(p.find((q) => Math.abs(q[0] - 0.5) < 1e-6)[1]).toBeCloseTo(0.75, 2)
+    // and the round tip it was drawn with stays
+    expect(await page.evaluate((i) => document.getElementById(i).getAttribute('stroke-linecap'), id)).toBe('round')
+    expect(await page.evaluate((i) => document.getElementById(i).getBBox().x, id)).toBeCloseTo(95, 0)
+  })
+
+  test('each side of a step edits its own point', async ({ page }) => {
+    await select(page, 'ln')
+    await page.evaluate(() => window.svgEditor.svgCanvas.applyWidthProfile([[0, 1, 1], [0.5, 1, 1], [0.5, 3, 3], [1, 1, 1]]))
+    await tool(page)
+    await drag(page, { x: 300, y: 185 }, { x: 300, y: 175 }) // the handle of the wider half
+    expect(await profile(page, 'ln')).toEqual([[0, 1, 1], [0.5, 1, 1], [0.5, 5, 5], [1, 1, 1]])
+  })
+
   test('the presets in the taper popover profile the selected stroke', async ({ page }) => {
     await select(page, 'ln')
     await page.evaluate(() => {
@@ -349,4 +434,39 @@ test.describe('Width tool: a stroke inside a transformed group', () => {
       expect(p[1][2]).toBeCloseTo(6, 1)
     })
   }
+})
+
+// Handles and grab distances are screen sizes, whatever the stroke's own transform scales it by.
+test.describe('Width tool: a scaled stroke', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate(() => {
+      window.svgEditor.setConfig({ gridSnapping: false })
+      window.svgEditor.svgCanvas.getCurConfig().smartSnapping = false
+    })
+    // on the page the line runs (100,400) → (500,400), 10 wide
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer"><title>Layer 1</title>
+        <g transform="scale(10)"><path id="big" d="M10,40 L50,40" stroke="#000000" stroke-width="1" fill="none"/></g>
+      </g>
+    </svg>`)
+    await page.evaluate(() => {
+      window.svgEditor.svgCanvas.selectOnly([document.getElementById('big')], true)
+      window.svgEditor.commands.run('tool_width')
+    })
+  })
+
+  test('the diamonds are the size they are on any stroke and are grabbed only where they are', async ({ page }) => {
+    const move = (x, y) => page.evaluate(([px, py]) => window.svgEditor.automation.pointer([{ kind: 'move', x: px, y: py }]), [x, y])
+    const hint = () => page.evaluate(() => window.svgEditor.svgCanvas.getCursorHint())
+    await move(145, 400) // 45 px from the end diamond
+    expect(await hint()).toBe('add')
+    await move(300, 418) // beyond the edge by more than the reach
+    expect(await hint()).toBe('add')
+    await move(300, 440)
+    expect(await hint()).toBeNull()
+    await move(100, 400)
+    expect(await hint()).toBe('grab')
+    expect((await page.locator('#toolOverlay path').first().boundingBox()).width).toBeLessThan(20) // 10 and its outline; ten times that before
+  })
 })

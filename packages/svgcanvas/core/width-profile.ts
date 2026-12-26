@@ -119,6 +119,21 @@ export const formatProfile = (points: WidthPoint[]): string => points.map((p) =>
 /** Validator for `registerAttrValidator`. */
 export const validateProfile = (value: string): true | string => (parseProfile(value) ? true : 'is not "t:left:right;…" (t rising, 0–1)')
 
+/**
+ * A three-point taper (`se:taper`) as width points: what the stroke draws now, for an editor of width points to start from.
+ * The taper is a quadratic curve through the two ends; four straight pieces stay within 4% of the width of it.
+ * @returns null for no taper
+ */
+export const taperProfile = (taper: { start: number, end: number } | null): WidthPoint[] | null => {
+  if (!taper) return null
+  const s = Math.max(0, Math.min(1, taper.start / 100))
+  const e = Math.max(0, Math.min(1, taper.end / 100))
+  return [0, 0.25, 0.5, 0.75, 1].map((t): WidthPoint => {
+    const w = num((1 - t) * (1 - t) * s + 2 * t * (1 - t) + t * t * e)
+    return [t, w, w]
+  })
+}
+
 /** The (left, right) factors at `t`, linear between points. */
 export const profileAt = (points: ReadonlyArray<WidthPoint>, t: number): [number, number] => {
   if (!points.length) return [1, 1]

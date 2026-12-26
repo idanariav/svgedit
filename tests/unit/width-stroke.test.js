@@ -121,6 +121,20 @@ describe('width profiles on the canvas', () => {
     expect([...path.attributes].some((a) => a.name.startsWith('se:arrow'))).toBe(false)
   })
 
+  it('a point added to a three-point taper keeps its round tips; a preset over it takes the element\'s cap', () => {
+    const taper = () => make('path', { d: 'M0,0 L100,0', 'se:taper-d': 'M0,0 L100,0', 'se:taper-style': '10|#336699', 'se:taper': '100,0', 'stroke-linecap': 'square' })
+    const edited = taper()
+    svgCanvas.drawWidthProfile(edited, [[0, 1, 1], [1, 0, 0]], true)
+    expect(edited.getAttribute('stroke-linecap')).toBe('round')
+    const preset = taper()
+    svgCanvas.drawWidthProfile(preset, [[0, 1, 1], [1, 0, 0]])
+    expect(preset.getAttribute('stroke-linecap')).toBe('square')
+    const thin = taper()
+    thin.setAttribute('se:taper', '0,0')
+    svgCanvas.drawWidthProfile(thin, [[0, 0, 0], [1, 0.5, 0.5]], true)
+    expect(thin.getAttribute('stroke-linecap')).toBe('square')
+  })
+
   it('an invalid profile or nothing selected does nothing', () => {
     const line = make('line', { x1: 0, y1: 0, x2: 100, y2: 0 })
     expect(svgCanvas.applyWidthProfile(presetPoints('lens'))).toEqual([])

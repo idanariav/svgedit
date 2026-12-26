@@ -45,13 +45,13 @@ import { warn } from '../common/logger.ts'
 import { getPaperScope, toAbsolutePathData } from './paper-utils.ts'
 import { registerGeometryRemap } from './geometry-remap-registry.ts'
 import type { RemapPoint, RemapScale } from './geometry-remap-registry.ts'
-import { registerLiveStage, canAddStage, commitPlan } from './live-stack.ts'
+import { registerLiveStage, canAddStage, commitPlan, attrView } from './live-stack.ts'
 import type { AttrView } from './live-stack.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
 import { widthOutline, outlineOptionsOf } from './width-outline.ts'
 import type { OutlineOptions } from './width-outline.ts'
 import { parseDashes } from './dash-fit.ts'
-import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR, WIDTH_PROFILE_ATTR, parseProfile, taperStyleOf, parseTaperDash, formatTaperDash, validateTaperDash, formatProfile, validateProfile, endPercents, isProfile } from './width-profile.ts'
+import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR, WIDTH_PROFILE_ATTR, parseProfile, parseTaper, taperStyleOf, parseTaperDash, formatTaperDash, validateTaperDash, formatProfile, validateProfile, endPercents, isProfile } from './width-profile.ts'
 import type { WidthPoint } from './width-profile.ts'
 
 export { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR } from './width-profile.ts'
@@ -250,8 +250,11 @@ export interface TaperStrokeApi {
   getWidthProfile(elem?: Element): Array<[number, number, number]> | null
   /** A line or polyline as an equivalent path, in place, without history (inside a transaction). */
   widthStrokeAsPath(elem: Element): Element
-  /** Draw a path with a width profile from its stored centerline, without history; false if nothing could be drawn. */
-  drawWidthProfile(elem: Element, points: Array<[number, number, number]>): boolean
+  /**
+   * Draw a path with a width profile from its stored centerline, without history; false if nothing could be drawn.
+   * `keepTips`: the points go on from a three-point taper the stroke has, so its round tips stay.
+   */
+  drawWidthProfile(elem: Element, points: Array<[number, number, number]>, keepTips?: boolean): boolean
   /** Give the selected strokes a width profile as one undo step; returns the elements that took it. */
   applyWidthProfile(points: WidthPoint[]): Element[]
   applyTaperStroke(opts?: { start?: number, end?: number }): void
@@ -469,9 +472,10 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
   /**
    * Draw `elem` (a path that can take a width profile) with the profile, regenerating the outline from its stored
    * centerline. Records no history: use it inside `transact` or a tool gesture.
+   * @param keepTips edit of a stroke that only has a three-point taper: its tips are round whatever `stroke-linecap` says, so say so
    * @returns false when nothing could be drawn (no width, no centerline).
    */
-  const drawWidthProfile = (elem: Element, points: WidthPoint[]): boolean => {
+  const drawWidthProfile = (elem: Element, points: WidthPoint[], keepTips = false): boolean => {
     if (!isProfile(points)) return false
     if (svgCanvas.getArrowAlign(elem)) svgCanvas.setArrowAlign(elem, null) // the centerline is the real, untrimmed one
     const style = taperStyleOf(elem)
@@ -486,10 +490,14 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       elem.removeAttribute('stroke-dasharray')
       elem.removeAttribute('stroke-dashoffset')
     }
-    const outline = widthOutline(srcD, width, points, outlineOptions(elem))
+    const taper = keepTips && !elem.hasAttribute(WIDTH_PROFILE_ATTR) ? parseTaper(elem.getAttribute(TAPER_ATTR)) : null
+    // the taper draws a round tip on an end wider than 2% (`buildTaperOutline`)
+    const tips: Record<string, string> = taper && Math.max(taper.start, taper.end) > 2 ? { 'stroke-linecap': 'round' } : {}
+    const outline = widthOutline(srcD, width, points, outlineOptions(attrView(elem, tips)))
     if (!outline) return false
     commitPlan(elem, {
       attrs: {
+        ...tips,
         fill: paint as string,
         'fill-opacity': opacity,
         stroke: 'none',
