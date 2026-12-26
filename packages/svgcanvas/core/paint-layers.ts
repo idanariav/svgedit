@@ -795,6 +795,9 @@ registerElementCheck('paint-layers', (el) => {
     const k = c.getAttribute(LAYER_ATTR)
     if (k === null) continue
     if (!LAYER_KINDS.includes(k as LayerKind)) out.push(`<${c.tagName} id="${c.id}"> is a paint layer of unknown kind "${k}"`)
+    // a layer paints one thing (`newLayer`); the other painting too means something restyled it as a shape of its own
+    const other = k === 'stroke' ? 'fill' : k === 'fill' || k === 'outline' ? 'stroke' : null
+    if (other && c.getAttribute(other) !== 'none') out.push(`<${c.tagName} id="${c.id}"> is a ${k} layer that also paints a ${other}`)
     const clip = refId(c.getAttribute('clip-path') ?? undefined)
     if (c.getAttribute(ALIGN_ATTR) && c.getAttribute(ALIGN_ATTR) !== 'center' && k === 'stroke' && clip && doc.getElementById(clip)?.tagName !== 'clipPath') {
       out.push(`<${c.tagName} id="${c.id}"> is aligned but its clip #${clip} is missing`)

@@ -173,7 +173,6 @@ Done: the Dash row's Fit toggle fits the pattern of a line, circle, ellipse, rec
 - **The fit follows the shape** (done): `follow` refits on `documentChanged` (not on undo / redo, which restore a snapshot that already holds both), written through `snapshotHistory.derive`, so it is part of the edit's step. A fit that is off by less than 0.01 is left alone. No `checkDrawing` rule: a drawing saved before the fit was live may carry a stale fit, which is a drift of the picture, not corruption, and the next edit corrects it.
 - **Round and square caps lengthen each dash** by the stroke width, which the fit ignores (it fits the pattern, not the painted marks). A dot pattern with round caps still centres its dots.
 - **A `stroke-dashoffset` the user had set** is kept in `se:dash-fit-offset` and restored when the fit is turned off.
-- **Copy style** copies `stroke-dasharray` but not the offset or the marker, so a fitted source gives its target the stretched pattern without the fit.
 - The Dash select shows the pattern a fitted stroke was fitted from; it is blank for a pattern that is not one of its five presets (no "Custom" entry).
 
 ## Eyedropper Copy style (`styleCopy.ts`): follow-ups from T2.9
@@ -182,6 +181,9 @@ Done: **Apply style to selection** / **Apply selection's style to this** on the 
 - **Pixel sampling** (VectorCraft's Shift-click colour from the rendered canvas) is not done: it needs rasterising the drawing, and CORS-tainted images break it. Only on request.
 - **Tapered targets are skipped silently**, since writing `fill`/`stroke` would break the taper; no message tells the user. Copying into a taper means updating `se:taper-style` and `fill` together.
 - **Filters other than shadow / outline / glow / feather** (the Blur slider's `{id}_blur`, imported filters) are not copied.
+- **Appearance beyond the base paint is not copied**: a source's extra paint layers, stroke alignment and stroke blend stay behind (`paintLayers.capture` / `applyAppearance` is the whole-appearance path, as VectorCraft's `appearance.copyFrom` does). Decide whether Copy style should use it.
+- **A text target's styled runs keep their overrides** (as the panel's whole-text colour and font do), so a red word stays red.
+- **A swatch link (`se:fill-swatch`) is neither copied nor cleared**; `recolorSwatch` drops a stale one at the slot's next edit.
 - **Not a registry command**: the actions need a clicked source, so they live on the menu only; there is no keyless palette entry or hotkey for them.
 
 ## Glow (`fx-filter.ts` / ext-glow): follow-ups from T1.7

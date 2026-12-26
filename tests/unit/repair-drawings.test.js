@@ -3,6 +3,8 @@ import LZString from 'lz-string'
 import { REPAIRS, repairSvg, repairMarkdown } from '../../scripts/repair-drawings.mjs'
 import { checkDrawing } from '../../packages/svgcanvas/core/drawing-invariants.ts'
 import { computeFxD, parseFxStack } from '../../packages/svgcanvas/core/live-effects.ts'
+// registers the `paint-layers` check
+import '../../packages/svgcanvas/core/paint-layers.ts'
 
 const doc = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" id="svgcontent"><g class="layer"><title>L</title>${inner}</g></svg>`
 
@@ -13,7 +15,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -285,5 +287,32 @@ describe('repair-drawings: duplicate-inner-id', () => {
     const fixed = doc(`<defs>${grad('a', ' id="s"')}${grad('b', '')}<filter id="f"><feFlood id="x"/></filter><filter id="g"><feFlood/></filter></defs>`)
     expect(repair.run(bad)).toBe(fixed)
     expect(repair.run(fixed)).toBe(fixed)
+  })
+})
+
+describe('repair-drawings: repainted-paint-layer', () => {
+  const repair = REPAIRS.find((r) => r.name === 'repainted-paint-layer')
+  const wrap = (layers) => doc(`<g id="w" se:layers="1">${layers}<rect id="b" fill="#f00" width="1" height="1"/></g>`)
+    .replace('id="svgcontent"', 'id="svgcontent" xmlns:se="http://svg-edit.googlecode.com"')
+  const codes = (source) => checkDrawing(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement).map((f) => f.code)
+
+  it('takes back the paint Copy style wrote onto a generated layer', () => {
+    const bad = wrap('<rect se:layer="stroke" fill="#00f" width="1" height="1"/><rect se:layer="stroke" stroke="#ff0" width="1"/><rect se:layer="fill" fill="#0f0" stroke="#000"/>')
+    const fixed = wrap('<rect se:layer="stroke" fill="none" width="1" height="1"/><rect se:layer="stroke" stroke="#ff0" width="1" fill="none"/><rect se:layer="fill" fill="#0f0" stroke="none"/>')
+    expect(codes(bad)).toContain('paint-layers')
+    expect(repair.run(bad)).toBe(fixed)
+    expect(codes(fixed)).not.toContain('paint-layers')
+    expect(repair.run(fixed)).toBe(fixed)
+  })
+})
+
+describe('repair-drawings: dangling-marker', () => {
+  const repair = REPAIRS.find((r) => r.name === 'dangling-marker')
+
+  it('drops an arrowhead reference whose marker is gone, and only that', () => {
+    const kept = '<defs><marker id="mkr_end_b"/></defs><line id="b" marker-end="url(#mkr_end_b)"/><path marker-start="url(#imported)"/>'
+    const bad = doc(`${kept}<line id="a" marker-end="url(#mkr_end_a)" stroke="#000"/>`)
+    expect(repair.run(bad)).toBe(doc(`${kept}<line id="a" stroke="#000"/>`))
+    expect(repair.run(repair.run(bad))).toBe(repair.run(bad))
   })
 })

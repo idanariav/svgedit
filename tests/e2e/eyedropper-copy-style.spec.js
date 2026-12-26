@@ -74,4 +74,93 @@ test.describe('Eyedropper copy style', () => {
     const disabled = await page.evaluate(() => [...document.querySelector('se-eyedropper-menu').shadowRoot.querySelectorAll('li.disabled a')].map((a) => a.dataset.action))
     expect(disabled).toEqual(['styleToSelection', 'styleFromSelection'])
   })
+
+  const load = (page, body) => setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com">
+    <g class="layer"><title>Layer 1</title>${body}</g></svg>`)
+
+  test('a multi-line text clicked on one of its rows gives and takes the text\'s style', async ({ page }) => {
+    await load(page, `<text id="t" x="50" y="100" font-size="40" fill="#ff0000" xml:space="preserve"><tspan x="50" y="100">HELLOWORLD</tspan><tspan x="50" y="148">SECONDLINE</tspan></text>
+      <rect id="dst" x="300" y="300" width="80" height="50" fill="#00ff00"/>`)
+    await select(page, 'dst')
+    await pickAndChoose(page, { x: 100, y: 90 }, 'styleToSelection')
+    expect((await attrs(page, 'dst')).fill).toBe('#ff0000')
+    await page.evaluate(() => document.getElementById('dst').setAttribute('fill', '#00ff00'))
+    await select(page, 'dst')
+    await pickAndChoose(page, { x: 100, y: 90 }, 'styleFromSelection')
+    expect((await attrs(page, 't')).fill).toBe('#00ff00')
+    expect(await page.evaluate(() => document.querySelectorAll('#t tspan[fill]').length)).toBe(0)
+  })
+
+  test('a new font size lays the rows and the area box of a text target out again', async ({ page }) => {
+    await load(page, `<text id="big" x="50" y="60" font-size="60" fill="#000000">BIG</text>
+      <text id="multi" x="50" y="200" font-size="16" xml:space="preserve"><tspan x="50" y="200">one</tspan><tspan x="50" y="219.2">two</tspan></text>`)
+    await select(page, 'multi')
+    await pickAndChoose(page, { x: 80, y: 45 }, 'styleToSelection')
+    const gap = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#multi > tspan')]
+      return Number(rows[1].getAttribute('y')) - Number(rows[0].getAttribute('y'))
+    })
+    expect(gap).toBeGreaterThanOrEqual(60)
+  })
+
+  /** Pick, then check the copy is one undo step that puts `id`'s object back exactly (and redo brings it forward). */
+  const pickUndoably = async (page, clickAt, action, id) => {
+    const markup = () => page.evaluate((i) => document.getElementById(i).closest('.layer > *').outerHTML, id)
+    const [before, steps] = [await markup(), await undoSize(page)]
+    await pickAndChoose(page, clickAt, action)
+    const after = await markup()
+    expect(await undoSize(page)).toBe(steps + 1)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await markup()).toBe(before)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.redo())
+    expect(await markup()).toBe(after)
+  }
+
+  test('an area text keeps the top of its box and wraps again in the new size', async ({ page }) => {
+    await load(page, `<text id="big" x="50" y="60" font-size="40" fill="#000000">BIG</text>
+      <text id="area" x="50" y="250" font-size="16" fill="#000000">alpha beta gamma delta</text>`)
+    await select(page, 'area')
+    await page.evaluate(() => window.svgEditor.commands.run('tool_text_area'))
+    const read = () => page.evaluate(() => {
+      const el = document.getElementById('area')
+      return { top: Number(el.querySelector('tspan').getAttribute('y')) - 0.8 * Number(el.getAttribute('font-size')), rows: el.children.length }
+    })
+    const before = await read()
+    await pickUndoably(page, { x: 80, y: 45 }, 'styleToSelection', 'area')
+    const after = await read()
+    expect(after.top).toBeCloseTo(before.top, 1)
+    expect(after.rows).toBeGreaterThan(before.rows)
+  })
+
+  test('a layered object is restyled through its base and its layers keep their paint', async ({ page }) => {
+    await load(page, `<rect id="src" x="40" y="40" width="120" height="80" fill="#ff0000"/>
+      <rect id="dst" x="300" y="40" width="120" height="80" fill="#0000ff"/>`)
+    await select(page, 'dst')
+    await page.evaluate(() => window.svgEditor.svgCanvas.paintLayers.add({ kind: 'stroke', paint: '#ffff00', width: 12 }))
+    await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('dst').parentNode], true))
+    await pickUndoably(page, { x: 100, y: 80 }, 'styleToSelection', 'dst')
+    expect((await attrs(page, 'dst')).fill).toBe('#ff0000')
+    expect(await page.evaluate(() => {
+      const layer = document.getElementById('dst').parentNode.querySelector('[*|layer="stroke"], [se\\:layer="stroke"]')
+      return [layer.getAttribute('fill'), layer.getAttribute('stroke')]
+    })).toEqual(['none', '#ffff00'])
+  })
+
+  test('a fitted dash follows the source: a fitted source fits the target, a solid one unfits it', async ({ page }) => {
+    await load(page, `<rect id="src" x="40" y="40" width="120" height="80" fill="none" stroke="#000000" stroke-width="2"/>
+      <rect id="dst" x="300" y="40" width="120" height="80" fill="none" stroke="#000000" stroke-width="2" stroke-dasharray="10 6"/>`)
+    await page.evaluate(() => window.svgEditor.svgCanvas.setDashFit(true, [document.getElementById('dst')]))
+    const dash = () => page.evaluate(() => ['se:dash-fit', 'stroke-dasharray', 'stroke-dashoffset'].map((a) => document.getElementById('dst').getAttribute(a)))
+    await select(page, 'dst')
+    await pickUndoably(page, { x: 40, y: 80 }, 'styleToSelection', 'dst')
+    expect(await dash()).toEqual([null, null, null])
+    await page.evaluate(() => {
+      const src = document.getElementById('src')
+      src.setAttribute('stroke-dasharray', '7 3')
+      window.svgEditor.svgCanvas.setDashFit(true, [src])
+    })
+    await select(page, 'dst')
+    await pickUndoably(page, { x: 40, y: 80 }, 'styleToSelection', 'dst')
+    expect((await dash())[0]).toBe('7,3')
+  })
 })

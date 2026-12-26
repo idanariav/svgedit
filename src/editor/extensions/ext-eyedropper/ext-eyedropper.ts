@@ -20,7 +20,7 @@ import '../../components/eyedropper/EyedropperActionMenu.ts'
 import '../../components/palette/PaletteDialog.ts'
 import { closestRoot, ownsInput } from '../../domScope.ts'
 import { sampleColor } from '@svgedit/svgcanvas/core/paint-sample.ts'
-import { copyStyle } from '../../styleCopy.ts'
+import { copyStyle, styleObjectOf } from '../../styleCopy.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
 const name = 'eyedropper'
@@ -55,7 +55,9 @@ export default defineFeature({
 
       const backToSelect = () => svgEditor.leftPanel.clickSelect()
       const selection = svgCanvas.getSelectedElements().filter(Boolean)
-      const others = selection.filter((el) => el !== target)
+      // (the hit may be a run of a text or a layer of an object: that object is not "something else")
+      const object = styleObjectOf(target)
+      const others = selection.filter((el) => el !== object)
 
       menu.open(e.clientX, e.clientY, {
         onFill: () => {

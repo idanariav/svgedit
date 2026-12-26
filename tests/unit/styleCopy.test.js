@@ -21,7 +21,8 @@ describe('styleCopy', () => {
     transacted = []
     svgCanvas = {
       transact: vi.fn((label, fn) => { transacted.push(label); return fn() }),
-      getElement: (id) => document.getElementById(id)
+      getElement: (id) => document.getElementById(id),
+      getSvgContent: () => root
     }
     editor = { svgCanvas }
   })
@@ -119,6 +120,72 @@ describe('styleCopy', () => {
     expect(svgCanvas.transact).not.toHaveBeenCalled()
   })
 
+  it('takes a run of text as part of its <text>, with the look that run shows', () => {
+    const text = make('text', { fill: '#ff0000', 'font-size': '40' })
+    const row = make('tspan', {}, text)
+    const run = make('tspan', { fill: '#00ff00' }, row)
+    const rect = make('rect', { fill: '#000000' })
+    copyStyle(editor, row, [rect])
+    expect(rect.getAttribute('fill')).toBe('#ff0000')
+    copyStyle(editor, run, [rect])
+    expect(rect.getAttribute('fill')).toBe('#00ff00')
+    // and a clicked run as the target restyles the <text>, not the run
+    copyStyle(editor, make('rect', { fill: '#123456' }), [row])
+    expect(text.getAttribute('fill')).toBe('#123456')
+    expect(row.hasAttribute('fill')).toBe(false)
+  })
+
+  it('reads the paint a shape inherits from its group, and keeps a target\'s group from showing through', () => {
+    const group = make('g', { fill: '#ff0000', 'stroke-width': '6', stroke: '#00ff00' })
+    const inside = make('rect', {}, group)
+    const outside = make('rect', { fill: '#0000ff' })
+    copyStyle(editor, inside, [outside])
+    expect(outside.getAttribute('fill')).toBe('#ff0000')
+    expect(outside.getAttribute('stroke')).toBe('#00ff00')
+    expect(outside.getAttribute('stroke-width')).toBe('6')
+    const target = make('rect', {}, make('g', { stroke: '#999999', fill: '#999999' }))
+    copyStyle(editor, make('rect'), [target])
+    expect(target.getAttribute('fill')).toBe('#000000')
+    expect(target.getAttribute('stroke')).toBe('none')
+  })
+
+  it('treats a layered object as one: its base takes the paint, its layers keep theirs', () => {
+    const wrap = make('g', { 'se:layers': '1', opacity: '0.5' })
+    const layer = make('rect', { 'se:layer': 'stroke', fill: 'none', stroke: '#ffff00', 'stroke-width': '12' }, wrap)
+    const base = make('rect', { fill: '#ff0000' }, wrap)
+    const plain = make('rect', { fill: '#0000ff' })
+    for (const source of [wrap, layer, base]) {
+      plain.setAttribute('fill', '#0000ff')
+      copyStyle(editor, source, [plain])
+      expect(plain.getAttribute('fill')).toBe('#ff0000')
+      expect(plain.hasAttribute('stroke')).toBe(false)
+      expect(plain.getAttribute('opacity')).toBe('0.5')
+    }
+    const source = make('rect', { fill: '#00ff00' })
+    for (const target of [wrap, layer]) {
+      expect(copyStyle(editor, source, [target])).toBe(1)
+      expect(base.getAttribute('fill')).toBe('#00ff00')
+      expect(layer.getAttribute('fill')).toBe('none')
+      expect(layer.getAttribute('stroke')).toBe('#ffff00')
+      expect(wrap.hasAttribute('opacity')).toBe(false)
+      expect(wrap.hasAttribute('fill')).toBe(false)
+    }
+  })
+
+  it('takes no paint from an element that has none (an image, a use)', () => {
+    for (const tagName of ['image', 'use', 'foreignObject']) {
+      const rect = make('rect', { fill: '#0000ff', opacity: '0.5' })
+      copyStyle(editor, make(tagName, { opacity: '0.8' }), [rect])
+      expect(rect.getAttribute('fill')).toBe('#0000ff')
+      expect(rect.getAttribute('opacity')).toBe('0.8')
+    }
+  })
+
+  it('reads the dashes of a tapered source from the taper', () => {
+    const tapered = make('path', { fill: '#0000ff', 'se:taper': '30,30', 'se:taper-style': '6|#0000ff', 'se:taper-dash': '8,4|2' })
+    expect(Object.fromEntries(readStyle(tapered))).toMatchObject({ 'stroke-dasharray': '8,4', 'stroke-dashoffset': '2' })
+  })
+
   describe('markers', () => {
     let defs
     const marker = (id, extra = {}) => {
@@ -157,6 +224,21 @@ describe('styleCopy', () => {
       copyStyle(editor, source, [target, rect])
       expect(target.getAttribute('marker-end')).toBe('url(#imported)')
       expect(rect.hasAttribute('marker-end')).toBe(false)
+    })
+
+    it('keeps the marker two elements share when copying between them or onto one of them', () => {
+      marker('mkr_end_a', { se_type: 'box' })
+      const a = make('line', { id: 'a', 'marker-end': 'url(#mkr_end_a)' })
+      const b = make('line', { id: 'b', 'marker-end': 'url(#mkr_end_a)' })
+      copyStyle(editor, b, [a])
+      expect(document.getElementById('mkr_end_a')).not.toBeNull()
+      const c = make('line', { id: 'c', 'marker-end': 'url(#mkr_end_c)' })
+      marker('mkr_end_c', { se_type: 'star' })
+      copyStyle(editor, c, [b])
+      expect(b.getAttribute('marker-end')).toBe('url(#mkr_end_b)')
+      expect(document.getElementById('mkr_end_a')).not.toBeNull()
+      copyStyle(editor, make('line'), [a])
+      expect(a.hasAttribute('marker-end')).toBe(false)
     })
 
     it('does not give a <line> a mid marker', () => {

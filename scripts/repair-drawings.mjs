@@ -210,6 +210,26 @@ export const REPAIRS = [
         return attr
       }))
     }
+  },
+  {
+    // The eyedropper's Copy style wrote the source's paint onto a layered object's generated layers as if they were shapes
+    // of the group (checkDrawing's `paint-layers`): a stroke layer got a fill that covers what is under it, a fill or
+    // outline layer got a border. Sets the property the layer does not paint back to `none`. The layer's own colour was
+    // overwritten and cannot be recovered: check the object's Appearance rows after.
+    name: 'repainted-paint-layer',
+    run: (source) => source.replace(/<[a-zA-Z][\w:-]*\b[^>]*\sse:layer="(stroke|fill|outline)"[^>]*>/g, (tag, kind) => {
+      const other = kind === 'stroke' ? 'fill' : 'stroke'
+      const own = new RegExp(`(\\s${other}=")[^"]*(")`)
+      return own.test(tag) ? tag.replace(own, '$1none$2') : tag.replace(/\s*(\/?>)$/, ` ${other}="none"$1`)
+    })
+  },
+  {
+    // Copy style between two elements sharing one arrowhead (a mirror twin and its source) removed the marker both pointed
+    // at (checkDrawing's `dangling-ref`). Drops a reference to an editor-made marker that is not in the drawing: it already
+    // draws nothing, so the picture is unchanged; pick the arrowhead again.
+    name: 'dangling-marker',
+    run: (source) => source.replace(/\smarker-(?:start|mid|end)="url\(#(mkr_(?:start|mid|end)_[^)"]+)\)"/g, (attr, id) =>
+      source.includes(`id="${id}"`) ? attr : '')
   }
 ]
 

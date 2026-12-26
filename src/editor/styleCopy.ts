@@ -8,16 +8,29 @@
  * per target (their ids are derived from the element id); gradient and pattern
  * fills are shared by reference.
  *
- * Not copied: geometry, the Blur slider (a separate filter), live-effect /
- * corner-radius state. Tapered strokes are filled outlines, so a tapered
- * *source* is read as the stroke it stands for (`taperStyleOf`)
+ * Source and target are **objects**, not whatever node was hit (`styleObjectOf`):
+ * a run or row of a text is its `<text>`, and a part of a layered object is the
+ * object, whose base holds the paint and whose wrapper holds opacity, blend mode
+ * and effects (generated layers keep their own). The source's paint is read as it
+ * is *shown*, inherited values included; images and `<use>` have none to give.
+ *
+ * Not copied: geometry, the Blur slider (a separate filter), extra paint layers,
+ * live-effect / corner-radius state. Tapered strokes are filled outlines, so a
+ * tapered *source* is read as the stroke it stands for (`taperStyleOf`)
  * and a tapered *target* is skipped (writing `fill`/`stroke` would break it).
+ *
+ * Resolving a hit part to the object that owns the paint follows VectorCraft
+ * (https://github.com/storytold/vectorcraft), `crates/engine/src/cmd/appearance.rs`
+ * (`appearance.copyFrom`), MIT OR Apache-2.0.
  *
  * @module styleCopy
  */
 
-import { TAPER_ATTR } from '@svgedit/svgcanvas/core/taper-stroke.ts'
-import { taperStyleOf } from '@svgedit/svgcanvas/core/width-profile.ts'
+import { TAPER_ATTR, TAPER_DASH_ATTR, parseTaperDash, taperStyleOf } from '@svgedit/svgcanvas/core/width-profile.ts'
+import { WRAP_ATTR, LAYER_ATTR } from '@svgedit/svgcanvas/core/paint-layers.ts'
+import { DASH_FIT_ATTR, DASH_FIT_OFFSET_ATTR } from '@svgedit/svgcanvas/core/dash-fit.ts'
+import { relayoutText, getAreaBox } from '@svgedit/svgcanvas/core/text-rows.ts'
+import { isAreaText, getInset, TEXT_ASCENT } from '@svgedit/svgcanvas/core/text-frame.ts'
 import { blendModeOf, styleWithBlendMode } from '@svgedit/svgcanvas/core/transparency.ts'
 
 /** Paint and stroke attributes copied between any two shapes. */
@@ -26,6 +39,7 @@ export const PAINT_ATTRS = [
   'stroke',
   'stroke-width',
   'stroke-dasharray',
+  'stroke-dashoffset',
   'stroke-linecap',
   'stroke-linejoin',
   'stroke-miterlimit',
@@ -45,14 +59,49 @@ const TEXT_TAGS = new Set(['text', 'tspan'])
 const GROUP_TAGS = new Set(['g', 'a'])
 
 const NOT_SHAPES = new Set(['title', 'desc', 'defs'])
+/** Elements that draw no paint of their own: all they can give is their opacity. */
+const NO_PAINT_TAGS = new Set(['image', 'use', 'foreignobject'])
+
+/** What the browser paints when nothing says otherwise: written where "absent" would let a target's group show through. */
+const INITIAL: Record<string, string> = {
+  fill: '#000000',
+  stroke: 'none',
+  'stroke-width': '1',
+  'stroke-dasharray': 'none',
+  'stroke-dashoffset': '0',
+  'stroke-linecap': 'butt',
+  'stroke-linejoin': 'miter',
+  'stroke-miterlimit': '4',
+  'fill-opacity': '1',
+  'stroke-opacity': '1',
+  'fill-rule': 'nonzero',
+  'paint-order': 'normal',
+  'font-weight': 'normal',
+  'font-style': 'normal'
+}
 
 const tag = (el: Element) => el.tagName.toLowerCase()
 
-/** The element's own look, or the first shape inside a group. */
+/** The object a node belongs to: a run or row of a text is its `<text>`, a part of a layered object is the object. */
+export const styleObjectOf = (el: Element): Element => {
+  const object = el.closest('text') ?? el
+  for (let cur: Element | null = object; cur && tag(cur) !== 'svg'; cur = cur.parentElement) {
+    if (cur.hasAttribute(WRAP_ATTR)) return cur
+  }
+  return object
+}
+
+/** The element of an object that holds its paint: a layered object's base, else the object itself. */
+const paintElementOf = (object: Element): Element => !object.hasAttribute(WRAP_ATTR)
+  ? object
+  : [...object.children].find((c) => !c.hasAttribute(LAYER_ATTR) && !NOT_SHAPES.has(tag(c))) ?? object
+
+/** The object whose look is taken: `el`'s own, or the first shape inside a group. */
 export const styleSourceOf = (el: Element): Element | null => {
   if (!el) return null
-  if (!GROUP_TAGS.has(tag(el))) return el
-  for (const child of el.children) {
+  const object = styleObjectOf(el)
+  if (object.hasAttribute(WRAP_ATTR) || !GROUP_TAGS.has(tag(object))) return object
+  for (const child of object.children) {
     if (NOT_SHAPES.has(tag(child))) continue
     const leaf = styleSourceOf(child)
     if (leaf) return leaf
@@ -60,27 +109,78 @@ export const styleSourceOf = (el: Element): Element | null => {
   return null
 }
 
-/** Shapes to restyle: the element itself, or the shapes inside a group. */
+/** Objects to restyle: the element's own, or the shapes inside a group. */
 export const styleTargetsOf = (el: Element): Element[] => {
-  if (!GROUP_TAGS.has(tag(el))) return [el]
-  return [...el.children].filter((c) => !NOT_SHAPES.has(tag(c))).flatMap(styleTargetsOf)
+  const object = styleObjectOf(el)
+  if (object.hasAttribute(WRAP_ATTR) || !GROUP_TAGS.has(tag(object))) return [object]
+  return [...object.children].filter((c) => !NOT_SHAPES.has(tag(c))).flatMap(styleTargetsOf)
 }
 
-/** The attribute values that make up a source's look; `null` = "absent". */
-export const readStyle = (source: Element): Map<string, string | null> => {
+/** What `el` is painted with: its own value, else the nearest ancestor's (all these properties inherit, opacity apart). */
+const shownValue = (el: Element | null, attr: string): string | null => {
+  for (let cur = el; cur && tag(cur) !== 'svg'; cur = cur.parentElement) {
+    const value = cur.getAttribute(attr)
+    if (value !== null && value !== 'inherit') return value
+    if (attr === 'opacity') break
+  }
+  return null
+}
+
+/**
+ * The attribute values that make up a source's look; `null` = "absent".
+ * @param source the node whose look is shown: a shape, a `<text>` or one of its runs
+ * @param object the object it belongs to, which holds the opacity
+ */
+export const readStyle = (source: Element, object: Element = styleObjectOf(source)): Map<string, string | null> => {
   const values = new Map()
+  values.set('opacity', object.getAttribute('opacity'))
+  if (NO_PAINT_TAGS.has(tag(source))) return values
   const attrs = [...PAINT_ATTRS, ...(TEXT_TAGS.has(tag(source)) ? TEXT_STYLE_ATTRS : [])]
-  for (const attr of attrs) values.set(attr, source.getAttribute(attr))
+  for (const attr of attrs) if (attr !== 'opacity') values.set(attr, shownValue(source, attr))
+  if (source.hasAttribute(DASH_FIT_ATTR)) {
+    // A fitted stroke: take the pattern it was fitted from, not the list stretched over this outline.
+    values.set('stroke-dasharray', source.getAttribute(DASH_FIT_ATTR))
+    values.set('stroke-dashoffset', source.getAttribute(DASH_FIT_OFFSET_ATTR))
+  }
   const taper = taperStyleOf(source)
   if (taper) {
     // A tapered path is drawn as a filled outline: read it as the stroke it stands for.
+    const dash = parseTaperDash(source.getAttribute(TAPER_DASH_ATTR))
     values.set('stroke', taper.paint)
     values.set('stroke-width', String(taper.width))
     values.set('stroke-opacity', taper.opacity ?? null)
+    values.set('stroke-dasharray', dash ? dash.array.join(',') : null)
+    values.set('stroke-dashoffset', dash?.offset ? String(dash.offset) : null)
     values.set('fill', 'none')
     values.set('fill-opacity', null)
   }
   return values
+}
+
+/** Write one value of the source's look, `null` meaning "as if nothing said anything". */
+const writeValue = (shape: Element, attr: string, value: string | null): void => {
+  if (value !== null) shape.setAttribute(attr, value)
+  else if (attr !== 'opacity' && INITIAL[attr] && shownValue(shape.parentElement, attr) !== null) shape.setAttribute(attr, INITIAL[attr])
+  else shape.removeAttribute(attr)
+}
+
+/**
+ * Lay a text's rows out again for a new font: they are written geometry, so nothing else moves them. An area text's box
+ * stays where it is (its first baseline sits an ascent below the top, as `setFontSize` keeps it).
+ */
+const refont = (text: Element, write: () => void): void => {
+  const font = () => TEXT_STYLE_ATTRS.map((a) => text.getAttribute(a)).join('|')
+  const before = font()
+  const size = text.getAttribute('font-size')
+  const area = isAreaText(text)
+  const rows = area || [...text.children].some((c) => tag(c) === 'tspan')
+  const top = area ? getAreaBox(text).y : 0
+  write()
+  if (!rows || font() === before) return
+  if (area && text.getAttribute('font-size') !== size) {
+    text.setAttribute('y', String(top + getInset(text) + TEXT_ASCENT * (parseFloat(shownValue(text, 'font-size') ?? '') || 16)))
+  }
+  relayoutText(text)
 }
 
 /** The `<marker>` an element's `marker-<pos>` points at, if it is in the drawing. */
@@ -88,6 +188,11 @@ const linkedMarker = (svgCanvas: import('@svgedit/svgcanvas').default, el: Eleme
   const m = (el.getAttribute(attr) || '').match(/\(#(.*)\)/)
   return m ? svgCanvas.getElement(m[1]) : null
 }
+
+/** Whether an element other than `el` draws with `marker`. */
+const usedByOthers = (svgCanvas: import('@svgedit/svgcanvas').default, marker: Element, el: Element): boolean =>
+  [...svgCanvas.getSvgContent().querySelectorAll('[marker-start], [marker-mid], [marker-end]')]
+    .some((other) => other !== el && MARKER_POSITIONS.some((pos) => linkedMarker(svgCanvas, other, `marker-${pos}`) === marker))
 
 /** Give `target` a copy of `source`'s markers (cloned: marker ids are per element). */
 const copyMarkers = (svgCanvas: import('@svgedit/svgcanvas').default, source: Element, target: Element): void => {
@@ -97,13 +202,19 @@ const copyMarkers = (svgCanvas: import('@svgedit/svgcanvas').default, source: El
     const attr = `marker-${pos}`
     const old = linkedMarker(svgCanvas, target, attr)
     const from = linkedMarker(svgCanvas, source, attr)
-    if (old && old !== from && old.hasAttribute('se_type')) old.remove()
+    // (a mirror twin, or a copy made without its <defs>, shares its source's marker)
+    if (old && old !== from && old.hasAttribute('se_type') && !usedByOthers(svgCanvas, old, target)) old.remove()
     if (!from) {
       target.removeAttribute(attr)
     } else if (!from.hasAttribute('se_type')) {
       target.setAttribute(attr, source.getAttribute(attr) ?? '') // not ours (imported): share it
     } else {
       const id = `mkr_${pos}_${target.id}`
+      // the source already draws with the target's own marker: cloning it over itself would leave neither
+      if (from.id === id) {
+        target.setAttribute(attr, `url(#${id})`)
+        continue
+      }
       svgCanvas.getElement(id)?.remove()
       const clone = from.cloneNode(true) as Element
       clone.setAttribute('id', id)
@@ -134,22 +245,33 @@ export const copyStyle = (editor: EditorInstance, source: Element, targets: Elem
   const { svgCanvas } = editor
   const from = styleSourceOf(source)
   if (!from) return 0
+  const fromPaint = paintElementOf(from)
   const shapes = [...new Set(targets.filter(Boolean).flatMap(styleTargetsOf))]
-    .filter((el) => el !== from && !el.hasAttribute(TAPER_ATTR))
+    .filter((el) => el !== from && !paintElementOf(el).hasAttribute(TAPER_ATTR))
   if (!shapes.length) return 0
-  const style = readStyle(from)
+  // A clicked run shows its own overrides; a clicked part of a layered object stands for the object.
+  const style = readStyle(tag(from) === 'text' && from.contains(source) ? source : fromPaint, from)
   const mode = blendModeOf(from)
+  const fitted = fromPaint.hasAttribute(DASH_FIT_ATTR)
   svgCanvas.transact('Copy style', () => {
     for (const shape of shapes) {
-      for (const [attr, value] of style) {
-        if (attr.startsWith('font-') && !TEXT_TAGS.has(tag(shape))) continue
-        if (value === null) shape.removeAttribute(attr)
-        else shape.setAttribute(attr, value)
+      const paint = paintElementOf(shape)
+      const isText = TEXT_TAGS.has(tag(paint))
+      // The target's own fit would redraw its old pattern over whatever is written here.
+      if (style.has('stroke-dasharray') && paint.hasAttribute(DASH_FIT_ATTR)) svgCanvas.setDashFit(false, [paint])
+      const write = () => {
+        for (const [attr, value] of style) {
+          if (attr.startsWith('font-') && !isText) continue
+          writeValue(attr === 'opacity' ? shape : paint, attr, value)
+        }
       }
+      if (isText) refont(paint, write)
+      else write()
+      if (fitted) svgCanvas.setDashFit(true, [paint])
       const restyled = styleWithBlendMode(shape, mode)
       if (restyled) shape.setAttribute('style', restyled)
       else shape.removeAttribute('style')
-      copyMarkers(svgCanvas, from, shape)
+      copyMarkers(svgCanvas, fromPaint, paint)
       copyEffects(editor, from, shape)
     }
   })
