@@ -23,6 +23,10 @@
  * snapshot stays pinned to the element's pre-shift colours so Reset can still
  * revert). Elements with no active shift re-baseline their snapshot on every
  * selection, so colour changes made by other means become the new baseline.
+ * A shape that inherits its paint is shifted from the colour it shows, a paint
+ * keeps its alpha, and one whose colour does not change keeps what it had (its
+ * spelling, or no attribute at all).
+ *
  * Each input change rebuilds the element state from
  *   snapshot + current delta — so successive shifts overwrite each other
  * cleanly rather than compounding, and Reset (delta=0) restores the snapshot.
@@ -30,7 +34,8 @@
 
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { placeSection } from '../../panels/panelSections.ts'
-import { parseCss, toHex as toHexColor, rgbToHsl as rgbToHslUnit, hslToRgb as hslUnitToRgb } from '@svgedit/svgcanvas/core/color.ts'
+import { parseCss, toHexAlpha, rgbToHsl as rgbToHslUnit, hslToRgb as hslUnitToRgb } from '@svgedit/svgcanvas/core/color.ts'
+import { effectivePaint } from '@svgedit/svgcanvas/core/paint-sample.ts'
 
 const name = 'color-shift'
 
@@ -61,7 +66,21 @@ const hslToRgb = ({ h, s, l }: { h: number, s: number, l: number }) => {
   return { r: Math.round(r), g: Math.round(g), b: Math.round(b) }
 }
 
-const toHex = ({ r, g, b }: Rgb) => toHexColor([r, g, b])
+const hexOf = ({ r, g, b, a = 1 }: Rgb) => toHexAlpha({ r, g, b, a })
+
+/** The paint value for `color` shifted by `delta`: `raw`, what the element had, when its colour does not change. */
+const shiftedPaint = (color: Rgb, raw: string | null, { h, s, l }: { h: number, s: number, l: number }) => {
+  const hsl = rgbToHsl(color)
+  const next = hexOf({ ...hslToRgb({ h: hsl.h + h, s: hsl.s + s, l: hsl.l + l }), a: color.a })
+  return next === hexOf(color) ? raw : next
+}
+
+/** The paint a shape shows: its own, else what its groups give it. */
+const shownPaint = (elem: Element, prop: 'fill' | 'stroke') => {
+  const own = elem.getAttribute(prop)
+  if (own !== null && own !== 'inherit') return own
+  return elem.parentElement ? effectivePaint(elem.parentElement, prop) : null
+}
 
 // ── Extension ─────────────────────────────────────────────────────────────
 
@@ -110,14 +129,12 @@ export default defineFeature({
     const captureSnapshot = (elem: Element) => {
       const fillRaw = elem.getAttribute('fill')
       const strokeRaw = elem.getAttribute('stroke')
-      const fill = fillRaw ?? '#000000' // SVG default for non-stroked paints
-      const stroke = strokeRaw ?? 'none'
+      const fill = shownPaint(elem, 'fill') ?? '#000000' // SVG's initial values
+      const stroke = shownPaint(elem, 'stroke') ?? 'none'
       // fill-opacity / stroke-opacity inherit, and a shape's own value replaces its group's rather than multiplying
       // it, so the shift starts from the effective value and must know what the shape would inherit without its own
       const own = getComputedStyle(elem)
       const inherited = elem.parentElement ? getComputedStyle(elem.parentElement) : null
-      const fillRgb = parseColor(fill)
-      const strokeRgb = parseColor(stroke)
       return {
         fillRaw,
         strokeRaw,
@@ -129,8 +146,8 @@ export default defineFeature({
         strokeOpacityRaw: elem.getAttribute('stroke-opacity'),
         fillOpacityInherited: inherited ? Number(inherited.fillOpacity) : 1,
         strokeOpacityInherited: inherited ? Number(inherited.strokeOpacity) : 1,
-        fillHSL: fillRgb ? rgbToHsl(fillRgb) : null,
-        strokeHSL: strokeRgb ? rgbToHsl(strokeRgb) : null
+        fillColor: parseColor(fill),
+        strokeColor: parseColor(stroke)
       }
     }
 
@@ -193,14 +210,8 @@ export default defineFeature({
 
         // Fill channel
         if (applyFill) {
-          if (snap.fillHSL) {
-            const nextHsl = {
-              h: snap.fillHSL.h + h,
-              s: clamp(snap.fillHSL.s + s, 0, 100),
-              l: clamp(snap.fillHSL.l + l, 0, 100)
-            }
-            const nextFill = toHex(hslToRgb(nextHsl))
-            setAttrIfChanged(elem, 'fill', nextFill, oldAttrs)
+          if (snap.fillColor) {
+            setAttrIfChanged(elem, 'fill', shiftedPaint(snap.fillColor, snap.fillRaw, { h, s, l }), oldAttrs)
           }
           setAttrIfChanged(elem, 'fill-opacity',
             opacityAttr(snap.fillOpacity, snap.fillOpacityInherited, snap.fillOpacityRaw, t), oldAttrs)
@@ -208,16 +219,8 @@ export default defineFeature({
 
         // Stroke channel
         if (applyStroke) {
-          if (snap.strokeHSL) {
-            const nextHsl = {
-              h: snap.strokeHSL.h + h,
-              s: clamp(snap.strokeHSL.s + s, 0, 100),
-              l: clamp(snap.strokeHSL.l + l, 0, 100)
-            }
-            const nextStroke = toHex(hslToRgb(nextHsl))
-            setAttrIfChanged(elem, 'stroke', nextStroke, oldAttrs)
-          }
-          if (snap.strokeHSL) {
+          if (snap.strokeColor) {
+            setAttrIfChanged(elem, 'stroke', shiftedPaint(snap.strokeColor, snap.strokeRaw, { h, s, l }), oldAttrs)
             setAttrIfChanged(elem, 'stroke-opacity',
               opacityAttr(snap.strokeOpacity, snap.strokeOpacityInherited, snap.strokeOpacityRaw, t), oldAttrs)
           }

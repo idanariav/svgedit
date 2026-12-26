@@ -107,3 +107,74 @@ test.describe('Color Shift transparency', () => {
     expect(await page.evaluate(() => document.getElementById('tree').outerHTML)).toBe(html)
   })
 })
+
+// Color Shift rewrites a paint only when its colour changes, shifts the colour a shape actually shows (inherited from its
+// group included) and keeps the paint's own alpha.
+test.describe('Color Shift paints', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate(() => {
+      window.svgEditor.configObj.pref('uiMode', 'desktop', true)
+      document.querySelector('.svg_editor')?.classList.remove('ui-tablet')
+    })
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer">
+        <title>Layer 1</title>
+        <g id="reds" fill="#ff0000" stroke="#00ff00">
+          <rect id="child" x="20" y="20" width="40" height="40"/>
+        </g>
+        <rect id="glass" x="80" y="20" width="40" height="40" fill="rgba(255, 0, 0, 0.5)" stroke="#0000ff80"/>
+        <rect id="named" x="140" y="20" width="40" height="40" fill="red"/>
+      </g>
+    </svg>`)
+  })
+
+  const select = (page, id) => page.evaluate((i) => window.svgEditor.svgCanvas.selectOnly([document.getElementById(i)], true), id)
+  const set = (page, key, v) => page.evaluate(([k, val]) => {
+    const input = document.getElementById(`color_shift_${k}`)
+    input.value = val
+    input.dispatchEvent(new Event('change'))
+  }, [key, v])
+  const paints = (page, id) => page.evaluate((i) => {
+    const el = document.getElementById(i)
+    return [el.getAttribute('fill'), el.getAttribute('stroke')]
+  }, id)
+
+  test('a shape that inherits its paint is shifted from the inherited colour, not from black', async ({ page }) => {
+    await select(page, 'reds')
+    await set(page, 't', 20)
+    expect(await paints(page, 'child')).toEqual([null, null])
+    await set(page, 't', 0)
+    await set(page, 'h', 120)
+    expect(await paints(page, 'child')).toEqual(['#00ff00', '#0000ff'])
+    await set(page, 'h', 0)
+    expect(await paints(page, 'child')).toEqual([null, null])
+  })
+
+  test('Set opacity reaches an inherited stroke and leaves an inherited `none` fill alone', async ({ page }) => {
+    await page.evaluate(() => document.getElementById('reds').setAttribute('fill', 'none'))
+    await select(page, 'reds')
+    await set(page, 'o', 50)
+    expect(await page.evaluate(() => {
+      const el = document.getElementById('child')
+      return [el.getAttribute('fill-opacity'), el.getAttribute('stroke-opacity')]
+    })).toEqual([null, '0.5'])
+  })
+
+  test('a hue shift keeps the alpha of the paint', async ({ page }) => {
+    await select(page, 'glass')
+    await set(page, 'h', 120)
+    expect(await paints(page, 'glass')).toEqual(['#00ff0080', '#ff000080'])
+  })
+
+  test('a paint whose colour does not change keeps its spelling, and Reset restores it', async ({ page }) => {
+    await select(page, 'glass')
+    await set(page, 't', 10)
+    expect(await paints(page, 'glass')).toEqual(['rgba(255, 0, 0, 0.5)', '#0000ff80'])
+    await select(page, 'named')
+    await set(page, 'h', 120)
+    expect(await paints(page, 'named')).toEqual(['#00ff00', null])
+    await page.evaluate(() => document.getElementById('color_shift_reset').click())
+    expect(await paints(page, 'named')).toEqual(['red', null])
+  })
+})

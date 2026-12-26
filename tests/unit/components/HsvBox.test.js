@@ -39,6 +39,14 @@ describe('createHsvBox — hex field paste', () => {
     expect(Number.parseInt(box.hex.slice(4), 16)).toBeGreaterThan(Number.parseInt(box.hex.slice(0, 2), 16))
   })
 
+  it('takes an opaque RGBA() in capitals as setting the alpha too, like rgba()', () => {
+    const box = createHsvBox('000000', 40)
+    document.body.appendChild(box)
+    paste(box.querySelector('[data-field="hex"] input'), 'RGBA(255, 0, 0, 1)')
+    expect(box.hex).toBe('ff0000')
+    expect(box.alpha).toBe(100)
+  })
+
   it('sets the alpha from an 8-digit hex or a colour with alpha', () => {
     const box = createHsvBox('000000', 100)
     document.body.appendChild(box)

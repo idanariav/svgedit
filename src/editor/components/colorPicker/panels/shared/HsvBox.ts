@@ -318,7 +318,7 @@ export function createHsvBox (initialHex: string, initialAlpha: number = 100, cu
     const color = parseCss(digits ? '#' + digits : raw)
     if (!color) return null
     const live = digits ? digits.length === 6 || digits.length === 8 : raw.endsWith(')')
-    return { color, live, explicitAlpha: (digits ? (digits.length === 4 || digits.length === 8) : /\/|a\(/.test(raw)) || color.a < 1 }
+    return { color, live, explicitAlpha: (digits ? (digits.length === 4 || digits.length === 8) : /\/|a\(/i.test(raw)) || color.a < 1 }
   }
 
   function applyColorText (text: string, commit: boolean): void {

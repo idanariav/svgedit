@@ -15,13 +15,16 @@
 
 import {
   useMode, parse, converter, clampChroma, differenceCiede2000, formatHex,
-  modeRgb, modeHsl, modeOklab, modeOklch, modeLab, modeLch, modeLab65, useParser,
-  parseHex, parseNamed, parseRgb, parseHsl, parseTransparent, parseOklab, parseOklch, parseLab, parseLch
+  modeRgb, modeHsl, modeHwb, modeOklab, modeOklch, modeLab, modeLch, modeLab65,
+  modeLrgb, modeP3, modeA98, modeProphoto, modeRec2020, modeXyz50, modeXyz65, useParser,
+  parseHex, parseNamed, parseRgb, parseHsl, parseHwb, parseTransparent, parseOklab, parseOklch, parseLab, parseLch
 } from 'culori/fn'
 
 // culori's tree-shakeable entry: only the spaces and syntaxes the editor reads are registered (it ships no types, see legacy-jsdoc-types.d.ts)
-for (const m of [modeRgb, modeHsl, modeOklab, modeOklch, modeLab, modeLch, modeLab65]) useMode(m)
-for (const p of [parseHex, parseNamed, parseRgb, parseHsl, parseTransparent, parseOklab, parseOklch, parseLab, parseLch]) useParser(p)
+// the second line of modes is what `color()` names: srgb-linear, display-p3, a98-rgb, prophoto-rgb, rec2020, xyz-d50 and xyz
+for (const m of [modeRgb, modeHsl, modeHwb, modeOklab, modeOklch, modeLab, modeLch, modeLab65,
+  modeLrgb, modeP3, modeA98, modeProphoto, modeRec2020, modeXyz50, modeXyz65]) useMode(m)
+for (const p of [parseHex, parseNamed, parseRgb, parseHsl, parseHwb, parseTransparent, parseOklab, parseOklch, parseLab, parseLch]) useParser(p)
 
 /** A culori colour: `mode` names the space, the rest are its channels */
 interface Color { mode: string, alpha?: number }
@@ -45,10 +48,10 @@ const inGamut = (c: { r: number, g: number, b: number }): boolean => [c.r, c.g, 
 
 /** A culori colour in sRGB: out-of-gamut colours lose chroma at their own lightness and hue. */
 const intoSrgb = (c: Color): { r: number, g: number, b: number, alpha?: number } => {
-  // CSS clamps an rgb() channel outside 0..255; only the wider spaces need gamut mapping
+  // CSS clamps an rgb() channel outside 0..255 and reads a `none` one as 0; only the wider spaces need gamut mapping
   if (c.mode === 'rgb') {
     const { r, g, b } = c as unknown as { r: number, g: number, b: number }
-    return { r: clamp(r, 0, 1), g: clamp(g, 0, 1), b: clamp(b, 0, 1), alpha: c.alpha }
+    return { r: clamp(r ?? 0, 0, 1), g: clamp(g ?? 0, 0, 1), b: clamp(b ?? 0, 0, 1), alpha: c.alpha }
   }
   const rgb = toRgbMode(c)
   if (inGamut(rgb)) return rgb
@@ -59,11 +62,13 @@ const intoSrgb = (c: Color): { r: number, g: number, b: number, alpha?: number }
 // ---- parsing ----------------------------------------------------------------------------------
 
 /**
- * A CSS colour (hex of 3, 4, 6 or 8 digits, `rgb()`, `hsl()`, `oklch()`, `lab()`, `color()`, the named colours and `transparent`), or
- * null for anything that is not a colour (`none`, `url(#g)`, `currentColor`, words that name nothing).
+ * A CSS colour (hex of 3, 4, 6 or 8 digits, `rgb()`, `hsl()`, `hwb()`, `oklch()`, `lab()`, `color()`, the named colours and
+ * `transparent`, names in any case), or null for anything that is not a colour (`none`, `url(#g)`, `currentColor`, words that name
+ * nothing).
  */
 export const parseCss = (value: string | null | undefined): Rgba | null => {
-  const s = (value ?? '').trim()
+  // CSS names and units are ASCII case-insensitive; culori's are not
+  const s = (value ?? '').trim().toLowerCase()
   if (!s) return null
   const parsed = parse(s)
   if (!parsed) return null
@@ -224,7 +229,7 @@ export const contrastLevels = (ratio: number, category: ContrastCategory): { aa:
 }
 
 /** `4.5` → "4.5:1" (rounded down, so "4.49" never reads as a pass) */
-export const ratioText = (ratio: number): string => `${(Math.floor(ratio * 100) / 100).toFixed(2).replace(/\.?0+$/, '')}:1`
+export const ratioText = (ratio: number): string => `${(Math.floor(ratio * 100 + 1e-9) / 100).toFixed(2).replace(/\.?0+$/, '')}:1`
 
 /**
  * The colour of the same hue and chroma, nearest in lightness to `c`, whose contrast with `bg` is at least `minimum`; `c` itself when it

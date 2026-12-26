@@ -31,6 +31,26 @@ describe('parseCss', () => {
   it('is null for what is not a colour', () => {
     for (const v of [null, undefined, '', 'none', 'url(#g)', 'currentColor', 'notacolour', '#12', '#12345']) expect(parseCss(v)).toBeNull()
   })
+  it('reads function and keyword names in any case, as CSS does', () => {
+    expect(parseCss('RGB(255, 0, 0)')).toEqual({ r: 255, g: 0, b: 0, a: 1 })
+    expect(parseCss('Rgba(255 0 0 / 50%)')).toMatchObject({ r: 255, a: 0.5 })
+    expect(parseCss('HSL(120 100% 25%)')).toEqual({ r: 0, g: 128, b: 0, a: 1 })
+    expect(parseCss('OKLCH(0.7 0.1 250)')).toEqual(parseCss('oklch(0.7 0.1 250)'))
+    expect(parseCss('Transparent').a).toBe(0)
+    expect(parseCss('NONE')).toBeNull()
+  })
+  it('reads a `none` channel as 0', () => {
+    expect(parseCss('rgb(none 128 none)')).toEqual({ r: 0, g: 128, b: 0, a: 1 })
+    expect(normalizeOpaque('rgb(none 0 0)')).toBe('#000000')
+  })
+  it('reads hwb() and the predefined color() spaces', () => {
+    expect(parseCss('hwb(0 0% 0%)')).toEqual({ r: 255, g: 0, b: 0, a: 1 })
+    expect(parseCss('color(display-p3 0 0 0)')).toEqual({ r: 0, g: 0, b: 0, a: 1 })
+    expect(parseCss('color(srgb-linear 1 1 1)')).toEqual({ r: 255, g: 255, b: 255, a: 1 })
+    for (const space of ['a98-rgb', 'prophoto-rgb', 'rec2020', 'xyz', 'xyz-d50', 'xyz-d65']) {
+      expect(parseCss(`color(${space} 0 0 0)`), space).toEqual({ r: 0, g: 0, b: 0, a: 1 })
+    }
+  })
   it('keeps transparent as alpha 0', () => {
     expect(parseCss('transparent').a).toBe(0)
   })
@@ -121,6 +141,8 @@ describe('WCAG contrast', () => {
     expect(ratioText(21)).toBe('21:1')
     expect(ratioText(4.5)).toBe('4.5:1')
     expect(ratioText(4.499)).toBe('4.49:1')
+    // 4.6 * 100 is 459.999…: rounding down must not lose a hundredth that is there
+    expect(ratioText(4.6)).toBe('4.6:1')
   })
   it('finds the closest passing colour, keeping hue', () => {
     const bg = [255, 255, 255]
