@@ -679,10 +679,21 @@ export const createSelect = (canvas: SvgCanvas): SelectApi => {
     showGroupSelector (contentBBox: BBoxObject | null, angle = 0): void {
       if (!contentBBox) { return }
       const zoom = svgCanvas.getZoom()
-      const x = contentBBox.x * zoom
-      const y = contentBBox.y * zoom
-      const w = contentBBox.width * zoom
-      const h = contentBBox.height * zoom
+      // The box is in the selection's parent space (an entered group's): each of its points goes through that group
+      const parent = svgCanvas.getSelectedElements().find(Boolean)?.parentElement
+      const frame = parent ? getMatrixToContent(parent) : null
+      const turn = angle * Math.PI / 180
+      const { x: bx, y: by, width: bw, height: bh } = contentBBox
+      const cx = bx + bw / 2
+      const cy = by + bh / 2
+      /** (`fx`, `fy`) as fractions of the box, on screen */
+      const at = (fx: number, fy: number): [number, number] => {
+        const dx = (fx - 0.5) * bw
+        const dy = (fy - 0.5) * bh
+        const p = { x: cx + dx * Math.cos(turn) - dy * Math.sin(turn), y: cy + dx * Math.sin(turn) + dy * Math.cos(turn) }
+        const q = frame ? transformPoint(p.x, p.y, frame) : p
+        return [q.x * zoom, q.y * zoom]
+      }
 
       // lazily create the dashed group box (same style as a normal selectorRect)
       if (!this.groupSelectorRect) {
@@ -699,48 +710,47 @@ export const createSelect = (canvas: SvgCanvas): SelectApi => {
         })
         this.selectorParentGroup.append(this.groupSelectorRect)
       }
-      this.groupSelectorRect.setAttribute('d',
-      `M${x},${y} L${x + w},${y} ${x + w},${y + h} ${x},${y + h}z`)
+      const corners = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)]
+      this.groupSelectorRect.setAttribute('d', `M${corners[0]} L${corners[1]} ${corners[2]} ${corners[3]}z`)
       this.groupSelectorRect.setAttribute('display', 'inline')
 
       // position the shared grips at the union corners / edge midpoints
       const gripCoords = {
-        nw: [x, y],
-        ne: [x + w, y],
-        sw: [x, y + h],
-        se: [x + w, y + h],
-        n: [x + w / 2, y],
-        w: [x, y + h / 2],
-        e: [x + w, y + h / 2],
-        s: [x + w / 2, y + h]
+        nw: at(0, 0),
+        ne: at(1, 0),
+        sw: at(0, 1),
+        se: at(1, 1),
+        n: at(0.5, 0),
+        w: at(0, 0.5),
+        e: at(1, 0.5),
+        s: at(0.5, 1)
       }
       Object.entries(gripCoords).forEach(([dir, coords]) => {
         this.selectorGrips[dir].setAttribute('cx', String(coords[0]))
         this.selectorGrips[dir].setAttribute('cy', String(coords[1]))
       })
 
-      // position the rotate grip + its connector at the top-center of the box
-      // (mirrors the single-element selector in resize())
-      this.rotateGripConnector.setAttribute('x1', String(x + w / 2))
-      this.rotateGripConnector.setAttribute('y1', String(y))
-      this.rotateGripConnector.setAttribute('x2', String(x + w / 2))
-      this.rotateGripConnector.setAttribute('y2', String(y - gripRadius * 5))
-      this.rotateGrip.setAttribute('cx', String(x + w / 2))
-      this.rotateGrip.setAttribute('cy', String(y - gripRadius * 5))
+      // the rotate grip stands out from the middle of the top edge (mirrors the single-element selector in resize())
+      const top = at(0.5, 0)
+      const middle = at(0.5, 0.5)
+      const length = Math.hypot(top[0] - middle[0], top[1] - middle[1])
+      const out = length > 0 ? [(top[0] - middle[0]) / length, (top[1] - middle[1]) / length] : [0, -1]
+      const knob = [top[0] + out[0] * gripRadius * 5, top[1] + out[1] * gripRadius * 5]
+      this.rotateGripConnector.setAttribute('x1', String(top[0]))
+      this.rotateGripConnector.setAttribute('y1', String(top[1]))
+      this.rotateGripConnector.setAttribute('x2', String(knob[0]))
+      this.rotateGripConnector.setAttribute('y2', String(knob[1]))
+      this.rotateGrip.setAttribute('cx', String(knob[0]))
+      this.rotateGrip.setAttribute('cy', String(knob[1]))
       this.rotateGrip.setAttribute('display', 'inline')
       this.rotateGripConnector.setAttribute('display', 'inline')
 
-      // re-parent the grips into the parent group and show them. During a live
-      // group rotation, rotate the box + all grips rigidly about the union center
-      // (in zoomed coords) so they track the rotating selection.
-      const xform = angle
-        ? `rotate(${angle},${x + w / 2},${y + h / 2})`
-        : ''
-      this.groupSelectorRect.setAttribute('transform', xform)
-      this.selectorGripsGroup.setAttribute('transform', xform)
+      // re-parent the grips into the parent group and show them (they are placed where they are seen: no transform)
+      this.groupSelectorRect.removeAttribute('transform')
+      this.selectorGripsGroup.removeAttribute('transform')
       this.selectorParentGroup.append(this.selectorGripsGroup)
       this.selectorGripsGroup.setAttribute('display', 'inline')
-      Selector.updateGripCursors(angle)
+      Selector.updateGripCursors(angle + (frame ? Math.atan2(frame.b, frame.a) * 180 / Math.PI : 0))
     }
 
     /**

@@ -18,6 +18,7 @@ import { requireBBox } from './bbox-utils.ts'
 import { consolidateRotationFirst, getRotationAngle } from './dom-utils.ts'
 import { getMatrixToContent, hasMatrixTransform, getTransformList, transformBox, transformListToTransform, matrixMultiply } from './math.ts'
 import { proportionalScale } from './placement.ts'
+import { toCurrentGroupLocalDelta } from './event-group-context.ts'
 import { isDrag } from './pointer-intent.ts'
 import { boxToContent } from './snap-targets.ts'
 import type { Box } from './snap-targets.ts'
@@ -314,12 +315,17 @@ export const init = (canvas: SvgCanvas): {
     const gesture = current()
     if (!gesture) return
     const { state } = gesture
-    const { selected, x, y, svgRoot, selectedElements } = ctx
+    const { selected, svgRoot, selectedElements } = ctx
+    let { x, y } = ctx
     if (!state.dragging) {
       const zoom = svgCanvas.getZoom()
       state.dragging = isDrag((x - svgCanvas.getStartX()) * zoom, (y - svgCanvas.getStartY()) * zoom)
       if (!state.dragging) return
     }
+    // inside an entered group that scales or turns, the pointer's travel is taken into the group's units
+    const travel = toCurrentGroupLocalDelta(svgCanvas, x - svgCanvas.getStartX(), y - svgCanvas.getStartY())
+    x = svgCanvas.getStartX() + travel.dx
+    y = svgCanvas.getStartY() + travel.dy
     // Alt at the first movement: stretch the group's middle, its ends keep their shape (core/stretch.ts)
     if (!svgCanvas.stretch.isActive() && evt.altKey && !state.begun && svgCanvas.stretch.isEligible(selectedElements)) {
       svgCanvas.stretch.begin(selectedElements, svgCanvas.getCurrentResizeMode())

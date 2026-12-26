@@ -120,6 +120,12 @@ export const init = (canvas: SvgCanvas): {
   const pointerAngle = (cx: number, cy: number, x: number, y: number): number =>
     ((Math.atan2(cy - y, cx - x) * (180 / Math.PI)) - 90) % 360
 
+  /** How the group around `elem` turns and mirrors what is inside it: the angle it adds, and which way round. */
+  const frameTurn = (elem: Element | undefined): { turn: number, sense: 1 | -1 } => {
+    const m = elem?.parentElement ? getMatrixToContent(elem.parentElement) : null
+    return m ? { turn: Math.atan2(m.b, m.a) * (180 / Math.PI), sense: m.a * m.d - m.b * m.c < 0 ? -1 : 1 } : { turn: 0, sense: 1 }
+  }
+
   /** An angle in (-180, 180]. */
   const wrap = (deg: number): number => {
     let out = deg % 360
@@ -195,7 +201,7 @@ export const init = (canvas: SvgCanvas): {
     if (state.group) {
       const { x: cx, y: cy } = inDocument(state.elems[0], state.group.center.x, state.group.center.y)
       state.pressAngle ??= state.press ? pointerAngle(cx, cy, state.press.x, state.press.y) : 0
-      let angle = wrap(pointerAngle(cx, cy, x, y) - state.pressAngle)
+      let angle = wrap((pointerAngle(cx, cy, x, y) - state.pressAngle) * frameTurn(state.elems[0]).sense)
       if (evt.shiftKey) { angle = Math.round(angle / 15) * 15 } else { angle = svgCanvas.snap.turn(angle, { x: cx, y: cy }, { exclude: state.elems, axesOnly: true }) }
       rotateGroup(svgCanvas, state, angle < -180 ? (360 + angle) : angle)
       return
@@ -209,14 +215,18 @@ export const init = (canvas: SvgCanvas): {
     // the turn follows the pointer from where it was pressed: a handle not exactly above the centre (a press beside its
     // middle, a box of a skewed shape) must not snap the shape to the pointer's absolute angle
     state.pressAngle ??= state.press ? pointerAngle(cx, cy, state.press.x, state.press.y) : state.startAngle
-    let angle = wrap(state.startAngle + pointerAngle(cx, cy, x, y) - state.pressAngle)
+    const frame = frameTurn(selected)
+    let angle = wrap(state.startAngle + wrap(pointerAngle(cx, cy, x, y) - state.pressAngle) * frame.sense)
+    // snapped and labelled as it is seen: inside a turned or mirrored group the shape's own angle is another number
+    let seen = wrap(frame.turn + angle * frame.sense)
     if (evt.shiftKey) { // restrict rotations to nice angles (WRS)
       const snap = 15
-      angle = Math.round(angle / snap) * snap
+      seen = Math.round(seen / snap) * snap
     } else {
       // smart snapping: the axes and the turns of the other objects, with the angle shown (core/snap.ts)
-      angle = svgCanvas.snap.turn(angle, { x: cx, y: cy }, { exclude: state.elems })
+      seen = svgCanvas.snap.turn(seen, { x: cx, y: cy }, { exclude: state.elems })
     }
+    angle = wrap((seen - frame.turn) * frame.sense)
 
     const turn = angle < -180 ? (360 + angle) : angle
     // A plain shape is turned in front of the renderer: the model shows each angle and the element is not edited by the gesture

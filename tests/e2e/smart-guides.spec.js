@@ -147,10 +147,78 @@ test.describe('smart guides', () => {
     const grip = await centre(page, '#selectorGrip_resize_e')
     const zoom = await zoomOf(page)
     // the painted right edge is at 100 + 2 * (100 + 2) = 304; the drag asks for about 496, short of the reference's left edge
-    // at 500 (a resize inside a scaled group takes the pointer's travel in the group's units: roadmap, objects-layers-text)
-    await dragHold(page, grip, { x: grip.x + 96 * zoom, y: grip.y })
+    // at 500
+    await dragHold(page, grip, { x: grip.x + 192 * zoom, y: grip.y })
     await page.mouse.up()
     const painted = await page.evaluate(() => 100 + 2 * (Number(document.getElementById('a').getAttribute('width')) + 2))
     expect(painted).toBeCloseTo(500, 0)
+  })
+})
+
+test.describe('editing inside a transformed group', () => {
+  const enter = async (page, transform) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate((t) => {
+      window.svgEditor.setConfig({ gridSnapping: false })
+      const c = window.svgEditor.svgCanvas
+      c.setSvgString(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><g class="layer"><title>Layer 1</title><g id="grp" transform="${t}"><rect id="a" x="20" y="20" width="60" height="40" fill="#f00"/><rect id="b" x="100" y="80" width="40" height="30" fill="#00f"/></g></g></svg>`)
+      window.svgEditor.updateCanvas()
+      c.getCurConfig().smartSnapping = false
+      c.setContext(document.getElementById('grp'))
+    }, transform)
+  }
+  const box = (page, id) => page.evaluate((i) => {
+    const r = document.getElementById(i).getBoundingClientRect()
+    return { x: r.x, y: r.y, w: r.width, h: r.height }
+  }, id)
+  const dragGrip = async (page, dir, dx, dy) => {
+    const g = await page.locator(`#selectorGrip_resize_${dir}`).boundingBox()
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(g.x + g.width / 2 + dx, g.y + g.height / 2 + dy, { steps: 6 })
+    await page.mouse.up()
+  }
+
+  for (const [what, transform, dir, dx, dy] of [
+    ['scaled', 'scale(2)', 'e', 60, 0],
+    ['turned a quarter', 'translate(400,0) rotate(90)', 's', 0, 60]
+  ]) {
+    test(`a resize in a ${what} group moves the edge as far as the pointer`, async ({ page }) => {
+      await enter(page, transform)
+      await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('a')], true))
+      const before = await box(page, 'a')
+      await dragGrip(page, what === 'scaled' ? dir : 'e', dx, dy)
+      const after = await box(page, 'a')
+      expect(after.w - before.w).toBeCloseTo(dx, -1)
+      expect(after.h - before.h).toBeCloseTo(dy, -1)
+    })
+  }
+
+  test('the box of several shapes selected in a moved group is drawn around them', async ({ page }) => {
+    await enter(page, 'translate(150,90)')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([document.getElementById('a'), document.getElementById('b')], true)
+    })
+    const [a, b, frame] = [await box(page, 'a'), await box(page, 'b'), await box(page, 'groupSelectedBox')]
+    expect(Math.abs(frame.x - a.x)).toBeLessThan(2)
+    expect(Math.abs(frame.y - a.y)).toBeLessThan(2)
+    expect(Math.abs(frame.x + frame.w - (b.x + b.w))).toBeLessThan(2)
+  })
+
+  test('a Shift turn inside a turned group lands on the angle seen', async ({ page }) => {
+    await enter(page, 'translate(200,40) rotate(10)')
+    await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('a')], true))
+    const grip = await page.locator('#selectorGrip_rotate').boundingBox()
+    const r = await box(page, 'a')
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+    await page.mouse.down()
+    await page.keyboard.down('Shift')
+    await page.mouse.move(r.x + r.w / 2 + 80, r.y + r.h / 2 - 50, { steps: 8 })
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+    const own = await page.evaluate(() => window.svgEditor.svgCanvas.getRotationAngle(document.getElementById('a')))
+    expect(own).not.toBe(0)
+    expect(Math.abs((own + 10) % 15)).toBeLessThan(0.1)
   })
 })

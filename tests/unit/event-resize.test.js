@@ -36,6 +36,7 @@ describe('event-resize', () => {
       setStarted: vi.fn(),
       setStartX: vi.fn((v) => { startX = v }),
       setStartY: vi.fn((v) => { startY = v }),
+      getCurrentGroup: () => null,
       getStartX: vi.fn(() => startX),
       getStartY: vi.fn(() => startY),
       setCurrentMode: vi.fn(),
