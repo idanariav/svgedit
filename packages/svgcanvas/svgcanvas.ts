@@ -1657,6 +1657,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
    */
   clear (): void {
     this.call('beforeClear')
+    // the group being edited goes with the drawing: left current, whatever is drawn next lands outside the document
+    this.leaveContext()
     this.pathActions.clear()
     this.clearSelection()
     // clear the svgcontent node
@@ -1671,6 +1673,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     this.selectorManager.initGroup()
     // reset the rubber band box
     this.state.selection.rubberBox = this.selectorManager.getRubberBandBox()
+    this.call('documentReplaced')
     this.call('afterClear')
   }
 

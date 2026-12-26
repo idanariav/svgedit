@@ -776,6 +776,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       svgCanvas.getSvgRoot().append(svgCanvas.selectorManager.selectorParentGroup)
 
       if (!preventUndo) svgCanvas.undoMgr.record('Change Source')
+      // a load brings another drawing; a source edit (recorded) is the same one, changed
+      else svgCanvas.call('documentReplaced')
       svgCanvas.call('sourcechanged', [svgCanvas.getSvgContent()])
       reportRemoved(removed)
     } catch (e) {

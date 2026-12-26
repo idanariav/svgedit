@@ -1,5 +1,5 @@
 // ext-opensave.ts — File open/save/import/append
-/* globals seConfirm */
+/* globals seAlert, seConfirm */
 /**
  * @file ext-opensave.ts
  *
@@ -15,13 +15,16 @@ import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
 const name = 'opensave'
-let handle: FileSystemFileHandle | null | undefined = null
 
 export default defineFeature({
   name,
   async init (svgEditor) {
     const { svgCanvas } = svgEditor
     const { $id, $req } = svgCanvas
+    /** the file Save writes back to: the one this editor's current drawing was opened from or saved as */
+    let handle: FileSystemFileHandle | null | undefined = null
+    // another drawing (New Image, a file opened, a host's load) is not that file's
+    svgCanvas.bind('documentReplaced', () => { handle = null })
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>, 'translation')
     const importImage = (e: Event): void => {
       const target = e.target as HTMLInputElement | null
@@ -35,31 +38,30 @@ export default defineFeature({
       const dataTransfer = (e as DragEvent).dataTransfer
       if (dataTransfer && !dataTransfer.types?.includes('Files')) return
 
-      $req('se-prompt-dialog').title = svgEditor.i18next.t('notification.loadingImage')
-      $req('se-prompt-dialog').setAttribute('close', 'false')
       e.stopPropagation()
       e.preventDefault()
       const file = (e.type === 'drop') ? dataTransfer?.files[0] : (e.currentTarget as HTMLInputElement).files?.[0]
-      if (!file) {
-        $req('se-prompt-dialog').setAttribute('close', 'true')
+      // the drop bypasses the command registry, which is what refuses an import while view-only
+      if (!file?.type.includes('image') || svgEditor.viewOnly) {
         resetFileInput()
         return
       }
+      // shift is the menu entry's: a drop has none, and must not inherit the last import's
+      const preserveDimension = e.type !== 'drop' && shiftKey
 
-      if (!file.type.includes('image')) {
-        resetFileInput()
-        return
-      }
+      $req('se-prompt-dialog').title = svgEditor.i18next.t('notification.loadingImage')
+      $req('se-prompt-dialog').setAttribute('close', 'false')
       // Detected an image
       // svg handling
       let reader: FileReader
       if (file.type.includes('svg')) {
         reader = new FileReader()
         reader.onloadend = (ev) => {
-          // imgImport.shiftKey (shift key pressed or not) will determine if import should preserve dimension)
           // the import and its centring are one undo step
           const newElement = svgCanvas.transact('Import SVG', () => {
-            const imported = svgCanvas.importSvgString(String(ev.target?.result), shiftKey)
+            const imported = svgCanvas.importSvgString(String(ev.target?.result), preserveDimension)
+            // nothing came in: the align below would move what was already selected
+            if (!imported) return null
             svgCanvas.alignSelectedElements('m', 'page')
             svgCanvas.alignSelectedElements('c', 'page')
             return imported
@@ -115,12 +117,13 @@ export default defineFeature({
       // ask user before clearing an unsaved SVG
       const response = await svgEditor.openPrep()
       if (response === 'Cancel') { return }
-      svgCanvas.clear()
       try {
         const blob = await fileOpen({
           mimeTypes: ['image/*']
         })
         const svgContent = await blob.text()
+        // The drawing is only replaced by a file that loads: a cancelled chooser or a bad file leaves it as it was.
+        svgEditor.leftPanel.clickSelect()
         await svgEditor.loadSvgString(svgContent)
         svgEditor.updateCanvas()
         handle = blob.handle
@@ -183,24 +186,18 @@ export default defineFeature({
         const b64Data = svgCanvas.encode64(svg)
         const blob = b64toBlob(b64Data, 'image/svg+xml')
         try {
-          if (type === 'save' && handle !== null) {
-            const throwIfExistingHandleNotGood = false
-            handle = await fileSave(blob, {
-              fileName: 'untitled.svg',
-              extensions: ['.svg']
-            }, handle, throwIfExistingHandleNotGood)
-          } else {
-            handle = await fileSave(blob, {
-              fileName: svgEditor.title,
-              extensions: ['.svg']
-            })
-          }
+          // with no file to write back to (and always for Save as), this asks for one, or downloads under the title
+          handle = await fileSave(blob, {
+            fileName: svgEditor.title,
+            extensions: ['.svg']
+          }, type === 'save' ? handle : null, false)
           if (handle) {
             svgEditor.topPanel.updateTitle(handle.name)
           }
         } catch (err) {
           if ((err as Error).name !== 'AbortError') {
-            return logError('Failed to save file', err, 'ext-opensave')
+            logError('Failed to save file', err, 'ext-opensave')
+            seAlert(svgEditor.i18next.t('opensave.save_failed'))
           }
         }
       }

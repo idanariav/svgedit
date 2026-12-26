@@ -38,11 +38,8 @@ export class SePromptDialog extends HTMLElement {
         this.dialog.open()
         break
       case 'close':
-        if (this.dialog.opened) {
-          this.dialog.close()
-        } else {
-          this.dialog.open()
-        }
+        // 'true' closes; setting any other value leaves the dialog as `title` opened it
+        if (newValue === 'true') this.dialog.close()
         break
       default:
         logError(`unknown attr for: ${name}, newValue = ${newValue}`, undefined, 'sePromptDialog')

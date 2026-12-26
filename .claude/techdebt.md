@@ -174,3 +174,9 @@ mouse events did not reproduce it). That stroke is the one in the test not padde
 `gesture-fuzz` › "turned text" failed once (2026-12-26): `a text's resize stretched it 0.574 × 0.542` for
 `[{"kind":"resize","grip":"e","out":-0.39,"out2":0.27,"shift":false}]`. Replaying that `FUZZ_CASE` passes, as do 25 runs
 of the kind and the next full suite. The change in progress touched path data only, not text.
+
+## ext-opensave: the loading dialog's Cancel does nothing, and a failed import says nothing
+
+`se-prompt-dialog` shows "Loading image" with a Cancel button, but no caller listens to it: the file is imported anyway (it
+takes milliseconds). An SVG that cannot be imported just leaves the drawing as it was. Small: drop the dialog, or wire
+Cancel to the `FileReader` and alert on a null `importSvgString` result.
