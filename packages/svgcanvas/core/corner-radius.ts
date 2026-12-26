@@ -43,12 +43,12 @@
 
 import { scanNumbers } from './model/matrix.ts'
 import type SvgCanvas from '../svgcanvas.ts'
-import { NS } from './namespaces.ts'
+import { swapForPath } from './path-utils.ts'
 import { registerGeometryRemap, remapDeterminant } from './geometry-remap-registry.ts'
 import type { RemapPoint } from './geometry-remap-registry.ts'
-import { registerLiveStage, stackSource, canAddStage, planStack, removalSet, commitPlan } from './live-stack.ts'
+import { registerLiveStage, stackSource, canAddStage, planStack, removalSet, commitPlan, shapeTolerance } from './live-stack.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
-import { parseAnchors, hasIn, hasOut, isLineSegment, sameAnchorGeometry, CLOSE_TOL, drawsInk } from './anchor-path.ts'
+import { parseAnchors, hasIn, hasOut, isLineSegment, sameAnchorGeometry, samePathCommands, CLOSE_TOL, drawsInk } from './anchor-path.ts'
 import type { Anchor, Pt, SubPath } from './anchor-path.ts'
 
 export const CORNER_RADIUS_ATTR = 'se:corner-radius'
@@ -334,12 +334,17 @@ export const expectedCornerD = (elem: Element): string | null => {
 
 /**
  * Whether the element's `d` is still what the stored source + spec produce.
- * Tolerance-based: the saver rewrites `d` with rounded relative commands.
+ * Tolerance-based: the saver rewrites `d` with rounded relative commands. The
+ * commands are compared too, arcs as arcs: read as cubics, a quarter arc whose
+ * rounded ends span a hair over 90° is two pieces where it was one.
  */
 export const isCornerStateCurrent = (elem: Element): boolean => {
   const expected = expectedCornerD(elem)
   if (expected == null) return false
-  return sameAnchorGeometry(parseAnchors(expected, CLOSE_TOL), parseAnchors(elem.getAttribute('d') || '', CLOSE_TOL))
+  const d = elem.getAttribute('d') || ''
+  const want = parseAnchors(expected, CLOSE_TOL)
+  return sameAnchorGeometry(want, parseAnchors(d, CLOSE_TOL)) ||
+    samePathCommands(expected, d, shapeTolerance(want))
 }
 
 /**
@@ -487,7 +492,6 @@ export const createCornerRadius = (canvas: SvgCanvas): CornerRadiusApi => {
     let [elem] = svgCanvas.getSelectedElements().filter(Boolean)
     if (!elem || !canRoundCorners(elem)) return null
     const { kind, corners: only } = opts
-    const doc = elem.ownerDocument
     const srcD = cornerSourceD(elem)
     const subpaths = srcD ? parseSource(srcD) : []
     const corners = pathCorners(subpaths)
@@ -510,18 +514,7 @@ export const createCornerRadius = (canvas: SvgCanvas): CornerRadiusApi => {
     if (value == null && !hadSource) return null // nothing to cut, nothing to clear
 
     // Polygon / polyline / rect → equivalent <path> (arcs can't be drawn otherwise).
-    if (elem.tagName !== 'path') {
-      const path = doc.createElementNS(NS.SVG, 'path')
-      for (const attr of elem.attributes) {
-        if (['points', 'x', 'y', 'width', 'height', 'rx', 'ry'].includes(attr.name)) continue
-        path.setAttribute(attr.name, attr.value)
-      }
-      path.setAttribute('d', srcD as string)
-      path.id = svgCanvas.getNextId()
-      elem.before(path)
-      elem.remove()
-      elem = path
-    }
+    if (elem.tagName !== 'path') elem = swapForPath(elem, srcD as string)
 
     // The element's other live stages (a width profile on top) run over the cut shape: the plan holds the
     // regenerated `d` and the mirror sources (live-stack.js).

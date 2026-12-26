@@ -2006,17 +2006,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
         this.pathActions
       )
     }
-    // The path keeps the element's OWN paint/stroke attributes. (It used to take the
-    // editor's current shape style, so converting an element whose style differed
-    // from that global lost its fill, stroke and opacity.)
-    const attrs: { [s: string]: string } = { visibility: 'hidden' }
-    for (const name of ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-dasharray',
-      'stroke-dashoffset', 'stroke-linejoin', 'stroke-linecap', 'stroke-miterlimit', 'stroke-opacity',
-      'opacity', 'paint-order', 'style']) {
-      const value = elem.getAttribute(name)
-      if (value !== null) attrs[name] = value
-    }
-    return convertToPath(elem, attrs, this) // call convertToPath from path-utils.js
+    return convertToPath(elem, this) // call convertToPath from path-utils.js
   }
 
   /**

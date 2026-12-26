@@ -6,7 +6,7 @@
  * referencing the rail by id (both `href` and `xlink:href` are written for
  * cross-browser support; the sanitize whitelist already allows `textPath`).
  * A non-`<path>` rail (rect/ellipse/polygon/…) is swapped for its path
- * equivalent in the same batch, since `textPath` can only follow a real
+ * equivalent (same id) in the same batch, since `textPath` can only follow a real
  * `<path>`. Structural rebuilds use Remove+Insert command pairs
  * (boolean-ops precedent) so undo/redo restores the exact original nodes.
  *
@@ -24,7 +24,7 @@
  */
 
 import { NS } from './namespaces.ts'
-import { getPathDFromElement } from './path-utils.ts'
+import { getPathDFromElement, swapForPath } from './path-utils.ts'
 import { getTextWithNewlines } from './text-rows.ts'
 import { getMatrix } from './math.ts'
 import { scaledTextLength } from './placement.ts'
@@ -32,9 +32,6 @@ import { parseAnchors, anchorsToD } from './anchor-path.ts'
 import { reversedSubpath } from './path-edit.ts'
 import { warn } from '../common/logger.ts'
 import type SvgCanvas from '../svgcanvas.ts'
-
-// Geometry attributes dropped when a shape is rebuilt as a different tag.
-const SHAPE_GEOM_ATTRS = ['x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'points', 'x1', 'y1', 'x2', 'y2', 'd']
 
 /** The members `text-path.ts` gives its canvas. */
 export interface TextPathApi {
@@ -124,19 +121,7 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     const doc = text.ownerDocument
 
     // textPath can only follow a real <path> — swap other shapes for one.
-    if (rail.tagName !== 'path') {
-      const d = getPathDFromElement(rail)
-      const path = doc.createElementNS(NS.SVG, 'path')
-      for (const attr of rail.attributes) {
-        if (SHAPE_GEOM_ATTRS.includes(attr.name)) continue
-        path.setAttribute(attr.name, attr.value)
-      }
-      path.setAttribute('d', d as string)
-      path.id = svgCanvas.getNextId()
-      rail.before(path)
-      rail.remove()
-      rail = path
-    }
+    if (rail.tagName !== 'path') rail = swapForPath(rail, getPathDFromElement(rail) as string)
 
     // Rebuild the text with a textPath child. Multi-line rows flatten to one
     // line, joined by spaces.

@@ -72,8 +72,8 @@ test.describe('Corners tool', () => {
     const undo0 = await undoSize(page)
     const [, , br] = await widgets(page)
     await drag(page, br, { x: br.x - 15, y: br.y - 15 })
-    expect(await page.evaluate(() => document.getElementById('box')?.tagName ?? 'gone')).toBe('gone') // a rect became a path
-    expect(await selected(page)).not.toBeNull()
+    expect(await page.evaluate(() => document.getElementById('box').tagName)).toBe('path') // a rect became a path, the same object
+    expect(await selected(page)).toBe('box')
     expect((await radii(page))[2]).toBeCloseTo(15, 1)
     expect((await radii(page)).slice(0, 2)).toEqual([0, 0])
     expect(await undoSize(page)).toBe(undo0 + 1)
@@ -81,6 +81,22 @@ test.describe('Corners tool', () => {
     expect(await page.evaluate(() => document.getElementById('box').tagName)).toBe('rect')
     await redo(page)
     expect(Number((await docSpec(page)).split(',')[2])).toBeCloseTo(15, 1)
+  })
+
+  test('Escape in the middle of the first drag on a rect puts the rect back, still selected', async ({ page }) => {
+    await select(page, 'box')
+    await tool(page)
+    const undo0 = await undoSize(page)
+    const [, , br] = await widgets(page)
+    await pointer(page, [{ kind: 'down', ...br }, { kind: 'move', x: br.x - 15, y: br.y - 15 }])
+    expect(await page.evaluate(() => document.getElementById('box').tagName)).toBe('path')
+    await page.evaluate(() => window.svgEditor.automation.key('escape'))
+    await pointer(page, [{ kind: 'up', x: br.x - 15, y: br.y - 15 }])
+    expect(await page.evaluate(() => {
+      const el = document.getElementById('box')
+      return { tag: el.tagName, selected: window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean)[0] === el }
+    })).toEqual({ tag: 'rect', selected: true })
+    expect(await undoSize(page)).toBe(undo0)
   })
 
   test('dragging a widget with none picked rounds only that corner (a parallelogram keeps its opposite corner square)', async ({ page }) => {

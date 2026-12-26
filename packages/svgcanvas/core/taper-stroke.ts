@@ -38,11 +38,11 @@
 
 import { scanNumbers } from './model/matrix.ts'
 import type SvgCanvas from '../svgcanvas.ts'
-import { NS } from './namespaces.ts'
 import { BRUSH_ATTR, BRUSH_CONTROLS_ATTR, parseBrushSpec, parseControls, formatBrushSpec, formatControls, brushOutline, validateBrushSpec, validateControls } from './brush-model.ts'
 import type { BrushSpec, BrushControl } from './brush-model.ts'
 import { buildBrushOutline } from './brush-stroke.ts'
 import { warn } from '../common/logger.ts'
+import { swapForPath } from './path-utils.ts'
 import { getPaperScope, toAbsolutePathData } from './paper-utils.ts'
 import { registerGeometryRemap, remapDeterminant } from './geometry-remap-registry.ts'
 import type { RemapPoint } from './geometry-remap-registry.ts'
@@ -362,20 +362,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
    */
   const asPath = (elem: Element): Element => {
     if (elem.tagName === 'path') return elem
-    const path = elem.ownerDocument.createElementNS(NS.SVG, 'path')
-    const d = straightData(elem)
-    const drop = ['x1', 'y1', 'x2', 'y2', 'points', 'se:arrow-pts', 'se:arrow-trim']
-    for (const attr of elem.attributes) {
-      if (drop.includes(attr.name)) continue
-      // a namespaced attribute keeps its namespace, or `getAttributeNS` readers lose it until the next load
-      if (attr.namespaceURI) path.setAttributeNS(attr.namespaceURI, attr.name, attr.value)
-      else path.setAttribute(attr.name, attr.value)
-    }
-    path.setAttribute('d', d)
-    path.append(...elem.childNodes) // its title and description
-    elem.before(path)
-    elem.remove()
-    return path
+    return swapForPath(elem, straightData(elem), ['se:arrow-pts', 'se:arrow-trim'])
   }
 
   /**

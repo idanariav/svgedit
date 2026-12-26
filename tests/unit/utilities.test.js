@@ -322,21 +322,13 @@ describe('utilities', function () {
 
   it('Test convertToPath rect', function () {
     const { convertToPath } = utilities
-    const attrs = {
-      fill: 'red',
-      stroke: 'white',
-      'stroke-width': '1',
-      visibility: 'hidden'
-    }
-
     const elem = mockCreateSVGElement({
       element: 'rect',
       attr: { id: 'rect', x: '0', y: '1', width: '5', height: '10' }
     })
     svgroot.append(elem)
-    const path = convertToPath(elem, attrs, mockSvgCanvas)
+    const path = convertToPath(elem, mockSvgCanvas)
     assert.equal(path.getAttribute('d'), 'M0,1 L5,1 L5,11 L0,11 L0,1 Z')
-    assert.equal(path.getAttribute('visibilituy'), null)
     assert.equal(path.id, 'rect')
     assert.equal(path.parentNode, svgroot)
     assert.equal(elem.parentNode, null)
@@ -348,20 +340,13 @@ describe('utilities', function () {
 
   it('Test convertToPath unknown element', function () {
     const { convertToPath } = utilities
-    const attrs = {
-      fill: 'red',
-      stroke: 'white',
-      'stroke-width': '1',
-      visibility: 'hidden'
-    }
-
     const elem = {
       tagName: 'something unknown',
       id: 'something-unknown',
       getAttribute () { return '' },
       parentNode: svgroot
     }
-    const path = convertToPath(elem, attrs, mockSvgCanvas)
+    const path = convertToPath(elem, mockSvgCanvas)
     assert.equal(path, null)
     assert.equal(elem.parentNode, svgroot)
     assert.equal(mockCount.clearSelection, 0)

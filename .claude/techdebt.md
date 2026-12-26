@@ -10,6 +10,15 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
+## Text on path treats a text's `<title>` as words, and renames the text (2026-12-26, reproduced)
+
+`attachTextToPath` (`core/text-path.ts`) builds a new `<text>` from `getTextWithNewlines`, which reads the `<title>`
+child too: a text named "Caption" saying "hello" shows "Captionhello" on the path. The new text also gets a new id and no
+`<title>` / `<desc>`, so references to it dangle; detach rebuilds it the same way. Small: skip `title` / `desc` when
+reading rows (check the other `getTextWithNewlines` callers), move those children across and keep the id, as
+`swapForPath` does for the rail. Not done here: found while fixing the shape side of the swap, and only an imported or
+scripted drawing names a text.
+
 ## Undo history in the mobile and tablet shells
 
 - **Mobile and tablet shells have Undo / Redo buttons but no History tab and no "next step" tooltip** (the tab is the desktop right panel's).

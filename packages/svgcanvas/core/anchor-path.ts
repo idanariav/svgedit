@@ -550,3 +550,36 @@ export const sameAnchorGeometry = (a: SubPath[], b: SubPath[], tol = 0.1): boole
       })
   })
 }
+
+/** Path data as absolute commands, `H` / `V` as `L`, without the line a closing `Z` would draw anyway. */
+const absoluteCommands = (d: string, tol: number): Array<[string, ...number[]]> => {
+  const parsed = new SvgPath(d || '').abs().unshort() as unknown as { segments: Array<[string, ...number[]]> }
+  const out: Array<[string, ...number[]]> = []
+  let start = [0, 0]
+  let cur = [0, 0]
+  for (const [cmd, ...n] of parsed.segments) {
+    if (cmd === 'Z') {
+      const last = out[out.length - 1]
+      if (last?.[0] === 'L' && Math.abs(last[1] - start[0]) <= tol && Math.abs(last[2] - start[1]) <= tol) out.pop()
+      out.push(['Z'])
+      cur = start
+      continue
+    }
+    const seg: [string, ...number[]] = cmd === 'H' ? ['L', n[0], cur[1]] : cmd === 'V' ? ['L', cur[0], n[0]] : [cmd, ...n]
+    cur = [seg[seg.length - 2] as number, seg[seg.length - 1] as number]
+    if (cmd === 'M') start = cur
+    out.push(seg)
+  }
+  return out
+}
+
+/**
+ * Whether two path data strings are the same commands with numbers within `tol`: a re-serialised path, its arcs
+ * still arcs (`parseAnchors` turns an arc into as many cubics as its sweep asks for, which rounding can change).
+ */
+export const samePathCommands = (a: string, b: string, tol = 0.1): boolean => {
+  const pa = absoluteCommands(a, tol)
+  const pb = absoluteCommands(b, tol)
+  return pa.length === pb.length && pa.every(([cmd, ...n], i) =>
+    cmd === pb[i][0] && n.every((v, j) => Math.abs(v - (pb[i][j + 1] as number)) <= tol))
+}

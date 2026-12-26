@@ -40,11 +40,10 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { NS } from './namespaces.ts'
 import { EPHEMERAL_ATTR } from './history.js'
 import { registerAttrValidator, registerElementCheck, pathDataValidator } from './drawing-invariants.ts'
 import { warn } from '../common/logger.ts'
-import { getPathDFromElement } from './path-utils.ts'
+import { getPathDFromElement, pathFromShape, swapForPath } from './path-utils.ts'
 import { registerGeometryRemap } from './geometry-remap-registry.ts'
 import { remapFrameParams } from './fx-frame.ts'
 import { parseAnchors, anchorsToD, anchorBBox, sameAnchorGeometry, CLOSE_TOL } from './anchor-path.ts'
@@ -71,16 +70,6 @@ const STYLE_ATTRS = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke
 export const MAX_FX_ANCHORS = 20000
 
 const SUPPORTED_TAGS = new Set(['path', 'rect', 'ellipse', 'circle', 'line', 'polyline', 'polygon'])
-
-// Geometry attributes dropped when a primitive is swapped for a <path>.
-const GEOMETRY_ATTRS: Record<string, string[]> = {
-  rect: ['x', 'y', 'width', 'height', 'rx', 'ry'],
-  ellipse: ['cx', 'cy', 'rx', 'ry'],
-  circle: ['cx', 'cy', 'r'],
-  line: ['x1', 'y1', 'x2', 'y2'],
-  polyline: ['points'],
-  polygon: ['points']
-}
 
 const round6 = (n: number): number => Math.round(n * 1e6) / 1e6
 
@@ -328,22 +317,6 @@ export const remapFxSource = (elem: Element, remap: (x: number, y: number) => { 
 }
 
 /**
- * Equivalent <path> (not inserted) for a supported primitive; attributes are
- * copied except the primitive's own geometry.
- */
-const primitiveToPath = (elem: Element): SVGPathElement | null => {
-  const d = getPathDFromElement(elem)
-  if (!d) return null
-  const path = elem.ownerDocument.createElementNS(NS.SVG, 'path') as SVGPathElement
-  const drop = GEOMETRY_ATTRS[elem.tagName] ?? []
-  for (const attr of elem.attributes) {
-    if (!drop.includes(attr.name)) path.setAttribute(attr.name, attr.value)
-  }
-  path.setAttribute('d', d)
-  return path
-}
-
-/**
  * The stroke-output effect (if any) governing the element's paint: the last
  * one in the stack.
  */
@@ -541,8 +514,9 @@ export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
     const d = src && planFx(elem, src, clean)?.d
     if (!d) return
     if (!session) {
-      const clone = primitiveToPath(elem)
-      if (!clone) return
+      const base = getPathDFromElement(elem)
+      if (!base) return
+      const clone = pathFromShape(elem, base)
       for (const a of [...clone.attributes]) {
         if (a.name === 'id' || a.name.startsWith('se:')) clone.removeAttribute(a.name)
       }
@@ -580,11 +554,9 @@ export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
   const writeFx = (elem: Element, clean: FxEntry[], plan: StackPlan): Element | null => {
     let target = elem
     if (target.tagName !== 'path') {
-      const path = primitiveToPath(target)
-      if (!path) return null
-      target.before(path)
-      target.remove()
-      target = path
+      const base = getPathDFromElement(target)
+      if (!base) return null
+      target = swapForPath(target, base)
     }
     const paint = strokeOutputOf(clean)
     if (paint) {

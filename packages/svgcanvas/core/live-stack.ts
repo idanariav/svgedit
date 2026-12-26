@@ -25,6 +25,7 @@
 
 import type SvgCanvas from '../svgcanvas.ts'
 import { parseAnchors, sameAnchorGeometry, sameInk, CLOSE_TOL } from './anchor-path.ts'
+import type { SubPath } from './anchor-path.ts'
 import { registerElementCheck } from './drawing-invariants.ts'
 
 /** Read-only attribute access: an element, or an element with some attributes overridden. */
@@ -164,6 +165,10 @@ export const commitPlan = (elem: Element, plan: StackPlan): void => {
   if (plan.d != null) elem.setAttribute('d', plan.d)
 }
 
+/** How far a saved coordinate of this outline may be from the one it was written from. */
+export const shapeTolerance = (subpaths: SubPath[]): number =>
+  TOL + 0.01 * Math.sqrt(subpaths.reduce((n, sp) => n + sp.anchors.length, 0))
+
 /**
  * Whether two path data strings are the same shape (within the saver's rounding). The saver writes relative
  * commands rounded to 2 decimals, so the error adds up along a long path (a dense outline drifts by about
@@ -172,7 +177,7 @@ export const commitPlan = (elem: Element, plan: StackPlan): void => {
 export const sameShape = (a: string, b: string): boolean => {
   const pa = parseAnchors(a, CLOSE_TOL)
   const count = pa.reduce((n, sp) => n + sp.anchors.length, 0)
-  const tol = TOL + 0.01 * Math.sqrt(count)
+  const tol = shapeTolerance(pa)
   const pb = parseAnchors(b, CLOSE_TOL)
   // an outline saved as a polygon by an earlier version is the same shape as the curves fitted to it now
   return sameAnchorGeometry(pa, pb, tol) || sameInk(pa, pb, 0.15 + 0.01 * Math.sqrt(count))

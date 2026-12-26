@@ -10,10 +10,50 @@ import {
   hasMatrixTransform,
   getTransformList
 } from './math.ts'
-import { mergeDeep } from '../common/util.ts'
+import { NS } from './namespaces.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
-type ConvertHost = Pick<SvgCanvas, 'undoMgr' | 'addSVGElementsFromJson' | 'pathActions' | 'clearSelection' | 'addToSelection'>
+type ConvertHost = Pick<SvgCanvas, 'undoMgr' | 'pathActions' | 'clearSelection' | 'addToSelection'>
+
+/** The attributes that give a primitive its outline, which the `<path>` of it carries as `d`. */
+const GEOMETRY_ATTRS: Record<string, string[]> = {
+  rect: ['x', 'y', 'width', 'height', 'rx', 'ry'],
+  ellipse: ['cx', 'cy', 'rx', 'ry'],
+  circle: ['cx', 'cy', 'r'],
+  line: ['x1', 'y1', 'x2', 'y2'],
+  polyline: ['points'],
+  polygon: ['points']
+}
+
+/**
+ * A shape as a detached `<path>` drawing `d`, with every attribute but its geometry (and `drop`): the id, class,
+ * paint, `se:` data…
+ */
+export const pathFromShape = (elem: Element, d: string, drop: string[] = []): SVGPathElement => {
+  const path = elem.ownerDocument.createElementNS(NS.SVG, 'path') as SVGPathElement
+  const skip = new Set([...(GEOMETRY_ATTRS[elem.tagName] ?? []), ...drop])
+  // the attribute node itself is copied: it keeps its namespace, or `getAttributeNS` readers lose it until the next load
+  for (const attr of elem.attributes) {
+    if (!skip.has(attr.name)) path.setAttributeNodeNS(attr.cloneNode() as Attr)
+  }
+  path.setAttribute('d', d)
+  return path
+}
+
+/**
+ * Put a `<path>` in a shape's place, as **the same object**: its id (so `<use>` clones, connectors and every other
+ * reference still find it), its attributes and its children (`<title>` name, `<desc>`). Every edit that needs a
+ * primitive to be a path goes through here. No history: the caller's step covers it.
+ *
+ * Inspired by VectorCraft (https://github.com/storytold/vectorcraft), where a live shape that becomes a path is the
+ * same node with other geometry, MIT OR Apache-2.0.
+ */
+export const swapForPath = (elem: Element, d: string, drop: string[] = []): SVGPathElement => {
+  const path = pathFromShape(elem, d, drop)
+  path.append(...elem.childNodes)
+  elem.replaceWith(path)
+  return path
+}
 
 /** One path segment: its command letter and its coordinates, `x,y` pairs flattened. */
 export type PathSegmentArray = [command: string, points: number[]]
@@ -155,60 +195,24 @@ export const getExtraAttributesForConvertToPath = (elem: Element): Record<string
 }
 
 /**
- * Convert selected element to a path.
+ * Convert selected element to a path, as one undo step.
  * @param elem - The DOM element to be converted
- * @param attrs - Apply attributes to new path. see canvas.convertToPath
  * @param svgCanvas - the canvas
  * @returns The converted path element or null if the DOM element was not recognized.
  */
-export const convertToPath = (elem: Element, attrs: Record<string, string>, svgCanvas: ConvertHost): SVGPathElement | null => {
-  // Any attribute on the element not covered by the passed-in attributes
-  attrs = mergeDeep(attrs, getExtraAttributesForConvertToPath(elem))
-
-  const path = svgCanvas.addSVGElementsFromJson({
-    element: 'path',
-    attr: attrs
-  }) as SVGPathElement
-
-  const eltrans = elem.getAttribute('transform')
-  if (eltrans) {
-    path.setAttribute('transform', eltrans)
-  }
-
-  const { id } = elem
-  const { parentNode } = elem
-  if (elem.nextSibling) {
-    elem.before(path)
-  } else {
-    (parentNode as ParentNode).append(path)
-  }
-
+export const convertToPath = (elem: Element, svgCanvas: ConvertHost): SVGPathElement | null => {
   const d = getPathDFromElement(elem)
-  if (d) {
-    path.setAttribute('d', d)
+  if (!d) return null
 
-    // Replace the current element with the converted one
-
-    // Reorient if it has a matrix
-    if (eltrans) {
-      const tlist = getTransformList(path)
-      if (hasMatrixTransform(tlist)) {
-        svgCanvas.pathActions.resetOrientation(path)
-      }
-    }
-
-    svgCanvas.clearSelection()
-    elem.remove() // We need to remove this element otherwise the nextSibling of 'path' won't be null and an exception will be thrown after subsequent undo and redos.
-
-    path.setAttribute('id', id)
-    path.removeAttribute('visibility')
-    svgCanvas.addToSelection([path], true)
-
-    svgCanvas.undoMgr.record('Convert element to Path')
-
-    return path
+  svgCanvas.clearSelection()
+  const path = swapForPath(elem, d)
+  // Reorient if it has a matrix
+  if (path.hasAttribute('transform') && hasMatrixTransform(getTransformList(path))) {
+    svgCanvas.pathActions.resetOrientation(path)
   }
-  // the elem.tagName was not recognized, so no "d" attribute. Remove it, so we've haven't changed anything.
-  path.remove()
-  return null
+  svgCanvas.addToSelection([path], true)
+
+  svgCanvas.undoMgr.record('Convert element to Path')
+
+  return path
 }
