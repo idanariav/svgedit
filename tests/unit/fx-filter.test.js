@@ -142,4 +142,28 @@ describe('fx-filter', () => {
     svgCanvas.convertDropShadowFilters(svgCanvas.getSvgContent())
     region().forEach((v, i) => expect(v).toBeCloseTo(written[i]))
   })
+
+  const addFilter = (id) => {
+    const filter = document.createElementNS('http://www.w3.org/2000/svg', 'filter')
+    filter.id = id
+    filter.append(document.createElementNS('http://www.w3.org/2000/svg', 'feOffset'))
+    svgCanvas.findDefs().append(filter)
+  }
+  const noEffects = { outline: null, shadow: null }
+
+  it('writing no effects leaves a filter that is not ours on the element', () => {
+    addFilter('imported')
+    const rect = addRect('rect1', { filter: 'url(#imported)' })
+    fx.writeEffects(rect, noEffects)
+    expect(rect.getAttribute('filter')).toBe('url(#imported)')
+  })
+
+  it('removing the last effect does not restore a filter the drawing no longer holds', () => {
+    addFilter('imported')
+    const rect = addRect('rect1', { filter: 'url(#imported)' })
+    fx.writeEffects(rect, { outline: { width: 2, color: '#000000', opacity: 1 }, shadow: null })
+    svgCanvas.getElement('imported').remove() // as a save and reload drops the unused definition
+    fx.writeEffects(rect, noEffects)
+    expect(rect.hasAttribute('filter')).toBe(false)
+  })
 })

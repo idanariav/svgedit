@@ -45,4 +45,30 @@ describe('fx-region', () => {
     expect(effectRegion(filter, elem, { x: 10, y: 20, width: 30, height: 40 }))
       .toEqual({ filterUnits: 'userSpaceOnUse', x: '8', y: '18', width: '34', height: '44' })
   })
+
+  const drawing = (markup) => {
+    const svg = document.createElementNS(NS, 'svg')
+    svg.innerHTML = markup
+    return svg
+  }
+  const none = filterOf()
+  const top = (elem, box) => Number(effectRegion(none, elem, box).y)
+
+  it('covers an arrowhead, sized in stroke widths around its refX / refY', () => {
+    const svg = drawing('<defs><marker id="m" markerWidth="5" markerHeight="5" viewBox="0 0 100 100" refX="50" refY="50"/></defs>' +
+      '<line x1="0" y1="0" x2="100" y2="0" stroke="#000" stroke-width="8" marker-end="url(#m)"/>')
+    // the viewport is 40 across, its corner hypot(20, 20) from the end
+    expect(top(svg.querySelector('line'), { x: 0, y: 0, width: 100, height: 0 })).toBeCloseTo(-Math.hypot(20, 20))
+  })
+
+  it('covers the arrowheads of a group\'s shapes, at the stroke width they inherit', () => {
+    const svg = drawing('<defs><marker id="m" markerUnits="strokeWidth" markerWidth="4" markerHeight="4" refX="2" refY="2"/></defs>' +
+      '<g stroke="#000" stroke-width="10"><line x1="0" y1="0" x2="100" y2="0" marker-end="url(#m)"/></g>')
+    expect(top(svg.querySelector('g'), { x: 0, y: 0, width: 100, height: 0 })).toBeCloseTo(-Math.hypot(20, 20))
+  })
+
+  it('covers the miter tip of a sharp corner', () => {
+    const svg = drawing('<polyline points="0,100 30,0 60,100" fill="none" stroke="#000" stroke-width="16" stroke-miterlimit="8"/>')
+    expect(top(svg.firstChild, { x: 0, y: 0, width: 60, height: 100 })).toBeCloseTo(-8 / Math.sin(Math.atan(0.3)), 1)
+  })
 })

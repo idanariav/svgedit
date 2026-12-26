@@ -22,7 +22,7 @@
 
 import { createFxComposer } from '../fx-filter.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
-import { wireDisclosures, resetDisclosures, syncDisclosure } from '../fxDisclosure.ts'
+import { wireDisclosures, resetDisclosures, syncDisclosure, isTypingIn } from '../fxDisclosure.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
 import { placeSection } from '../../panels/panelSections.ts'
 
@@ -178,6 +178,9 @@ export default defineFeature({
     // changes: an attribute edit, or a move that baked the drag into the geometry.
     svgCanvas.bind('documentChanged', (_win: Window, opts: DocumentChangedDetail) => {
       opts.elems.forEach(el => fx.refreshRegion(el))
+      // the panel follows the drawing whatever changed it (a class, "apply style")
+      const panel = $id('glow_panel')
+      if (shownFor?.isConnected && panel && panel.style.display !== 'none' && !isTypingIn(panel)) showPanel(true, shownFor)
     })
 
     return {

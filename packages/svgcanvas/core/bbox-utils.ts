@@ -251,6 +251,28 @@ const modelChain = (el: Element): ModelElement[] => {
 }
 
 /**
+ * The furthest `elem`'s stroke paints beyond its geometry on any side: half the width, more at a miter tip or a square cap;
+ * a group's is its children's. 0 when the model cannot measure it (text, images, `use`).
+ */
+export const strokeOvershoot = (elem: Element): number => {
+  const chain = modelChain(elem)
+  if (!chain.length) return 0
+  if (elem.nodeName === 'g' || elem.nodeName === 'a') {
+    if (elem.getElementsByTagName('*').length > GROUP_MODEL_LIMIT) return 0
+    chain[chain.length - 1] = readDom(elem) as ModelElement
+  }
+  const geometric = geometricBounds(chain[chain.length - 1])
+  const painted = geometric && strokedBounds(chain)
+  if (!geometric || !painted) return 0
+  return Math.max(
+    geometric.x - painted.x,
+    geometric.y - painted.y,
+    painted.x + painted.width - geometric.x - geometric.width,
+    painted.y + painted.height - geometric.y - geometric.height
+  )
+}
+
+/**
  * Get the given element's bounding box object, convert it to be more usable
  * when necessary. Pure — requires an elem (every call site already passes
  * one); the "default to current selection" convenience lives on the

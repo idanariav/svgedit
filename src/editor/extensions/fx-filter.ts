@@ -382,6 +382,9 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
     const existing = getRefFilter(elem)
     const ours = isOurFilter(elem, existing)
     const hasAny = hasEffects(spec)
+    // Nothing to write on an element that wears none of our effects: its `filter`, if any, came with the drawing and is not
+    // ours to remove (a plain blur is: `readEffects` takes it in as the blur slice, so an empty spec means "no blur").
+    if (!hasAny && !ours && !(existing && plainBlurOf(existing) !== null)) return
     const oldFilterAttr = elem.getAttribute('filter')
 
     // The model gets the filter (and the reference to it); the renderer writes the DOM. Nested in the caller's step if it has one.
@@ -393,8 +396,11 @@ export const createFxComposer = (svgCanvas: import('@svgedit/svgcanvas').default
       svgCanvas.transact('Effects', () => {
         if (ours) svgCanvas.removeElements('Effects', [existing])
         if (oldFilterAttr) {
-          const saved = prevFilterMap[elemId2]
+          let saved: string | undefined = prevFilterMap[elemId2]
           delete prevFilterMap[elemId2]
+          // Restore only a filter this drawing still holds: a reference to a missing one hides the element (a reload
+          // drops the unused definition, and another drawing can reuse the element's id).
+          if (saved && !svgCanvas.getElement(/#([^"')]+)/.exec(saved)?.[1] ?? '')) saved = undefined
           svgCanvas.setElementAttributes('Effects', elem, { filter: saved || null })
         }
       })

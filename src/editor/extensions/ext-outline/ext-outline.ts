@@ -22,6 +22,7 @@
 
 import { createFxComposer } from '../fx-filter.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { isTypingIn } from '../fxDisclosure.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
 import { placeSection } from '../../panels/panelSections.ts'
 
@@ -112,8 +113,11 @@ export default defineFeature({
       }
     }
 
+    /** the element the panel shows, or null while it is hidden */
+    let shown: Element | null = null
     svgCanvas.bind('selectedChanged', (_win: Window, opts: { selectedElement: Element | null, multiselected: boolean }) => {
       if (opts.selectedElement) fx.refreshRegion(opts.selectedElement)
+      shown = !opts.multiselected && opts.selectedElement && outlineElems.includes(opts.selectedElement.tagName) ? opts.selectedElement : null
       if (!opts.selectedElement || opts.multiselected) {
         showPanel(false)
         return
@@ -126,6 +130,15 @@ export default defineFeature({
     // changes: an attribute edit, or a move that baked the drag into the geometry.
     svgCanvas.bind('documentChanged', (_win: Window, opts: DocumentChangedDetail) => {
       opts.elems.forEach(el => fx.refreshRegion(el))
+      // The panel follows the drawing whatever changed it (Remove, a class, "apply style"): a field left showing a removed
+      // outline would write it back on the next edit. With no outline only the width reads 0; the picked colour stays.
+      const panel = $id('outline_panel')
+      if (!shown?.isConnected || !panel || isTypingIn(panel)) return
+      const p = getOutlineFromElement(shown)
+      $req('outline_width').value = p?.width ?? 0
+      if (!p) return
+      $req('outline_opacity').value = p.opacity
+      $req('outline_color').value = p.color
     })
 
     return {

@@ -33,3 +33,12 @@ export const syncDisclosure = (section: Element): void => {
   const button = section.querySelector('.fx_disclosure') as HTMLElement | null
   if (button) button.ariaExpanded = String(!section.hasAttribute('data-off') || section.hasAttribute('data-open'))
 }
+
+/**
+ * Whether a number is being typed in `panel`: refilling it from the drawing then would rewrite the text under the caret
+ * ("2." reads back as "2", and the next digit makes 25).
+ */
+export const isTypingIn = (panel: Element): boolean => {
+  const focused = panel.ownerDocument.activeElement
+  return !!focused && focused.tagName === 'SE-SPIN-INPUT' && panel.contains(focused)
+}

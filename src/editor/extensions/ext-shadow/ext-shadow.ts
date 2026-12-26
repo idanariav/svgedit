@@ -22,7 +22,7 @@
 
 import { createFxComposer } from '../fx-filter.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
-import { wireDisclosures, resetDisclosures, syncDisclosure } from '../fxDisclosure.ts'
+import { wireDisclosures, resetDisclosures, syncDisclosure, isTypingIn } from '../fxDisclosure.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
 import { placeSection } from '../../panels/panelSections.ts'
 
@@ -177,6 +177,17 @@ export default defineFeature({
     // changes: an attribute edit, or a move that baked the drag into the geometry.
     svgCanvas.bind('documentChanged', (_win: Window, opts: DocumentChangedDetail) => {
       opts.elems.forEach(el => fx.refreshRegion(el))
+      // The panel follows the drawing whatever changed it (a class, "apply style"). With no shadow only the switch goes
+      // off: the values stay for switching it on again.
+      const panel = $id('shadow_panel')
+      if (!shownFor?.isConnected || !panel || panel.style.display === 'none' || isTypingIn(panel)) return
+      if (getShadowFromElement(shownFor)) {
+        showPanel(true, shownFor)
+      } else if ($req('shadow_enabled').checked) {
+        $req('shadow_enabled').checked = false
+        $req('shadow_panel').toggleAttribute('data-off', true)
+        syncDisclosure($req('shadow_panel'))
+      }
     })
 
     return {
