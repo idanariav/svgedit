@@ -49,27 +49,49 @@ describe('se-zoom', () => {
     expect(el.value).toBe('150')
   })
 
-  it('dispatches a change event with the new value when the value attribute changes', () => {
+  it('only shows a value that is set: change is for what the user asked for', () => {
     const el = mountElement('se-zoom')
     const handler = vi.fn()
     el.addEventListener('change', handler)
 
-    el.setAttribute('value', '200')
-
-    expect(handler).toHaveBeenCalledTimes(1)
-    expect(handler.mock.calls[0][0].detail).toEqual({ value: '200' })
-  })
-
-  it('does not dispatch a change event when the attribute is set to the same value', () => {
-    const el = mountElement('se-zoom')
-    el.setAttribute('value', '100')
-    const handler = vi.fn()
-    el.addEventListener('change', handler)
-
-    el.setAttribute('value', '100')
-
+    el.value = '200'
+    expect(el.inputElement.value).toBe('200')
     expect(handler).not.toHaveBeenCalled()
+
+    el.increment()
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(handler.mock.calls[0][0].detail).toEqual({ value: '210' })
   })
+
+  it('reports a fit entry without taking it as the value', () => {
+    const el = mountElement('se-zoom')
+    el.value = '100'
+    const handler = vi.fn()
+    el.addEventListener('change', handler)
+    const option = document.createElement('div')
+    option.setAttribute('value', 'selection')
+    option.setAttribute('text', 'tools.fit_to_sel')
+    el.append(option)
+    el.slotElement.dispatchEvent(new Event('slotchange'))
+
+    option.click()
+    option.click()
+
+    expect(handler.mock.calls.map(([e]) => e.detail.value)).toEqual(['selection', 'selection'])
+    expect(el.value).toBe('100')
+    expect(el.inputElement.value).toBe('100')
+    expect(el.getAttribute('title')).toBeNull()
+  })
+
+  it.each([['150%', '150'], [' 12,5 ', '12.5'], ['abc', '100'], ['', '100'], ['-20', '100'], ['0', '100']])(
+    'takes typed %j as %s', (typed, shown) => {
+      const el = mountElement('se-zoom')
+      el.value = '100'
+      el.inputElement.value = typed
+      el.triggerInputChanged()
+      expect(el.value).toBe(shown)
+      expect(el.inputElement.value).toBe(shown)
+    })
 
   it('increments the value by 10 on increment()', () => {
     const el = mountElement('se-zoom')
@@ -85,15 +107,19 @@ describe('se-zoom', () => {
     expect(el.value).toBe('90')
   })
 
-  it('clamps decrement() to 10 when the result would be 0 or below', () => {
+  it('steps down to 10 and no further, never upwards', () => {
     const el = mountElement('se-zoom')
     el.value = '10'
     el.decrement()
     expect(el.value).toBe('10')
 
-    el.value = '5'
+    el.value = '15'
     el.decrement()
     expect(el.value).toBe('10')
+
+    el.value = '5'
+    el.decrement()
+    expect(el.value).toBe('5')
   })
 
   it('increments on ArrowUp and decrements on ArrowDown keydown', () => {
@@ -125,6 +151,7 @@ describe('se-zoom', () => {
     // Not yet applied before the debounce timeout elapses
     expect(el.getAttribute('value')).not.toBe('250')
 
+    el.value = '300' // a zoom meanwhile rewrites the field; what was typed still counts
     vi.advanceTimersByTime(500)
 
     expect(el.value).toBe('250')
@@ -144,7 +171,7 @@ describe('se-zoom', () => {
     expect(el.selectedValue).toBe('50%')
   })
 
-  it('sets value and title when a slotted option is clicked', () => {
+  it('sets the value when a slotted option is clicked', () => {
     const el = mountElement('se-zoom')
     const opt1 = document.createElement('div')
     opt1.setAttribute('value', '75')
@@ -156,7 +183,6 @@ describe('se-zoom', () => {
     opt1.dispatchEvent(new Event('click'))
 
     expect(el.value).toBe('75')
-    expect(el.title).toBe('Zoom to 75%')
   })
 
   it('closes the popup and blurs the input when clicking outside', () => {

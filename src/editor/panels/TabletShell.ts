@@ -267,7 +267,8 @@ class TabletShell {
 
   stepZoom (delta: number) {
     const cur = Math.round(this.svgCanvas.getZoom() * 100)
-    const next = Math.max(10, Math.min(1000, cur + delta))
+    // stays within 10%–1000%, but a zoom already outside (a fit) is never stepped the wrong way
+    const next = delta > 0 ? Math.max(cur, Math.min(1000, cur + delta)) : Math.min(cur, Math.max(10, cur + delta))
     this.editor.bottomPanel.changeZoom(next)
   }
 

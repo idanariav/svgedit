@@ -920,7 +920,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
  * Apply a zoom level while keeping a given screen point fixed under the
  * pointer/fingers. Shared by the Ctrl+wheel handler and the tablet-mode
  * pinch gesture (see `core/touch.js`).
- * @param zoomlevel - target zoom (clamped to [0.01, 10])
+ * @param zoomlevel - target zoom, limited to [0.01, 10]; a zoom already outside that (a fit) can step back, not further
  * @param clientX - screen x of the zoom anchor
  * @param clientY - screen y of the zoom anchor
  * @fires module:event.SvgCanvas#event:updateCanvas
@@ -934,7 +934,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     if (!screenToDoc) { return }
     svgCanvas.setRootSctm(screenToDoc)
 
-    zoomlevel = Math.min(10, Math.max(0.01, zoomlevel))
+    zoomlevel = Math.min(Math.max(10, zoom), Math.max(Math.min(0.01, zoom), zoomlevel))
     if (zoomlevel === zoom) { return }
 
     const workarea = svgCanvas.$id('workarea') as HTMLElement
@@ -951,11 +951,10 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     }
 
     svgCanvas.setZoom(zoomlevel)
-    const zoomField = svgCanvas.$id('zoom') as unknown as HTMLInputElement
-    zoomField.value = ((zoomlevel * 100).toFixed(1))
-
     svgCanvas.call('updateCanvas', { center: false, newCtr })
     svgCanvas.call('zoomDone')
+    // the extensions' overlays are drawn in screen pixels
+    svgCanvas.call('zoomChanged', zoomlevel)
   }
 
   return {

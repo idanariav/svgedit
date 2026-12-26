@@ -449,6 +449,11 @@ host restore) leave this false to avoid polluting history.
     this.svgCanvas.setBackground(color, url, gradientElem)
   }
 
+  /** Show the canvas zoom in the top bar's zoom box (`se-zoom` only reports what the user asks for). */
+  syncZoomField (): void {
+    this.$req('zoom').value = (this.svgCanvas.getZoom() * 100).toFixed(1)
+  }
+
   /** @function module:SVGthis.updateCanvas */
   updateCanvas (center?: boolean, newCtr?: { x: number, y: number }): void {
     const { $req } = this // container-scoped lookup (see EditorStartup constructor)
@@ -540,7 +545,8 @@ host restore) leave this false to avoid polluting history.
     // resolution change must reposition them (set by ext-proportion-markers).
     this.updateProportionMarkers?.()
 
-    // The touch shells' zoom labels: every zoom (buttons, fit, pinch, wheel) ends here.
+    // The zoom labels: every zoom (buttons, fit, pinch, wheel, a loaded drawing) ends here.
+    this.syncZoomField()
     this.tabletShell?.syncZoom?.()
     this.mobileShell?.syncZoom?.()
   }
@@ -763,6 +769,8 @@ host restore) leave this false to avoid polluting history.
   }
 
   zoomDone (): void {
+    // node grips are placed in screen pixels
+    this.svgCanvas.pathActions.zoomChange()
     for (const el of this.svgCanvas.getSelectedElements()) {
       this.svgCanvas.selectorManager.requestSelector(el).resize()
     }
@@ -777,7 +785,6 @@ host restore) leave this false to avoid polluting history.
    * @fires module:svgcanvas.SvgCanvas#event:ext_zoomChanged
    */
   zoomChanged (win: Window, bbox: BBoxObjectWithFactor | 'canvas' | 'selection' | 'layer' | 'content', autoCenter?: boolean): void {
-    const { $req } = this // container-scoped lookup (see EditorStartup constructor)
     const scrbar = 15
     const zInfo = this.svgCanvas.setBBoxZoom(
       bbox,
@@ -802,9 +809,6 @@ host restore) leave this false to avoid polluting history.
     // Each step is isolated: a throw in one must not abort the others (see
     // selectedChanged() above for why).
     runSteps([
-      ['zoomInput', () => {
-        $req('zoom').value = (this.svgCanvas.getZoom() * 100).toFixed(1)
-      }],
       ['updateCanvas', () => {
         if (autoCenter) {
           this.updateCanvas()
@@ -864,13 +868,14 @@ host restore) leave this false to avoid polluting history.
     return runCallback()
   }
 
+  /** Zoom by `multiplier` about the middle of the view; with none, back to 100% with the page centred. */
   zoomImage (multiplier?: number): void {
-    const { $req } = this // container-scoped lookup (see EditorStartup constructor)
-    const resolution = this.svgCanvas.getResolution()
-    multiplier = multiplier ? (resolution.zoom ?? this.svgCanvas.getZoom()) * multiplier : 1
-    // setResolution(res.w * multiplier, res.h * multiplier, true);
-    $req('zoom').value = (multiplier * 100).toFixed(1)
-    this.svgCanvas.setCurrentZoom(multiplier)
+    if (multiplier) {
+      const { x, y } = this.viewCentreOnScreen()
+      this.svgCanvas.zoomAtPoint(this.svgCanvas.getZoom() * multiplier, x, y)
+      return
+    }
+    this.svgCanvas.setCurrentZoom(1)
     this.zoomDone()
     this.updateCanvas(true)
   }

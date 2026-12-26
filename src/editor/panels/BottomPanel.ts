@@ -68,15 +68,11 @@ class BottomPanel {
         break
       default: {
         const newZoom = Number(value) > 0.1 ? Number(value) * 0.01 : 0.1
-        const zoom = this.editor.svgCanvas.getZoom()
-        if (this.editor.svgCanvas.getMode() === 'pathedit') {
-          // In pathedit mode, use zoomImage to update path points correctly.
-          this.editor.zoomImage(newZoom / zoom)
-        } else {
-          // the middle of the view stays put
-          const { x, y } = this.editor.viewCentreOnScreen()
-          this.editor.svgCanvas.zoomAtPoint(newZoom, x, y)
-        }
+        // the middle of the view stays put
+        const { x, y } = this.editor.viewCentreOnScreen()
+        this.editor.svgCanvas.zoomAtPoint(newZoom, x, y)
+        // a request past the limits changes nothing: the box must not keep showing it
+        this.editor.syncZoomField()
       }
     }
   }

@@ -138,6 +138,9 @@ template.innerHTML = `
   </div>
 `
 
+/** Menu entries that name what to fit: a request the host carries out, not a zoom value. */
+const FIT_TARGETS = new Set(['canvas', 'selection', 'layer', 'content'])
+
 /** Display form of a zoom value: "100.0" → "100" (other decimals are kept). */
 const showZoom = (v: string) => (/^-?\d+\.0+$/.test(String(v)) ? String(v).replace(/\.0+$/, '') : v)
 
@@ -153,7 +156,6 @@ class SeZoom extends HTMLElement {
   _globalAbort: AbortController | undefined
   options: Element[] | undefined
   selectedValue: string | undefined
-  title: string
   incrementHold: boolean | undefined
   decrementHold: boolean | undefined
 
@@ -239,28 +241,24 @@ class SeZoom extends HTMLElement {
     this.setAttribute('value', String(value))
   }
 
-  /** @function attributeChangedCallback */
+  /**
+   * Setting `value` only shows the zoom. `change` means the user asked for one (`requestZoom` / `_emitChange`), so the
+   * host can write the canvas zoom back here without being asked to zoom again.
+   */
   attributeChangedCallback (name: string, oldValue: string, newValue: string): void {
-    if (oldValue === newValue) {
-      switch (name) {
-        case 'value':
-          if (Number.parseInt(this.inputElement.value) !== Number(newValue)) {
-            this.inputElement.value = showZoom(newValue)
-          }
-          break
-      }
+    if (name === 'value' && oldValue !== newValue) this.inputElement.value = showZoom(newValue)
+  }
 
-      return
-    }
+  /** The user asked for a zoom percentage. */
+  requestZoom (value: string | number): void {
+    this.value = value
+    // also when the attribute did not change: the text in the field may differ from it
+    this.inputElement.value = showZoom(String(value))
+    this._emitChange(String(value))
+  }
 
-    switch (name) {
-      case 'value':
-        this.inputElement.value = showZoom(newValue)
-        this.dispatchEvent(
-          new CustomEvent('change', { detail: { value: newValue } })
-        )
-        break
-    }
+  _emitChange (value: string): void {
+    this.dispatchEvent(new CustomEvent('change', { detail: { value } }))
   }
 
   /** @function handleOptionsChange */
@@ -286,8 +284,9 @@ class SeZoom extends HTMLElement {
 
   /** @function handleSelect */
   handleSelect (e: Event): void {
-    this.value = (e.target as Element).getAttribute('value') as string
-    this.title = (e.target as Element).getAttribute('text') ?? ''
+    const value = (e.target as Element).getAttribute('value') as string
+    if (FIT_TARGETS.has(value)) this._emitChange(value)
+    else this.requestZoom(value)
   }
 
   /**
@@ -328,27 +327,28 @@ class SeZoom extends HTMLElement {
       clearTimeout(this.changedTimeout)
     }
 
-    this.changedTimeout = setTimeout(this.triggerInputChanged.bind(this), 500)
+    // read now: a zoom in the meantime rewrites the field
+    const typed = this.inputElement.value
+    this.changedTimeout = setTimeout(() => this.triggerInputChanged(typed), 500)
   }
 
-  /** @function triggerInputChanged */
-  triggerInputChanged (): void {
-    const newValue = this.inputElement.value
-    this.value = newValue
+  /** Takes "150", "150%" or "12,5"; anything that is not a positive number puts the current zoom back. */
+  triggerInputChanged (typed: string = this.inputElement.value): void {
+    const percent = Number(typed.replace('%', '').replace(',', '.'))
+    if (Number.isFinite(percent) && percent > 0) this.requestZoom(percent)
+    else this.inputElement.value = showZoom(this.value ?? '')
   }
 
   /** @function increment */
   increment (): void {
-    this.value = parseInt(this.value) + 10
+    this.requestZoom(parseInt(this.value) + 10)
   }
 
   /** @function decrement */
+  /** Steps down to 10%; below that it stays put (zooming out never zooms in). */
   decrement (): void {
-    if (Number(this.value) - 10 <= 0) {
-      this.value = 10
-    } else {
-      this.value = parseInt(this.value) - 10
-    }
+    const current = parseInt(this.value)
+    this.requestZoom(Math.max(current - 10, Math.min(current, 10)))
   }
 
   /**
