@@ -16,6 +16,9 @@ describe('parseCss', () => {
     expect(parseCss('rgb(10, 20, 30)')).toEqual({ r: 10, g: 20, b: 30, a: 1 })
     expect(parseCss('rgb(100% 0% 0% / 50%)')).toMatchObject({ r: 255, g: 0, b: 0, a: 0.5 })
     expect(parseCss('hsl(120 100% 25%)')).toEqual({ r: 0, g: 128, b: 0, a: 1 })
+    // CSS clamps saturation and lightness to 0..100%, rather than mapping the result into gamut
+    expect(parseCss('hsl(0 150% 50%)')).toEqual({ r: 255, g: 0, b: 0, a: 1 })
+    expect(parseCss('hsl(240 100% 130%)')).toEqual({ r: 255, g: 255, b: 255, a: 1 })
     expect(parseCss('rebeccapurple')).toEqual({ r: 102, g: 51, b: 153, a: 1 })
     expect(parseCss('cornflowerblue')).toEqual({ r: 100, g: 149, b: 237, a: 1 })
     const o = parseCss('oklch(0.7 0.1 250)')

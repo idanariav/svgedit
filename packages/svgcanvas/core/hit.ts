@@ -13,6 +13,7 @@
  * @license MIT
  */
 
+import { scanNumbers } from './model/matrix.ts'
 import { isObjectHidden } from './object-state.ts'
 
 /** A point in content space. */
@@ -256,8 +257,6 @@ export interface FlattenProbe {
   box(el: Element): Box | null
 }
 
-const numbers = (s: string | null): number[] => (s ?? '').split(/[\s,]+/).filter(Boolean).map(Number).filter(Number.isFinite)
-
 const scaleOf = (m: Mat): number => Math.sqrt(Math.abs(m.a * m.d - m.b * m.c))
 
 /**
@@ -303,7 +302,7 @@ export const flattenElement = (el: Element, toContent: Mat, probe: FlattenProbe)
       return [{ polys: [to([{ x: num('x1'), y: num('y1') }, { x: num('x2'), y: num('y2') }])], filled: false, evenOdd: false, halfStroke: paint.stroke ? paint.strokeWidth * scaleOf(m) / 2 : 0 }]
     case 'polygon':
     case 'polyline': {
-      const n = numbers(el.getAttribute('points'))
+      const n = scanNumbers(el.getAttribute('points') ?? '').values
       const pts: Pt[] = []
       for (let i = 0; i + 1 < n.length; i += 2) pts.push({ x: n[i], y: n[i + 1] })
       if (pts.length < 1) return UNMEASURED

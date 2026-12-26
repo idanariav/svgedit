@@ -148,6 +148,9 @@ describe('flattenElement', () => {
     const [l] = flattenElement(make('line', { x1: 0, y1: 0, x2: 10, y2: 10 }), IDENTITY, probe())
     expect(l.filled).toBe(false)
     const [p] = flattenElement(make('polygon', { points: '0,0 10,0 10,10' }), IDENTITY, probe())
+    // as minified files write them: a number starts itself
+    const [m] = flattenElement(make('polygon', { points: '0 0 10-5 .5.5' }), IDENTITY, probe())
+    expect(m.polys[0].slice(0, 3)).toEqual([{ x: 0, y: 0 }, { x: 10, y: -5 }, { x: 0.5, y: 0.5 }])
     expect(p.polys[0]).toHaveLength(4) // closed: it ends where it began
   })
 

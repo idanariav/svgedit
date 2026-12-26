@@ -13,6 +13,7 @@
  * @license MIT
  */
 
+import { scanNumbers } from './model/matrix.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import { alignBoxChild, getAlignBox, getPaintedBox } from './align-box.ts'
 import type { BoundsMode } from './align-box.ts'
@@ -107,7 +108,7 @@ export const localAnchors = (el: Element): Pt[] => {
       return [{ x: num('x1'), y: num('y1') }, { x: num('x2'), y: num('y2') }]
     case 'polyline':
     case 'polygon': {
-      const nums = (el.getAttribute('points') || '').split(/[\s,]+/).filter(Boolean).map(Number)
+      const nums = scanNumbers(el.getAttribute('points') || '').values
       const out: Pt[] = []
       for (let i = 0; i + 1 < nums.length; i += 2) out.push({ x: nums[i], y: nums[i + 1] })
       return out

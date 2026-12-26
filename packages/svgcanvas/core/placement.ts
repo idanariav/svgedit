@@ -10,7 +10,7 @@
  * @license MIT
  */
 import SvgPath from 'svgpath'
-import { parseMatrix, multiply, transformTerms } from './model/matrix.ts'
+import { parseMatrix, multiply, scanNumbers, transformTerms } from './model/matrix.ts'
 import type { Matrix6 } from './model/matrix.ts'
 import type { ModelElement, ModelNode } from './model/node.ts'
 import { setAttr, element } from './model/node.ts'
@@ -176,7 +176,7 @@ export const affineEdit = (target: Element | ModelElement, map: Affine): Record<
       break
     }
     case 'polyline': case 'polygon': {
-      const nums = (el.get('points') ?? '').trim().split(/[\s,]+/).filter(Boolean).map(Number)
+      const nums = scanNumbers(el.get('points') ?? '').values
       if (nums.length < 2 || nums.length % 2 || !nums.every(Number.isFinite)) return null
       const out: string[] = []
       for (let i = 0; i < nums.length; i += 2) out.push(`${map.a * nums[i] + map.e},${map.d * nums[i + 1] + map.f}`)

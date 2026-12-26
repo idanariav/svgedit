@@ -29,6 +29,7 @@
  * @license MIT
  */
 
+import { scanNumbers } from './model/matrix.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import { registerAttrValidator } from './drawing-invariants.ts'
 import { setAttrsById } from './model/edit.ts'
@@ -131,7 +132,7 @@ const outlineOf = (elem: Element): SubPath | null => {
       return polyline([{ x: num('x1'), y: num('y1') }, { x: num('x2'), y: num('y2') }], false)
     case 'polyline':
     case 'polygon': {
-      const nums = (elem.getAttribute('points') ?? '').trim().split(/[\s,]+/).map(Number)
+      const nums = scanNumbers(elem.getAttribute('points') ?? '').values
       if (nums.length < 4 || nums.some((n) => !Number.isFinite(n))) return null
       const pts: Pt[] = []
       for (let i = 0; i + 1 < nums.length; i += 2) pts.push({ x: nums[i], y: nums[i + 1] })

@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import SvgCanvas from '../../packages/svgcanvas/svgcanvas.ts'
 import { checkDrawing } from '../../packages/svgcanvas/core/drawing-invariants.ts'
+import { declareMissingSeNamespace } from '../../packages/svgcanvas/core/se-namespace.ts'
 import { computeFxD, parseFxStack } from '../../packages/svgcanvas/core/live-effects.ts'
 
 const FIXTURES = path.resolve(__dirname, '../e2e/fixtures/roundtrip')
@@ -179,7 +180,10 @@ describe('checkDrawing', () => {
   describe('round-trip fixtures are healthy', () => {
     for (const name of fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.svg'))) {
       it(name, () => {
-        expect(checkDrawing(parse(fs.readFileSync(path.join(FIXTURES, name), 'utf8')))).toEqual([])
+        // as a load reads it: some leave the `se:` prefix undeclared, which alone does not parse
+        const root = parse(declareMissingSeNamespace(fs.readFileSync(path.join(FIXTURES, name), 'utf8')))
+        expect(root.localName, 'the fixture parses').toBe('svg')
+        expect(checkDrawing(root)).toEqual([])
       })
     }
   })

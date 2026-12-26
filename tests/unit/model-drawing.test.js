@@ -201,3 +201,10 @@ describe('readDrawing: agrees with the editor on the round-trip corpus', () => {
     })
   })
 })
+
+describe('readDrawing: paint layers', () => {
+  it('names the group of a shape with paint layers', () => {
+    const [item] = read('<svg xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com"><g class="layer"><title>L</title><g se:layers="1"><path d="M0 0 L1 1"/></g></g></svg>').layers[0].items
+    expect(item.role).toBe('layers')
+  })
+})

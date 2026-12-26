@@ -53,6 +53,11 @@ const intoSrgb = (c: Color): { r: number, g: number, b: number, alpha?: number }
     const { r, g, b } = c as unknown as { r: number, g: number, b: number }
     return { r: clamp(r ?? 0, 0, 1), g: clamp(g ?? 0, 0, 1), b: clamp(b ?? 0, 0, 1), alpha: c.alpha }
   }
+  // CSS clamps hsl's saturation and lightness to 0..100% too
+  if (c.mode === 'hsl') {
+    const { s, l } = c as unknown as { s?: number, l?: number }
+    c = { ...c, s: clamp(s ?? 0, 0, 1), l: clamp(l ?? 0, 0, 1) } as Color
+  }
   const rgb = toRgbMode(c)
   if (inGamut(rgb)) return rgb
   const mapped = clampChroma(toOklchMode(c), 'oklch')

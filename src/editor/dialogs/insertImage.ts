@@ -1,4 +1,5 @@
 // insertImage.ts — `insertImageFromHref(href)` — inserts a centered `<image>` at natural size (used by the import dialog and ext-opensave); `insertSvgElements(svgString, { vaultLink, asPaths, over })` — inserts a…
+import { INHERITED_ATTRIBUTES } from '@svgedit/svgcanvas/core/sanitize.ts'
 import { getPathDFromElement } from '@svgedit/svgcanvas/core/path-utils.ts'
 import { normalTransform, restoreTransformAttr } from '@svgedit/svgcanvas/core/dom-utils.ts'
 
@@ -175,6 +176,13 @@ export const insertSvgElements = (editor: EditorInstance, svgString: string, opt
   }
 
   if (!drawNodes.length) return
+
+  // Only the root's children move in: what it says for all of them (an icon set's `fill="none" stroke="…"`) goes onto
+  // each that does not say otherwise
+  for (const name of INHERITED_ATTRIBUTES) {
+    const value = root.getAttribute(name)
+    if (value !== null) drawNodes.filter((node) => !node.hasAttribute(name)).forEach((node) => node.setAttribute(name, value))
+  }
 
   // Adopt everything into a detached temp <g> and uniquify there so ids and
   // url(#…)/href references remap together across both defs and drawables.

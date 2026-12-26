@@ -33,6 +33,29 @@ const PRESENTATION_ATTRIBUTES = [
   'text-rendering', 'transform-box', 'transform-origin', 'unicode-bidi', 'vector-effect', 'visibility', 'word-spacing',
   'writing-mode'
 ]
+/** The presentation attributes a child takes from its parent (the rest act on the element that carries them alone). */
+export const INHERITED_ATTRIBUTES: readonly string[] = PRESENTATION_ATTRIBUTES.filter((name) =>
+  !['clip-path', 'filter', 'mask', 'opacity', 'transform-box', 'transform-origin', 'unicode-bidi', 'vector-effect'].includes(name))
+
+/** Elements that run or embed something: never taken from element JSON. */
+const ACTIVE_ELEMENTS = new Set(['script', 'handler', 'iframe', 'object', 'embed'])
+
+/**
+ * Element JSON (a clipboard's) without what would run once built: scripts and embeds, `on*` handlers, `javascript:` links
+ * and animations of one. Anything can have written the text on a clipboard; a file's markup goes through `sanitizeSvg`.
+ */
+export const withoutActiveContent = <T>(entries: T[]): T[] => entries.flatMap((entry) => {
+  if (!entry || typeof entry !== 'object') return [entry]
+  const { element, attr, children } = entry as { element?: unknown, attr?: Record<string, unknown>, children?: unknown[] }
+  const name = String(element ?? '').split(':').pop() as string
+  // (white space and control characters do not stop a `javascript:` URL)
+  // eslint-disable-next-line no-control-regex
+  const isScriptUrl = (value: unknown): boolean => /^javascript:/i.test(String(value).replace(/[\u0000-\u0020]/g, ''))
+  if (ACTIVE_ELEMENTS.has(name.toLowerCase()) || (/^(set|animate)/i.test(name) && /href$/i.test(String(attr?.attributeName ?? '')))) return []
+  const kept = Object.entries(attr ?? {}).filter(([key, value]) => !/^on/i.test(key) && !(/(^|:)(href|src|action|formaction)$/i.test(key) && isScriptUrl(value)))
+  return [{ ...entry, ...(attr ? { attr: Object.fromEntries(kept) } : {}), ...(Array.isArray(children) ? { children: withoutActiveContent(children) } : {}) }]
+})
+
 const svgGenericWhiteList: string[] = ['class', 'id', 'display', 'transform', 'style', ...PRESENTATION_ATTRIBUTES]
 const svgWhiteList_: Record<string, string[]> = {
   // SVG Elements

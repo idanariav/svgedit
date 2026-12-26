@@ -12,6 +12,18 @@
 import { SaxesParser } from 'saxes'
 import { cdata, comment, decl, doctype, element, pi, text } from './node.ts'
 
+/**
+ * Hand the parser the entities a doctype declares in its internal subset, which saxes does not read (Adobe Illustrator
+ * writes its namespaces that way). Only a plain text value: one holding markup or another reference stays undeclared, so
+ * the parse says so rather than guess.
+ */
+const declareEntities = (parser: { ENTITIES: Record<string, string> }, dtd: string): void => {
+  // comments first in the alternation, so a declaration inside one is passed over with it
+  for (const [, name, double, single] of dtd.matchAll(/<!--[\s\S]*?-->|<!ENTITY\s+([^\s%"'<>;]+)\s+(?:"([^"<&]*)"|'([^'<&]*)')\s*>/g)) {
+    if (name) parser.ENTITIES[name] = double ?? single ?? ''
+  }
+}
+
 import type { ModelNode, ModelElement, ModelMisc, ModelDocument, ModelComment, ModelPI } from './node.ts'
 
 /** Thrown for text that is not well-formed XML; `line` / `column` are 1-based. */
@@ -60,7 +72,10 @@ export const parseSvg = (source: string): ModelDocument => {
   parser.on('xmldecl', (d) => {
     prolog.push(decl(d.version ?? '1.0', d.encoding, d.standalone))
   })
-  parser.on('doctype', (d) => { prolog.push(doctype(d)) })
+  parser.on('doctype', (d) => {
+    prolog.push(doctype(d))
+    declareEntities(parser, d)
+  })
   parser.on('processinginstruction', (p) => { addMisc(pi(p.target, p.body)) })
   parser.on('comment', (c) => { addMisc(comment(c)) })
   parser.on('opentag', (tag) => {

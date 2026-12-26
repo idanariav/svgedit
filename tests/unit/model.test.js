@@ -195,3 +195,16 @@ describe('model: size', () => {
     expect(roundTrip(src)).toBe(src)
   })
 })
+
+describe('model: entities a drawing declares in its own DTD', () => {
+  const src = '<?xml version="1.0"?><!DOCTYPE svg [ <!-- <!ENTITY gone "no"> --> <!ENTITY ns_svg "http://www.w3.org/2000/svg"> <!ENTITY c \'red\'> ]>' +
+    '<svg xmlns="&ns_svg;"><rect fill="&c;"/></svg>'
+  it('are read, as Illustrator writes them', () => {
+    const { root } = parseSvg(src)
+    expect(root.attrs.find((a) => a.name === 'xmlns').value).toBe('http://www.w3.org/2000/svg')
+    expect(root.children[0].attrs.find((a) => a.name === 'fill').value).toBe('red')
+  })
+  it('one inside a comment is not declared', () => {
+    expect(() => parseSvg(src.replace('&c;', '&gone;'))).toThrow()
+  })
+})

@@ -156,8 +156,8 @@ class SeZoom extends HTMLElement {
   _globalAbort: AbortController | undefined
   options: Element[] | undefined
   selectedValue: string | undefined
-  incrementHold: boolean | undefined
-  decrementHold: boolean | undefined
+  _holdTimer: ReturnType<typeof setTimeout> | undefined
+  /** the hold under way has stepped */ _repeated = false
 
   constructor () {
     super()
@@ -192,23 +192,16 @@ class SeZoom extends HTMLElement {
     // hookup events for arrow buttons
     this.arrowUp = (this._shadowRoot.querySelector('#arrow-up') as HTMLDivElement)
     this.arrowUp.title = this.arrowUp.ariaLabel = t('hotkeys.zoom_in')
-    this.arrowUp.addEventListener('click', this.increment.bind(this))
-    this.arrowUp.addEventListener('mousedown', e =>
-      this.handleMouseDown('up', true)
-    )
-    this.arrowUp.addEventListener('mouseleave', e => this.handleMouseUp('up'))
-    this.arrowUp.addEventListener('mouseup', e => this.handleMouseUp('up'))
-
+    this.arrowUp.addEventListener('click', () => this.handleStepClick('up'))
+    this.arrowUp.addEventListener('mousedown', e => this.handleMouseDown('up', e.button))
+    this.arrowUp.addEventListener('mouseleave', () => this.handleMouseUp())
+    this.arrowUp.addEventListener('mouseup', () => this.handleMouseUp())
     this.arrowDown = (this._shadowRoot.querySelector('#arrow-down') as HTMLDivElement)
     this.arrowDown.title = this.arrowDown.ariaLabel = t('hotkeys.zoom_out')
-    this.arrowDown.addEventListener('click', this.decrement.bind(this))
-    this.arrowDown.addEventListener('mousedown', e =>
-      this.handleMouseDown('down', true)
-    )
-    this.arrowDown.addEventListener('mouseleave', e =>
-      this.handleMouseUp('down')
-    )
-    this.arrowDown.addEventListener('mouseup', e => this.handleMouseUp('down'))
+    this.arrowDown.addEventListener('click', () => this.handleStepClick('down'))
+    this.arrowDown.addEventListener('mousedown', e => this.handleMouseDown('down', e.button))
+    this.arrowDown.addEventListener('mouseleave', () => this.handleMouseUp())
+    this.arrowDown.addEventListener('mouseup', () => this.handleMouseUp())
 
     this.optionsContainer = (this._shadowRoot.querySelector(
       '#options-container'
@@ -351,45 +344,31 @@ class SeZoom extends HTMLElement {
     this.requestZoom(Math.max(current - 10, Math.min(current, 10)))
   }
 
-  /**
-   * @function handleMouseDown
- * @returns Increment/Decrement on mouse held down, if its the first call add a delay before starting
-   */
-  handleMouseDown (dir: string, isFirst: boolean): void {
-    if (dir === 'up') {
-      this.incrementHold = true
-      !isFirst && this.increment()
-
-      setTimeout(
-        () => {
-          if (this.incrementHold) {
-            this.handleMouseDown(dir, false)
-          }
-        },
-        isFirst ? 500 : 50
-      )
-    } else if (dir === 'down') {
-      this.decrementHold = true
-      !isFirst && this.decrement()
-
-      setTimeout(
-        () => {
-          if (this.decrementHold) {
-            this.handleMouseDown(dir, false)
-          }
-        },
-        isFirst ? 500 : 50
-      )
+  /** Repeat the step while the primary button is held: after 500 ms, then every 50 ms. */
+  handleMouseDown (dir: 'up' | 'down', button = 0): void {
+    if (button !== 0) return // no release is promised for another button (a context menu takes it)
+    this.handleMouseUp()
+    this._repeated = false
+    const repeat = (): void => {
+      this._repeated = true
+      if (dir === 'up') this.increment()
+      else this.decrement()
+      this._holdTimer = setTimeout(repeat, 50)
     }
+    this._holdTimer = setTimeout(repeat, 500)
   }
 
-  /** @function handleMouseUp */
-  handleMouseUp (dir: string): void {
-    if (dir === 'up') {
-      this.incrementHold = false
-    } else {
-      this.decrementHold = false
-    }
+  handleMouseUp (): void {
+    clearTimeout(this._holdTimer)
+  }
+
+  /** A click on a step button. The one that ends a hold which already stepped adds nothing. */
+  handleStepClick (dir: 'up' | 'down'): void {
+    const held = this._repeated
+    this._repeated = false
+    if (held) return
+    if (dir === 'up') this.increment()
+    else this.decrement()
   }
 
   /** @function handleKeyDown */

@@ -1,4 +1,5 @@
 // paste-elem.js — Paste handler
+import { withoutActiveContent } from './sanitize.ts'
 import { remapJsonReferences } from './id-refs.ts'
 import { getGroupDetachTarget, applyGroupDetachTransform } from './group-detach.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -45,6 +46,9 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
       }
     }
     if (!Array.isArray(clipb) || !clipb.length) return
+    // built with createElement, so a handler or script in the text would run: whoever wrote the clipboard
+    clipb = withoutActiveContent(clipb)
+    if (!clipb.length) return
 
     const signature = JSON.stringify(clipb)
     const stacked = type === 'in_front' || type === 'in_back'

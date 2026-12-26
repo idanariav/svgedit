@@ -42,7 +42,7 @@ interface ItemBase {
   /** the `se:*` attributes that have a typed reader (see `features.ts`) */
   features: Features
 }
-export type GroupItem = ItemBase & { kind: 'group', role: 'group' | 'blend' | 'art-brush' | 'repeat', children: Item[] }
+export type GroupItem = ItemBase & { kind: 'group', role: 'group' | 'blend' | 'art-brush' | 'repeat' | 'layers', children: Item[] }
 export type ShapeItem = ItemBase & { kind: 'shape', tag: 'rect' | 'circle' | 'ellipse' | 'line' | 'polyline' | 'polygon', geometry: Readonly<Record<string, number>>, points?: [number, number][] }
 export type PathItem = ItemBase & { kind: 'path', d: string }
 export type TextItem = ItemBase & { kind: 'text', content: string, onPath: boolean }
@@ -95,7 +95,7 @@ const GEOMETRY_ATTRS = ['x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'rx', 'ry'
 /** Tags the Layers panel never lists as objects (`object-state.js` NON_OBJECT_TAGS). */
 const NON_OBJECT_TAGS = new Set(['title', 'defs', 'desc', 'metadata', 'style', 'script', 'linearGradient', 'radialGradient', 'pattern', 'filter', 'marker', 'clipPath', 'mask', 'symbol'])
 /** Groups whose children are generated from a source: one row, not expandable (`object-state.js` LEAF_GROUP_ATTRS). */
-const GROUP_ROLES = ['blend', 'art-brush', 'repeat'] as const
+const GROUP_ROLES = ['blend', 'art-brush', 'repeat', 'layers'] as const
 
 const isElement = (node: ModelNode): node is ModelElement => node.kind === 'element'
 

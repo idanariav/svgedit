@@ -41,6 +41,7 @@
  * @license MIT
  */
 
+import { scanNumbers } from './model/matrix.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import { NS } from './namespaces.ts'
 import { registerGeometryRemap, remapDeterminant } from './geometry-remap-registry.ts'
@@ -387,7 +388,7 @@ const cornerSourceD = (elem: Element): string | null => {
       return elem.getAttribute(CORNER_SOURCE_ATTR) || stackSource(elem, 'corners') || elem.getAttribute('d')
     case 'polygon':
     case 'polyline': {
-      const coords = (elem.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number)
+      const coords = scanNumbers(elem.getAttribute('points') || '').values
       let d = ''
       for (let i = 0; i + 1 < coords.length; i += 2) {
         d += `${i === 0 ? 'M' : 'L'}${coords[i]},${coords[i + 1]} `

@@ -36,6 +36,7 @@
  * @license MIT
  */
 
+import { scanNumbers } from './model/matrix.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import { NS } from './namespaces.ts'
 import { BRUSH_ATTR, BRUSH_CONTROLS_ATTR, parseBrushSpec, parseControls, formatBrushSpec, formatControls, brushOutline, validateBrushSpec, validateControls } from './brush-model.ts'
@@ -348,7 +349,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     if (!pts && elem.tagName === 'line') {
       pts = [{ x: Number(elem.getAttribute('x1')), y: Number(elem.getAttribute('y1')) }, { x: Number(elem.getAttribute('x2')), y: Number(elem.getAttribute('y2')) }]
     } else if (!pts) {
-      const c = (elem.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number)
+      const c = scanNumbers(elem.getAttribute('points') || '').values
       pts = []
       for (let i = 0; i + 1 < c.length; i += 2) pts.push({ x: c[i], y: c[i + 1] })
     }

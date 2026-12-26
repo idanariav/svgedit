@@ -200,7 +200,7 @@ describe('se-zoom', () => {
     const el = mountElement('se-zoom')
     el.value = '100'
 
-    el.handleMouseDown('up', true)
+    el.handleMouseDown('up')
     expect(el.value).toBe('100') // first call, no immediate increment
 
     vi.advanceTimersByTime(500)
@@ -209,7 +209,7 @@ describe('se-zoom', () => {
     vi.advanceTimersByTime(50)
     expect(el.value).toBe('120') // subsequent repeat interval
 
-    el.handleMouseUp('up')
+    el.handleMouseUp()
     vi.advanceTimersByTime(50)
     expect(el.value).toBe('120') // stopped repeating
   })
@@ -226,5 +226,39 @@ describe('se-zoom display', () => {
     expect(el.getAttribute('value')).toBe('100.0')
     el.value = '12.5'
     expect(el.inputElement.value).toBe('12.5')
+  })
+
+  describe('holding a step button', () => {
+    beforeEach(() => { installMockSvgEditor(); vi.useFakeTimers() })
+    afterEach(() => { vi.useRealTimers(); uninstallMockSvgEditor(); document.body.innerHTML = '' })
+    const fire = (el, type, button = 0) => el.dispatchEvent(new MouseEvent(type, { button, bubbles: true }))
+    const zoomAt100 = () => { const el = mountElement('se-zoom'); el.value = '100'; return el }
+
+    it('the click that ends a hold adds no step of its own', () => {
+      const el = zoomAt100()
+      fire(el.arrowUp, 'mousedown')
+      vi.advanceTimersByTime(560) // two repeats
+      fire(el.arrowUp, 'mouseup')
+      fire(el.arrowUp, 'click')
+      expect(el.value).toBe('120')
+      // the next plain click steps once
+      fire(el.arrowUp, 'mousedown'); fire(el.arrowUp, 'mouseup'); fire(el.arrowUp, 'click')
+      expect(el.value).toBe('130')
+    })
+
+    it('two quick presses do not start two repeats', () => {
+      const el = zoomAt100()
+      for (let i = 0; i < 2; i++) { fire(el.arrowDown, 'mousedown'); fire(el.arrowDown, 'mouseup') }
+      fire(el.arrowDown, 'mousedown')
+      vi.advanceTimersByTime(560)
+      expect(el.value).toBe('80')
+    })
+
+    it('a right button press does not repeat', () => {
+      const el = zoomAt100()
+      fire(el.arrowUp, 'mousedown', 2)
+      vi.advanceTimersByTime(1000)
+      expect(el.value).toBe('100')
+    })
   })
 })
