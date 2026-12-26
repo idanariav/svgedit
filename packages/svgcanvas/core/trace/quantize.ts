@@ -527,31 +527,36 @@ export const quantize = (img: Raster, opts: QuantizeOptions): Quantized => {
 
 /**
  * Merge every 4-connected same-label region smaller than `noise` pixels into the label it borders most, smallest
- * first. Changes `labels` in place.
+ * first. Regions a merge joins are one region from then on (union-find, as VectorCraft's `denoise`): it stays when
+ * together they reach `noise`, and goes on whole when not, so no part of it is left behind as a speck. Changes
+ * `labels` in place.
  */
 export const denoise = (labels: Uint16Array, width: number, height: number, noise: number): void => {
   if (noise <= 1) return
   const n = width * height
   const comp = new Int32Array(n).fill(-1)
   const stack = new Int32Array(n)
-  const order = new Int32Array(n) // pixels grouped by region
+  const order = new Int32Array(n) // pixels grouped by region as first found
   const start: number[] = []
+  const label: number[] = []
+  const neighbours = (i: number): number[] => {
+    const x = i % width
+    return [x > 0 ? i - 1 : -1, x + 1 < width ? i + 1 : -1, i >= width ? i - width : -1, i + width < n ? i + width : -1]
+  }
   let filled = 0
   for (let s = 0; s < n; s++) {
     if (comp[s] !== -1) continue
     const id = start.length
     start.push(filled)
+    label.push(labels[s])
     let top = 0
     stack[top++] = s
     comp[s] = id
-    const lab = labels[s]
     while (top) {
       const i = stack[--top]
       order[filled++] = i
-      const x = i % width
-      const nb = [x > 0 ? i - 1 : -1, x + 1 < width ? i + 1 : -1, i >= width ? i - width : -1, i + width < n ? i + width : -1]
-      for (const j of nb) {
-        if (j >= 0 && comp[j] === -1 && labels[j] === lab) {
+      for (const j of neighbours(i)) {
+        if (j >= 0 && comp[j] === -1 && labels[j] === label[id]) {
           comp[j] = id
           stack[top++] = j
         }
@@ -559,30 +564,60 @@ export const denoise = (labels: Uint16Array, width: number, height: number, nois
     }
   }
   start.push(filled)
-  const small: number[] = []
-  for (let c = 0; c + 1 < start.length; c++) if (start[c + 1] - start[c] < noise) small.push(c)
-  small.sort((a, b) => (start[a + 1] - start[a]) - (start[b + 1] - start[b]))
-  const votes = new Map<number, number>()
-  for (const c of small) {
-    votes.clear()
-    const own = labels[order[start[c]]]
-    for (let k = start[c]; k < start[c + 1]; k++) {
-      const i = order[k]
-      const x = i % width
-      const nb = [x > 0 ? i - 1 : -1, x + 1 < width ? i + 1 : -1, i >= width ? i - width : -1, i + width < n ? i + width : -1]
-      for (const j of nb) if (j >= 0 && labels[j] !== own) votes.set(labels[j], (votes.get(labels[j]) ?? 0) + 1)
-    }
-    let best = -1
-    let bv = 0
-    for (const [l, v] of votes) {
-      if (v > bv || (v === bv && l < best)) {
-        bv = v
-        best = l
-      }
-    }
-    if (best < 0) continue
-    for (let k = start[c]; k < start[c + 1]; k++) labels[order[k]] = best
+  const parent = label.map((_, c) => c)
+  const size = label.map((_, c) => start[c + 1] - start[c])
+  // the first-found regions a merged region is made of: a list from its root (no array per region, there can be millions)
+  const next = new Int32Array(label.length).fill(-1)
+  const tail = Int32Array.from(label, (_, c) => c)
+  const find = (c: number): number => {
+    while (parent[c] !== c) c = parent[c] = parent[parent[c]]
+    return c
   }
+  // regions to look at, by size: a merge only makes a bigger one, so it is queued further on
+  const pending: number[][] = []
+  const queue = (c: number): void => { if (size[c] < noise) (pending[size[c]] ??= []).push(c) }
+  size.forEach((_, c) => queue(c))
+  const votes = new Map<number, number>()
+  const beside = new Set<number>()
+  for (let area = 1; area < pending.length; area++) {
+    for (const c of pending[area] ?? []) {
+      if (find(c) !== c || size[c] !== area) continue // absorbed, or grown since it was queued
+      votes.clear()
+      beside.clear()
+      for (let part = c; part >= 0; part = next[part]) {
+        for (let k = start[part]; k < start[part + 1]; k++) {
+          for (const j of neighbours(order[k])) {
+            if (j < 0) continue
+            const other = find(comp[j])
+            if (other === c) continue
+            beside.add(other)
+            votes.set(label[other], (votes.get(label[other]) ?? 0) + 1)
+          }
+        }
+      }
+      let best = -1
+      let bv = 0
+      for (const [l, v] of votes) {
+        if (v > bv || (v === bv && l < best)) {
+          bv = v
+          best = l
+        }
+      }
+      if (best < 0) continue
+      // every neighbour of the chosen label is now connected through this region
+      const joined = [...beside].filter((other) => label[other] === best)
+      const target = joined.reduce((a, b) => (size[b] > size[a] ? b : a))
+      for (const other of [c, ...joined]) {
+        if (other === target) continue
+        parent[other] = target
+        size[target] += size[other]
+        next[tail[target]] = other
+        tail[target] = tail[other]
+      }
+      queue(target)
+    }
+  }
+  for (let i = 0; i < n; i++) labels[i] = label[find(comp[i])]
 }
 
 /** Leave out (`NONE`) the white regions that touch the picture's border. Changes `labels` in place. */

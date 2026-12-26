@@ -1,5 +1,6 @@
-// insertImage.ts — `insertImageFromHref(href)` — inserts a centered `<image>` at natural size (used by the import dialog and ext-opensave); `insertSvgElements(svgString, { vaultLink, asPaths, fitTo })` — inserts a…
+// insertImage.ts — `insertImageFromHref(href)` — inserts a centered `<image>` at natural size (used by the import dialog and ext-opensave); `insertSvgElements(svgString, { vaultLink, asPaths, over })` — inserts a…
 import { getPathDFromElement } from '@svgedit/svgcanvas/core/path-utils.ts'
+import { normalTransform, restoreTransformAttr } from '@svgedit/svgcanvas/core/dom-utils.ts'
 
 // Basic shapes that get converted to <path> on import, and the geometry
 // attributes that become meaningless once they are paths.
@@ -122,19 +123,19 @@ an embedding host can track provenance (the host's backlink reconciler
 dedupes by link value, so repeats collapse to one backlink). No
 `data-vault-locked` is set — editable imports are always unlocked and never
 re-baked from the source.
-When `fitTo` is set (a user-space rect), the import is scaled/translated to
-overlay that rect — mapping the source SVG's intrinsic size onto it —
-instead of being centered on the page. Used by the image-trace feature to
-drop the vectorized paths directly over the source image.
+When `over` is set (an element and a rect in its user space), the import goes into that element's parent, under
+that element's own transform, with the source SVG's intrinsic size mapped onto the rect, instead of being centered
+on the page. Used by the image-trace feature to lay the paths over the source image, however it is turned, mirrored
+or grouped.
  */
-export const insertSvgElements = (editor: EditorInstance, svgString: string, opts: { vaultLink?: string, asPaths?: boolean, fitTo?: { x: number, y: number, width: number, height: number } } = {}): void => {
+export const insertSvgElements = (editor: EditorInstance, svgString: string, opts: { vaultLink?: string, asPaths?: boolean, over?: { element: Element, rect: { x: number, y: number, width: number, height: number } } } = {}): void => {
   const svgCanvas = editor.svgCanvas
   const doc = svgCanvas.getDOMDocument()
 
   const parsed = new DOMParser().parseFromString(svgString, 'image/svg+xml')
   const root = parsed.documentElement
   if (!root || root.getElementsByTagName('parsererror').length) return
-  // Source intrinsic size, used to fit the import onto opts.fitTo when present.
+  // Source intrinsic size, used to fit the import onto opts.over when present.
   const srcW = parseFloat(root.getAttribute('width') ?? '') || 0
   const srcH = parseFloat(root.getAttribute('height') ?? '') || 0
 
@@ -189,9 +190,9 @@ export const insertSvgElements = (editor: EditorInstance, svgString: string, opt
   const canvasDefs = svgCanvas.findDefs()
   defsNodes.forEach((node) => canvasDefs.appendChild(node))
 
-  const layer = svgCanvas.getCurrentDrawing().getCurrentLayer() as Element
+  const parent = opts.over?.element.parentNode ?? svgCanvas.getCurrentDrawing().getCurrentLayer() as Element
   drawNodes.forEach((node) => {
-    layer.appendChild(node)
+    parent.appendChild(node)
     if (opts.vaultLink) node.setAttribute('data-vault-link', opts.vaultLink)
   })
 
@@ -213,6 +214,7 @@ export const insertSvgElements = (editor: EditorInstance, svgString: string, opt
       attr: { id: svgCanvas.getNextId() }
     })
     finalNodes.forEach((node) => group.appendChild(node))
+    if (opts.over) parent.appendChild(group) // beside the source, wherever the editing context is
     unit = [group]
   } else {
     unit = finalNodes
@@ -220,16 +222,15 @@ export const insertSvgElements = (editor: EditorInstance, svgString: string, opt
 
   svgCanvas.selectOnly(unit)
 
-  if (opts.fitTo && srcW && srcH) {
-    // Overlay the source rect: map the import's intrinsic size onto opts.fitTo
-    // via a translate/scale transform on the wrapping group (same group-resize
-    // pattern as ext-shapes — no recalculate needed for a container <g>). The
-    // trace is always multi-path, so `unit` is a single wrapping <g> here.
-    const { x, y, width, height } = opts.fitTo
-    const sx = width / srcW
-    const sy = height / srcH
+  if (opts.over && srcW && srcH) {
+    // The element's own transform, then the source's intrinsic size mapped onto the rect. A container <g> needs no
+    // recalculate; a turn is restated about the content's centre, the form every reader of a rotation relies on.
+    const { element, rect } = opts.over
+    const fit = `translate(${rect.x},${rect.y}) scale(${rect.width / srcW},${rect.height / srcH})`
     unit.forEach((el) => {
-      el.setAttribute('transform', `translate(${x},${y}) scale(${sx},${sy})`)
+      el.setAttribute('transform', [element.getAttribute('transform'), fit].filter(Boolean).join(' '))
+      const normal = normalTransform(el)
+      if (normal !== null) restoreTransformAttr(el, normal)
     })
   } else {
     // Center the whole import on the page (combined bbox), same idea as

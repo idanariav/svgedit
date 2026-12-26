@@ -148,6 +148,17 @@ describe('denoise', () => {
     expect(labels[3 * w + 3]).toBe(0)
   })
 
+  it('leaves no speck behind when a small region merges into another small one', () => {
+    const w = 8
+    const labels = new Uint16Array(w * 4)
+    // label 1 (3 px) sits inside a U of label 2 (7 px), which also borders the ground (label 0)
+    for (const x of [2, 3, 4]) labels[w + x] = 1
+    for (const i of [w + 1, w + 5, 2 * w + 1, 2 * w + 2, 2 * w + 3, 2 * w + 4, 2 * w + 5]) labels[i] = 2
+    denoise(labels, w, 4, 9) // together they are 10 px: one region, big enough to stay
+    const count = (l) => labels.filter((v) => v === l).length
+    expect([count(1), count(2)].filter((n) => n > 0 && n < 9)).toEqual([])
+  })
+
   it('does nothing at Noise 1', () => {
     const labels = new Uint16Array(9)
     labels[4] = 1

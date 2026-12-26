@@ -448,7 +448,7 @@
 | `imageImportDialog.ts` | Insert image dialog (`se-image-import-dialog`) — file upload + URL, self-themed shadow DOM |
 | `imagePropertiesDialog.ts` | Modal for image element properties |
 | `index.ts` | Imports every dialog element so that each registers itself |
-| `insertImage.ts` | `insertImageFromHref(href)` — inserts a centered `<image>` at natural size (used by the import dialog and ext-opensave); `insertSvgElements(svgString, { vaultLink, asPaths, fitTo })` — inserts a… |
+| `insertImage.ts` | `insertImageFromHref(href)` — inserts a centered `<image>` at natural size (used by the import dialog and ext-opensave); `insertSvgElements(svgString, { vaultLink, asPaths, over })` — inserts a… |
 | `nativeClose.ts` | Listening to a `<dialog>`'s native `close` event without the stale-event race |
 | `positionContextMenu.ts` | Position a `position: fixed` context menu at the given viewport coordinates, keeping it inside the viewport |
 | `seAlertDialog.ts` | Alert dialog (OK only) |

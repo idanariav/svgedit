@@ -163,4 +163,171 @@ test.describe('Image tracing', () => {
     await expect(page.locator('#svgcontent g.layer path')).toHaveCount(1)
     expect(await subpaths()).toBe(4)
   })
+
+  // Where each corner of the picture's black block is drawn: the image's own point (30..90 x 60..110 inside its box),
+  // and the traced path's bounds, both in the content's coordinates.
+  const setImage = (page, attrs, wrap) => page.evaluate(({ attrs, wrap }) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 200
+    canvas.height = 120
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, 200, 120)
+    ctx.fillStyle = '#000'
+    ctx.fillRect(20, 20, 60, 30)
+    const c = window.svgEditor.svgCanvas
+    const img = c.getSelectedElements()[0]
+    c.setHref(img, canvas.toDataURL('image/png'))
+    for (const [k, v] of Object.entries(attrs)) img.setAttribute(k, v)
+    if (wrap) {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+      g.id = 'frame'
+      g.setAttribute('transform', wrap)
+      img.replaceWith(g)
+      g.append(img)
+      c.setContext(g)
+    }
+    c.selectOnly([img], true)
+  }, { attrs, wrap })
+
+  /** The page-space bounds of a user-space rect of an element. */
+  const boundsOf = (page, selector, rect) => page.evaluate(({ selector, rect }) => {
+    const el = document.querySelector(selector)
+    const r = rect ?? el.getBBox()
+    const m = document.querySelector('#svgcontent').getScreenCTM().inverse().multiply(el.getScreenCTM())
+    const pts = [[r.x, r.y], [r.x + r.width, r.y], [r.x, r.y + r.height], [r.x + r.width, r.y + r.height]]
+      .map(([x, y]) => new DOMPoint(x, y).matrixTransform(m))
+    const xs = pts.map((p) => p.x)
+    const ys = pts.map((p) => p.y)
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(Math.round)
+  }, { selector, rect })
+
+  const expectOver = async (page, userRect) => {
+    await expect(page.locator('#svgcontent path[fill^="#"]')).toHaveCount(1)
+    const want = await boundsOf(page, '#svgcontent image', userRect)
+    const got = await boundsOf(page, '#svgcontent path[fill^="#"]')
+    got.forEach((v, i) => expect(Math.abs(v - want[i]), `${got} over ${want}`).toBeLessThanOrEqual(1))
+  }
+
+  // The block is at 20..80 x 20..50 of the 200 x 120 picture, the image at 100,100.
+  const BLOCK = { x: 120, y: 120, width: 60, height: 30 }
+  for (const [name, transform] of [
+    ['turned', 'rotate(30 200 160)'],
+    ['mirrored', 'matrix(-1 0 0 1 400 0)'],
+    ['skewed', 'skewX(20)'],
+    ['turned and mirrored', 'rotate(30 200 160) matrix(-1 0 0 1 400 0)']
+  ]) {
+    test(`the trace of a ${name} image lies on the picture`, async ({ page }) => {
+      await setImage(page, { transform })
+      await convert(page, 'auto')
+      await expectOver(page, BLOCK)
+      // and a turned result is in the editor's rotation form: stating its own angle again keeps it in place
+      await page.evaluate(() => {
+        const c = window.svgEditor.svgCanvas
+        c.setRotationAngle(c.getRotationAngle(c.getSelectedElements()[0]))
+      })
+      await expectOver(page, BLOCK)
+    })
+  }
+
+  test('the trace of an image inside an entered, turned group lies on the picture, in that group', async ({ page }) => {
+    await setImage(page, {}, 'translate(40 30) rotate(20 200 160)')
+    await convert(page, 'auto')
+    await expectOver(page, BLOCK)
+    await expect(page.locator('#frame path[fill^="#"]')).toHaveCount(1)
+  })
+
+  test('a trace of several paths is grouped over a turned image, in one undo step', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements()[0].setAttribute('transform', 'rotate(30 200 160)'))
+    const undoBefore = await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())
+    await convert(page, 'lines')
+    await expect(page.locator('#svgcontent g.layer > g path')).toHaveCount(3)
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())).toBe(undoBefore + 1)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    await expect(page.locator('#svgcontent g.layer path')).toHaveCount(0)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.redo())
+    await expect(page.locator('#svgcontent g.layer > g path')).toHaveCount(3)
+    await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.querySelector('#svgcontent g.layer > g')], true))
+    // the picture's strokes and block span x 10..190, y 20..110 of its 200 x 120
+    const want = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const group = c.getSelectedElements()[0]
+      const image = document.querySelector('#svgcontent image')
+      const toImage = image.getCTM().inverse().multiply(group.getCTM())
+      const box = group.getBBox()
+      const a = new DOMPoint(box.x, box.y).matrixTransform(toImage)
+      const b = new DOMPoint(box.x + box.width, box.y + box.height).matrixTransform(toImage)
+      return [a.x, a.y, b.x, b.y]
+    })
+    for (const [i, v] of [110, 120, 290, 210].entries()) expect(Math.abs(want[i] - v)).toBeLessThan(4)
+    // the group is in the editor's rotation form: stating its own angle again leaves it where it is
+    const before = await boundsOf(page, '#svgcontent g.layer > g')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.setRotationAngle(c.getRotationAngle(c.getSelectedElements()[0]))
+    })
+    expect(await boundsOf(page, '#svgcontent g.layer > g')).toEqual(before)
+  })
+
+  test('the trace of a letterboxed image lies on the picture, not on the whole box', async ({ page }) => {
+    await setImage(page, { width: 200, height: 240 }) // meet: the picture sits at y 160..280
+    await convert(page, 'auto')
+    await expectOver(page, { x: 120, y: 180, width: 60, height: 30 })
+  })
+
+  test('the trace of a sliced image covers only what the box shows', async ({ page }) => {
+    await setImage(page, { width: 100, height: 120, preserveAspectRatio: 'xMinYMin slice' }) // the right half is cut off
+    await convert(page, 'auto')
+    await expectOver(page, BLOCK)
+  })
+
+  for (const [how, act] of [
+    ['Cancel', (dialog) => dialog.locator('#trace_cancel').click()],
+    ['Escape', (dialog, page) => page.keyboard.press('Escape')]
+  ]) {
+    test(`${how} while converting adds nothing`, async ({ page }) => {
+      // hold the picture back until the dialog has been dismissed
+      let release
+      const held = new Promise((resolve) => { release = resolve })
+      const dataUrl = await page.evaluate(() => window.svgEditor.svgCanvas.getHref(document.querySelector('#svgcontent image')))
+      const png = Buffer.from(dataUrl.split(',')[1], 'base64')
+      await page.route('**/held.png', async (route) => {
+        await held
+        await route.fulfill({ contentType: 'image/png', body: png })
+      })
+      await page.evaluate(() => {
+        const c = window.svgEditor.svgCanvas
+        c.setHref(c.getSelectedElements()[0], '/held.png')
+      })
+      const undoBefore = await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())
+      await convert(page, 'auto')
+      const dialog = page.locator('se-trace-dialog')
+      await expect(dialog.locator('#trace_ok')).toBeDisabled()
+      await act(dialog, page)
+      await expect(dialog.locator('#trace_box')).toBeHidden()
+      release()
+      await page.waitForTimeout(1500) // the held picture arrives and is traced
+      await expect(page.locator('#svgcontent g.layer path')).toHaveCount(0)
+      expect(await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())).toBe(undoBefore)
+    })
+  }
+
+  test('a picture that arrives after the drawing was replaced is not traced into the new one', async ({ page }) => {
+    let release
+    const held = new Promise((resolve) => { release = resolve })
+    const dataUrl = await page.evaluate(() => window.svgEditor.svgCanvas.getHref(document.querySelector('#svgcontent image')))
+    await page.route('**/held.png', async (route) => {
+      await held
+      await route.fulfill({ contentType: 'image/png', body: Buffer.from(dataUrl.split(',')[1], 'base64') })
+    })
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.setHref(c.getSelectedElements()[0], '/held.png')
+    })
+    await convert(page, 'auto')
+    await setSvgSource(page, '<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title></g></svg>')
+    release()
+    await expect(page.locator('se-trace-dialog #trace_error')).toContainText('no longer in the drawing')
+    await expect(page.locator('#svgcontent g.layer path')).toHaveCount(0)
+  })
 })

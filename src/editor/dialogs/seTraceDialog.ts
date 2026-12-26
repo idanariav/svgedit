@@ -15,7 +15,8 @@ template.innerHTML = traceDialogHTML
  * user pick a tracing style (a set of trace parameters, see `PRESETS`) and adjust
  * its palette size, detail, corners and noise, then emits a `change` event
  * ({ trigger:'ok', preset, params }) for the panel handler to run the trace. The
- * handler can drive busy/error state via `setBusy()`/`showError()`.
+ * handler can drive busy/error state via `setBusy()`/`showError()`, and takes the run's abort signal from
+ * `startRun()`: dismissing the dialog (Cancel, ✕, Escape) aborts it.
  */
 export class SeTraceDialog extends HTMLElement {
   _shadowRoot: ShadowRoot
@@ -44,6 +45,7 @@ export class SeTraceDialog extends HTMLElement {
   $cancelBtn: HTMLButtonElement
   $okBtn: HTMLButtonElement
 
+  /** the trace in flight, if any */ _run: AbortController | undefined
   /** the `<image>` to trace (set by `RightPanel.openTraceDialog`) */ _targetImage: Element | undefined
 
   constructor () {
@@ -103,6 +105,7 @@ export class SeTraceDialog extends HTMLElement {
           syncDialogTheme(this)
           this.$dialog.showModal()
         } else {
+          this._run?.abort()
           this.$dialog.close()
         }
         break
@@ -178,6 +181,12 @@ export class SeTraceDialog extends HTMLElement {
     this.$noiseVal.textContent = this.$noise.value
   }
 
+  /** A signal for a new trace, aborted when the dialog is dismissed. */
+  startRun (): AbortSignal {
+    this._run = new AbortController()
+    return this._run.signal
+  }
+
   /** Toggle the converting/busy state (disables Convert, swaps its label). */
   setBusy (busy: boolean): void {
     this.$okBtn.disabled = busy
@@ -199,6 +208,8 @@ export class SeTraceDialog extends HTMLElement {
     this.$preset.addEventListener('change', () => this.syncPreset())
     for (const slider of [this.$colors, this.$detail, this.$corners, this.$noise]) slider.addEventListener('input', () => this.syncValues())
 
+    // Escape closes the native dialog without going through the attribute
+    this.$dialog.addEventListener('close', () => this._run?.abort())
     $click(this.$cancelBtn, close)
     $click(this.$closeBtn, close)
     $click(this.$okBtn, () => {

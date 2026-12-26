@@ -288,11 +288,13 @@ class RightPanel {
       const img = traceDialog._targetImage
       if (!img) return
       traceDialog.setBusy(true)
+      const signal = traceDialog.startRun()
       try {
-        await traceImageToSvg(this.editor, img, e.detail.preset, e.detail.params)
-        traceDialog.setAttribute('dialog', 'close')
+        await traceImageToSvg(this.editor, img, e.detail.preset, e.detail.params, signal)
+        // a dismissed run leaves alone the dialog, which may have been opened again since
+        if (!signal.aborted) traceDialog.setAttribute('dialog', 'close')
       } catch (err) {
-        traceDialog.showError(err instanceof Error ? err.message : String(err))
+        if (!signal.aborted) traceDialog.showError(err instanceof Error ? err.message : String(err))
       }
     })
     this.historyPanel.init()
