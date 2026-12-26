@@ -78,4 +78,13 @@ describe('se-list-item', () => {
     expect(handler).toHaveBeenCalledTimes(1)
     expect(handler.mock.calls[0][0].detail).toEqual({ selectedItem: 'itemA' })
   })
+
+  it('picks with the primary button only', () => {
+    const el = mountElement('se-list-item', { value: 'itemA' })
+    const handler = vi.fn()
+    el.addEventListener('selectedindexchange', handler)
+    el.$menuitem.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }))
+    el.$menuitem.dispatchEvent(new MouseEvent('mousedown', { button: 1, bubbles: true }))
+    expect(handler).not.toHaveBeenCalled()
+  })
 })

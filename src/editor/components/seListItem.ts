@@ -91,6 +91,7 @@ export class SeListItem extends HTMLElement {
     this.$labelText = (this._shadowRoot.querySelector('.label-text') as HTMLSpanElement)
     this.imgPath = requireOwnerEditor(this).configObj.curConfig.imgPath
     this.$menuitem.addEventListener('mousedown', e => {
+      if (e.button) return // a right or middle press is not a pick
       this.$menuitem.dispatchEvent(new CustomEvent('selectedindexchange', {
         bubbles: true,
         composed: true,

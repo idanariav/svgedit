@@ -22,7 +22,7 @@ const { hasVisibleStroke } = await import('../../../packages/svgcanvas/core/path
 const buildContainer = () => {
   const container = document.createElement('div')
   const ids = [
-    'se-cmenu_canvas', 'angle', 'blur', 'selected_x', 'selected_y',
+    'se-cmenu_canvas', 'angle', 'blur', 'selected_x', 'selected_y', 'stroke_linejoin', 'stroke_linecap',
     'tool_undo', 'tool_redo', 'selLayerNames', 'rect_rx', 'rect_width', 'rect_height', 'arrange_switch'
   ]
   ids.forEach((id) => {

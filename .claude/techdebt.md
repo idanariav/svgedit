@@ -207,3 +207,10 @@ the zoom controls' centre (`BottomPanel.ts`) ignore `#workarea`'s padding. Repro
 12 px off centre at 100% and about 340 px off at 25%, where the canvas is the work area's width. One helper for "the
 document point in the middle of the view", measured from `#svgroot`'s screen box as `zoomAtPoint` and the rulers now do,
 would serve both.
+
+## Stroke width and Dash keep the last single shape's value on a multi-selection
+
+`TopPanel.update` runs for a single selection only, so with several shapes selected the Width and Dash fields still show
+what the last single selection had (Join, Cap and opacity follow the selection: `updateStrokeStyleLists`,
+`updateMultiOpacity`). Found 2026-12-26 while fixing `se-list`. The proper fix is one "what the selection shares" reader
+for every stroke field, blank when they differ, run where `updateStrokeStyleLists` runs.

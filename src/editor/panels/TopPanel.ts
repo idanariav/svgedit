@@ -81,33 +81,13 @@ class TopPanel {
     return this.editor.svgCanvas.pathActions
   }
 
-  setStrokeOpt (opt: Element, changeElem?: boolean): void {
-    const { id } = opt
-    const bits = id.split('_')
-    const [pre, val] = bits
-
-    if (changeElem) {
-      this.editor.svgCanvas.setStrokeAttr('stroke-' + pre, val)
-    }
-    opt.classList.add('current')
-    const elements = Array.prototype.filter.call(
-      opt.parentNode?.children ?? [],
-      function (child) {
-        return child !== opt
-      }
-    )
-    Array.from(elements).forEach(function (element) {
-      element.classList.remove('current')
-    })
-  }
-
   /**
    * Updates the toolbar (colors, opacity, etc) based on the selected element.
    * This function also updates the opacity and id elements that are in the
    * context panel.
    */
   update (): void {
-    const { $id, $req, $qa } = this.editor // container-scoped lookups (see EditorStartup constructor)
+    const { $req, $qa } = this.editor // container-scoped lookups (see EditorStartup constructor)
 
     // Each step is isolated: a throw in one (e.g. a stale DOM id after a
     // panel refactor) is logged and skipped instead of aborting every step
@@ -145,22 +125,6 @@ class TopPanel {
               this.selectedElement.getAttribute('stroke-dasharray') || 'none'
             $req('stroke_style').setAttribute('value', $req('stroke_style').value)
             this.updateDashFitButton()
-
-            let attr =
-              this.selectedElement.getAttribute('stroke-linejoin') || 'miter'
-
-            const joinOpt = $id('linejoin_' + attr)
-            if (joinOpt) {
-              this.setStrokeOpt(joinOpt)
-              $req('stroke_linejoin').setAttribute('value', attr)
-            }
-
-            attr = this.selectedElement.getAttribute('stroke-linecap') || 'butt'
-            const capOpt = $id('linecap_' + attr)
-            if (capOpt) {
-              this.setStrokeOpt(capOpt)
-              $req('stroke_linecap').setAttribute('value', attr)
-            }
           }
         }
       }],
@@ -188,6 +152,26 @@ class TopPanel {
   updateContextPanel (): void {
     updateContextPanel(this)
     this.updateGrayscaleButton()
+    this.updateStrokeStyleLists()
+  }
+
+  /**
+   * The Join and Cap lists show what the selection is drawn with (a group's members included), or nothing when they
+   * differ. With nothing selected they keep their value, as the other stroke fields do.
+   */
+  updateStrokeStyleLists (): void {
+    const shapes: Element[] = []
+    const collect = (el: Element): void => {
+      if (el.tagName !== 'g' && el.tagName !== 'a') shapes.push(el)
+      else Array.from(el.children).filter(c => c.tagName !== 'title' && c.tagName !== 'desc').forEach(collect)
+    }
+    this.editor.svgCanvas.getSelectedElements().forEach(el => { if (el) collect(el) })
+    if (!shapes.length) return
+    const styles = shapes.map(el => getComputedStyle(el))
+    for (const [id, prop] of [['stroke_linejoin', 'strokeLinejoin'], ['stroke_linecap', 'strokeLinecap']] as const) {
+      const [first, ...rest] = styles.map(style => style[prop])
+      this.editor.$req(id).setAttribute('value', rest.every(value => value === first) ? String(first) : '')
+    }
   }
 
   /**

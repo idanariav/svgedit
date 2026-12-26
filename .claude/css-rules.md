@@ -147,7 +147,7 @@ The same single-field + stacked-label treatment as `se-spin-input` (`.top-label`
 The same `--group-bg` tray as `se-select`, but the control is a custom `.trigger` button (field background and border, the current font rendered in its own face) opening a fixed-position `.fl-popover` in the same visual language as `se-font-library`: a `--chrome-bg` card, a `.fl-search` box and a scrollable `.fl-list` whose `.fl-item-preview` rows use their option's `font-family`. The active row uses `--accent-soft` / `--accent-border` with an accent check. Theme is synced by toggling `theme-dark` / `theme-light` on the host.
 
 ### `se-list` ([seList.ts](../src/editor/components/seList.ts))
-A 28 px icon trigger (`.select-container`, transparent, hover → `--icon-hover-bg`) and a `position: fixed` dropdown (`.options-container`: `--chrome-bg` card with `--chrome-border`, 10 px radius, `z-index: 100`, a flex column).
+A 28 px icon trigger (`.select-container`, transparent, hover → `--icon-hover-bg`) and a `position: fixed` dropdown (`.options-container`: `--chrome-bg` card with `--chrome-border`, 10 px radius, `z-index: 100`, a flex column). A list taller than the room beside its trigger is capped to it and scrolls (`setDropdownListPosition`). A value no item has (objects that differ) leaves the trigger blank; a list with no `title` of its own takes the shown item's as its tooltip. The list closes on a `pointerdown` outside it, on a pick, or when focus leaves it: not on `focusout` alone, because the editor takes focus on every press inside it.
 
 ### Appearance section
 

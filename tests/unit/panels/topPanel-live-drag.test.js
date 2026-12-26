@@ -15,7 +15,7 @@ const { default: TopPanel } = await import('../../../src/editor/panels/TopPanel.
 const buildContainer = () => {
   const container = document.createElement('div')
   const ids = [
-    'se-cmenu_canvas', 'angle', 'blur', 'selected_x', 'selected_y',
+    'se-cmenu_canvas', 'angle', 'blur', 'selected_x', 'selected_y', 'stroke_linejoin', 'stroke_linecap',
     'tool_topath', 'tool_smooth_path', 'tool_stroke_to_path',
     'tool_path_offset', 'clipmask_feather', 'rect_width', 'rect_height',
     'rect_rx', 'circle_cx', 'circle_cy', 'circle_r', 'circle_arc',

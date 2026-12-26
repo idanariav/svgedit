@@ -140,17 +140,17 @@ describe('se-list', () => {
     expect(el.height).toBe('20px')
   })
 
-  it('closes the dropdown on an outside mousedown but not on an inside one', () => {
+  it('closes the dropdown on an outside pointerdown but not on an inside one', () => {
     const el = mountList(basicItems)
     el.openDropdown()
 
     const outside = document.createElement('div')
     document.body.append(outside)
-    outside.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    outside.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }))
     expect(el.isDropdownOpen).toBe(false)
 
     el.openDropdown()
-    el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    el.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }))
     expect(el.isDropdownOpen).toBe(true)
   })
 
@@ -160,5 +160,46 @@ describe('se-list', () => {
     expect(css).toContain(':host([field]) #select-container')
     expect(css).toContain(':host([field]) #selected-value::after') // the chevron, inside the clickable part
     expect(el.hasAttribute('field')).toBe(true)
+  })
+
+  const iconItems = `
+    <se-list-item value="a" src="linejoin_miter.svg" title="title_a"></se-list-item>
+    <se-list-item value="b" src="linejoin_round.svg" title="title_b"></se-list-item>
+    <se-list-item value="c" src="linejoin_bevel.svg" title="title_c"></se-list-item>
+  `
+  const settle = () => new Promise(resolve => setTimeout(resolve, 20))
+  const selected = (el) => Array.from(el.items).filter(i => i.getAttribute('selected') === 'true').map(i => i.getAttribute('value'))
+
+  it('shows only the last of two values set in the same tick', async () => {
+    const el = mountList(iconItems)
+    await settle()
+    el.setAttribute('value', 'b')
+    el.setAttribute('value', 'c')
+    await settle()
+    expect(el.$selection.children.length).toBe(1)
+    expect(el.$selection.firstElementChild.getAttribute('title')).toBe('title_c')
+    expect(selected(el)).toEqual(['c'])
+  })
+
+  it('goes blank for a value none of its items has (several objects that differ)', async () => {
+    const el = mountList(iconItems)
+    await settle()
+    el.setAttribute('value', '')
+    await settle()
+    expect(el.$selection.children.length).toBe(0)
+    expect(selected(el)).toEqual([])
+  })
+
+  it('names the picked item in the trigger tooltip when the list has no title of its own', () => {
+    const el = mountList(iconItems)
+    expect(el.$dropdown.title).toBe('title_a')
+    el.setAttribute('value', 'b')
+    expect(el.$dropdown.title).toBe('title_b')
+  })
+
+  it('keeps its own title as the trigger tooltip', () => {
+    const el = mountList(iconItems, { title: 'own_title' })
+    el.setAttribute('value', 'b')
+    expect(el.$dropdown.title).toBe('own_title')
   })
 })

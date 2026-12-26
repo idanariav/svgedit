@@ -337,10 +337,8 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
             if (areaTexts.length) $req('tool_text_valign').value = topPanel.editor.svgCanvas.getTextValign(areaTexts[0])
             $req('tool_font_family').value = elem.getAttribute('font-family') ?? ''
             showFontNote(topPanel, elem)
-            $req('tool_text_anchor').setAttribute(
-              'value',
-              elem.getAttribute('text-anchor') ?? ''
-            )
+            // what the text is drawn with: no attribute is `start`, and a parent or a style declaration may set it
+            $req('tool_text_anchor').setAttribute('value', getComputedStyle(elem).textAnchor || 'start')
             // Show at most 1 decimal so resized sizes read "20.4" not "20.41258606"
             $req('font_size').value = Number(
               parseFloat(elem.getAttribute('font-size') ?? '').toFixed(1)
