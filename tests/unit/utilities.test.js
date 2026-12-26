@@ -247,6 +247,12 @@ describe('utilities', function () {
     assert.equal(closeEnough.test(getPathDFromElement(elem)), true)
     elem.remove()
 
+    // as the browser draws them: a radius left out is the other one, and neither passes half its side
+    const corners = (attr) => getPathDFromElement(mockCreateSVGElement({ element: 'rect', attr: { x: '0', y: '0', width: '10', height: '20', ...attr } }))
+    assert.equal(corners({ rx: '4' }), corners({ rx: '4', ry: '4' }))
+    assert.equal(corners({ ry: '4' }), corners({ rx: '4', ry: '4' }))
+    assert.equal(corners({ rx: '50' }), corners({ rx: '5', ry: '10' }))
+
     elem = mockCreateSVGElement({
       element: 'line',
       attr: { id: 'line', x1: '0', y1: '1', x2: '5', y2: '6' }

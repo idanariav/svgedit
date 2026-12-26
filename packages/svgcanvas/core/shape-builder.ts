@@ -19,11 +19,11 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { getPaperScope, getStyleAttrs as getBaseStyleAttrs, scaleStrokeWidth, toAbsolutePathData } from './paper-utils.ts'
+import { getPaperScope, scaleStrokeWidth, toAbsolutePathData } from './paper-utils.ts'
 import { buildPlanarMap } from './planar-map.ts'
 import type { PlanarMap } from './planar-map.ts'
 import { MIN_PIECE_AREA } from './pathfinder.ts'
-import { elementToShape, getBakedStyleScale, getStyleSourceElem, intoContentFrame, intoParentFrame, parentFrameOf, parentFrameScale } from './shape-input.ts'
+import { elementToShape, intoContentFrame, intoParentFrame, lookOfShape, parentFrameOf, parentFrameScale } from './shape-input.ts'
 import type { MapShape } from './planar-map.ts'
 import type { PathfinderFailure } from './boolean-ops.ts'
 
@@ -69,14 +69,6 @@ const MAX_LINE_SAMPLES = 5000
 export const createShapeBuilder = (canvas: SvgCanvas): ShapeBuilder => {
   let session: Session | null = null
   let cache: { sig: string, source: Element[], entries: Entry[], map: PlanarMap } | null = null
-
-  const getStyleAttrs = (elem: Element): Record<string, string> => {
-    const source = getStyleSourceElem(elem)
-    const attrs = getBaseStyleAttrs(source, ['stroke-linejoin', 'stroke-linecap'])
-    // the transforms baked into the geometry carry over to stroke-width (see getMatrixScale in paper-utils)
-    scaleStrokeWidth(attrs, getBakedStyleScale(source, elem) * parentFrameScale(elem), source)
-    return attrs
-  }
 
   const begin = (elems?: Element[], options: BuilderOptions = DEFAULT_BUILDER_OPTIONS): BuilderBegin => {
     session = null
@@ -161,7 +153,7 @@ export const createShapeBuilder = (canvas: SvgCanvas): ShapeBuilder => {
         for (const group of map.components([...picked])) {
           const faces = group.map((id) => map.faces[id])
           const top = Math.max(-1, ...faces.map((f) => f.sources[f.sources.length - 1] ?? -1))
-          const path = makePath(map.outline(group), top >= 0 ? getStyleAttrs(entries[top].elem) : null, cursor!)
+          const path = makePath(map.outline(group), top >= 0 ? lookOfShape(entries[top].elem) : null, cursor!)
           cursor!.after(path)
           cursor = path
           merged.push(path)
@@ -174,7 +166,7 @@ export const createShapeBuilder = (canvas: SvgCanvas): ShapeBuilder => {
         const rest = map.faces.filter((f) => f.sources.includes(s) && !picked.has(f.id)).map((f) => f.id)
         const d = rest.length ? map.outline(rest) : ''
         if (d) {
-          const replacement = makePath(d, getStyleAttrs(e.elem), e.elem)
+          const replacement = makePath(d, lookOfShape(e.elem), e.elem)
           e.elem.before(replacement)
           kept.push(replacement)
         }

@@ -2,46 +2,63 @@
  * Drawn elements as the shapes of a planar map (`planar-map.ts`), shared by the Pathfinder operations (`boolean-ops.ts`)
  * and the Shape Builder (`shape-builder.ts`): a path-convertible element, or a `<g>`/`<a>` whose (recursive) leaves
  * together make one shape, each leaf positioned in the group's frame with the group's own transform applied last, and
- * filled by its own `fill-rule`. Also the style rules both tools share: where a result takes its look from, and the
- * stroke-width correction for the transforms baked into the geometry.
+ * filled by its own `fill-rule`. Hidden members take no part; a group holding something that is not a shape (text, an
+ * image) is no shape at all, since replacing it would lose that. Also the style rules both tools share: the look a result
+ * takes from a shape, and the stroke correction for the transforms baked into the geometry.
  *
  * @module shape-input
  * @license MIT
  */
 
-import { getMatrixScale, getOwnTransformScale, svgToPaper } from './paper-utils.ts'
+import { BASE_STYLE_ATTRS, getMatrixScale, getOwnTransformScale, getStyleAttrs, scaleStrokeWidth, svgToPaper } from './paper-utils.ts'
+import { blendModeOf } from './transparency.ts'
+import { UNPAINTED } from './inherited-paint.ts'
 import { getTransformList, transformListToTransform, matrixMultiply, isIdentity } from './math.ts'
 import SvgPath from 'svgpath'
-import { warn } from '../common/logger.ts'
 import type { FillRule, MapShape } from './planar-map.ts'
 
-// Element types that cannot be converted to a path (mirrors the check in svgToPaper) — used when walking into a group
-// to find its leaf shapes.
-const NON_PATH_TAGS = new Set(['text', 'tspan', 'image', 'use', 'symbol', 'defs'])
+// The elements that are outlines; anything else a group paints (text, an image, a <use>) cannot be combined.
+const SHAPE_TAGS = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon'])
 
 // Container tags whose children are merged into one shape instead of being a leaf shape (groups and, per svgedit
 // convention, hyperlink wrappers).
 const CONTAINER_TAGS = new Set(['g', 'a'])
 
-/**
- * Recursively collect the leaf (path-convertible) shapes inside a `<g>`/`<a>` container.
- * Returns `[elem]` unchanged if it isn't a container.
- */
-export const collectLeaves = (elem: Element): Element[] => {
-  if (!CONTAINER_TAGS.has(elem.tagName)) return [elem]
+/** What `elem` itself says a presentation property is (its attribute, else its inline style), or null when it leaves it to its parent. */
+const own = (elem: Element, name: string): string | null => {
+  const value = (elem.getAttribute(name) ?? (elem as SVGElement).style?.getPropertyValue?.(name))?.trim()
+  return value && value !== 'inherit' ? value : null
+}
+
+/** A presentation property of `elem`: its own, else that of the nearest ancestor that sets it. */
+const inherited = (elem: Element, name: string): string | null => {
+  for (let el: Element | null = elem; el && el.tagName !== 'svg'; el = el.parentElement) {
+    const value = own(el, name)
+    if (value !== null) return value
+  }
+  return null
+}
+
+/** Everything a container shows, recursively: hidden members (and titles, defs, …) are left out. */
+const shownLeaves = (container: Element): Element[] => {
   const leaves: Element[] = []
-  for (const child of elem.children) {
-    if (child.tagName === 'title') continue
+  for (const child of container.children) {
+    if (UNPAINTED.has(child.tagName) || own(child, 'display') === 'none') continue
     if (CONTAINER_TAGS.has(child.tagName)) {
-      leaves.push(...collectLeaves(child))
-    } else if (NON_PATH_TAGS.has(child.tagName)) {
-      warn(`Cannot convert <${child.tagName}> to path — skipped`, null, 'shape-input')
-    } else {
+      leaves.push(...shownLeaves(child))
+    } else if (!['hidden', 'collapse'].includes(inherited(child, 'visibility') ?? '')) {
       leaves.push(child)
     }
   }
   return leaves
 }
+
+/**
+ * Recursively collect the leaf shapes a `<g>`/`<a>` container shows.
+ * Returns `[elem]` unchanged if it isn't a container.
+ */
+export const collectLeaves = (elem: Element): Element[] =>
+  CONTAINER_TAGS.has(elem.tagName) ? shownLeaves(elem).filter((leaf) => SHAPE_TAGS.has(leaf.tagName)) : [elem]
 
 /**
  * Compose the transform of every `<g>`/`<a>` ancestor of `elem`, stopping (exclusive) at `stopElem`. Mirrors
@@ -116,15 +133,28 @@ export const getBakedStyleScale = (styleElem: Element, elem: Element): number =>
   return scale
 }
 
-/** A presentation property of `elem`: its attribute, else its inline style, else the nearest ancestor that sets it. */
-const inherited = (elem: Element, name: string): string | null => {
-  for (let el: Element | null = elem; el && el.tagName !== 'svg'; el = el.parentElement) {
-    const attr = el.getAttribute(name)
-    if (attr !== null) return attr.trim()
-    const inline = (el as SVGElement).style?.getPropertyValue?.(name)
-    if (inline) return inline.trim()
+/**
+ * The look of `elem` as attributes for a `<path>` that replaces it, in the content root's frame. A group's look is that of
+ * its bottom-most shape as the groups up to and including `elem` paint it: what the shape inherits from them, their
+ * opacities multiplied into its own, and a blend mode of theirs.
+ */
+export const lookOfShape = (elem: Element): Record<string, string> => {
+  const source = getStyleSourceElem(elem)
+  const attrs = getStyleAttrs(source)
+  for (const name of BASE_STYLE_ATTRS) if (attrs[name] === 'inherit') delete attrs[name]
+  for (let group = source.parentElement; group && group !== elem.parentElement; group = group.parentElement) {
+    for (const name of BASE_STYLE_ATTRS) {
+      const value = own(group, name)
+      if (value === null) continue
+      if (name === 'opacity') attrs.opacity = String(Number((parseFloat(attrs.opacity ?? '1') * parseFloat(value)).toFixed(6)))
+      else attrs[name] ??= value
+    }
+    const mode = blendModeOf(group)
+    if (mode !== 'normal') attrs.style = `mix-blend-mode: ${mode}`
   }
-  return null
+  // the transforms baked into the geometry (its own, and its parents') carry over to the stroke
+  scaleStrokeWidth(attrs, getBakedStyleScale(source, elem) * parentFrameScale(elem), source)
+  return attrs
 }
 
 /** `evenodd` when the element (or what it inherits from) says so; `nonzero` otherwise. */
@@ -138,13 +168,16 @@ export type CloseOpen = 'all' | 'filled' | 'none'
 
 /**
  * The map shape of `elem`, in the frame of its parent (its own transform applied), or null when nothing in it converts
- * to a path (text, images, an empty group). The paper items are detached: nothing to clean up.
+ * to a path (text, images, an empty group), or when a group shows something that does not. The paper items are detached:
+ * nothing to clean up.
  */
 export const elementToShape = (elem: Element, scope: paper.PaperScope, closeOpen: CloseOpen): MapShape | null => {
   const container = CONTAINER_TAGS.has(elem.tagName)
   const items: Array<paper.Path | paper.CompoundPath> = []
   const parts: MapShape['parts'] = []
-  for (const leaf of collectLeaves(elem)) {
+  const leaves = container ? shownLeaves(elem) : [elem]
+  if (container && leaves.some((leaf) => !SHAPE_TAGS.has(leaf.tagName) || leaf.hasAttribute('data-frame'))) return null
+  for (const leaf of leaves) {
     const item = svgToPaper(leaf, scope, { asCompoundPath: true, detached: true })
     if (!item) continue
     items.push(item)

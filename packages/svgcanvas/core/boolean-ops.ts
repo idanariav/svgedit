@@ -11,11 +11,11 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { getPaperScope, getStyleAttrs, scaleStrokeWidth, toAbsolutePathData } from './paper-utils.ts'
+import { getPaperScope, scaleStrokeWidth, toAbsolutePathData } from './paper-utils.ts'
 import { buildPlanarMap } from './planar-map.ts'
 import { pathfinderPieces, MIN_SHAPES } from './pathfinder.ts'
 import type { PathfinderOp } from './pathfinder.ts'
-import { elementToShape, getBakedStyleScale, getStyleSourceElem, intoContentFrame, intoParentFrame, parentFrameScale } from './shape-input.ts'
+import { elementToShape, intoContentFrame, intoParentFrame, lookOfShape, parentFrameScale } from './shape-input.ts'
 import type { MapShape } from './planar-map.ts'
 
 export { collectLeaves, getAncestorMatrix, getStyleSourceElem, getBakedStyleScale } from './shape-input.ts'
@@ -41,7 +41,8 @@ const fail = (reason: PathfinderFailure): PathfinderOutcome => ({ ok: false, rea
 /** Run `op` on the selection. */
 const performPathfinder = (op: PathfinderOp, canvas: SvgCanvas): PathfinderOutcome => {
   // back to front: the stacking order is the document order
-  const elems = [...new Set(canvas.getSelectedElements().filter((el): el is Element => Boolean(el)))]
+  // a frame is an export region, not art: it takes no part
+  const elems = [...new Set(canvas.getSelectedElements().filter((el): el is Element => Boolean(el) && !el!.hasAttribute('data-frame')))]
     .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
   if (elems.length < MIN_SHAPES) return fail('select')
 
@@ -56,15 +57,8 @@ const performPathfinder = (op: PathfinderOp, canvas: SvgCanvas): PathfinderOutco
   const built = buildPlanarMap(shapes, scope)
   if ('error' in built) return fail(built.error)
 
-  // the look of each shape: its style source's attributes, stroke-width corrected for the transforms baked into the geometry
-  // (its own, and its parents', which put the geometry into the content root's frame)
-  const styleElems = elems.map(getStyleSourceElem)
-  const styles = styleElems.map((styleElem, i) => {
-    const attrs = getStyleAttrs(styleElem)
-    scaleStrokeWidth(attrs, getBakedStyleScale(styleElem, elems[i]) * parentFrameScale(elems[i]), styleElem)
-    return attrs
-  })
-  const pieces = pathfinderPieces(op, built.map, elems.length, (i) => JSON.stringify(styles[i]))
+  const styles = elems.map(lookOfShape)
+  const pieces = pathfinderPieces(op, built.map, elems.length, (i) => JSON.stringify(Object.entries(styles[i]).sort()))
   if (!pieces.length) return fail('empty')
 
   canvas.transact(LABELS[op], () => {

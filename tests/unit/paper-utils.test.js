@@ -35,6 +35,16 @@ describe('paper-utils', () => {
   })
 
   describe('getStyleAttrs', () => {
+    it('carries how the stroke is drawn: dashes, caps and joins', () => {
+      const elem = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      const drawn = { 'stroke-dasharray': '6 2', 'stroke-dashoffset': '1', 'stroke-linecap': 'round', 'stroke-linejoin': 'bevel', 'stroke-miterlimit': '3' }
+      for (const [k, v] of Object.entries(drawn)) elem.setAttribute(k, v)
+      expect(getStyleAttrs(elem)).toEqual(drawn)
+      const attrs = getStyleAttrs(elem)
+      scaleStrokeWidth(attrs, 2)
+      expect(attrs).toMatchObject({ 'stroke-dasharray': '12 4', 'stroke-dashoffset': '2' })
+    })
+
     it('includes paint-order so boolean/shape-builder/cutter results keep the "stroke grows outward" rendering', () => {
       const elem = document.createElementNS('http://www.w3.org/2000/svg', 'path')
       elem.setAttribute('stroke-width', '4')

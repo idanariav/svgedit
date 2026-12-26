@@ -84,14 +84,16 @@ export const getPathDFromElement = (elem: Element): string | null | undefined =>
       d = `M${elem.getAttribute('points')} Z`
       break
     case 'rect': {
-      rx = Number(elem.getAttribute('rx'))
-      ry = Number(elem.getAttribute('ry'))
       // From the attributes: getBBox() of a hidden (display:none) rect is all zeros, which collapsed a hidden
       // blend key (and any hidden rect converted to a path) to a point. A non-numeric value (a percentage) still
       // asks the browser.
       const box = ['x', 'y', 'width', 'height'].map((n) => Number(elem.getAttribute(n) || 0))
       const b = box.every(Number.isFinite) ? null : (elem as SVGGraphicsElement).getBBox()
       const [x, y, w, h] = b ? [b.x, b.y, b.width, b.height] : box
+      // corners as the browser draws them: a radius left out is the other one, and neither passes half its side
+      const [ownRx, ownRy] = ['rx', 'ry'].map((n) => elem.hasAttribute(n) ? Number(elem.getAttribute(n)) : NaN)
+      rx = Math.max(0, Math.min((Number.isNaN(ownRx) ? ownRy : ownRx) || 0, w / 2))
+      ry = Math.max(0, Math.min((Number.isNaN(ownRy) ? ownRx : ownRy) || 0, h / 2))
       num = 4 - num // Why? Because!
 
       d =

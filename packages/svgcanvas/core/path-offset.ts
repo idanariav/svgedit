@@ -258,7 +258,7 @@ export const createPathOffset = (canvas: SvgCanvas): PathOffsetApi => {
     const styleAttrs = getStyleAttrs(elem)
     styleAttrs.fill = (hasFill ? fill : stroke) as string
     styleAttrs.stroke = 'none'
-    delete styleAttrs['stroke-width']
+    for (const name of Object.keys(styleAttrs)) if (name.startsWith('stroke-')) delete styleAttrs[name]
 
     replaceWithPath(elem, d, styleAttrs)
   }

@@ -362,3 +362,113 @@ test.describe('Shape builder tool', () => {
     expect(await page.locator('#shapeBuilderOverlay path').count()).toBe(0)
   })
 })
+
+const layer = (body) => `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title>${body}</g></svg>`
+
+/** the named attributes of every result path */
+const attrsOf = (page, names) => page.evaluate((names) => [...document.querySelectorAll('#svgcontent path')]
+  .map((p) => Object.fromEntries(names.map((n) => [n, p.getAttribute(n)]))), names)
+
+const stubAlerts = (page) => page.evaluate(() => { window.__alerts = []; window.seAlert = (t) => window.__alerts.push(t) })
+
+test.describe('Pathfinder keeps the look and the content', () => {
+  test('a result keeps the dashes, caps and joins of the shape it looks like', async ({ page }) => {
+    const stroke = 'stroke="#000" stroke-width="4" stroke-dasharray="8 4" stroke-dashoffset="2" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="7"'
+    await load(page, layer(`<rect id="a" x="0" y="0" width="100" height="100" fill="#ff0000" ${stroke} />
+      <rect id="b" x="50" y="50" width="100" height="100" fill="#00ff00" ${stroke} />`))
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_union')
+    expect(await attrsOf(page, ['stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit']))
+      .toEqual([{ 'stroke-dasharray': '8 4', 'stroke-dashoffset': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-miterlimit': '7' }])
+  })
+
+  test('a group keeps what it paints its shapes with: inherited paint, its opacity and blend mode', async ({ page }) => {
+    await load(page, layer(`<rect id="r" x="90" y="90" width="50" height="50" fill="#0000ff" />
+      <g id="grp" fill="#ff0000" stroke="#000000" stroke-width="3" opacity="0.5" style="mix-blend-mode: multiply">
+        <rect x="0" y="0" width="60" height="60" /><rect x="40" y="40" width="60" height="60" /></g>`))
+    await select(page, ['r', 'grp'])
+    await run(page, 'bool_union')
+    expect(await attrsOf(page, ['fill', 'stroke', 'stroke-width', 'opacity', 'style']))
+      .toEqual([{ fill: '#ff0000', stroke: '#000000', 'stroke-width': '3', opacity: '0.5', style: 'mix-blend-mode: multiply' }])
+  })
+
+  test('a group holding text is refused instead of losing the text', async ({ page }) => {
+    await load(page, layer(`<g id="grp"><rect x="0" y="0" width="60" height="60" fill="#ff0000" /><text id="t" x="5" y="30">hello</text></g>
+      <rect id="r" x="40" y="40" width="50" height="50" fill="#00ff00" />`))
+    await stubAlerts(page)
+    await select(page, ['grp', 'r'])
+    await run(page, 'bool_union')
+    expect(await page.locator('#svgcontent text').count()).toBe(1)
+    expect(await page.locator('#svgcontent path').count()).toBe(0)
+    expect(await page.evaluate(() => window.__alerts.length)).toBe(1)
+  })
+
+  test('a hidden shape inside a group does not come back as part of the result', async ({ page }) => {
+    await load(page, layer(`<g id="grp"><rect x="0" y="0" width="60" height="60" fill="#ff0000" /><rect x="200" y="200" width="60" height="60" fill="#ff0000" display="none" /></g>
+      <rect id="r" x="40" y="40" width="50" height="50" fill="#00ff00" />`))
+    await select(page, ['grp', 'r'])
+    await run(page, 'bool_union')
+    expect(await fillsAt(page, 230, 230)).toEqual([])
+    expect(await fillsAt(page, 20, 20)).toHaveLength(1)
+  })
+
+  test('a selected frame is not an operand', async ({ page }) => {
+    await load(page, layer(`<rect id="f" data-frame="1" x="0" y="0" width="400" height="300" fill="transparent" stroke="#3b82f6" />
+      <rect id="a" x="0" y="0" width="100" height="100" fill="#ff0000" /><rect id="b" x="50" y="50" width="100" height="100" fill="#00ff00" />`))
+    await select(page, ['f', 'a', 'b'])
+    await run(page, 'bool_union')
+    expect(await page.locator('#svgcontent rect[data-frame]').count()).toBe(1)
+    expect(await fillsAt(page, 300, 200)).toEqual([])
+    expect(await fillsAt(page, 75, 75)).toHaveLength(1)
+  })
+
+  test('dashes scale with the transform baked into the geometry', async ({ page }) => {
+    await load(page, layer(`<rect id="a" x="0" y="0" width="50" height="50" transform="scale(2)" fill="#ff0000" stroke="#000" stroke-width="2" stroke-dasharray="4, 2" />
+      <rect id="b" x="80" y="80" width="50" height="50" fill="#ff0000" />`))
+    await select(page, ['b', 'a'])
+    await run(page, 'bool_subtract')
+    expect(await attrsOf(page, ['stroke-width', 'stroke-dasharray'])).toEqual([{ 'stroke-width': '4', 'stroke-dasharray': '8, 4' }])
+  })
+
+  test('Shape Builder leaves a group holding text alone and keeps a group\'s paint', async ({ page }) => {
+    await load(page, layer(`<g id="words"><rect x="0" y="0" width="60" height="60" fill="#ff0000" /><text x="5" y="30">hello</text></g>
+      <g id="red" fill="#ff0000"><rect x="20" y="20" width="60" height="60" /></g>
+      <rect id="r" x="50" y="50" width="50" height="50" fill="#00ff00" />`))
+    const made = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.shapeBuilder.begin(['words', 'red', 'r'].map((id) => document.querySelector(`#svgcontent #${id}`)))
+      return c.shapeBuilder.apply([c.shapeBuilder.hitTest(30, 70)], 'delete')?.length
+    })
+    expect(made).toBeGreaterThan(0)
+    expect(await page.locator('#svgcontent #words text').count()).toBe(1)
+    expect(await attrsOf(page, ['fill'])).toEqual([{ fill: '#ff0000' }])
+  })
+
+  test('a rect with a radius larger than half its side is rounded as drawn', async ({ page }) => {
+    await load(page, layer(`<rect id="a" x="0" y="0" width="100" height="100" rx="500" fill="#ff0000" />
+      <rect id="b" x="200" y="0" width="20" height="20" fill="#ff0000" />`))
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_union')
+    expect(await fillsAt(page, 4, 4)).toEqual([])
+    expect(await fillsAt(page, 50, 2)).toHaveLength(1)
+    expect(await fillsAt(page, -20, 50)).toEqual([])
+  })
+
+  test('merge joins shapes that look the same, whether a group or the shape itself paints them', async ({ page }) => {
+    await load(page, layer(`<g id="g" stroke="#000000" fill="#ff0000"><rect x="0" y="0" width="60" height="60" /></g>
+      <rect id="r" x="40" y="40" width="60" height="60" fill="#ff0000" stroke="#000000" />`))
+    await select(page, ['g', 'r'])
+    await run(page, 'bool_merge')
+    expect(await page.locator('#svgcontent path').count()).toBe(1)
+  })
+
+  test('a rect with only rx keeps its round corners', async ({ page }) => {
+    await load(page, layer(`<rect id="a" x="0" y="0" width="100" height="100" rx="40" fill="#ff0000" />
+      <rect id="b" x="200" y="0" width="100" height="100" ry="40" fill="#ff0000" />`))
+    await select(page, ['a', 'b'])
+    await run(page, 'bool_union')
+    expect(await fillsAt(page, 4, 4)).toEqual([])
+    expect(await fillsAt(page, 204, 4)).toEqual([])
+    expect(await fillsAt(page, 50, 4)).toHaveLength(1)
+  })
+})

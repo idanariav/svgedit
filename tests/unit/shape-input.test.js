@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
-import { fillRuleOf, paintsArea, parentFrameOf, parentFrameScale, intoParentFrame } from '../../packages/svgcanvas/core/shape-input.ts'
+import { collectLeaves, lookOfShape, fillRuleOf, paintsArea, parentFrameOf, parentFrameScale, intoParentFrame } from '../../packages/svgcanvas/core/shape-input.ts'
 
 const el = (tag, attrs = {}, parent = null) => {
   const e = document.createElementNS(NS.SVG, tag)
@@ -48,6 +48,33 @@ describe('shape-input', () => {
       expect(fillRuleOf(el('path', {}, g))).toBe('evenodd')
       // the element's own value wins over its group's
       expect(fillRuleOf(el('path', { 'fill-rule': 'nonzero' }, g))).toBe('nonzero')
+    })
+  })
+
+  describe('collectLeaves()', () => {
+    it('leaves out what a group does not show', () => {
+      const g = el('g')
+      el('title', {}, g)
+      const shown = el('rect', {}, g)
+      el('rect', { display: 'none' }, g)
+      el('rect', { visibility: 'hidden' }, g)
+      const hidden = el('g', { visibility: 'hidden' }, g)
+      el('rect', {}, hidden)
+      const back = el('rect', { visibility: 'visible' }, hidden)
+      expect(collectLeaves(g)).toEqual([shown, back])
+    })
+  })
+
+  describe('lookOfShape()', () => {
+    it('is what the group paints its bottom shape with, opacities multiplied', () => {
+      const g = el('g', { fill: '#f00', opacity: '0.5', 'stroke-dasharray': '4 2' })
+      el('rect', { opacity: '0.5', stroke: '#000' }, g)
+      expect(lookOfShape(g)).toEqual({ fill: '#f00', stroke: '#000', 'stroke-dasharray': '4 2', opacity: '0.25' })
+    })
+
+    it('takes nothing from above the element itself', () => {
+      const layer = el('g', { fill: '#f00', opacity: '0.5' })
+      expect(lookOfShape(el('rect', {}, layer))).toEqual({})
     })
   })
 

@@ -32,7 +32,7 @@ export const needsTwoSiblings: Gate = (editor) => {
 
 /** the Pathfinder operations take two or more path-convertible shapes */
 export const needsShapes: Gate = (editor) => {
-  const list = selectedOf(editor)
+  const list = selectedOf(editor).filter((el) => !el.hasAttribute('data-frame'))
   if (list.length < 2) return 'Select two or more shapes'
   const bad = list.find((el) => ['text', 'image'].includes(el.tagName.toLowerCase()))
   return bad ? 'Text and images can’t be combined' : true

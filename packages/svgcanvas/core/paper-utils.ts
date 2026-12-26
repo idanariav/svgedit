@@ -31,7 +31,10 @@ export const getPaperScope = (): paper.PaperScope => {
 
 // Style attributes inherited when a paper.js result is turned back into an
 // SVG element.
-const BASE_STYLE_ATTRS = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'opacity', 'paint-order']
+export const BASE_STYLE_ATTRS = [
+  'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-dashoffset',
+  'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'opacity', 'paint-order'
+]
 
 /**
  * Collect inheritable style attributes from an element, and its blend mode (as the `style` it is written in, see
@@ -71,11 +74,17 @@ export const getMatrixScale = (m: SVGMatrix): number => Math.sqrt(Math.abs((m.a 
 export const getOwnTransformScale = (elem: Element): number => getMatrixScale(getMatrix(elem))
 
 /**
- * Scale `styleAttrs['stroke-width']` in place by `scale`. With `source` (the element the style was read from) the width it
+ * Scale `styleAttrs['stroke-width']` (and the dash lengths) in place by `scale`. With `source` (the element the style was read from) the width it
  * paints with is scaled, its own attribute, an inherited one or the initial 1, and only when it paints a stroke; without, only a
  * stroke-width present in `styleAttrs`. No-op when the scale is ~1 (the common case).
  */
 export const scaleStrokeWidth = (styleAttrs: Record<string, string>, scale: number, source?: Element): void => {
+  if (scale > 0 && Math.abs(scale - 1) > 1e-9) {
+    for (const name of ['stroke-dasharray', 'stroke-dashoffset']) {
+      const value = styleAttrs[name]
+      if (value) styleAttrs[name] = value.replace(/-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/gi, (n) => String(Number((Number(n) * scale).toFixed(6))))
+    }
+  }
   if (source) {
     Object.assign(styleAttrs, strokeForBake(source, { a: scale, d: scale, e: 0, f: 0 }))
     return
