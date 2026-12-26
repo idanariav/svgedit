@@ -1079,7 +1079,8 @@ class EditorStartup {
             if (!imported) throw new Error(`Unknown extension: ${extname}`)
             if (!imported.default) throw new Error(`Extension ${extname} has no default export`)
             const { name = extname, init: initfn } = imported.default
-            return this.addExtension(name, (initfn && (() => initfn(this))) as () => unknown, { langParam: 'en' }) /** @todo  change to current lng */
+            // awaited here: an `init` or `callback` that fails must land in this catch, not reject the whole load
+            return await this.addExtension(name, (initfn && (() => initfn(this))) as () => unknown, { langParam: 'en' }) /** @todo  change to current lng */
           } catch (err) {
             // Todo: Add config to alert any errors
             logError('Extension failed to load: ' + extname + '; ', err, 'EditorStartup')

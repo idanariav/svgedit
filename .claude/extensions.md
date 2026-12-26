@@ -65,14 +65,16 @@ They are statically resolved through
 which eagerly globs every `ext-*/ext-*.{js,ts}` so Rollup bundles them into the
 single `Editor.ts`.
 
-1. Host calls `editor.setConfig({ extensions: ['ext-polystar', 'ext-grid', ...] })`
+1. The list is `defaultExtensions` plus whatever the host asks for with `editor.setConfig({ extensions: [...] })`, each name once
+   (`noDefaultExtensions` keeps only the asked ones; `disabledFeatures` removes names from either)
 2. `EditorStartup.extAndLocaleFunc()` iterates the list and resolves each from
    the registry:
    ```js
    const imported = getExtension(name)          // from extensionRegistry.ts
    svgCanvas.addExtension(imported.default.name, () => imported.default.init(editor), …)
    ```
-3. `svgCanvas.addExtension()` awaits `init(editor)` and stores the returned hooks
+3. `svgCanvas.addExtension()` awaits `init(editor)` and stores the returned hooks. A feature whose `init` or `callback` throws is
+   logged and left at that: the others load and start-up finishes (`tests/e2e/extension-loading.spec.js`)
 4. Canvas events then dispatch to all registered extension hooks. Valid hook names live in `packages/svgcanvas/core/extension-hooks.ts` (`EXTENSION_HOOKS`); `addExtension` warns about unknown function members and `runExtensions` about unknown dispatches. Add a new hook there first, with a payload typedef (`ExtensionHookPayloads`); a test fails if a dispatched hook is unregistered or a registered one is never dispatched. `ext-puppet-warp` deliberately keeps its own window-capture Escape listener instead of `keyDown` (ordering vs. the hotkey dispatcher).
 
 > **Adding a new built-in extension:** drop it in `extensions/ext-<name>/` and

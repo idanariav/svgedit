@@ -111,6 +111,23 @@ describe('ConfigObj', () => {
     expect(cfg.pref('bkgd_color')).not.toBe('#123456')
   })
 
+  describe('explicit extensions', () => {
+    it('are added to the defaults, each name once', () => {
+      const cfg = new ConfigObj(stubEditor())
+      cfg.setConfig({ extensions: ['ext-theme-toggle', 'ext-grid'] })
+      cfg.setupCurConfig()
+      expect(cfg.curConfig.extensions).toEqual([...cfg.defaultExtensions, 'ext-theme-toggle'])
+    })
+
+    it('are listed once without the defaults too, however often they were asked for', () => {
+      const cfg = new ConfigObj(stubEditor())
+      cfg.setConfig({ noDefaultExtensions: true, extensions: ['ext-grid'] })
+      cfg.setConfig({ extensions: ['ext-grid', 'ext-shapes'] })
+      cfg.setupCurConfig()
+      expect(cfg.curConfig.extensions).toEqual(['ext-grid', 'ext-shapes'])
+    })
+  })
+
   describe('disabledFeatures', () => {
     it('leaves the named built-ins out of the defaults, with or without the ext- prefix', () => {
       const cfg = new ConfigObj(stubEditor())

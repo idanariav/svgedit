@@ -412,9 +412,8 @@ export default class ConfigObj {
     const curConfig = { ...this.defaultConfig, ...this.curConfig } // Now safe to merge with priority for curConfig in the event any are already set
 
     // Now deal with extensions and other array config
-    if (!curConfig.noDefaultExtensions) {
-      curConfig.extensions = [...this.defaultExtensions]
-    }
+    const asked = curConfig.extensions ?? []
+    curConfig.extensions = [...new Set(curConfig.noDefaultExtensions ? asked : [...this.defaultExtensions, ...asked])]
     if (curConfig.disabledFeatures?.length) {
       const off = new Set(curConfig.disabledFeatures.map((name: string) => (name.startsWith('ext-') ? name : `ext-${name}`)))
       curConfig.extensions = (curConfig.extensions ?? []).filter((name: string) => !off.has(name))
