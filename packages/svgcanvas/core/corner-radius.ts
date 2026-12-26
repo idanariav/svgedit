@@ -47,7 +47,7 @@ import { registerGeometryRemap } from './geometry-remap-registry.ts'
 import type { RemapPoint, RemapScale } from './geometry-remap-registry.ts'
 import { registerLiveStage, stackSource, canAddStage, planStack, removalSet, commitPlan } from './live-stack.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
-import { parseAnchors, hasIn, hasOut, isLineSegment, sameAnchorGeometry, CLOSE_TOL } from './anchor-path.ts'
+import { parseAnchors, hasIn, hasOut, isLineSegment, sameAnchorGeometry, CLOSE_TOL, drawsInk } from './anchor-path.ts'
 import type { Anchor, Pt, SubPath } from './anchor-path.ts'
 
 export const CORNER_RADIUS_ATTR = 'se:corner-radius'
@@ -84,7 +84,7 @@ export const parseSource = (d: string): SubPath[] => {
     }
     sp.anchors = kept
   }
-  return subpaths.filter((sp) => sp.anchors.length >= 2)
+  return subpaths.filter(drawsInk)
 }
 
 /**

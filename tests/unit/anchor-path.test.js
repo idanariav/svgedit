@@ -1,6 +1,6 @@
 import {
   parseAnchors, anchorsToD, segCubic, evalCubic, splitCubic, normalAt,
-  mapNonlinear, catmullRom, seededNoise, anchorBBox, sameAnchorGeometry, sameInk, CLOSE_TOL, cubicLength, toLinesAndCubicsD
+  mapNonlinear, catmullRom, seededNoise, anchorBBox, sameAnchorGeometry, sameInk, CLOSE_TOL, cubicLength, toLinesAndCubicsD, segmentCount
 } from '../../packages/svgcanvas/core/anchor-path.ts'
 
 const close = (a, b, eps = 1e-9) => assert.isBelow(Math.abs(a - b), eps, `${a} vs ${b}`)
@@ -306,7 +306,10 @@ describe('a closed loop of one curve', function () {
     assert.equal(parseAnchors(`M0,0 L10,0 10,10 Z ${loop} Z`).length, 2)
   })
 
-  it('leaves nothing for a subpath with no length', function () {
-    for (const d of ['M5,5 Z', 'M5,5 L5,5 Z', 'M5,5 C5,5 5,5 5,5 Z']) assert.equal(parseAnchors(d).length, 0, d)
+  it('keeps a closed subpath with no length as a dot, with no segment', function () {
+    for (const d of ['M5,5 Z', 'M5,5 L5,5 Z', 'M5,5 C5,5 5,5 5,5 Z']) {
+      const subs = parseAnchors(d)
+      assert.deepEqual(subs.map((sp) => [sp.anchors.length, segmentCount(sp)]), [[1, 0]], d)
+    }
   })
 })

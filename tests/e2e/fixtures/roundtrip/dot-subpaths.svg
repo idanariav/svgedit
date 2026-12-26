@@ -1,0 +1,8 @@
+<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+ <g class="layer">
+  <title>Layer 1</title>
+  <path id="svg_1" d="M100,100 L200,110 L300,90 L400,100 M450,100 Z" fill="none" stroke="#000000" stroke-width="12" stroke-linecap="round"/>
+  <path id="svg_2" d="M100,250 L200,200 L300,250 Z M200,320 Z" fill="#ff8800" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+  <path id="svg_3" d="M500,300 Z" fill="none" stroke="#0000ff" stroke-width="20" stroke-linecap="round"/>
+ </g>
+</svg>

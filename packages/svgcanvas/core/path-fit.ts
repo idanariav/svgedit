@@ -68,41 +68,59 @@ const segsToSubpath = (segs: Seg[], closed: boolean): SubPath | null => {
 const turnDeg = (a: Seg, b: Seg): number => Math.acos(Math.max(-1, Math.min(1, dot(endTangent(a.c), startTangent(b.c))))) * 180 / Math.PI
 
 /**
+ * The Gaussian-weighted mean of the samples within `reach` of sample `i` (`s` = the arc length of each), the spread a
+ * third of the reach, so the window is as wide on one side as on the other.
+ */
+const windowMean = (pts: Pt[], s: number[], i: number, reach: number): Pt => {
+  const spread = reach / 3
+  const c = s[i]
+  // a sample exactly `reach` away counts on both sides, whatever the rounding of the running length
+  const limit = reach * (1 + 1e-9)
+  let j = i
+  while (j > 0 && c - s[j - 1] <= limit) j--
+  let wsum = 0
+  let x = 0
+  let y = 0
+  for (; j < pts.length && s[j] - c <= limit; j++) {
+    // trapezoid weight: half the distance to each neighbour
+    const span = s[Math.min(j + 1, pts.length - 1)] - s[Math.max(j - 1, 0)]
+    const w = Math.exp(-((s[j] - c) ** 2) / (2 * spread * spread)) * span / 2
+    wsum += w
+    x += w * pts[j].x
+    y += w * pts[j].y
+  }
+  return wsum > 0 ? { x: x / wsum, y: y / wsum } : pts[i]
+}
+
+/**
  * Smooth a sampled run of points along its length: each point becomes the average of the stroke around it, weighted by a
  * Gaussian of the arc length between them. The window is centred on the point, reaches `3 sigma` to each side and narrows
  * towards either end of the run, so the ends stay where they are and a run smooths the same from either direction
  * (VectorCraft, `craft-libs` `crates/pathops/src/edit.rs`, `smooth_points`).
  * @param sigma the Gaussian's spread, in user units (arc length); 0 returns the points as they are
+ * @param loop the run is a whole closed loop, its last point its first: the window goes round, so no point is an end
  */
-export const gaussianSmooth = (pts: Pt[], sigma: number): Pt[] => {
+export const gaussianSmooth = (pts: Pt[], sigma: number, loop = false): Pt[] => {
   const n = pts.length
   if (n < 3 || !(sigma > 1e-9)) return pts
   const s = [0]
   for (let i = 1; i < n; i++) s.push(s[i - 1] + dist(pts[i - 1], pts[i]))
   const total = s[n - 1]
   if (!(total > 0)) return pts
-  return pts.map((p, i) => {
-    const c = s[i]
-    const reach = Math.min(3 * sigma, c, total - c)
-    if (!(reach > 1e-9)) return p
-    const spread = reach / 3
-    // a sample exactly `reach` away counts on both sides, whatever the rounding of the running length
-    const limit = reach * (1 + 1e-9)
-    let j = i
-    while (j > 0 && c - s[j - 1] <= limit) j--
-    let wsum = 0
-    let x = 0
-    let y = 0
-    for (; j < n && s[j] - c <= limit; j++) {
-      // trapezoid weight: half the distance to each neighbour
-      const span = s[Math.min(j + 1, n - 1)] - s[Math.max(j - 1, 0)]
-      const w = Math.exp(-((s[j] - c) ** 2) / (2 * spread * spread)) * span / 2
-      wsum += w
-      x += w * pts[j].x
-      y += w * pts[j].y
-    }
-    return wsum > 0 ? { x: x / wsum, y: y / wsum } : p
-  })
+  if (!loop) {
+    return pts.map((p, i) => {
+      const reach = Math.min(3 * sigma, s[i], total - s[i])
+      return reach > 1e-9 ? windowMean(pts, s, i, reach) : p
+    })
+  }
+  // a turn before, the loop, a turn after: the window, at most half a turn to a side, never runs off the end
+  const ring = pts.slice(0, -1)
+  const turns = [-total, 0, total]
+  const around = turns.flatMap(() => ring)
+  const along = turns.flatMap((turn) => ring.map((_, i) => s[i] + turn))
+  const reach = Math.min(3 * sigma, total / 2)
+  const out = ring.map((_, i) => windowMean(around, along, ring.length + i, reach))
+  return [...out, out[0]]
 }
 
 const simplifySubpath = (sp: SubPath, tol: number, cornerAngleDeg: number, sigma = 0): SubPath => {
@@ -113,6 +131,8 @@ const simplifySubpath = (sp: SubPath, tol: number, cornerAngleDeg: number, sigma
     (!sp.closed && i === 0) || turnDeg(segs[(i + n - 1) % n], segs[i % n]) > cornerAngleDeg
   let corners: number[] = []
   for (let i = 0; i < n; i++) if (cornerAt(i)) corners.push(i)
+  // A closed loop with no corner has no ends: it is only cut at anchor 0 to be fitted.
+  const loop = sp.closed && !corners.length
   if (sp.closed) {
     if (corners.length) {
       const k = corners[0]
@@ -135,7 +155,18 @@ const simplifySubpath = (sp: SubPath, tol: number, cornerAngleDeg: number, sigma
       const m = Math.min(256, Math.max(4, Math.ceil(cubicLength(s.c) / (tol * 0.5))))
       sampleCubic(s.c, m, pts, k === 0)
     })
-    for (const c of fitCubics(gaussianSmooth(pts, sigma), startTangent(run[0].c), endTangent(run[run.length - 1].c), tol)) {
+    const smoothed = gaussianSmooth(pts, sigma, loop)
+    let t0 = startTangent(run[0].c)
+    let t1 = endTangent(run[run.length - 1].c)
+    if (loop) {
+      // One tangent for both ends, so no kink is left where the loop was cut: the blurred path's own direction there,
+      // or, with no blur, the mean of the two segments' ends.
+      const seam = sigma > 0
+        ? unit({ x: smoothed[1].x - smoothed[smoothed.length - 2].x, y: smoothed[1].y - smoothed[smoothed.length - 2].y })
+        : unit({ x: t0.x + t1.x, y: t0.y + t1.y })
+      if (seam) t0 = t1 = seam
+    }
+    for (const c of fitCubics(smoothed, t0, t1, tol)) {
       result.push({ c, line: isStraight(c, tol * 0.02) })
     }
   }

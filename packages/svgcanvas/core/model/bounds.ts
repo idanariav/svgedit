@@ -116,7 +116,8 @@ const parseSubpaths = (d: string): Sub[] | null => {
         case 'C': cur?.segs.push([at, [n(1), n(2)], [n(3), n(4)], [n(5), n(6)]]); break
         case 'Z':
           if (cur) {
-            if (at[0] !== start[0] || at[1] !== start[1]) cur.segs.push([at, start])
+            // back to the start; a dot (`M Z`) has nothing else, and still counts in the box
+            if (at[0] !== start[0] || at[1] !== start[1] || !cur.segs.length) cur.segs.push([at, start])
             cur.closed = true
           }
           break

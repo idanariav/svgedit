@@ -11,9 +11,7 @@
  * @license MIT
  */
 
-import {
-  segCubic, splitCubic, isLineSegment, hasIn, hasOut, segmentCount, anchorsToD
-} from './anchor-path.ts'
+import { segCubic, splitCubic, isLineSegment, hasIn, hasOut, segmentCount, anchorsToD, drawsInk } from './anchor-path.ts'
 import {
   fitSingleFrom, sampleCubic, startTangent, endTangent
 } from './bezier-fit.ts'
@@ -328,7 +326,7 @@ export const segsToSubpaths = (segs: NodeSeg[]): { subpaths: SubPath[], owner: M
   return { subpaths, owner }
 }
 
-const emit = (subpaths: SubPath[]): string => anchorsToD(subpaths.filter((sp) => sp.anchors.length >= 2))
+const emit = (subpaths: SubPath[]): string => anchorsToD(subpaths.filter(drawsInk))
 
 /**
  * `d` for a path with the nodes at the given segment indices removed, the

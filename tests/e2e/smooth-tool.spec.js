@@ -112,6 +112,24 @@ test.describe('Smooth tool', () => {
     expect(await undoSize(page)).toBe(undo0)
   })
 
+  test('a dot in the same path survives the brush, a save and an undo', async ({ page }) => {
+    const pts = Array.from({ length: 40 }, (_, i) => `${i ? 'L' : 'M'}${100 + i * 10},${200 + (i % 2 ? 1.5 : -1.5)}`)
+    await setSvgSource(page, `<svg width="800" height="480" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer"><title>Layer 1</title><path id="d" d="${pts.join(' ')} M600,300 Z" fill="none" stroke="#000000" stroke-width="12" stroke-linecap="round"/></g>
+    </svg>`)
+    await select(page, 'd')
+    await tool(page)
+    const before = await page.locator('#svgcontent #d').getAttribute('d')
+    await brush(page, { x: 200, y: 200 }, { x: 300, y: 200 })
+    const after = await page.locator('#svgcontent #d').getAttribute('d')
+    expect(after).not.toBe(before)
+    expect(after).toContain('M600,300 Z')
+    // the file as saved (relative commands) still holds the dot
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())).toMatch(/[Mm][\d.,\- ]+[Zz]"/)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await page.locator('#svgcontent #d').getAttribute('d')).toBe(before)
+  })
+
   test('paths with live geometry are left alone', async ({ page }) => {
     const before = await page.locator('#svgcontent #fx').getAttribute('d')
     await page.evaluate((d) => document.getElementById('fx').setAttribute('se:orig-d', d), before)

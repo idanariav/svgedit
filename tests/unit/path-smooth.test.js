@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { parseAnchors, anchorsToD, flattenSubpaths, polyline } from '../../packages/svgcanvas/core/anchor-path.ts'
-import { markAnchorsNear, smoothRegion, gaussianSmooth } from '../../packages/svgcanvas/core/path-fit.ts'
+import { parseAnchors, anchorsToD, flattenSubpaths, polyline, segmentCount, isSmooth } from '../../packages/svgcanvas/core/anchor-path.ts'
+import { markAnchorsNear, smoothRegion, gaussianSmooth, simplifyWith } from '../../packages/svgcanvas/core/path-fit.ts'
 
 const P = (x, y) => ({ x, y })
 
@@ -188,5 +188,46 @@ describe('gaussianSmooth', () => {
   it('does not drag the samples next to either end along the path', () => {
     const line = Array.from({ length: 101 }, (_, i) => P(i, 0))
     gaussianSmooth(line, 6).forEach((p, i) => expect(p.x).toBeCloseTo(i, 1))
+  })
+})
+
+describe('a closed loop has no seam', () => {
+  // a ring with one bump, at anchor `at`: nothing about the start anchor makes it special
+  const bumped = (at) => {
+    const sp = ring()
+    const a = sp.anchors[at]
+    const p = P(200 + (a.p.x - 200) * 1.04, 200 + (a.p.y - 200) * 1.04)
+    sp.anchors[at] = { p, hIn: p, hOut: p }
+    return sp
+  }
+  const radiusAt = (out, angle) => {
+    const near = flattenSubpaths([out])[0].pts.map((p) => ({ r: Math.hypot(p.x - 200, p.y - 200), d: Math.abs(Math.atan2(Math.sin(Math.atan2(p.y - 200, p.x - 200) - angle), Math.cos(Math.atan2(p.y - 200, p.x - 200) - angle))) }))
+    return near.reduce((best, q) => (q.d < best.d ? q : best)).r
+  }
+  const brushed = (sp) => smoothRegion([sp], marksFor(sp, () => true), 0.5, { smoothness: 100, radius: 36 })[0]
+
+  it('a bump at the start anchor is smoothed like a bump anywhere else', () => {
+    const atStart = radiusAt(brushed(bumped(0)), 0)
+    const halfway = radiusAt(brushed(bumped(24)), Math.PI)
+    expect(atStart).toBeCloseTo(halfway, 0)
+    expect(atStart).toBeLessThan(102)
+  })
+
+  it('leaves the start anchor smooth', () => {
+    expect(isSmooth(brushed(bumped(0)).anchors[0])).toBe(true)
+    const polygon = simplifyWith([ring()], { tolerance: 1, cornerAngleDeg: 30 })[0]
+    expect(isSmooth(polygon.anchors[0])).toBe(true)
+  })
+})
+
+describe('a one-point subpath is a dot, not nothing', () => {
+  it('parses and writes back, and has no segment', () => {
+    expect(anchorsToD(parseAnchors('M10,10 Z M20,20 L30,30'))).toBe('M10,10 Z M20,20 L30,30')
+    expect(anchorsToD(parseAnchors('M10,10 L10,10 Z'))).toBe('M10,10 Z')
+    expect(segmentCount(parseAnchors('M10,10 Z')[0])).toBe(0)
+  })
+
+  it('a move with nothing after it draws nothing, and is dropped', () => {
+    expect(anchorsToD(parseAnchors('M20,20 L30,30 M50,50'))).toBe('M20,20 L30,30')
   })
 })

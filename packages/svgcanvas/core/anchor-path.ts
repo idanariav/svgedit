@@ -7,7 +7,8 @@
  * An anchor is `{ p, hIn, hOut }` (absolute coordinates). A handle equal to its
  * anchor means "no handle" — a segment whose two facing handles are retracted
  * is a straight line. A subpath is `{ closed, anchors }`; a closed subpath has
- * an implicit segment from the last anchor back to the first.
+ * an implicit segment from the last anchor back to the first. A closed subpath
+ * of one anchor is a dot (`M Z`, drawn by round and square caps): no segment.
  *
  * Ported from VectorCraft (https://github.com/storytold/vectorcraft),
  * `crates/effects/src/util.rs` (`seg_cubic`, `catmull_rom`, `normal_at`,
@@ -70,7 +71,7 @@ const splitLoop = (sp: SubPath, closeTol: number): void => {
 /**
  * Parse path data into anchor subpaths. Relative commands, `H`/`V`, shorthand
  * curves, arcs and quadratics are normalised to absolute lines and cubics.
- * Subpaths with fewer than two anchors (a lone `M`) are dropped. A closing
+ * Subpaths that draw nothing (a lone `M`) are dropped; a dot (`M Z`) is kept (see `drawsInk`). A closing
  * segment that returns to the first anchor (explicit `L`/`C` before `Z`) is
  * folded into the closed subpath instead of producing a duplicate anchor. A loop of
  * one curve is never folded away (VectorCraft, `from_bezpath`): it comes back as two.
@@ -172,8 +173,14 @@ export const parseAnchors = (d: string, closeTol = EPS): SubPath[] => {
         break
     }
   }
-  return out.filter((sp) => sp.anchors.length >= 2)
+  return out.filter(drawsInk)
 }
+
+/**
+ * Whether a subpath puts anything on screen: it has a segment, or it is a closed dot. What a writer of path data keeps
+ * (VectorCraft's model keeps every one-point subpath; a lone `M` is only dropped here because nothing can show it).
+ */
+export const drawsInk = (sp: SubPath): boolean => sp.anchors.length >= 2 || (sp.closed && sp.anchors.length === 1)
 
 /**
  * `d` with the same outline written as absolute `M`, `L`, `C` and `Z` only, one segment for one segment except an arc,
@@ -248,7 +255,7 @@ export const polyline = (pts: Pt[], closed: boolean): SubPath => ({
 })
 
 /** Number of segments in a subpath (a closed one has a closing segment). */
-export const segmentCount = (sp: SubPath): number => (sp.closed ? sp.anchors.length : sp.anchors.length - 1)
+export const segmentCount = (sp: SubPath): number => (sp.anchors.length < 2 ? 0 : sp.closed ? sp.anchors.length : sp.anchors.length - 1)
 
 /**
  * Segment `i` (anchor i → anchor i+1, wrapping when closed) as a cubic. A

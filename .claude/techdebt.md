@@ -168,3 +168,9 @@ range selected the edit goes on (`setTextRangeStyle`). Keeping the edit open for
 About 1 run in 100 under `--repeat-each`, the first (unselected-end) stroke creates no path (2 found, 3 expected). Seen with and without
 the 2026-12-26 Smooth-brush fix, so it predates it; the cause is unknown (360 runs instrumented with `automation.inspect()` and the
 mouse events did not reproduce it). That stroke is the one in the test not padded with `settle()`, which is the first thing to try.
+
+## Gesture fuzz: one unreproduced failure on turned text
+
+`gesture-fuzz` › "turned text" failed once (2026-12-26): `a text's resize stretched it 0.574 × 0.542` for
+`[{"kind":"resize","grip":"e","out":-0.39,"out2":0.27,"shift":false}]`. Replaying that `FUZZ_CASE` passes, as do 25 runs
+of the kind and the next full suite. The change in progress touched path data only, not text.
