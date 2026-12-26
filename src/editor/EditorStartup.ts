@@ -864,7 +864,7 @@ class EditorStartup {
     }, { signal: this.listenerAbort.signal })
 
     this.workarea.addEventListener('scroll', () => {
-      this.rulers.manageScroll()
+      if (this.configObj.curConfig.showRulers) this.rulers.updateRulers()
     })
 
     $req('stroke_width').value = this.configObj.curConfig.initStroke.width

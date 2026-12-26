@@ -13,7 +13,6 @@ import {
   spaceHostOf
 } from './math.ts'
 import { error as logError } from '../common/logger.ts'
-import { findPos } from '../../svgcanvas/common/util.ts'
 import { isDrawSnapMode } from './draw-snap.ts'
 import { isCreateInCurrentGroup, toCurrentGroupLocalPoint } from './event-group-context.ts'
 import Layer from './layer.ts'
@@ -938,42 +937,18 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
 
     zoomlevel = Math.min(10, Math.max(0.01, zoomlevel))
     if (zoomlevel === zoom) { return }
-    const factor = zoomlevel / zoom
 
-    const workarea = svgCanvas.$id('workarea') as Element
-    const rulerwidth = svgCanvas.getCurConfig().showRulers ? 16 : 0
+    const workarea = svgCanvas.$id('workarea') as HTMLElement
 
-    // full work area size in screen pixels
-    const editorFullW = parseFloat(getComputedStyle(workarea, null).width.replace('px', ''))
-    const editorFullH = parseFloat(getComputedStyle(workarea, null).height.replace('px', ''))
-
-    // anchor point relative to content area in content pixels
+    // anchor point in document units
     const pt = transformPoint(clientX, clientY, svgCanvas.requireRootSctm())
 
-    // content offset from canvas in screen pixels
-    const wOffset = findPos(workarea as HTMLElement)
-    const wOffsetLeft = wOffset.left + rulerwidth
-    const wOffsetTop = wOffset.top + rulerwidth
-
-    // top left of workarea in content pixels before zoom
-    const topLeftOld = transformPoint(wOffsetLeft, wOffsetTop, svgCanvas.requireRootSctm())
-
-    // top left of workarea in content pixels after zoom
-    const topLeftNew = {
-      x: pt.x - (pt.x - topLeftOld.x) / factor,
-      y: pt.y - (pt.y - topLeftOld.y) / factor
-    }
-
-    // top left of workarea in canvas pixels relative to content after zoom
-    const topLeftNewCanvas = {
-      x: topLeftNew.x * zoomlevel,
-      y: topLeftNew.y * zoomlevel
-    }
-
-    // new center in canvas pixels
+    // Where that point must be after the zoom, measured from the canvas's own origin (`#svgroot`, wherever the work
+    // area's padding and scroll put it), as the view centre the editor scrolls to. The rulers lie outside the work area.
+    const root = svgCanvas.getSvgRoot().getBoundingClientRect()
     const newCtr = {
-      x: topLeftNewCanvas.x - rulerwidth + editorFullW / 2,
-      y: topLeftNewCanvas.y - rulerwidth + editorFullH / 2
+      x: pt.x * zoomlevel - (clientX - root.left - workarea.scrollLeft) + parseFloat(getComputedStyle(workarea, null).width) / 2,
+      y: pt.y * zoomlevel - (clientY - root.top - workarea.scrollTop) + parseFloat(getComputedStyle(workarea, null).height) / 2
     }
 
     svgCanvas.setZoom(zoomlevel)

@@ -18,7 +18,7 @@ Theme variables are defined on `:root, .svg_editor, .svg_editor.theme-light` and
 | Group | Tokens | Purpose |
 |-------|--------|---------|
 | Surfaces | `--app-bg`, `--chrome-bg`, `--chrome-border`, `--canvas-bg` | Outermost background; toolbar / panel background and border; the workarea outside the paper |
-| Paper | `--ruler-bg`, `--paper-bg`, `--paper-border`, `--paper-radius`, `--paper-shadow`, `--paper-shadow-filter` | Ruler strip; the artboard's fill, border, radius and shadow (`--paper-shadow-filter` is the `drop-shadow()` equivalent, since filters have no spread, applied to `#canvasBackground`) |
+| Paper | `--ruler-bg`, `--paper-bg`, `--paper-border`, `--paper-radius`, `--paper-shadow`, `--paper-shadow-filter` | Ruler strip (its ticks and labels are painted on a canvas from `--ruler-tick` / `--ruler-text`, read at each repaint; a class or style change on `.svg_editor` repaints); the artboard's fill, border, radius and shadow (`--paper-shadow-filter` is the `drop-shadow()` equivalent, since filters have no spread, applied to `#canvasBackground`) |
 | Text | `--fg`, `--muted` | Primary text; secondary labels |
 | Icons | `--icon`, `--icon-hover`, `--icon-hover-bg`, `--icon-active-bg` | Default and hover icon colour; button hover and mousedown backgrounds |
 | Accent | `--accent`, `--accent-soft`, `--accent-border`, `--active-shadow` | Active / selected colour (blue in light, amber in dark), its button tint, border and glow |

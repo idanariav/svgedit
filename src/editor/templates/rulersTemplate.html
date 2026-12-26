@@ -28,18 +28,15 @@
     overflow: hidden;
   }
 
-  #ruler_x canvas {
-    float: left;
+  #ruler_x canvas,
+  #ruler_y canvas {
+    display: block;
   }
 </style>
 <div id="ruler_corner"></div>
 <div id="ruler_x">
-  <div>
-    <canvas height="15"></canvas>
-  </div>
+  <canvas height="15"></canvas>
 </div>
 <div id="ruler_y">
-  <div>
-    <canvas width="15"></canvas>
-  </div>
+  <canvas width="15"></canvas>
 </div>

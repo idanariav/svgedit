@@ -199,3 +199,11 @@ After a pick in an `se-select` (Blend mode, Dash…), Cmd/Ctrl+Z and the other s
 (`isTypingTarget`). `EditorStartup` means to blur selects on change, but its `$qa('select')` does not reach the select in
 the shadow root. Reproduced 2026-12-26 on Blend mode. Deferred: blurring on `change` also throws out a keyboard user who
 steps through the list with the arrows (Windows / Linux fire `change` per step).
+
+## The view centre is computed from an assumed canvas offset
+
+`pasteInCenter` (`Editor.ts`) takes the canvas to be three times the drawing (offset = `contentW * zoom`) and both it and
+the zoom controls' centre (`BottomPanel.ts`) ignore `#workarea`'s padding. Reproduced 2026-12-26 for paste: the copy lands
+12 px off centre at 100% and about 340 px off at 25%, where the canvas is the work area's width. One helper for "the
+document point in the middle of the view", measured from `#svgroot`'s screen box as `zoomAtPoint` and the rulers now do,
+would serve both.

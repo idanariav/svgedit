@@ -529,8 +529,7 @@ host restore) leave this false to avoid polluting history.
       workarea.scrollTop = newCtr.y - hOrig / 2
     }
     if (this.configObj.curConfig.showRulers) {
-      this.rulers.updateRulers(cnvs, zoom)
-      workarea.scroll()
+      this.rulers.updateRulers()
     }
 
     // Refresh the grid: the non-square line grids are drawn over the canvas

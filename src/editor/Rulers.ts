@@ -33,6 +33,21 @@ class Rulers {
     this.rulerX = $req('ruler_x')
     this.rulerY = $req('ruler_y')
     this.rulerCorner = $req('ruler_corner')
+
+    // what changes a strip's picture without moving the page: its size (window, side panel, a hidden view shown again)
+    // and the theme, which a host may set by class or style on the root
+    const repaint = (): void => {
+      if (this.editor.configObj.curConfig.showRulers) this.updateRulers()
+    }
+    const resize = new ResizeObserver(repaint)
+    resize.observe(this.rulerX)
+    resize.observe(this.rulerY)
+    const theme = new MutationObserver(repaint)
+    theme.observe(this.editor.$svgEditor, { attributeFilter: ['class', 'style'] })
+    this.editor.listenerAbort.signal.addEventListener('abort', () => {
+      resize.disconnect()
+      theme.disconnect()
+    })
   }
 
   display (on: boolean): void {
@@ -47,166 +62,59 @@ class Rulers {
     }
   }
 
-  manageScroll (): void {
-    if (this.rulerX) this.rulerX.scrollLeft = this.editor.workarea.scrollLeft
-    if (this.rulerY) this.rulerY.scrollTop = this.editor.workarea.scrollTop
-  }
+  /**
+   * Paint both strips from the view as it is now: each tick goes where its document position is on screen. Nothing else
+   * holds a position (no second scroller to keep in step), so whatever moves the page only has to call this.
+   */
+  updateRulers (): void {
+    const root = this.svgCanvas.getSvgRoot().getBoundingClientRect()
+    const content = this.svgCanvas.getSvgContent()
+    const zoom = this.svgCanvas.getZoom()
+    const uMulti = getTypeMap()[this.editor.configObj.curConfig.baseUnit] * zoom // screen px per unit
 
-  updateRulers (scanvas?: HTMLDivElement, zoom?: number): void {
-    const { $req } = this.editor // container-scoped lookups (see EditorStartup constructor)
-    const zoomFactor = zoom || this.svgCanvas.getZoom()
-    const canvasElem = scanvas || $req('svgcanvas')
+    // the smallest 1/2/5 step that keeps labelled ticks at least 50px apart
+    const multi = this.rulerIntervals.find((num) => 50 / uMulti <= num) ?? this.rulerIntervals[this.rulerIntervals.length - 1] as number
+    const bigInt = multi * uMulti
+    if (!(bigInt > 0)) return
+    const decimals = multi >= 1 ? 0 : String(multi).split('.')[1].length
 
-    let d; let i
-    const limit = 30000
-    const contentElem = this.svgCanvas.getSvgContent()
-    const units = getTypeMap()
-    const unit = units[this.editor.configObj.curConfig.baseUnit] // 1 = 1px
+    for (const [strip, isX] of [[this.rulerX, true], [this.rulerY, false]] as const) {
+      const length = isX ? strip.clientWidth : strip.clientHeight
+      if (!length) continue // hidden: the resize observer paints it when it is shown
+      const canvas = strip.querySelector('canvas') as HTMLCanvasElement
+      canvas[isX ? 'width' : 'height'] = length // also clears it
+      const box = strip.getBoundingClientRect()
+      // where the document's zero falls along the strip
+      const origin = isX
+        ? root.left + Number(content.getAttribute('x')) - box.left - strip.clientLeft
+        : root.top + Number(content.getAttribute('y')) - box.top - strip.clientTop
 
-    // draw x ruler then y ruler
-    for (d = 0; d < 2; d++) {
-      const isX = (d === 0)
-      const dim = isX ? 'x' : 'y'
-      const lentype = isX ? 'width' : 'height'
-      const contentDim = Number(contentElem.getAttribute(dim))
-      const $hcanvOrig = $req('ruler_' + dim).querySelector('canvas') as HTMLCanvasElement
-
-      // Bit of a hack to fully clear the canvas in Safari & IE9
-      const $hcanv = $hcanvOrig.cloneNode(true) as HTMLCanvasElement
-      $hcanvOrig.replaceWith($hcanv)
-
-      const hcanv = $hcanv
-
-      // Set the canvas size to the width of the container
-      let rulerLen = parseFloat(getComputedStyle(canvasElem, null)[lentype].replace('px', ''))
-      const totalLen = rulerLen
-      const holder = hcanv.parentNode as HTMLElement
-      holder.style[lentype] = totalLen + 'px'
-      let ctx = hcanv.getContext('2d') as CanvasRenderingContext2D
-      let ctxArr: CanvasRenderingContext2D[] | undefined
-      let num
-      let ctxArrNum = 0
-
-      ctx.fillStyle = 'rgb(200,0,0)'
-      ctx.fillRect(0, 0, hcanv.width, hcanv.height)
-
-      // Remove any existing canvasses
-      const elements = Array.prototype.filter.call(holder.children, function (child) {
-        return child !== $hcanv
-      })
-      Array.from(elements).forEach(function (element) {
-        element.remove()
-      })
-
-      // Create multiple canvases when necessary (due to browser limits)
-      if (rulerLen >= limit) {
-        ctxArrNum = Math.trunc(rulerLen / limit) + 1
-        ctxArr = []
-        ctxArr[0] = ctx
-        let copy = hcanv
-        for (i = 1; i < ctxArrNum; i++) {
-          hcanv[lentype] = limit
-          copy = (hcanv.cloneNode(true) as HTMLCanvasElement)
-          holder.append(copy)
-          ctxArr[i] = (copy.getContext('2d') as CanvasRenderingContext2D)
-        }
-
-        copy[lentype] = rulerLen % limit
-
-        // set copy width to last
-        rulerLen = limit
-      }
-
-      hcanv[lentype] = rulerLen
-
-      const uMulti = unit * zoomFactor
-
-      // Calculate the main number interval
-      const rawM = 50 / uMulti
-      let multi = 1
-      for (i = 0; i < this.rulerIntervals.length; i++) {
-        num = this.rulerIntervals[i]
-        multi = num
-        if (rawM <= num) {
-          break
-        }
-      }
-
-      const bigInt = multi * uMulti
-
+      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
+      const styles = getComputedStyle(strip)
       ctx.font = '9px sans-serif'
+      ctx.fillStyle = styles.getPropertyValue('--ruler-text').trim() || '#000'
+      ctx.strokeStyle = styles.getPropertyValue('--ruler-tick').trim() || '#000'
+      const tick = (at: number, from: number): void => {
+        const d = Math.round(at) + 0.5
+        ctx.moveTo(isX ? d : 15, isX ? 15 : d)
+        ctx.lineTo(isX ? d : from, isX ? from : d)
+      }
 
-      let rulerD = ((contentDim / uMulti) % multi) * uMulti
-      let labelPos = rulerD - bigInt
-      // draw big intervals
-      let ctxNum = 0
-      while (rulerD < totalLen) {
-        labelPos += bigInt
-        // const realD = rulerD - contentDim; // Currently unused
-
-        const curD = Math.round(rulerD) + 0.5
-        if (isX) {
-          ctx.moveTo(curD, 15)
-          ctx.lineTo(curD, 0)
-        } else {
-          ctx.moveTo(15, curD)
-          ctx.lineTo(0, curD)
-        }
-
-        num = (labelPos - contentDim) / uMulti
-        let label: number | string
-        if (multi >= 1) {
-          label = Math.round(num)
-        } else {
-          const decs = String(multi).split('.')[1].length
-          label = num.toFixed(decs)
-        }
-
+      for (let n = Math.floor(-origin / bigInt) - 1; origin + n * bigInt < length; n++) {
+        const at = origin + n * bigInt
+        tick(at, 0)
+        const value = Number((n * multi).toFixed(decimals))
         // Change 1000s to Ks
-        if (label !== 0 && label !== 1000 && Number(label) % 1000 === 0) {
-          label = (Number(label) / 1000) + 'K'
-        }
-
+        const label = value !== 0 && value !== 1000 && value % 1000 === 0 ? value / 1000 + 'K' : value.toFixed(decimals)
         if (isX) {
-          ctx.fillText(String(label), rulerD + 2, 8)
+          ctx.fillText(label, at + 2, 8)
         } else {
           // draw label vertically
-          const str = String(label).split('')
-          for (i = 0; i < str.length; i++) {
-            ctx.fillText(str[i], 1, (rulerD + 9) + i * 9)
-          }
+          Array.from(label).forEach((char, i) => ctx.fillText(char, 1, at + 9 + i * 9))
         }
-
-        const part = bigInt / 10
-        // draw the small intervals
-        for (i = 1; i < 10; i++) {
-          let subD = Math.round(rulerD + part * i) + 0.5
-          if (ctxArr && subD > rulerLen) {
-            ctxNum++
-            ctx.stroke()
-            if (ctxNum >= ctxArrNum) {
-              i = 10
-              rulerD = totalLen
-              continue
-            }
-            ctx = ctxArr[ctxNum]
-            rulerD -= limit
-            subD = Math.round(rulerD + part * i) + 0.5
-          }
-
-          // odd lines are slighly longer
-          const lineNum = (i % 2) ? 12 : 10
-          if (isX) {
-            ctx.moveTo(subD, 15)
-            ctx.lineTo(subD, lineNum)
-          } else {
-            ctx.moveTo(15, subD)
-            ctx.lineTo(lineNum, subD)
-          }
-        }
-        rulerD += bigInt
+        // the small intervals; odd ones reach a little less far
+        for (let i = 1; i < 10; i++) tick(at + bigInt / 10 * i, i % 2 ? 12 : 10)
       }
-      ctx.strokeStyle = '#000'
       ctx.stroke()
     }
   }
