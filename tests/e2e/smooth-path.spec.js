@@ -209,4 +209,57 @@ test.describe('Smooth Path', () => {
     await expect(popover.locator('#options-container')).toBeHidden()
     await expect.poll(() => page.evaluate(() => document.querySelectorAll('#svgcontent path').length)).toBe(4)
   })
+
+  // two paths in a group (selected), with the popover open on it: each has its stand-in beside it
+  const openOnGroup = async (page) => {
+    await page.evaluate(({ wobblySrc }) => {
+      const make = new Function(`return ${wobblySrc}`)() // eslint-disable-line no-new-func
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([make('a', 0), make('b', 40)], true)
+      c.groupSelectedElements()
+    }, { wobblySrc: wobbly.toString() })
+    await openPanel(page, 'arrange')
+    const popover = page.locator('#tool_smooth_path')
+    await popover.locator('button.trigger').click()
+    await expect(popover.locator('#smooth_stats')).toHaveText(/^2 paths/)
+    return popover
+  }
+  // the paths and the preview nodes on the canvas, once the popover is closed
+  const leftOnCanvas = async (page, popover) => {
+    await page.keyboard.press('Escape')
+    await expect(popover.locator('#options-container')).toBeHidden()
+    return page.evaluate(() => ({
+      paths: document.querySelectorAll('#svgcontent g.layer path').length,
+      previews: document.querySelectorAll('#svgcontent g.layer [data-se-ephemeral]').length
+    }))
+  }
+
+  for (const [how, key, paths] of [['copying', 'c', 4], ['cutting', 'x', 2]]) {
+    test(`${how} a group while the preview is up pastes the drawing, not the preview`, async ({ page }) => {
+      const popover = await openOnGroup(page)
+      await page.keyboard.press(`ControlOrMeta+${key}`)
+      await page.keyboard.press('ControlOrMeta+v')
+      await expect.poll(() => page.evaluate(() => document.querySelectorAll('#svgcontent g.layer path[id]').length)).toBe(paths)
+      expect(await leftOnCanvas(page, popover)).toEqual({ paths, previews: 0 })
+    })
+  }
+
+  test('a mirrored twin rebuilt while the preview is up takes no copy of it', async ({ page }) => {
+    await page.evaluate(({ wobblySrc }) => {
+      const make = new Function(`return ${wobblySrc}`)() // eslint-disable-line no-new-func
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([make('a', 0), make('b', 40)], true)
+      c.groupSelectedElements()
+      c.mirrorSelection()
+    }, { wobblySrc: wobbly.toString() })
+    await openPanel(page, 'arrange')
+    const popover = page.locator('#tool_smooth_path')
+    await popover.locator('button.trigger').click()
+    await expect(popover.locator('#smooth_stats')).toHaveText(/^2 paths/)
+    const twinX = () => page.evaluate(() => Math.round(document.querySelector('#svgcontent g.layer > g:last-of-type').getBoundingClientRect().x))
+    const before = await twinX()
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(twinX).not.toBe(before) // the twin followed its source
+    expect(await leftOnCanvas(page, popover)).toEqual({ paths: 4, previews: 0 })
+  })
 })

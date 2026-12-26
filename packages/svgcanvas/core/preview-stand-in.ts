@@ -2,7 +2,8 @@
  * Stand-ins for a preview of changed attributes: each element is hidden by a mark on the interaction sheet
  * (`interaction-style.ts`, roadmap R11) and a throwaway copy of it after it shows what it would become. The drawing is
  * not written, so a save, a delete, an undo or a nudge made while the preview is up sees the elements as they are, and
- * there is nothing to take back.
+ * there is nothing to take back. The copy does sit among the drawing's elements (a group holds it), so whatever copies a
+ * subtree skips it: `copyElem`, `getJsonFromSvgElements`, `cloneDrawn` (below).
  *
  * Inspired by VectorCraft (https://github.com/storytold/vectorcraft), `crates/engine/src/interaction.rs` (a preview is
  * never part of the document until it is committed), MIT OR Apache-2.0.
@@ -12,6 +13,16 @@
 
 import { EPHEMERAL_ATTR } from './history.js'
 import type { InteractionStyle } from './interaction-style.ts'
+
+/**
+ * A deep clone of `el` without the ephemeral nodes inside it: what a copier that puts the clone in the drawing (or saves
+ * it) uses, so a preview that is up (a group holds its stand-ins) is not copied along as part of the drawing.
+ */
+export const cloneDrawn = (el: Element): Element => {
+  const copy = el.cloneNode(true) as Element
+  copy.querySelectorAll(`[${EPHEMERAL_ATTR}]`).forEach((node) => node.remove())
+  return copy
+}
 
 /**
  * @param style The canvas's interaction sheet.

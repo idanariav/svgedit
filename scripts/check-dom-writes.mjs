@@ -24,7 +24,8 @@ const EXEMPT = new Set(['packages/svgcanvas/core/model-render.ts', 'packages/svg
   'packages/svgcanvas/core/mask-edit.ts', 'packages/svgcanvas/core/text-path-handle.ts',
   // the paint preview writes only its own <defs> on the svg root, outside the drawing
   'packages/svgcanvas/core/paint-preview.ts',
-  // a preview's stand-ins write only their own ephemeral copies beside the elements they stand for
+  // a preview's stand-ins write only their own ephemeral copies beside the elements they stand for (and `cloneDrawn` takes
+  // them out of a detached clone)
   'packages/svgcanvas/core/preview-stand-in.ts',
   'packages/svgcanvas/core/key-object.ts', 'packages/svgcanvas/core/marquee-view.ts', 'src/editor/extensions/ext-smart-guides/guideOverlay.ts',
   // the arrowheads of a width stroke are built from paper.js scratch paths: its removals never touch the drawing

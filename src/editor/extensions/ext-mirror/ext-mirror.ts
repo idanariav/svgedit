@@ -34,6 +34,7 @@
  */
 
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { cloneDrawn } from '@svgedit/svgcanvas/core/preview-stand-in.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
 
 const name = 'mirror'
@@ -104,7 +105,7 @@ export default defineFeature({
       // elementChanged after it left the document; there is nothing to mirror then.
       if (!src.parentNode) return null
       const res = svgCanvas.getResolution()
-      const clone = src.cloneNode(true) as Element
+      const clone = cloneDrawn(src)
       svgCanvas.remapElementIdsAndRefs([clone], () => svgCanvas.getNextId())
       // Namespaced (not plain setAttribute) so svgToString's xmlns:se
       // detection picks it up — otherwise a saved drawing with only mirror

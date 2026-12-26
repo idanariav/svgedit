@@ -209,3 +209,10 @@ of the kind and the next full suite. The change in progress touched path data on
 the object's box takes it (VectorCraft's `marquee_with` constrains its probe by the clip regions). A group holding a nested
 `<svg>` or `<switch>` falls back to its whole box. Curves are sampled (at most 800 points), so a very long path's sharp
 corners are cut by a few units. Small each; the clip one is the only one a drawing is likely to meet.
+
+## One slow fit turns the Pencil's live preview into a polyline for the rest of the stroke (2026-12-26)
+
+`core/pencil-tool.ts` `strokeD`: once a fit takes over `FIT_BUDGET_MS` (6 ms) `fitSlow` stays set, since nothing fits
+again until the release. A busy machine or a GC pause is enough, so `pencil-tool.spec.js` "the fitted curve is previewed
+while drawing" fails intermittently under load (seen on a clean tree). The committed stroke is unaffected. Fix: try the fit
+again after some moves, or decide on the stroke's length rather than the clock. Small; a product choice.

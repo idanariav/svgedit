@@ -132,4 +132,17 @@ describe('json', () => {
     }).not.toThrow()
     expect(rect.getAttribute('x')).toBe('10')
   })
+
+  it('getJsonFromSvgElements() leaves a preview\'s throwaway nodes out of a group', () => {
+    const group = createSvgElement('g')
+    const path = createSvgElement('path')
+    path.id = 'source'
+    const standIn = createSvgElement('path')
+    standIn.setAttribute('data-se-ephemeral', '')
+    group.append(path, standIn)
+
+    expect(jsonCanvas.getJsonFromSvgElements(group).children.map((c) => c.attr.id)).toEqual(['source'])
+    // asked for a preview node itself (a tool hands its own to the registry), it is described
+    expect(jsonCanvas.getJsonFromSvgElements(standIn).element).toBe('path')
+  })
 })

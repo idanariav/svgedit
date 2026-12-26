@@ -10,6 +10,7 @@ import type { SVGElementJSON } from '../svgcanvas.ts'
 import type { StyleProps } from './canvas-state.ts'
 import { assignAttributes, cleanupElement } from './dom-utils.ts'
 import { NS } from './namespaces.ts'
+import { EPHEMERAL_ATTR } from './history.js'
 
 /** An element as JSON (children may be text), or the text of a text node. */
 type JsonElement = Omit<SVGElementJSON, 'children'> & { children?: JsonNode[] }
@@ -58,6 +59,8 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
     if (childNodes) {
       for (let i = 0; i < childNodes.length; i++) {
         const node = childNodes[i]
+        // a preview's throwaway node is not part of the drawing: a copy or a saved layout must not take it
+        if (node.nodeType === 1 && (node as Element).hasAttribute(EPHEMERAL_ATTR)) continue
         const child = getJsonFromSvgElements(node)
         if (child !== null && child !== undefined) {
           retval.children.push(child)

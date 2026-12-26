@@ -22,6 +22,7 @@
  */
 
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
+import { cloneDrawn } from '@svgedit/svgcanvas/core/preview-stand-in.ts'
 
 const name = 'repeat'
 
@@ -241,7 +242,7 @@ export default defineFeature({
       const clones: Array<{ parent: Element, el: Element }> = []
       for (const tf of transforms) {
         for (const src of sources) {
-          const clone = src.cloneNode(true) as Element
+          const clone = cloneDrawn(src)
           clone.removeAttribute(SOURCE_ATTR)
           clone.removeAttribute(PARAMS_ATTR)
           svgCanvas.remapElementIdsAndRefs([clone], () => svgCanvas.getNextId())

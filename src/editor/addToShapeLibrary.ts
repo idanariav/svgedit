@@ -5,6 +5,7 @@
  */
 
 import { addUserShape, getUserCategories, getAllUserShapeLabels, getAllUserShapeAliases, getUserShapesForCategory, getUserCategoryForLabel } from './extensions/ext-shapes/userShapes.ts'
+import { cloneDrawn } from '@svgedit/svgcanvas/core/preview-stand-in.ts'
 
 /**
  * Handle "Add to Shape Library" context menu action.
@@ -35,7 +36,7 @@ export const addSelectedToShapeLibrary = async (editor: EditorInstance): Promise
   } else {
     const ns = 'http://www.w3.org/2000/svg'
     const tempG = document.createElementNS(ns, 'g')
-    elems.forEach(el => tempG.appendChild(el.cloneNode(true)))
+    elems.forEach(el => tempG.appendChild(cloneDrawn(el)))
     targetElem = tempG
   }
   let bbox
