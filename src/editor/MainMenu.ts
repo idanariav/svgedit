@@ -1,6 +1,7 @@
 // MainMenu.ts — Export, Preferences, Tablet / Mobile mode toggles (`clickTabletMode`, `clickMobileMode`), Hotkey Manager launcher (`tool_hotkeys` → opens `se-hotkey-dialog`), Favorites launcher (`tool_favorites` → opens `se-favorites-dialog`)
 import { applyUiMode, toUiMode, type UiMode } from './uiMode.ts'
 import { applyTheme } from './themeUtil.ts'
+import { frameRegion } from '@svgedit/svgcanvas/core/page-frame.ts'
 
 export type PrefsDialog = import('./dialogs/editorPreferencesDialog.ts').SeEditPrefsDialog
 
@@ -151,9 +152,7 @@ class MainMenu {
 
   /**
    * Resolve an export region picker value to a crop box in viewBox/user-space
-   * coordinates. Frames are `[data-frame]` rects whose x/y/width/height
-   * attributes are authoritative (svgedit bakes transforms into them on edit);
-   * `getBBox()` is used as a fallback.
+   * coordinates: the area the frame covers (core/page-frame.ts).
  * @param frameId - The selected frame's element id, or '' for the whole canvas.
  * @returns The crop box, or null for the whole canvas.
    */
@@ -161,17 +160,7 @@ class MainMenu {
     if (!frameId) return null
     const content = this.editor.svgCanvas.getSvgContent()
     const frame = content?.querySelector(`#${CSS.escape(frameId)}`)
-    if (!frame) return null
-    const num = (attr: string) => Number(frame.getAttribute(attr))
-    let x = num('x')
-    let y = num('y')
-    let w = num('width')
-    let h = num('height')
-    if (!w || !h) {
-      const bb = (frame as SVGGraphicsElement).getBBox()
-      x = bb.x; y = bb.y; w = bb.width; h = bb.height
-    }
-    return { x, y, w, h }
+    return frame ? frameRegion(frame, content) : null
   }
 
   showPreferences (): void {

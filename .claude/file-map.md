@@ -444,7 +444,7 @@
 | `contextMenu.css.js` | Shared look of the right-click menus (the canvas quick-action menu and the Layers panel's) |
 | `dialogSkin.css.js` | Shared look for the form-style dialogs (export, SVG source, document properties, preferences, alert/confirm/prompt) |
 | `editorPreferencesDialog.ts` | Editor preferences modal (units, rulers, theme; grid settings moved to the grid-settings popover) |
-| `exportDialog.ts` | Export dialog (region, format, PNG/JPEG/BMP/WebP/SVG, scale 1–4×, quality for JPEG/WebP, output-size preview) |
+| `exportDialog.ts` | Export dialog (region, format, PNG/JPEG/WebP/SVG, scale 1–4×, quality for JPEG/WebP, output-size preview) |
 | `favoritesDialog.ts` | Favorites manager modal (`se-favorites-dialog`) — grouped list of every favoritable action (via `buildFavoritesCatalog`) with a star toggle each |
 | `hotkeyDialog.ts` | Hotkey Manager modal (`se-hotkey-dialog`) — grouped list of every action with add (key recorder) / remove / reset / reset-all, conflict feedback |
 | `imageImportDialog.ts` | Insert image dialog (`se-image-import-dialog`) — file upload + URL, self-themed shadow DOM |

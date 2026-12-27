@@ -241,7 +241,7 @@ class Editor extends EditorStartup {
    * Its responsibilities (with regard to the object it is supplied in its 2nd argument) are:
    *  - inform user of any issues supplied via the "issues" property
    *  - convert the "svg" property SVG string into an image for export;
-   *    utilize the properties "type" (currently 'PNG', 'JPEG', 'BMP',
+   *    utilize the properties "type" (currently 'PNG', 'JPEG' or
    *    'WEBP'), "mimeType", and "quality" (for 'JPEG' and 'WEBP'
    *    types) to determine the proper output.
    * @function module:SVGthis.CustomHandler#exportImage

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { PAGE_SCALE_ATTR, getPageScale, setPageScale, outputLength, shiftPage, translatedTransform } from '../../packages/svgcanvas/core/page-frame.ts'
+import { PAGE_SCALE_ATTR, getPageScale, setPageScale, outputLength, shiftPage, translatedTransform, frameRegion } from '../../packages/svgcanvas/core/page-frame.ts'
 
 const svg = (inner = '') => new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`, 'image/svg+xml').documentElement
 
@@ -49,5 +49,23 @@ describe('moving a page to 0,0', () => {
     for (const id of ['plain', 'b', 'd', 'g', 'f']) expect(at(id), id).toBeNull()
     expect([el.querySelector('#f').getAttribute('x'), el.querySelector('#f').getAttribute('y')]).toEqual(['4', '4'])
     expect(el.querySelector('title').hasAttribute('transform')).toBe(false)
+  })
+})
+
+describe('the area a frame covers', () => {
+  const frame = (markup) => {
+    const root = svg(markup)
+    return frameRegion(root.querySelector('[data-frame]'), root)
+  }
+
+  it('is its box, for a frame with no transform above it', () => {
+    expect(frame('<g><rect data-frame="1" x="10.5" y="20" width="30" height="40"/></g>')).toEqual({ x: 10.5, y: 20, w: 30, h: 40 })
+  })
+
+  it('follows its own transform and every group above it, as the bounds of a turned or mirrored box', () => {
+    expect(frame('<rect data-frame="1" x="100" y="100" width="100" height="60" transform="rotate(90 150 130)"/>'))
+      .toEqual({ x: 120, y: 80, w: 60, h: 100 })
+    expect(frame('<g transform="translate(30 20)"><g transform="scale(-2 2)"><rect data-frame="1" x="10" y="10" width="50" height="40"/></g></g>'))
+      .toEqual({ x: -90, y: 40, w: 100, h: 80 })
   })
 })

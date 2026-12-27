@@ -276,7 +276,7 @@ In order: Blur (10), Distort (ext-live-effects, 20), Drop Shadow (30), Outline (
 
 | ID | Item |
 |----|------|
-| `tool_export` | Export (PNG / JPG / BMP / WebP / SVG; a failed export or a missing image is said; a size the browser cannot encode disables OK) |
+| `tool_export` | Export (PNG / JPG / WebP / SVG; JPG is matted white where nothing is drawn; a frame region is the area the frame covers, turned or grouped; a failed export, a missing image or a format the browser cannot write is said; a size the browser cannot encode disables OK) |
 | `tool_tablet_mode` | Toggle **Tablet mode** (touch-first shell) |
 | `tool_mobile_mode` | Toggle **Mobile mode** (view first, Pencil / Text when editing) |
 | `tool_command_search` | **Command Search** (`se-command-search-dialog`) |

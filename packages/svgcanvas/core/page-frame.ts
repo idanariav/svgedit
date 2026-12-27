@@ -5,6 +5,8 @@
  * @license MIT
  */
 
+import { getTransformList, transformListToTransform } from './math.ts'
+
 /** The root attribute holding the output px per user unit, `"sx sy"`. Never written out: `width`/`height` say it. */
 export const PAGE_SCALE_ATTR = 'data-se-page-scale'
 
@@ -15,6 +17,30 @@ const NOT_PLACED = new Set([
 ])
 
 export interface PageScale { x: number, y: number }
+
+/**
+ * The area of the drawing a frame (`[data-frame]`) covers, as an export crops to it: the frame's box through its own
+ * transform and every group above it, so a turned frame or one inside a moved group is taken from where it stands.
+ */
+export const frameRegion = (frame: Element, content: Element): { x: number, y: number, w: number, h: number } => {
+  const num = (name: string): number => Number(frame.getAttribute(name))
+  let box = { x: num('x'), y: num('y'), width: num('width'), height: num('height') }
+  // a size given with a unit, or not at all, is what the browser makes of it
+  if (!box.width || !box.height || Number.isNaN(box.x + box.y)) box = (frame as SVGGraphicsElement).getBBox()
+  let corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => [box.x + i! * box.width, box.y + j! * box.height] as const)
+  for (let el: Element | null = frame; el && el !== content; el = el.parentElement) {
+    if (!el.hasAttribute('transform')) continue
+    const { a, b, c, d, e, f } = transformListToTransform(getTransformList(el)).matrix
+    corners = corners.map(([x, y]) => [a * x + c * y + e, b * x + d * y + f] as const)
+  }
+  const xs = corners.map(([x]) => x)
+  const ys = corners.map(([, y]) => y)
+  // without the noise of the turn's sine and cosine
+  const tidy = (n: number): number => Number(n.toFixed(4))
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { x: tidy(x), y: tidy(y), w: tidy(Math.max(...xs) - x), h: tidy(Math.max(...ys) - y) }
+}
 
 /** The output px per user unit of the drawing: 1 for a drawing made here. */
 export const getPageScale = (content: Element): PageScale => {

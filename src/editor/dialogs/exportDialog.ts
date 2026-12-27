@@ -1,8 +1,8 @@
-// exportDialog.ts — Export dialog (region, format, PNG/JPEG/BMP/WebP/SVG, scale 1–4×, quality for JPEG/WebP, output-size preview)
+// exportDialog.ts — Export dialog (region, format, PNG/JPEG/WebP/SVG, scale 1–4×, quality for JPEG/WebP, output-size preview)
 import exportDialogHTML from './exportDialog.html'
 import { ownerEditor } from '../domScope.ts'
 import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
-import { getPageScale, outputLength } from '@svgedit/svgcanvas/core/page-frame.ts'
+import { frameRegion, getPageScale, outputLength } from '@svgedit/svgcanvas/core/page-frame.ts'
 import { syncDialogTheme } from '../themeUtil.ts'
 import { dialogSkin } from './dialogSkin.css.js'
 import type { SESpinInput } from '../components/seSpinInput.ts'
@@ -139,10 +139,10 @@ export class SeExportDialog extends HTMLElement {
     const canvas = ownerEditor(this)?.svgCanvas
     const frameId = this.$region.value
     if (frameId) {
-      const frame = canvas?.getSvgContent?.()?.querySelector(`#${CSS.escape(frameId)}`)
-      const w = parseFloat(frame?.getAttribute('width') ?? '')
-      const h = parseFloat(frame?.getAttribute('height') ?? '')
-      if (w > 0 && h > 0) return { w, h }
+      const content = canvas?.getSvgContent?.()
+      const frame = content?.querySelector(`#${CSS.escape(frameId)}`)
+      const region = content && frame ? frameRegion(frame, content) : null
+      if (region && region.w > 0 && region.h > 0) return region
     }
     const res = canvas?.getResolution?.()
     return res ? { w: res.w, h: res.h } : null

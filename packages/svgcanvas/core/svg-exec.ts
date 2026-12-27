@@ -1181,8 +1181,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     opts: RasterExportOptions = {}
   ): Promise<RasterExportResult> => {
     return new Promise((resolve, reject) => {
-      const type = imgType === 'ICO' ? 'BMP' : imgType
-      const mimeType = type === 'SVG' ? 'image/svg+xml' : `image/${type.toLowerCase()}`
+      const mimeType = imgType === 'SVG' ? 'image/svg+xml' : `image/${imgType.toLowerCase()}`
       // Remove the selection outline before serializing.
       svgCanvas.clearSelection()
       // The export is rendered by the browser, so none of the CanVG-era limits (blur, dash arrays,
@@ -1216,7 +1215,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
             issues.push(`Images that could not be read are missing: ${missing.join(', ')}`)
           }
           const scale = Number(opts.scale) > 0 ? Number(opts.scale) : 1
-          if (type === 'SVG') {
+          if (imgType === 'SVG') {
             // the file stands alone: the editor's own marks on the root stay behind
             for (const name of ['id', 'x', 'y', 'overflow', PAGE_SCALE_ATTR, KEPT_DEFS_ATTR]) svgClone.removeAttribute(name)
             svgClone.setAttribute('width', String(outputLength(width, scale)))
@@ -1247,6 +1246,11 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
           const img = new Image()
           img.onload = () => {
+            // JPEG has no transparency: what nothing is drawn on would come out black
+            if (mimeType === 'image/jpeg') {
+              ctx.fillStyle = '#fff'
+              ctx.fillRect(0, 0, outW, outH)
+            }
             ctx.drawImage(img, 0, 0, outW, outH)
             URL.revokeObjectURL(url)
 
@@ -1255,6 +1259,11 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
               blob => {
                 if (!blob) {
                   reject(new Error(`Could not encode a ${outW} × ${outH} px image`))
+                  return
+                }
+                // a browser that cannot write the format writes a PNG instead, which is not what was asked for
+                if (blob.type !== mimeType) {
+                  reject(new Error(`This browser cannot write ${imgType} images`))
                   return
                 }
                 finish(datauri, blob, svgData)
@@ -1285,6 +1294,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     svgCanvasToString, // Main function to set up the SVG content for output.
     svgToString, // Sub function ran on each SVG element to convert it to a string as desired.
     embedImage, // Converts a given image file to a data URL when possibl
-    rasterExport // Generates a PNG (or JPG, BMP, WEBP, SVG) Data URL based on the current image
+    rasterExport // Generates a PNG (or JPG, WEBP, SVG) Data URL based on the current image
   }
 }

@@ -227,7 +227,7 @@ An **optional, feature-detected** global a host (the Obsidian plugin) may instal
 
 **Load and save** (`core/svg-exec.ts`). A save writes a **copy** of the drawing: nothing it tidies (unused defs, `data-gsvg` wrappers, default attributes, embedded fonts) touches the live document or the history. What a load keeps, so that a file from another app looks the same after it:
 
-- **The page** (`core/page-frame.ts`): a `viewBox` origin is applied to the objects as a `translate` (the editor's page starts at 0,0), and a `width` / `height` other than the `viewBox` size is kept as a scale on the root (`data-se-page-scale`), which save, raster export, the export dialog and the canvas settings follow.
+- **The page** (`core/page-frame.ts`): a `viewBox` origin is applied to the objects as a `translate` (the editor's page starts at 0,0), and a `width` / `height` other than the `viewBox` size is kept as a scale on the root (`data-se-page-scale`), which save, raster export, the export dialog and the canvas settings follow. A frame's export region is `frameRegion()` there (the bounds through its own and its groups' transforms); read it, not the rect's `x`/`width`.
 - **Appearance**: presentation properties are kept on any element, the root included (`core/sanitize.ts`); `transform-origin` is folded into `transform` (`core/transform-origin.ts`); `cleanupElement` drops a default only where no parent sets something else.
 - **Unused defs** the file already held stay (`data-se-kept-defs`, `core/svg-defs.ts`); only the editor's own leftovers are left out of a save.
 - **What is dropped is said** (`core/load-report.ts`): `getLoadReport()`, the `contentRemoved` canvas event, one message in the editor (not with `noAlert`), `content-removed` in the debug log.

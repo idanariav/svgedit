@@ -184,3 +184,67 @@ test.describe('SVG export', () => {
     await expect(page.locator('#export_ok')).toBeEnabled()
   })
 })
+
+test.describe('Raster formats', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await setSvgSource(page, `<svg width="200" height="100" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer"><title>Art</title><rect id="art" x="20" y="20" width="40" height="40" fill="#000000"/></g></svg>`)
+  })
+
+  test('a JPEG, which has no transparency, shows the empty page white', async ({ page }) => {
+    const pixels = await page.evaluate(async () => {
+      const { datauri } = await window.svgEditor.svgCanvas.rasterExport('JPEG', 1, 'test', { avoidEvent: true })
+      const img = new Image()
+      img.src = datauri
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = img.width
+      canvas.height = img.height
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(img, 0, 0)
+      return [[150, 50], [40, 40]].map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data))
+    })
+    expect(pixels).toEqual([[255, 255, 255, 255], [0, 0, 0, 255]])
+  })
+
+  test('a format the browser cannot write is refused, not saved as a PNG under its name', async ({ page }) => {
+    const message = await page.evaluate(() => window.svgEditor.svgCanvas
+      .rasterExport('BMP', 1, 'test', { avoidEvent: true }).then(r => `exported ${r.datauri.slice(0, 20)}`, e => e.message))
+    expect(message).toContain('cannot write BMP')
+
+    await openMainMenu(page)
+    await page.locator('#tool_export').click()
+    await expect(page.locator('#se-storage-pref select option')).toHaveText(['PNG', 'JPEG', 'WEBP', 'SVG'])
+  })
+})
+
+test.describe('Frame regions', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+  })
+
+  // what the dialog says it will write for the frame, and the box the export crops to
+  const region = async (page, frame) => {
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer"><title>Art</title>${frame}</g></svg>`)
+    await openMainMenu(page)
+    await page.locator('#tool_export').click()
+    await page.locator('#se-export-region select').selectOption('frame')
+    const summary = await page.locator('#export_summary').textContent()
+    const crop = await page.evaluate(() => window.svgEditor.mainMenu.resolveFrameCrop('frame'))
+    const rounded = Object.fromEntries(Object.entries(crop).map(([k, v]) => [k, Math.round(v * 100) / 100]))
+    return { summary, crop: rounded }
+  }
+
+  test('a turned frame exports the area it covers', async ({ page }) => {
+    const result = await region(page, '<rect data-frame="1" id="frame" x="100" y="100" width="100" height="60" transform="rotate(90 150 130)"/>')
+    expect(result).toEqual({ summary: '60 × 100 px', crop: { x: 120, y: 80, w: 60, h: 100 } })
+  })
+
+  test('a frame in a moved and scaled group exports from where it stands', async ({ page }) => {
+    const result = await region(page, `<g transform="translate(30 20)"><g transform="scale(2)">
+      <rect data-frame="1" id="frame" x="10" y="10" width="50" height="40"/></g></g>`)
+    expect(result).toEqual({ summary: '100 × 80 px', crop: { x: 50, y: 40, w: 100, h: 80 } })
+  })
+})
