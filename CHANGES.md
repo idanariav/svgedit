@@ -1,5 +1,14 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.52
+- Feat: drag a path's outline in node editing to reshape it, with a cursor over an outline that can be dragged. Entering node editing, or pressing a node or handle without dragging, writes nothing.
+- Fix (lost work): undoing or deleting the group being edited no longer swallows new drawings; a click with a shape tool picks what you clicked and leaves no speck, and no longer makes Delete remove the previous selection; Select All, the Magic Wand, Select Same and the knife leave hidden objects alone.
+- Fix (shapes): Cut, Segment, Offset and Stroke to Path keep clips, masks and filters; Pathfinder and Shape Builder keep faces where shapes touch, line up or loop; resizing a shape that keeps a matrix no longer throws it across the page; arc-angle changes and corner rounding keep the object's id, name, effects and node edits; Segment works inside transformed groups.
+- Fix: previews (Smooth Path, colour) are never written into the drawing or copied with it.
+- Fix (files): loading, saving and sanitising read a drawing as the browser draws it; layer names, text spacing, gradients, dash patterns and pasted or imported content survive.
+- Fix (tools): many fixes across gradient, width, taper, distort, warp, puppet warp, curvature comb, grid, rulers, zoom, fonts, recolor, eyedropper, trace, clip and mask, and groups.
+- Fix (interface): toolbar tooltips show the live shortcut; greyed-out tools neither lock nor arm; Command Search and Keyboard shortcuts list each command once ("Raise" / "Lower" are now "Bring Forward" / "Send Backward"); popovers, dialogs, tablet sheet and number fields behave.
+
 ## 7.4.1-fork.51
 - Feat: the frame tool has its own cursor.
 - Fix: undo no longer rewinds the text typed in panel fields (which wrote the old value onto the selection and wiped redo); what is typed into a number field in one visit is one undo step.
