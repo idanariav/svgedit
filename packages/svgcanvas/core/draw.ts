@@ -892,6 +892,8 @@ export const randomizeIds = (enableRandomization: boolean, currentDrawing: Drawi
 /** The members `draw.ts` gives its canvas. */
 export interface DrawContextApi {
   leaveContext(): void
+  /** Leave the group being edited when it is no longer in the drawing. */
+  leaveContextIfGone(): void
   setContext(elem: Element | string): void
   /** Show the drawing undimmed while the user stays inside the group; call the returned function to dim it again. */
   suspendContextDimming(): () => void
@@ -953,6 +955,16 @@ export const createDrawContext = (canvas: SvgCanvas): DrawContextApi => {
   }
 
   /**
+ * End the group context when its group is no longer in the drawing (undo or redo took it out, a command deleted it).
+ * Kept current, a detached group takes every new shape, paste and duplicate out of the drawing, where it is lost. Every
+ * step that lands or is shown asks this (undo.ts).
+ */
+  const leaveContextIfGone = (): void => {
+    const group = svgCanvas.getCurrentGroup()
+    if (group && !svgCanvas.getSvgContent().contains(group)) leaveContext()
+  }
+
+  /**
  * Show the drawing undimmed and hand back a function that dims it again, leaving the current group and selection
  * untouched. For work that must see the drawing's true colours on screen while the user stays inside the group, across
  * async gaps (the colour dialog's screen eyedropper). The returned function is idempotent.
@@ -1006,6 +1018,7 @@ export const createDrawContext = (canvas: SvgCanvas): DrawContextApi => {
   return {
     // Attach the per-instance layer/context operations to the canvas.
     leaveContext,
+    leaveContextIfGone,
     setContext,
     suspendContextDimming,
     // what the dimming covers, for debug tooling (see svgCanvas.getDebugSnapshot())

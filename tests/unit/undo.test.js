@@ -21,6 +21,7 @@ const makeCanvas = ({ mode, trackedPath, logDebugEvent, build }) => {
     destroyAbort: new AbortController(),
     clearSelection () {},
     identifyLayers () {},
+    leaveContextIfGone () {},
     setUseData () {},
     call () {},
     logDebugEvent,

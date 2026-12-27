@@ -273,6 +273,7 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
       },
       patched: (touched) => {
         const content = svgCanvas.getSvgContent()
+        svgCanvas.leaveContextIfGone()
         // The document size is the viewBox; the width / height follow the zoom
         const [, , w, h] = (content.getAttribute('viewBox') ?? '').split(/\s+/).map(Number)
         if (w > 0 && h > 0 && (w !== svgCanvas.contentW || h !== svgCanvas.contentH)) {
@@ -306,7 +307,10 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
     svgCanvas.documentChanges = createDocumentChanges(svgCanvas, history)
     // the snapshot of the step is taken by the stack itself (it needs its cost); the announcement follows once the step has landed
     mgr.onPush = (cmd) => { prevPush?.(cmd) }
-    mgr.onLanded = () => { svgCanvas.documentChanges.check('step') }
+    mgr.onLanded = () => {
+      svgCanvas.leaveContextIfGone()
+      svgCanvas.documentChanges.check('step')
+    }
     mgr.onReset = () => { history.reset(); svgCanvas.documentChanges.reset() }
     mgr.onChange = (kind) => { svgCanvas.call('historyChanged', { kind, revision: mgr.revision(), undo: mgr.getUndoStackSize(), redo: mgr.getRedoStackSize() }) }
     mgr.selection = {

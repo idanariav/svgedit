@@ -149,6 +149,16 @@ describe('draw context', () => {
     expect(clearSelectionCalls).toStrictEqual([true])
     expect(calls[1]).toStrictEqual({ event: 'contextset', arg: null })
   })
+  it('leaveContextIfGone leaves a group taken out of the drawing, and only then', () => {
+    canvas.setContext(editGroup)
+    canvas.leaveContextIfGone()
+    expect(currentGroup).toBe(editGroup)
+    editGroup.remove()
+    canvas.leaveContextIfGone()
+    expect(currentGroup).toBe(null)
+    expect(calls.at(-1)).toStrictEqual({ event: 'contextset', arg: null })
+  })
+
   describe('suspendContextDimming', () => {
     it('undims until resumed, across async gaps, and resume is idempotent', () => {
       canvas.setContext(editGroup)

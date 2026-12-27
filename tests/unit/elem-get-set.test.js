@@ -277,6 +277,7 @@ describe('elem-get-set', () => {
       getPathObj () { return null },
       pathActions: { clear () {} },
       identifyLayers () {},
+      leaveContextIfGone () {},
       inTransaction: () => false,
       destroyAbort: new AbortController(),
       call () {}
@@ -369,6 +370,7 @@ describe('elem-get-set', () => {
       getPathObj () { return null },
       clearSelection () {},
       pathActions: { clear () {} },
+      leaveContextIfGone () {},
       call () {},
       setCurShape () {},
       setCurProperties () {},

@@ -19,6 +19,14 @@ reading rows (check the other `getTextWithNewlines` callers), move those childre
 `swapForPath` does for the rail. Not done here: found while fixing the shape side of the swap, and only an imported or
 scripted drawing names a text.
 
+## Undo selects across the entered group's edge (2026-12-27, reproduced)
+
+Undo / redo restores a step's selection whatever group is entered. Inside a group it can select a dimmed object outside
+it; outside, a child of a group. Arrow keys then move by the wrong distance in a scaled group (`nudgeSelectedElements`
+converts by the current group, not by the selection's parent): at `scale(2)`, half for the outside object, double for
+the child. Needs a decision: restore only what the context reaches, or move the context to the restored selection
+(VectorCraft keeps both and has commands skip what is outside isolation). Small.
+
 ## Select All takes hidden objects (2026-12-26, reproduced)
 
 `selectAllInCurrentLayer` (`svgcanvas.ts`) selects every child of the layer, hidden ones included (`addToSelection`
