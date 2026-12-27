@@ -78,17 +78,14 @@ export default class Paint {
 
       const cloneTag = String(clone.tagName || '').toLowerCase()
       const referencedTag = String(referenced.tagName || '').toLowerCase()
-      if (
-        !['lineargradient', 'radialgradient'].includes(referencedTag) ||
-        referencedTag !== cloneTag
-      ) {
-        break
-      }
+      if (!['lineargradient', 'radialgradient'].includes(referencedTag)) break
 
-      // Copy missing attributes from referenced gradient (matches SVG href inheritance).
+      // Copy missing attributes from referenced gradient (matches SVG href inheritance): stops and the shared
+      // attributes come from either kind of gradient, the geometry only from the same kind.
       for (const attr of referenced.attributes || []) {
         const name = attr.name
         if (name === 'id' || name === 'href' || name === 'xlink:href') continue
+        if (referencedTag !== cloneTag && !['gradientUnits', 'gradientTransform', 'spreadMethod', 'color-interpolation'].includes(name)) continue
         const current = clone.getAttribute(name)
         if (current === null || current === '') {
           clone.setAttribute(name, attr.value)

@@ -17,7 +17,7 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
   }
 
   const state = paintToState(paint)
-  let panelState: { mode: 'two' | 'mono' | 'multi', stops: GradientStop[], cx: number, cy: number, fx: number, fy: number, r: number, ellip: number, angle: number, spreadMethod: string, alpha: number, matchCenter: boolean, monoMode: string } = {
+  let panelState: { mode: 'two' | 'mono' | 'multi', stops: GradientStop[], cx: number, cy: number, fx: number, fy: number, r: number, ellip: number, angle: number, spreadMethod: string, alpha: number, matchCenter: boolean, monoMode: string, source?: SVGGradientElement } = {
     mode: (state.tab === 'radial' ? state.mode : 'two') || 'two',
     stops: (state.tab === 'radial' ? state.stops : null) || [
       { color: '2962ff', position: 0, alpha: 100 },
@@ -33,7 +33,8 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
     spreadMethod: state.tab === 'radial' ? (state.spreadMethod || 'pad') : 'pad',
     alpha: state.tab === 'radial' ? (state.alpha ?? 100) : 100,
     matchCenter: state.tab === 'radial' ? (state.matchCenter ?? true) : true,
-    monoMode: state.monoMode || 'white'
+    monoMode: state.monoMode || 'white',
+    source: state.tab === 'radial' ? state.source : undefined
   }
 
   const panel = document.createElement('div') as import('../PaintModel.ts').PaintPanel
@@ -342,7 +343,8 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
     spreadMethod: panelState.spreadMethod,
     alpha: panelState.alpha,
     matchCenter: panelState.matchCenter,
-    monoMode: panelState.monoMode
+    monoMode: panelState.monoMode,
+    source: panelState.source
   })
 
   panel.setFromPaint = (p: import('@svgedit/svgcanvas/core/paint.ts').default) => {
@@ -361,7 +363,8 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
         spreadMethod: s.spreadMethod || 'pad',
         alpha: s.alpha ?? 100,
         matchCenter: s.matchCenter ?? true,
-        monoMode: s.monoMode || 'white'
+        monoMode: s.monoMode || 'white',
+        source: s.source
       }
       stopBar.setStops(panelState.stops)
       stopBar.setMode(panelState.mode)

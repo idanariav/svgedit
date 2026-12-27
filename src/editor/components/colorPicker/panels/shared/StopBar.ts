@@ -96,17 +96,26 @@ export function createStopBar (initialStops: import('../../PaintModel.ts').Gradi
         const bar = stopsContainer.parentElement as HTMLElement
         const rect = bar.getBoundingClientRect()
         const padding = 8 // matches CSS padding: 0 8px on .cp-stopbar
-        chip.addEventListener('pointermove', (me) => {
+        let dragged = false
+        const move = (me: PointerEvent) => {
           const raw = (me.clientX - rect.left - padding) / (rect.width - padding * 2)
           const pos = Math.round(Math.min(100, Math.max(0, raw * 100)))
-          stops[idx].position = pos
+          if (!dragged && pos === Math.round(stop.position)) return
+          dragged = true
+          stop.position = pos
           chip.style.left = `${pos}%`
           trackFill.style.background = _gradientCSS()
-        })
-        chip.addEventListener('pointerup', () => {
+        }
+        chip.addEventListener('pointermove', move)
+        // released or taken away; a press that moved nothing is left to the chip's click
+        chip.addEventListener('lostpointercapture', () => {
+          chip.removeEventListener('pointermove', move)
+          if (!dragged) return
           stops.sort((a, b) => a.position - b.position)
+          selectedIndex = stops.indexOf(stop)
           _render()
           _emitChange()
+          _emitSelect(selectedIndex)
         }, { once: true })
       })
 
@@ -154,6 +163,7 @@ export function createStopBar (initialStops: import('../../PaintModel.ts').Gradi
         const minStops = mode === 'mono' ? 1 : 2
         if (stops.length <= minStops) return
         stops.splice(idx, 1)
+        if (idx < selectedIndex) selectedIndex--
         if (selectedIndex >= stops.length) selectedIndex = stops.length - 1
         _render()
         _emitChange()
@@ -197,7 +207,9 @@ export function createStopBar (initialStops: import('../../PaintModel.ts').Gradi
     }
     const newPos = Math.round((sorted[gapIdx].position + sorted[gapIdx + 1].position) / 2)
     const newColor = interpolateStopColor(sorted, newPos)
-    const newStop = { color: newColor, position: newPos, alpha: 100 }
+    const [before, after] = [sorted[gapIdx], sorted[gapIdx + 1]]
+    const t = maxGap > 0 ? (newPos - before.position) / maxGap : 0
+    const newStop = { color: newColor, position: newPos, alpha: Math.round(before.alpha + (after.alpha - before.alpha) * t) }
     stops.push(newStop)
     stops.sort((a, b) => a.position - b.position)
     selectedIndex = stops.findIndex(s => s === newStop)
@@ -227,7 +239,11 @@ export function createStopBar (initialStops: import('../../PaintModel.ts').Gradi
 
   container.setMode = (newMode) => {
     mode = newMode
+    // mono edits the first stop alone, so that is the one selected
+    const hidden = mode === 'mono' && selectedIndex !== 0
+    if (hidden) selectedIndex = 0
     _render()
+    if (hidden) _emitSelect(0)
   }
 
   // Initial render

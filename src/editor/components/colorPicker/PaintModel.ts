@@ -44,6 +44,8 @@ export interface PaintState {
   ellip?: number
   /** radial: the focal point follows the centre */
   matchCenter?: boolean
+  /** gradient: the loaded element the controls edit; what no control changed is kept as it has it */
+  source?: SVGGradientElement
 }
 /** What the colour dialog edits: one shape for its three tabs, with the fields of the tab in use set. */
 
@@ -187,6 +189,22 @@ export function coordsToAngle ({ x1, y1, x2, y2 }: { x1: string | number, y1: st
 
 // ─── Stop extraction from SVG gradient element ───────────────────────────────
 
+/** A bounding-box gradient coordinate, spelled as a number or a percentage */
+function fraction (value: string | null, fallback: number) {
+  const n = parseFloat(value ?? '')
+  if (!Number.isFinite(n)) return fallback
+  return value?.trim().endsWith('%') ? n / 100 : n
+}
+
+/** Whether the stops are still the pair mono mode makes of the first one (the Gradient tool may have edited them since) */
+function isMono (stops: GradientStop[], monoMode: string) {
+  const [first, second] = stops
+  if (stops.length !== 2 || first.position !== 0 || second.position !== 100) return false
+  if (monoMode === 'white') return second.color === 'ffffff' && second.alpha === 100
+  if (monoMode === 'black') return second.color === '000000' && second.alpha === 100
+  return second.color === first.color && second.alpha === 0
+}
+
 /**
  * The gradient's stops as the dialog edits them. A loaded drawing spells them in any way SVG allows (percent offsets, named,
  * short or `rgb()` colours), so they are read by the gradient tool's reader and the CSS colour parser, not by pattern.
@@ -195,7 +213,7 @@ function extractStops (el: SVGGradientElement): GradientStop[] {
   return readStops(el, el).map(({ offset, color, opacity }) => {
     // a value that names no colour paints black
     const c = parseCss(color) ?? { r: 0, g: 0, b: 0, a: 1 }
-    return { color: toHex([c.r, c.g, c.b]).slice(1), position: Math.round(offset * 100), alpha: Math.round(opacity * c.a * 100) }
+    return { color: toHex([c.r, c.g, c.b]).slice(1), position: Math.round(offset * 10000) / 100, alpha: Math.round(opacity * c.a * 100) }
   })
 }
 
@@ -228,26 +246,27 @@ export function paintToState (paint: Paint | null | undefined): PaintState {
   }
 
   const stops = extractStops(el)
+  // one stop paints flat in its colour; none paints nothing, so there is no colour to keep
   const safeStops = stops.length >= 2
     ? stops
     : [
-        { color: '000000', position: 0, alpha: 100 },
-        { color: 'ffffff', position: 100, alpha: 100 }
+        { color: stops[0]?.color ?? '000000', position: 0, alpha: stops[0]?.alpha ?? 100 },
+        { color: stops[0]?.color ?? 'ffffff', position: 100, alpha: stops[0]?.alpha ?? 100 }
       ]
 
   const monoColor = el.getAttribute('data-monocolor')
   const monoMode = el.getAttribute('data-monomode') || 'white'
-  const hasMonoData = !!monoColor
+  const hasMonoData = !!monoColor && isMono(safeStops, monoMode)
   const mode = hasMonoData ? 'mono' : (safeStops.length > 2 ? 'multi' : 'two')
 
   const spreadMethod = el.getAttribute('spreadMethod') || 'pad'
   const alpha = paint.alpha ?? 100
 
   if (isLinear) {
-    const x1 = el.getAttribute('x1') ?? '0'
-    const y1 = el.getAttribute('y1') ?? '0'
-    const x2 = el.getAttribute('x2') ?? '1'
-    const y2 = el.getAttribute('y2') ?? '0'
+    const x1 = fraction(el.getAttribute('x1'), 0)
+    const y1 = fraction(el.getAttribute('y1'), 0)
+    const x2 = fraction(el.getAttribute('x2'), 1)
+    const y2 = fraction(el.getAttribute('y2'), 0)
     const angle = coordsToAngle({ x1, y1, x2, y2 })
     return {
       tab: 'linear',
@@ -256,15 +275,19 @@ export function paintToState (paint: Paint | null | undefined): PaintState {
       angle,
       spreadMethod,
       alpha,
+      source: el,
       ...(hasMonoData ? { monoColor, monoMode } : {})
     }
   } else {
     // radial
-    const cx = parseFloat(el.getAttribute('cx') ?? '0.5')
-    const cy = parseFloat(el.getAttribute('cy') ?? '0.5')
-    const fx = parseFloat(el.getAttribute('fx') ?? String(cx))
-    const fy = parseFloat(el.getAttribute('fy') ?? String(cy))
-    const r = parseFloat(el.getAttribute('r') ?? '0.5')
+    // user-space lengths are not fractions of the box: the controls start centred, and only replace them when moved
+    const read = (name: string, fallback: number) =>
+      el.getAttribute('gradientUnits') === 'userSpaceOnUse' ? fallback : fraction(el.getAttribute(name), fallback)
+    const cx = read('cx', 0.5)
+    const cy = read('cy', 0.5)
+    const fx = read('fx', cx)
+    const fy = read('fy', cy)
+    const r = read('r', 0.5)
     const ellip = parseFloat(el.getAttribute('data-ellip') ?? '1')
     const angle = parseFloat(el.getAttribute('data-angle') ?? '0')
     const matchCenter = fx === cx && fy === cy
@@ -282,6 +305,7 @@ export function paintToState (paint: Paint | null | undefined): PaintState {
       spreadMethod,
       alpha,
       matchCenter,
+      source: el,
       ...(hasMonoData ? { monoColor, monoMode } : {})
     }
   }
@@ -314,10 +338,24 @@ export function stateToPaint (state: PaintState) {
     return new Paint({ pattern: buildPattern(document, state.pattern ?? DEFAULT_PATTERN), alpha: state.alpha ?? 100 })
   }
 
+  const isLinear = state.tab === 'linear'
+  const el = state.source?.localName === `${state.tab}Gradient`
+    ? editGradient(state.source, state)
+    : buildGradient(state)
+
+  if (isLinear) {
+    return new Paint({ linearGradient: (el as SVGLinearGradientElement), alpha: state.alpha ?? 100 })
+  } else {
+    return new Paint({ radialGradient: (el as SVGRadialGradientElement), alpha: state.alpha ?? 100 })
+  }
+}
+
+/** The gradient element the controls alone describe */
+function buildGradient (state: PaintState) {
   const doc = document
   const isLinear = state.tab === 'linear'
   const tag = isLinear ? 'linearGradient' : 'radialGradient'
-  const el = doc.createElementNS(SVG_NS, tag)
+  const el = doc.createElementNS(SVG_NS, tag) as SVGGradientElement
 
   // Geometry
   if (isLinear) {
@@ -372,10 +410,50 @@ export function stateToPaint (state: PaintState) {
   for (const stop of stops) {
     el.appendChild(makeStop(doc, stop.color, stop.position, stop.alpha))
   }
+  return el
+}
 
-  if (isLinear) {
-    return new Paint({ linearGradient: (el as SVGLinearGradientElement), alpha: state.alpha ?? 100 })
-  } else {
-    return new Paint({ radialGradient: (el as SVGRadialGradientElement), alpha: state.alpha ?? 100 })
+/**
+ * The loaded gradient with only what a control changed: what the controls describe now is compared with what they described
+ * when it was opened, so placement, transforms, colour interpolation and stop spellings the dialog has no control for stay.
+ *
+ * Inspired by VectorCraft (https://github.com/storytold/vectorcraft), `crates/color/src/gradient.rs` and
+ * `crates/tools/src/params.rs` (a gradient's stops and its placement are separate, and an edit changes one of them),
+ * MIT OR Apache-2.0.
+ */
+function editGradient (source: SVGGradientElement, state: PaintState) {
+  const type = `${state.tab}Gradient` as 'linearGradient' | 'radialGradient'
+  const opened = buildGradient(paintToState({ type, [type]: source, alpha: 100 } as unknown as Paint))
+  const now = buildGradient(state)
+  const el = source.cloneNode(true) as SVGGradientElement
+
+  const changed = (name: string) => opened.getAttribute(name) !== now.getAttribute(name)
+  const take = (name: string) => {
+    const value = now.getAttribute(name)
+    if (value === null) el.removeAttribute(name)
+    else el.setAttribute(name, value)
   }
+
+  // the geometry: a linear vector is one thing; a radial's points and its radius are two, unless its units have to change
+  const groups = state.tab === 'linear' ? [['x1', 'y1', 'x2', 'y2']] : [['cx', 'cy', 'fx', 'fy'], ['r']]
+  const moved = groups.filter((names) => names.some(changed))
+  if (moved.length) {
+    const userSpace = source.getAttribute('gradientUnits') === 'userSpaceOnUse'
+    ;(userSpace ? groups : moved).flat().forEach(take)
+    take('gradientUnits')
+    // a new direction is stated on the box, so a transform of the old vector no longer applies
+    if (userSpace || state.tab === 'linear') el.removeAttribute('gradientTransform')
+  }
+
+  for (const name of ['spreadMethod', 'data-ellip', 'data-angle', 'data-monocolor', 'data-monomode']) {
+    if (changed(name)) take(name)
+  }
+
+  const stopsOf = (grad: Element) => [...grad.querySelectorAll('stop')]
+  const spelled = (grad: Element) => stopsOf(grad).map((s) => `${s.getAttribute('offset')} ${s.getAttribute('style')}`).join()
+  if (spelled(opened) !== spelled(now)) {
+    stopsOf(el).forEach((s) => s.remove())
+    el.append(...stopsOf(now))
+  }
+  return el
 }

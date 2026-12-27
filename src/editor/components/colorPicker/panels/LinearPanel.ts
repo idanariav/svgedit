@@ -18,7 +18,7 @@ export function createLinearPanel (paint: import('@svgedit/svgcanvas/core/paint.
   }
 
   const state = paintToState(paint)
-  let panelState: { mode: 'two' | 'mono' | 'multi', stops: GradientStop[], angle: number, spreadMethod: string, alpha: number, monoMode: string } = {
+  let panelState: { mode: 'two' | 'mono' | 'multi', stops: GradientStop[], angle: number, spreadMethod: string, alpha: number, monoMode: string, source?: SVGGradientElement } = {
     mode: (state.tab === 'linear' ? state.mode : 'two') || 'two',
     stops: (state.tab === 'linear' ? state.stops : null) || [
       { color: '2962ff', position: 0, alpha: 100 },
@@ -27,7 +27,8 @@ export function createLinearPanel (paint: import('@svgedit/svgcanvas/core/paint.
     angle: state.tab === 'linear' ? (state.angle ?? 0) : 0,
     spreadMethod: state.tab === 'linear' ? (state.spreadMethod || 'pad') : 'pad',
     alpha: state.tab === 'linear' ? (state.alpha ?? 100) : 100,
-    monoMode: state.monoMode || 'white'
+    monoMode: state.monoMode || 'white',
+    source: state.tab === 'linear' ? state.source : undefined
   }
 
   const panel = document.createElement('div') as import('../PaintModel.ts').PaintPanel
@@ -255,7 +256,8 @@ export function createLinearPanel (paint: import('@svgedit/svgcanvas/core/paint.
     angle: panelState.angle,
     spreadMethod: panelState.spreadMethod,
     alpha: panelState.alpha,
-    monoMode: panelState.monoMode
+    monoMode: panelState.monoMode,
+    source: panelState.source
   })
 
   panel.setFromPaint = (p: import('@svgedit/svgcanvas/core/paint.ts').default) => {
@@ -267,7 +269,8 @@ export function createLinearPanel (paint: import('@svgedit/svgcanvas/core/paint.
         angle: s.angle ?? 0,
         spreadMethod: s.spreadMethod || 'pad',
         alpha: s.alpha ?? 100,
-        monoMode: s.monoMode || 'white'
+        monoMode: s.monoMode || 'white',
+        source: s.source
       }
       stopBar.setStops(panelState.stops)
       stopBar.setMode(panelState.mode)

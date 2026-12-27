@@ -90,12 +90,13 @@ export function createDial (initialAngle: number = 0): HTMLElement & { getAngle(
     svg.setPointerCapture(e.pointerId)
     angle = _angleFromPointer(e)
     _updateVisuals()
-    svg.addEventListener('pointermove', (me) => {
+    const move = (me: PointerEvent) => {
       angle = _angleFromPointer(me)
       _updateVisuals()
-    })
-    svg.addEventListener('pointerup', () => {
-      svg.removeEventListener('pointermove', _angleFromPointer)
+    }
+    svg.addEventListener('pointermove', move)
+    svg.addEventListener('lostpointercapture', () => {
+      svg.removeEventListener('pointermove', move)
       _emitChange()
     }, { once: true })
   })

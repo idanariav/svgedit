@@ -162,16 +162,17 @@ Such a base reads `style="stroke: none"` while a `base-stroke` layer paints it (
 Space stops find no stroke gradient on it. The fix is one reader of a shape's *own* paint that looks past the
 delegation; it changes what the tool offers on such shapes.
 
-## The colour dialog rebuilds a gradient from a few settings (2026-12-25)
+## Colour dialog gradient leftovers (2026-12-27)
 
-`stateToPaint` (`colorPicker/PaintModel.ts`) makes a new gradient from the dialog's controls, so Apply loses what has no control:
+The dialog edits the loaded gradient (`editGradient`, `colorPicker/PaintModel.ts`): only what a control changed is written.
+Still open:
 
-- **A linear gradient keeps only its angle**: endpoints placed with the Gradient tool (`x1 0.2 → x2 0.8`) become the full-box vector, even when only a stop colour changed. `gradientTransform` and `color-interpolation` are dropped too.
-- **The radial Ellipse and Angle sliders change nothing on the drawing**: they are written as `data-ellip` / `data-angle`, which nothing renders. They need a `gradientTransform` (read back by the dialog), or removal.
-- **Stop positions are rounded to whole percents** on reopening (33.33 becomes 33).
-- **The live preview of a gradient ignores the dialog's opacity** (`seColorPicker.ts`); Apply does set it.
-
-The proper fix is to edit the loaded gradient's model (replace only what a control changed). Medium.
+- **The radial Ellipse and Angle sliders change nothing on the drawing**: they are written as `data-ellip` / `data-angle`,
+  which nothing renders. They need a `gradientTransform` (read back by the dialog), or removal. Needs a decision.
+- **Switching the Linear / Radial tab drops the stops**: the other tab starts from blue to white.
+- **The dialog's preview swatches ignore placement**: they draw a box-wide gradient from the angle / centre.
+- **Apply always records a step the first time**: `setPaint` writes `fill-opacity="1"` / `stroke-opacity="1"` for every
+  kind of paint, so Apply with nothing changed is an undo step that changes nothing visible.
 
 ## One unplannable element sends a whole multi-selection drag to the DOM bake (2026-12-25)
 

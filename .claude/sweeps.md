@@ -9,7 +9,8 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| Live effects: shared frame and transform baking | 2026-12-27 | fx-frame.ts, live-effects.ts, geometry-remap-registry.ts | |
+| Colour dialog gradient tabs (edit, dial, stop bar) | 2026-12-27 | LinearPanel.ts, RadialPanel.ts, PaintModel.ts, StopBar.ts, Dial.ts, paint.ts | |
+| Live effects: shared frame and transform baking | 2026-12-27 | fx-frame.ts, live-effects.ts, geometry-remap-registry.ts | 7da8287a |
 | Right panel (rail, group name, move to new layer) | 2026-12-27 | RightPanel.ts, panelSections.ts | 69bbb120 |
 | Layers (highlight, duplicate, release) | 2026-12-27 | layer.ts, layer-ops.ts, layer-batch.ts, layerGestures.ts, layerKeyboard.ts | 0dc5482d |
 | Select All and Command Search | 2026-12-27 | commands.ts, coreCommands.ts, panelCommands.ts, Hotkeys.ts | eb9e25ec |
