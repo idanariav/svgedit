@@ -49,7 +49,8 @@ export default defineFeature({
      */
     const placeUserShape = (el: Element, bbox: NonNullable<ShapeInsertDetail['bbox']>, x: number, y: number, sx: number, sy: number): void => {
       const m = new DOMMatrix().translate(x, y).scale(sx, sy).translate(-bbox.x, -bbox.y).multiply(_ownMatrix)
-      el.setAttribute('transform', `matrix(${m.a},${m.b},${m.c},${m.d},${m.e},${m.f})`)
+      // placed exactly over its saved box, it carries no transform (an identity one is a `checkDrawing` finding)
+      canv.assignAttributes(el, { transform: m.isIdentity ? undefined : `matrix(${m.a},${m.b},${m.c},${m.d},${m.e},${m.f})` })
     }
 
     /**
@@ -256,7 +257,8 @@ export default defineFeature({
           canv.recalculateDimensions(shape)
         }
 
-        return keepObject ? { created: shape } : 'cancel'
+        // a saved shape is a finished drawing: it keeps its own opacity and no type default restyles it
+        return keepObject ? { created: shape, asSaved: Boolean(_userShapeData) } : 'cancel'
       },
       cancel () { curShape = null }
     })

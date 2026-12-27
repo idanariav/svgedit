@@ -227,10 +227,12 @@ export interface ToolDef {
    * model (the JSON `addSVGElementsFromJson` takes; nothing is drawn until then, so the tool's preview is an overlay).
    * With `created` / `create`, `select: false` leaves the new element unselected and the tool armed (a sketching tool that
    * draws many strokes in a row), and `stayInTool` keeps the tool armed whatever the keys held at release (default: Alt does).
+   * `asSaved` marks a `created` element that already has its look (a saved library shape): no current opacity, no type
+   * default class.
    * `{ pick }` is a click that drew nothing but landed on an object: the gesture is rolled back, then `pick` is selected
    * in Select. Selecting from inside `pointerUp` does not last: a roll back restores the selection of the press.
    */
-  pointerUp?: (ctx: ToolContext, ev: ToolEvent) => void | 'cancel' | { created?: Element, create?: SVGElementJSON, select?: boolean, stayInTool?: boolean, pick?: Element }
+  pointerUp?: (ctx: ToolContext, ev: ToolEvent) => void | 'cancel' | { created?: Element, create?: SVGElementJSON, asSaved?: boolean, select?: boolean, stayInTool?: boolean, pick?: Element }
   /**
    * return true when handled.
    * Escape never reaches this: the registry cancels the gesture and lets the editor leave the tool.
@@ -430,12 +432,12 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
    * Make a new element the shape it will stay (its opacity, attributes left at their defaults dropped, its type's default
    * class through `elementInserted`) before the gesture's step closes: what is written after it is outside the history.
    */
-  const settle = (el: Element, keepOpacity?: boolean): void => {
-    if (!keepOpacity) el.setAttribute('opacity', String(svgCanvas.getStyle().opacity))
+  const settle = (el: Element, keepOpacity?: boolean, asSaved?: boolean): void => {
+    if (!keepOpacity && !asSaved) el.setAttribute('opacity', String(svgCanvas.getStyle().opacity))
     releasePreviewPointer(el)
     cleanupElement(el)
     // A precise "this element was just created" signal, distinct from 'changed' (which also fires for moves and edits)
-    svgCanvas.call('elementInserted', [el])
+    if (!asSaved) svgCanvas.call('elementInserted', [el])
   }
 
   /** Hand a finished element to the user: select it (which returns to Select, as every drawing tool does) and announce it. */
@@ -618,7 +620,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     let shown: string | null = null
     if (created) {
       shown = created.hasAttribute(EPHEMERAL_ATTR) ? created.getAttribute('opacity') : null
-      settle(created, tool.keepOpacity)
+      settle(created, tool.keepOpacity, finish.asSaved)
       if (created.hasAttribute(EPHEMERAL_ATTR)) {
         const committed = commitPreview(created)
         if (!committed) {

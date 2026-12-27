@@ -342,6 +342,23 @@ describe('tool registry (registerTool)', () => {
       }
     })
 
+    it('leaves an element marked asSaved with its own opacity and unannounced to the type defaults', () => {
+      const inserted = vi.fn()
+      canvas.bind('elementInserted', inserted)
+      canvas.registerTool(makeTool({
+        pointerMove () {},
+        pointerUp: () => {
+          const el = canvas.addSVGElementsFromJson({ element: 'rect', attr: { id: canvas.getNextId(), x: 0, y: 0, width: 5, height: 5, opacity: 0.4 } })
+          return { created: el, asSaved: true }
+        }
+      }).tool)
+      canvas.setMode('dragrect')
+      gesture([0, 0])
+      release(20, 20)
+      expect(layer.querySelector('rect').getAttribute('opacity')).toBe('0.4')
+      expect(inserted).not.toHaveBeenCalled()
+    })
+
     it('ctx.start is still the press while pointerUp runs', () => {
       let seen = null
       const t = makeTool({ pointerUp: (ctx) => { seen = ctx.start } })

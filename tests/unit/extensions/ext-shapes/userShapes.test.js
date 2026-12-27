@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { setUserDataAdapter } from '../../../../src/editor/userDataAdapter.ts'
 import {
   addUserShape, getUserShapesForCategory, getAllUserShapeLabels, getUserCategoryForLabel,
-  setUserShapeAliases, getAllUserShapeAliases, renameUserShape, moveUserShape, loadUserShapes
+  setUserShapeAliases, getAllUserShapeAliases, renameUserShape, moveUserShape, renameUserCategory, loadUserShapes
 } from '../../../../src/editor/extensions/ext-shapes/userShapes.ts'
 
 describe('userShapes', () => {
@@ -123,6 +123,29 @@ describe('userShapes', () => {
       const { nature } = loadUserShapes().shapes
       expect(nature.stone.aliases).toEqual(['rock'])
       expect(nature.tree).not.toHaveProperty('aliases')
+    })
+  })
+
+  describe('a move or a category merge onto a taken name', () => {
+    const bbox = { x: 0, y: 0, width: 1, height: 1 }
+    const add = (category, label, svgContent) => addUserShape({ category, label, svgContent, bbox })
+    const markup = (category) => Object.entries(getUserShapesForCategory(category)).map(([k, v]) => [k, v.svgContent])
+
+    it('moving keeps both shapes', () => {
+      add('nature', 'stone', '<rect/>')
+      add('garden', 'stone', '<circle/>')
+      add('garden', 'stone 2', '<line/>')
+      moveUserShape({ category: 'nature', label: 'stone', toCategory: 'garden' })
+      expect(markup('garden')).toEqual([['stone', '<circle/>'], ['stone 2', '<line/>'], ['stone 3', '<rect/>']])
+      expect(getUserCategoryForLabel('stone')).toBe('garden')
+    })
+
+    it('renaming a category onto another keeps both shapes', () => {
+      add('nature', 'stone', '<rect/>')
+      add('garden', 'stone', '<circle/>')
+      renameUserCategory({ category: 'nature', newName: 'Garden' })
+      expect(markup('garden')).toEqual([['stone', '<circle/>'], ['stone 2', '<rect/>']])
+      expect(loadUserShapes().categories).toEqual(['garden'])
     })
   })
 })

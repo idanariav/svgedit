@@ -229,6 +229,13 @@ export function setUserShapeAliases ({ category, label, aliases }: { category: s
   saveUserShapes(store)
 }
 
+/** `label`, or `label 2`, `label 3`, … when `shapes` already has one: a move or a merge never replaces a saved shape. */
+function freeLabel (shapes: Record<string, UserShape>, label: string): string {
+  let out = label
+  for (let n = 2; Object.prototype.hasOwnProperty.call(shapes, out); n++) out = `${label} ${n}`
+  return out
+}
+
 /**
  * Move a shape to another category, creating the target if needed and dropping
  * the source category when it becomes empty.
@@ -241,7 +248,7 @@ export function moveUserShape ({ category, label, toCategory }: { category: stri
 
   if (!store.categories.includes(toCategory)) store.categories.push(toCategory)
   if (!store.shapes[toCategory]) store.shapes[toCategory] = {}
-  store.shapes[toCategory][label] = catData[label]
+  store.shapes[toCategory][freeLabel(store.shapes[toCategory], label)] = catData[label]
 
   delete catData[label]
   if (Object.keys(catData).length === 0) {
@@ -263,7 +270,7 @@ export function deleteUserCategory ({ category }: { category: string }) {
 /**
  * Rename a user category. If the new name resolves to an existing category
  * (user or built-in), the two are **merged** — every shape moves into the target
- * (source wins on label conflicts) and the old category is removed. A
+ * (a moved shape whose label is taken gets a number) and the old category is removed. A
  * display-label override preserves the typed casing for the target.
  */
 export function renameUserCategory ({ category, newName }: { category: string, newName: string }) {
@@ -283,7 +290,7 @@ export function renameUserCategory ({ category, newName }: { category: string, n
   const src = store.shapes[category] || {}
   if (!store.categories.includes(target)) store.categories.push(target)
   if (!store.shapes[target]) store.shapes[target] = {}
-  Object.assign(store.shapes[target], src)
+  for (const [name, entry] of Object.entries(src)) store.shapes[target][freeLabel(store.shapes[target], name)] = entry
 
   // Drop the old category and migrate its label override to the target.
   delete store.shapes[category]

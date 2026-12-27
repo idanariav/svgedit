@@ -6,6 +6,10 @@
 
 import { addUserShape, getUserCategories, getAllUserShapeLabels, getAllUserShapeAliases, getUserShapesForCategory, getUserCategoryForLabel } from './extensions/ext-shapes/userShapes.ts'
 import { cloneDrawn } from '@svgedit/svgcanvas/core/preview-stand-in.ts'
+import { standAlone } from '@svgedit/svgcanvas/core/group-detach.ts'
+import type { Frame } from '@svgedit/svgcanvas/core/group-detach.ts'
+import { withRails } from '@svgedit/svgcanvas/core/text-path-follow.ts'
+import { NS } from '@svgedit/svgcanvas/core/namespaces.ts'
 
 /**
  * Handle "Add to Shape Library" context menu action.
@@ -24,27 +28,7 @@ export const addSelectedToShapeLibrary = async (editor: EditorInstance): Promise
   // so it never empties the selection and never touches an outline-only frame.
   elems = stripBackdropRects(editor, elems)
 
-  // Determine target element: a single element is serialized as-is, multiple
-  // elements are wrapped in a temporary <g>. In every case the serialized
-  // content keeps each element's own `transform`, so the bbox must be measured
-  // in that same (parent/user) coordinate space — `getStrokedBBox` accounts
-  // for the transform, whereas a bare `getBBox()` does not, which would leave
-  // the thumbnail off-centre and clipped.
-  let targetElem
-  if (elems.length === 1) {
-    targetElem = elems[0]
-  } else {
-    const ns = 'http://www.w3.org/2000/svg'
-    const tempG = document.createElementNS(ns, 'g')
-    elems.forEach(el => tempG.appendChild(cloneDrawn(el)))
-    targetElem = tempG
-  }
-  let bbox
-  try {
-    bbox = editor.svgCanvas.getStrokedBBox(elems) || (elems[0] as SVGGraphicsElement).getBBox()
-  } catch {
-    bbox = (elems[0] as SVGGraphicsElement).getBBox()
-  }
+  const { markup, bbox, copies } = drawnAsSeen(editor, elems)
 
   const result = await showAddToLibraryDialog(editor)
   if (!result) return
@@ -56,18 +40,18 @@ export const addSelectedToShapeLibrary = async (editor: EditorInstance): Promise
   // the saved markup so the shape stays self-contained — otherwise its
   // url(#…) references dangle when it's inserted into a different drawing.
   const serializer = new XMLSerializer()
-  const defEls = editor.svgCanvas.getReferencedDefElements?.(elems) || []
+  const defEls = editor.svgCanvas.getReferencedDefElements?.(copies) || []
   const defsMarkup = defEls.length
     ? `<defs>${defEls.map((d: Node) => serializer.serializeToString(d)).join('')}</defs>`
     : ''
-  const svgContent = defsMarkup + serializer.serializeToString(targetElem)
+  const svgContent = defsMarkup + markup
 
   const overwrote = label in getUserShapesForCategory(category.trim().toLowerCase())
   addUserShape({
     category,
     label,
     svgContent,
-    bbox: { x: bbox.x, y: bbox.y, width: bbox.width, height: bbox.height },
+    bbox,
     linkedFile,
     aliases
   })
@@ -78,6 +62,50 @@ export const addSelectedToShapeLibrary = async (editor: EditorInstance): Promise
   if (shapeLib) {
     shapeLib.dispatchEvent(new CustomEvent('user-shapes-updated'))
   }
+}
+
+const documentOrder = (a: Element, b: Element): number => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+
+/** Put a group frame outside `el`'s own transform (insertion folds the two into one matrix). */
+const applyFrame = (el: Element, frame: Frame) => {
+  el.setAttribute('transform', `matrix(${frame.join(' ')}) ${el.getAttribute('transform') ?? ''}`.trim())
+}
+
+/**
+ * The selection as the drawing shows it, the way Copy takes it: in stacking order whatever order it was selected in, each
+ * text on a path with its path, and each shape with what its groups gave it (paint, opacity, place). One element is saved
+ * as is, several in a `<g>`.
+ * @returns the markup, its box in the layer's coordinates and the copies (what names the paint servers to bundle)
+ */
+const drawnAsSeen = (editor: EditorInstance, elems: Element[]) => {
+  const sources = withRails(elems).sort(documentOrder)
+  const copied = sources.map(standAlone)
+  const copies = copied.map(({ el }) => cloneDrawn(el))
+  let target = copies[0]
+  if (copies.length > 1) {
+    target = document.createElementNS(NS.SVG, 'g')
+    target.append(...copies)
+  }
+  // Siblings share their groups' frame, and it goes on what holds them all: a text and its path must get it once.
+  const frames = copied.map(({ frame }) => frame)
+  const shared = new Set(frames.map(String)).size === 1
+  if (shared && frames[0]) applyFrame(target, frames[0])
+  else if (!shared) frames.forEach((frame, i) => { if (frame) applyFrame(copies[i], frame) })
+
+  // Measured in the coordinates the markup is in. A framed copy is nowhere in the drawing, so it is measured as a preview
+  // that the history and a save never see.
+  let box
+  if (frames.some(Boolean)) {
+    const probe = target.cloneNode(true) as Element
+    probe.setAttribute('data-se-ephemeral', '')
+    editor.svgCanvas.getCurrentDrawing().getCurrentLayer()?.append(probe)
+    box = editor.svgCanvas.getStrokedBBox([probe])
+    probe.remove()
+  } else {
+    box = editor.svgCanvas.getStrokedBBox(sources)
+  }
+  const { x, y, width, height } = box || (sources[0] as SVGGraphicsElement).getBBox()
+  return { markup: new XMLSerializer().serializeToString(target), bbox: { x, y, width, height }, copies }
 }
 
 /**

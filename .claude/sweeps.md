@@ -9,7 +9,8 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| Duplicate, copy/paste, flip and align (selected-element operations) | 2026-12-27 | selected-elem.ts, paste-elem.ts, group-detach.ts | |
+| Shape library (save selection, insert, stored user shapes) | 2026-12-27 | userShapes.ts, addToShapeLibrary.ts, ext-shapes.ts | |
+| Duplicate, copy/paste, flip and align (selected-element operations) | 2026-12-27 | selected-elem.ts, paste-elem.ts, group-detach.ts | 83d0f6f9 |
 | View menu (rows, settings popovers, Escape) | 2026-12-27 | viewMenu.ts, seSettingsPopover.ts | 10e0b8c6 |
 | Export dialog (raster formats, frame regions) | 2026-12-27 | exportDialog.ts, page-frame.ts (frame region) | 551c9c96 |
 | Shape family tools (spiral, arc, grids) | 2026-12-27 | ext-shape-family.ts, shape-family.ts | d1c16487 |
