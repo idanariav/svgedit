@@ -373,7 +373,21 @@ describe('ext-shape-family', () => {
     press('arc', 5, 5)
     release(5, 5)
     assert.ok(document.querySelector('.shape_family_popover'))
-    document.dispatchEvent(new CustomEvent('modeChange', { detail: { getMode: () => 'select' } }))
+    tools.arc.deactivate(ctx) // what the registry calls on a mode switch or a new drawing
     assert.equal(document.querySelector('.shape_family_popover'), null)
+  })
+
+  it('an open shape is stroked 1 when the current stroke width is 0', () => {
+    svgCanvas.getStyle = () => ({ opacity: 1, stroke_width: 0 })
+    press('spiral', 0, 0)
+    move(30, 0)
+    assert.equal(release(30, 0).create.attr['stroke-width'], '1')
+  })
+
+  it('the options form requires every number field', () => {
+    press('rectgrid', 5, 5)
+    release(5, 5)
+    const numbers = [...document.querySelectorAll('.shape_family_popover input[type="number"]')]
+    assert.ok(numbers.length && numbers.every((input) => input.required))
   })
 })

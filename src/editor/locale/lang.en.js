@@ -610,7 +610,7 @@ export default {
     panning: '**Drag** to move around the canvas · hold **Space** to do it with any tool',
     star: '**Drag** to draw a star · its points and depth are in the top bar',
     polygon: '**Drag** to draw a polygon · its number of sides is in the top bar',
-    shape_family: '**Drag** to draw · its settings are in the top bar'
+    shape_family: '**Drag** to draw · **Click** to set its size and options'
   },
   history: {
     title: 'History',

@@ -183,4 +183,70 @@ test.describe('shape-family tools', () => {
     await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.redo())
     await expect(layer(page).locator('> g')).toHaveCount(1)
   })
+
+  test('a stroke width of 0 still draws a line shape that can be seen', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.svgCanvas.setStrokeWidth(0))
+    await pick(page, 'spiral')
+    await page.mouse.move(...at(200, 200))
+    await page.mouse.down()
+    await page.mouse.move(...at(260, 200), { steps: 4 })
+    await page.mouse.up()
+    await expect(layer(page).locator('> path')).toHaveCount(1)
+    // 1 is the SVG default, so it may be left out
+    expect(await layer(page).locator('> path').getAttribute('stroke-width') ?? '1').toBe('1')
+  })
+
+  test('a filled pie slice with no outline stays without one', async ({ page }) => {
+    await page.evaluate(() => {
+      window.svgEditor.svgCanvas.setColor('fill', '#ff0000')
+      window.svgEditor.svgCanvas.setColor('stroke', 'none')
+    })
+    await pick(page, 'arc')
+    await page.mouse.click(...at(300, 200))
+    const form = page.locator('.shape_family_popover')
+    await form.locator('[name="closed"]').check()
+    await form.locator('button[type="submit"]').click()
+    const path = layer(page).locator('> path')
+    await expect(path).toHaveAttribute('fill', '#ff0000')
+    expect(await path.getAttribute('stroke')).toBeNull() // stroke none is the default, so it is not written
+  })
+
+  test('the options form refuses a cleared field and a decay it cannot draw', async ({ page }) => {
+    const form = page.locator('.shape_family_popover')
+    const refused = async (mode, name, value) => {
+      await pick(page, mode)
+      await page.mouse.click(...at(300, 200))
+      await form.locator(`[name="${name}"]`).fill(value)
+      await form.locator('button[type="submit"]').click()
+      await expect(form).toBeVisible()
+      await form.locator('button[type="button"]').click()
+      await expect(layer(page).locator('> *:not(title)')).toHaveCount(0)
+    }
+    await refused('rectgrid', 'width', '')
+    await refused('rectgrid', 'rows', '')
+    await refused('spiral', 'decay', '150')
+  })
+
+  test('the options form goes with its tool and with its drawing', async ({ page }) => {
+    const form = page.locator('.shape_family_popover')
+    await pick(page, 'rectgrid')
+    await page.mouse.click(...at(300, 200))
+    await expect(form).toBeVisible()
+    await page.evaluate(() => window.svgEditor.commands.run('tool_spiral'))
+    await expect(form).toHaveCount(0)
+
+    await page.mouse.click(...at(300, 200))
+    await expect(form).toBeVisible()
+    await page.evaluate(() => window.svgEditor.svgCanvas.setSvgString('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"></svg>'))
+    await expect(form).toHaveCount(0)
+  })
+
+  test('the hint does not send the user to a top bar that has no settings for these tools', async ({ page }) => {
+    for (const mode of ['spiral', 'arc', 'rectgrid', 'polargrid']) {
+      await pick(page, mode)
+      const hint = page.getByText('to draw ·')
+      await expect(hint).not.toContainText('top bar')
+      await expect(hint).toContainText('Click')
+    }
+  })
 })

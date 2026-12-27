@@ -57,7 +57,8 @@ const ARROW_OPTION: Record<string, { vertical?: string, horizontal?: string }> =
 const FIELDS: Record<Mode, Field[]> = {
   spiral: [
     { key: 'radius', type: 'number', min: 1, step: 1, size: true },
-    { key: 'decay', type: 'number', min: 5, max: 150, step: 1 },
+    // past 100 % `spiralD` cannot draw it (it would quietly be a circle)
+    { key: 'decay', type: 'number', min: 5, max: 99, step: 1 },
     { key: 'segments', type: 'number', min: MIN_SEGMENTS, max: MAX_SEGMENTS, step: 1 },
     { key: 'clockwise', type: 'checkbox' }
   ],
@@ -101,8 +102,6 @@ export default defineFeature({
     let drag: { mode: Mode, start: { x: number, y: number }, end: { x: number, y: number }, last: { x: number, y: number }, mods: { shift: boolean, alt: boolean }, drawing: boolean } | null = null
     let spaceHeld = false
     let popover: { el: HTMLFormElement, cleanup: () => void } | null = null
-
-    const isFamilyMode = (mode: string) => MODES.includes((mode as Mode))
 
     // ---- geometry -------------------------------------------------------
 
@@ -148,13 +147,18 @@ export default defineFeature({
 
     // ---- element creation -------------------------------------------------
 
-    /** Paint attributes for a new shape; a stroke of `none` would make it invisible. */
+    /**
+     * Paint attributes for a new shape. Open curves and grids are not filled, so they are all stroke: a stroke of
+     * `none` or of width 0 would make them invisible. A closed pie slice takes the current fill, and keeps the
+     * current outline (or none) when that fill shows it.
+     */
     const paintFor = (desc: FamilyDescription) => {
       const attr: Record<string, string> = {}
+      if (!desc.closedFill) attr.fill = 'none'
+      else if (svgCanvas.getColor('fill') !== 'none') return attr
       const stroke = svgCanvas.getColor('stroke')
       if (!stroke || stroke === 'none') attr.stroke = '#000000'
-      // Open curves and grids are not filled; a closed pie slice takes the current fill.
-      if (!desc.closedFill) attr.fill = 'none'
+      if (Number(svgCanvas.getStyle().stroke_width) === 0) attr['stroke-width'] = '1'
       return attr
     }
 
@@ -243,6 +247,7 @@ export default defineFeature({
           if (field.min !== undefined) input.min = String(field.min)
           if (field.max !== undefined) input.max = String(field.max)
           input.step = String(field.step)
+          input.required = true // a cleared field would otherwise read as 0: a 1px shape, or no dividers
         }
         inputs[field.key] = { input, field }
         label.append(text, input)
@@ -376,6 +381,9 @@ export default defineFeature({
         return true
       },
 
+      // The options form belongs to the tool and the drawing it was opened on (a new drawing deactivates the tool too).
+      deactivate: closePopover,
+
       // Escape, a tool switch or an error rolled the drawing back; forget the drag.
       cancel () {
         drag = null
@@ -398,10 +406,6 @@ export default defineFeature({
           if (e.code === 'Space') spaceHeld = false
         }, { signal: svgEditor.listenerAbort?.signal })
         window.addEventListener('blur', () => { spaceHeld = false }, { signal: svgEditor.listenerAbort?.signal })
-        // Leaving the tool drops a popover that was never confirmed.
-        document.addEventListener('modeChange', (e) => {
-          if (popover && !isFamilyMode((e as CustomEvent).detail?.getMode?.())) closePopover()
-        }, { signal: svgEditor.listenerAbort?.signal })
       }
     }
   }
