@@ -16,8 +16,8 @@
  *
  * Caveats (v1): multi-line text is flattened to one line (SVG text-on-path is
  * single-line by nature); glyphs past the end of an open rail are clipped by
- * the renderer. Deleting or replacing (Stroke to Path, Offset) the rail turns
- * its text back into plain text in the same undo step (`releaseTextOnPath`).
+ * the renderer. A step that takes the rail away turns its text back into plain
+ * text (`text-path-follow.ts`).
  *
  * @module text-path
  * @license MIT
@@ -25,7 +25,7 @@
 
 import { NS } from './namespaces.ts'
 import { getPathDFromElement, swapForPath } from './path-utils.ts'
-import { getTextWithNewlines } from './text-rows.ts'
+import { getTextWithNewlines, metadataOf } from './text-rows.ts'
 import { getMatrix } from './math.ts'
 import { scaledTextLength } from './placement.ts'
 import { parseAnchors, anchorsToD } from './anchor-path.ts'
@@ -37,7 +37,6 @@ import type SvgCanvas from '../svgcanvas.ts'
 export interface TextPathApi {
   attachTextToPath(): void
   detachTextFromPath(): void
-  releaseTextOnPath(removing: Element[]): Element[]
   canTextOnPath(): boolean
   /** Move the selected text-on-path start offset to `pct` percent. */
   textPathOffset(pct?: number): number | null
@@ -134,21 +133,22 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     // The box of an area text means nothing along a path.
     const kept = new Map(Array.from(text.attributes)
       .filter(({ name }) => !['x', 'y', 'transform', 'se:valign'].includes(name) && !name.startsWith('se:wrap-'))
-      .map(({ name, value }) => [name, (resized && scaledTextLength(name, value, scale)) || value]))
+      .map(({ name, value, namespaceURI }) => [name, { namespaceURI, value: (resized && scaledTextLength(name, value, scale)) || value }]))
     if (resized) {
       // also a size or a stroke it inherited, which scaled with it
       const style = getComputedStyle(text)
-      kept.set('font-size', String((parseFloat(style.fontSize) || 16) * scale))
-      if (style.stroke && style.stroke !== 'none') kept.set('stroke-width', String((parseFloat(style.strokeWidth) || 1) * scale))
+      kept.set('font-size', { namespaceURI: null, value: String((parseFloat(style.fontSize) || 16) * scale) })
+      if (style.stroke && style.stroke !== 'none') kept.set('stroke-width', { namespaceURI: null, value: String((parseFloat(style.strokeWidth) || 1) * scale) })
     }
-    for (const [name, value] of kept) newText.setAttribute(name, value)
+    // in its namespace, or `xml:space` and `se:` attributes do nothing until the drawing is reloaded
+    for (const [name, { namespaceURI, value }] of kept) newText.setAttributeNS(namespaceURI, name, value)
     newText.id = svgCanvas.getNextId()
     const tp = doc.createElementNS(NS.SVG, 'textPath')
     tp.setAttribute('href', `#${rail.id}`)
     tp.setAttributeNS(NS.XLINK, 'xlink:href', `#${rail.id}`)
     setStartOffset(tp, anchorPercent(anchorOf(text)))
     tp.textContent = content
-    newText.append(tp)
+    newText.append(...metadataOf(text), tp)
     // beside the rail, so both are drawn in the same frame
     rail.after(newText)
     text.remove()
@@ -169,7 +169,6 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
    */
   const plainifyTextPath = (elem: Element): Element => {
     const tp = elem.querySelector('textPath') as Element
-    const doc = elem.ownerDocument
 
     let x = 0
     let y = 0
@@ -187,14 +186,12 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
       } catch { /* keep 0,0 */ }
     }
 
-    const newText = doc.createElementNS(NS.SVG, 'text')
-    for (const attr of elem.attributes) {
-      newText.setAttribute(attr.name, attr.value)
-    }
+    const newText = elem.cloneNode(false) as Element
     newText.id = svgCanvas.getNextId()
     newText.setAttribute('x', String(x))
     newText.setAttribute('y', String(y))
     newText.textContent = tp.textContent
+    newText.prepend(...metadataOf(elem))
     elem.before(newText)
     elem.remove()
     return newText
@@ -213,33 +210,6 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     svgCanvas.selectOnly([newText], true)
     svgCanvas.call('changed', [newText])
     return newText
-  }
-
-  /**
-   * Called before elements are deleted or replaced: every text that follows one
-   * of them (or a descendant of one) becomes plain text in the same undo step,
-   * instead of being left on a rail that no longer exists (it would stop
-   * rendering and could no longer be selected).
-   * @param removing the elements about to leave the document
-   * @returns the new plain texts
-   */
-  const releaseTextOnPath = (removing: Element[]): Element[] => {
-    const ids = new Set<string>()
-    for (const el of removing) {
-      if (el.id) ids.add(el.id)
-      for (const d of el.querySelectorAll('[id]')) ids.add(d.id)
-    }
-    if (!ids.size) return []
-    const texts = new Set<Element>()
-    for (const tp of svgCanvas.getSvgContent().querySelectorAll('textPath')) {
-      const ref = svgCanvas.getHref(tp)
-      const owner = tp.closest('text')
-      // a text that is itself being removed needs no rescue
-      if (ref?.startsWith('#') && ids.has(ref.slice(1)) && owner && !removing.some((r) => r === owner || r.contains(owner))) {
-        texts.add(owner)
-      }
-    }
-    return [...texts].map((text) => plainifyTextPath(text))
   }
 
   /**
@@ -291,7 +261,7 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     text.setAttribute('font-size', String(svgCanvas.getCurText('font_size')))
     text.setAttribute('font-family', String(svgCanvas.getCurText('font_family')))
     text.setAttribute('fill', String(svgCanvas.getCurText('fill')))
-    text.setAttribute('xml:space', 'preserve')
+    text.setAttributeNS(NS.XML, 'xml:space', 'preserve')
     const tp = doc.createElementNS(NS.SVG, 'textPath')
     tp.setAttribute('href', `#${rail.id}`)
     tp.setAttributeNS(NS.XLINK, 'xlink:href', `#${rail.id}`)
@@ -307,7 +277,6 @@ export const createTextPath = (canvas: SvgCanvas): TextPathApi => {
     flipTextPathSide,
     attachTextToPath,
     detachTextFromPath,
-    releaseTextOnPath,
     canTextOnPath,
     textPathOffset
   }

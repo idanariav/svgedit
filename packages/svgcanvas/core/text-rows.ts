@@ -44,6 +44,14 @@ export {
 }
 export type { AreaBox }
 
+/** A text's `<title>` (the name the Layers panel shows) and `<desc>`: its own, never part of what it says. */
+export const metadataOf = (elem: Element): Element[] => Array.from(elem.children).filter((c) => c.localName === 'title' || c.localName === 'desc')
+
+/** Make `content` all that `elem` says, keeping its metadata (which `textContent =` would not). */
+const setContent = (elem: Element, ...content: (string | Node)[]): void => {
+  elem.replaceChildren(...metadataOf(elem), ...content.filter(Boolean))
+}
+
 /**
  * Read a `<text>` element's content as a newline-joined string. Multiline text
  * is stored as one `<tspan>` per row (SVG has no newline character), so this
@@ -57,7 +65,8 @@ export const getTextWithNewlines = (elem: Element): string => {
   if (!elem) { return '' }
   const tspans = rowsOf(elem)
   if (!tspans.length) {
-    return elem.textContent ?? ''
+    const meta: Node[] = metadataOf(elem)
+    return Array.from(elem.childNodes).filter((n) => !meta.includes(n)).map((n) => n.textContent).join('')
   }
   const area = isAreaText(elem)
   let out = ''
@@ -272,11 +281,11 @@ const currentRuns = (elem: Element): Run[] | null =>
 /** Write a plan onto `elem`: one `<tspan>` per row, reused in order so the ids survive a re-layout. */
 const writePlan = (elem: Element, plan: TextPlan, runs: Run[] | null): void => {
   if (!plan.rows.length) {
-    elem.textContent = ''
+    setContent(elem)
     return
   }
   const existing = rowsOf(elem)
-  Array.from(elem.childNodes).filter((n) => !existing.includes(n as Element)).forEach((n) => n.remove())
+  setContent(elem, ...existing)
   plan.rows.forEach((row, i) => {
     const tspan = existing[i] ?? document.createElementNS(NS.SVG, 'tspan')
     tspan.setAttribute('x', String(row.x))
@@ -309,7 +318,7 @@ export const setMultilineText = (elem: Element, value: string | null | undefined
   const val = value === null || value === undefined ? '' : String(value)
   const textPath = elem.querySelector('textPath')
   if (textPath) {
-    textPath.textContent = val.replace(/\n/g, ' ')
+    setContent(textPath, val.replace(/\n/g, ' '))
     return
   }
   const area = isAreaText(elem)
@@ -324,11 +333,11 @@ export const setMultilineText = (elem: Element, value: string | null | undefined
   const plain = !area && !val.includes('\n') && !runs && getIndent(elem) === 0
   if (plain) {
     // Single row — plain text node (also clears any existing tspans)
-    elem.textContent = val
+    setContent(elem, val)
     return
   }
   if (area && val === '') {
-    elem.textContent = ''
+    setContent(elem)
     return
   }
   writePlan(elem, planText(elem, val, runs, fontSizeFallback), runs)
@@ -343,11 +352,11 @@ export const setTextRuns = (elem: Element, runs: Run[], fontSizeFallback = 16): 
   const styled = isStyled(runs)
   const value = runs.map((r) => r.text).join('')
   if (!styled && !isAreaText(elem) && !value.includes('\n') && getIndent(elem) === 0) {
-    elem.textContent = value
+    setContent(elem, value)
     return
   }
   if (isAreaText(elem) && value === '') {
-    elem.textContent = ''
+    setContent(elem)
     return
   }
   writePlan(elem, planText(elem, value, styled ? runs : null, fontSizeFallback), styled ? runs : null)

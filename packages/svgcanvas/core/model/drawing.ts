@@ -14,7 +14,7 @@
  */
 import { parseAnchors } from '../anchor-path.ts'
 import { parseGuides } from '../guides.ts'
-import { getAttr } from './node.ts'
+import { element, getAttr } from './node.ts'
 import { scanNumbers } from './matrix.ts'
 import { SOFT_ATTR, WRAP_WIDTH_ATTR } from '../text-frame.ts'
 import { readFeatures } from './features.ts'
@@ -119,7 +119,8 @@ const isHidden = (el: ModelElement): boolean =>
 const textContent = (el: ModelElement): string => {
   const rows = el.children.filter((c): c is ModelElement => c.kind === 'element' && c.name === 'tspan')
   const hasText = el.children.some((c) => c.kind === 'text' && c.value.trim() !== '')
-  if (!rows.length || hasText) return textOf(el)
+  // its <title> names it and its <desc> describes it: neither is what it says
+  if (!rows.length || hasText) return textOf(element(el.name, el.attrs, el.children.filter((c) => c.kind !== 'element' || (c.name !== 'title' && c.name !== 'desc'))))
   const area = parseFloat(getAttr(el, WRAP_WIDTH_ATTR) ?? '') > 0 && !el.children.some((c) => c.kind === 'element' && c.name === 'textPath')
   return rows.map((row, i) => {
     const soft = area ? getAttr(row, SOFT_ATTR) : undefined

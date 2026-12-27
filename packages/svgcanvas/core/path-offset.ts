@@ -112,8 +112,6 @@ export const createPathOffset = (canvas: SvgCanvas): PathOffsetApi => {
     })
     elem.before(newPath)
 
-    svgCanvas.releaseTextOnPath?.([elem]) // text on the old path becomes plain text
-
     elem.remove()
 
     svgCanvas.clearSelection()

@@ -191,8 +191,6 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
     const selectedElements = svgCanvas.getSelectedElements()
     const gone: Element[] = [] // selectedElements is emptied below
     svgCanvas.transact('Delete Elements', () => {
-      // Text that follows a path being deleted becomes plain text (needs the rail still in place)
-      svgCanvas.releaseTextOnPath?.(selectedElements.filter(Boolean))
       const ids: string[] = []
       for (const selected of selectedElements) {
         if (!selected) continue

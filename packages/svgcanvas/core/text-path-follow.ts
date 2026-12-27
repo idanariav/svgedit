@@ -6,6 +6,10 @@
  * The path's own turn or scale is written into its `d` too: the renderer does not lay a text out again for a change of the
  * path's `transform` alone.
  *
+ * A step that takes a rail out of the drawing (delete, a boolean, a cut, join, an offset…), or leaves something that is not
+ * a path under its id, turns its texts into plain text where they started, in the same step: a `<textPath>` with nothing to
+ * follow draws nothing and cannot be clicked. The same single rule, so no remover has to remember it.
+ *
  * Only a rail that is the text's sibling counts (what attaching and the Text tool make): a rail in `<defs>` is not on the
  * canvas, so a text on it moves by its transform as any text does.
  *
@@ -15,12 +19,12 @@
  * @license MIT
  */
 
-import { parseAnchors, anchorsToD, sameAnchorGeometry } from './anchor-path.ts'
+import { parseAnchors, anchorsToD, sameAnchorGeometry, flattenSubpaths } from './anchor-path.ts'
 import type { Pt, SubPath } from './anchor-path.ts'
 import { reversedSubpath } from './path-edit.ts'
 import { parseMatrix, multiply, IDENTITY_MATRIX } from './model/matrix.ts'
 import type { Matrix6 } from './model/matrix.ts'
-import { element, getAttr as attrOf, setAttr } from './model/node.ts'
+import { element, getAttr as attrOf, setAttr, walk } from './model/node.ts'
 import type { ModelElement, ModelNode } from './model/node.ts'
 import { scaledTextLength } from './placement.ts'
 
@@ -160,9 +164,76 @@ const follow = (was: { text: ModelElement, rail: ModelElement }, text: ModelElem
   return { text: outText, rail: setAttr(setAttr(rail, 'd', d), 'transform', null) }
 }
 
+/** The point `startOffset` (a percentage or a length) along `shape`, its start when unset and its end when past it. */
+const pointAlong = (shape: SubPath[], startOffset: string | null): Pt => {
+  const lines = flattenSubpaths(shape).map(({ pts }) => pts)
+  const segments = lines.flatMap((pts) => pts.slice(1).map((b, i) => [pts[i], b, Math.hypot(b.x - pts[i].x, b.y - pts[i].y)] as const))
+  const total = segments.reduce((sum, [, , length]) => sum + length, 0)
+  const offset = parseFloat(startOffset ?? '') || 0
+  let left = Math.max(0, startOffset?.trim().endsWith('%') ? total * offset / 100 : offset)
+  for (const [a, b, length] of segments) {
+    if (left <= length && length > 0) return { x: a.x + (b.x - a.x) * left / length, y: a.y + (b.y - a.y) * left / length }
+    left -= length
+  }
+  return segments[segments.length - 1]?.[1] ?? lines[0]?.[0] ?? { x: 0, y: 0 }
+}
+
+/** The paths of a drawing by id: what a `<textPath>` can follow. */
+const pathsById = (root: ModelElement): Map<string, ModelElement> => {
+  const out = new Map<string, ModelElement>()
+  walk(root, (node) => {
+    const id = node.kind === 'element' && node.name === 'path' ? getAttr(node, 'id') : null
+    if (id) out.set(id, node as ModelElement)
+  })
+  return out
+}
+
+/** A text on a rail that left the drawing, as plain text starting where it started on the rail. */
+const plain = (text: ModelElement, textPath: ModelElement, rail: ModelElement): ModelElement => {
+  const shape = drawn(rail)
+  const at = shape ? pointAlong(shape, getAttr(textPath, 'startOffset')) : { x: 0, y: 0 }
+  const placed = setAttr(setAttr(text, 'x', String(+at.x.toFixed(3))), 'y', String(+at.y.toFixed(3)))
+  return element(placed.name, placed.attrs, placed.children.flatMap((c) => c === textPath ? textPath.children : [c]))
+}
+
+const railsKnown = new WeakMap<ModelElement, Map<string, ModelElement>>()
+/** The paths some text of this drawing follows, by id. Found once per model, so a step without text on a path costs nothing. */
+const railsRead = (root: ModelElement): Map<string, ModelElement> => {
+  let rails = railsKnown.get(root)
+  if (rails) return rails
+  const ids: string[] = []
+  walk(root, (node) => {
+    const tp = node.kind === 'element' && textPathOf(node)
+    const id = tp && followed(tp)
+    if (id) ids.push(id)
+  })
+  const paths = ids.length ? pathsById(root) : new Map<string, ModelElement>()
+  rails = new Map(ids.flatMap((id) => paths.has(id) ? [[id, paths.get(id) as ModelElement]] : []))
+  railsKnown.set(root, rails)
+  return rails
+}
+
+/** `next` with every text whose rail this change took away made plain text; `next` itself when there is none. */
+const releaseLost = (prev: ModelElement, next: ModelElement): ModelElement => {
+  const before = railsRead(prev)
+  if (!before.size) return next
+  const after = pathsById(next)
+  if ([...before.keys()].every((id) => after.has(id))) return next
+  const visit = (node: ModelElement): ModelElement => {
+    const tp = textPathOf(node)
+    const id = tp && followed(tp)
+    if (tp && id) {
+      const rail = before.get(id)
+      return rail && !after.has(id) ? plain(node, tp, rail) : node
+    }
+    const kids: ModelNode[] = node.children.map((c) => c.kind === 'element' ? visit(c) : c)
+    return kids.every((c, i) => c === node.children[i]) ? node : element(node.name, node.attrs, kids)
+  }
+  return visit(next)
+}
+
 /** `next` with every text-on-path's change of transform since `prev` given to its rail; `next` itself when there is none. */
-export const followRails = (prev: ModelElement, next: ModelElement): ModelElement => {
-  if (prev === next) return next
+const giveTransforms = (prev: ModelElement, next: ModelElement): ModelElement => {
   const before = pairsOf(prev)
   if (!before.size) return next
   const visit = (node: ModelElement): ModelElement => {
@@ -182,3 +253,7 @@ export const followRails = (prev: ModelElement, next: ModelElement): ModelElemen
   }
   return visit(next)
 }
+
+/** What a step from `prev` to `next` does to text on a path beyond what its writer did; `next` itself when nothing. */
+export const followRails = (prev: ModelElement, next: ModelElement): ModelElement =>
+  prev === next ? next : releaseLost(prev, giveTransforms(prev, next))

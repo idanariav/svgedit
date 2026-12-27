@@ -62,7 +62,16 @@ export const updateTextPathHandle = (canvas: SvgCanvas, text: Element | null): v
 
 /** Drag the handle: the diamond follows the pointer along the rail; the offset is written on release. */
 const bind = (canvas: SvgCanvas, handle: SVGElement): void => {
-  let drag: { rail: SVGPathElement, text: Element, pct: number } | null = null
+  // `grab`: the offset less where the press fell on the rail. A centred or end-aligned text's first glyph is not at its
+  // `startOffset`, so the handle moves the offset by as much as it moves, not to where it is.
+  let drag: { rail: SVGPathElement, text: Element, pct: number, grab: number, closed: boolean } | null = null
+
+  const pointerAt = (rail: SVGPathElement, evt: PointerEvent): number | null => {
+    const toScreen = rail.getScreenCTM()
+    if (!toScreen) return null
+    const local = new DOMPoint(evt.clientX, evt.clientY).matrixTransform(toScreen.inverse())
+    return offsetNear(rail, local.x, local.y)
+  }
 
   handle.addEventListener('pointerdown', (evt) => {
     const [text] = canvas.getSelectedElements().filter(Boolean)
@@ -71,19 +80,26 @@ const bind = (canvas: SvgCanvas, handle: SVGElement): void => {
     evt.preventDefault()
     evt.stopPropagation()
     handle.setPointerCapture(evt.pointerId)
-    drag = { rail: found.rail, text, pct: Number.parseFloat(found.tp.getAttribute('startOffset') ?? '') || 0 }
+    const pct = Number.parseFloat(found.tp.getAttribute('startOffset') ?? '') || 0
+    const at = pointerAt(found.rail, evt)
+    if (at === null) return
+    drag = { rail: found.rail, text, pct, grab: pct - at, closed: /z\s*$/i.test(found.rail.getAttribute('d') ?? '') }
   })
 
   handle.addEventListener('pointermove', (evt) => {
     if (!drag) return
     const toScreen = drag.rail.getScreenCTM()
     if (!toScreen) return
-    const local = new DOMPoint(evt.clientX, evt.clientY).matrixTransform(toScreen.inverse())
-    drag.pct = offsetNear(drag.rail, local.x, local.y)
+    const at = pointerAt(drag.rail, evt)
+    if (at === null) return
+    const moved = at + drag.grab
+    // a closed rail goes round; an open one stops at its ends
+    drag.pct = Math.round((drag.closed ? ((moved % 100) + 100) % 100 : Math.max(0, Math.min(100, moved))) * 10) / 10
     // the diamond rides the rail while the text stays; the offset is committed on release
     const layer = canvas.selectorManager.selectorParentGroup as SVGGraphicsElement
     const toLayer = layer.getScreenCTM()
-    const pt = drag.rail.getPointAtLength((drag.rail.getTotalLength() * drag.pct) / 100)
+    const shown = drag.closed ? (((drag.pct - drag.grab) % 100) + 100) % 100 : drag.pct - drag.grab
+    const pt = drag.rail.getPointAtLength((drag.rail.getTotalLength() * shown) / 100)
     if (toLayer) {
       const p = new DOMPoint(pt.x, pt.y).matrixTransform(toLayer.inverse().multiply(toScreen))
       handle.setAttribute('transform', `translate(${p.x},${p.y})`)

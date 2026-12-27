@@ -399,3 +399,74 @@ test.describe('text on a path acts as one object with its path', () => {
     expect(after.glyphs).toBe(9)
   })
 })
+
+test.describe('text on a path: what takes the path, the handle and the name', () => {
+  test.beforeEach(async ({ page }) => { await visitAndApproveStorage(page) })
+
+  for (const command of ['bool_union', 'bool_divide']) {
+    test(`${command} with the path leaves the words as plain text, not invisible`, async ({ page }) => {
+      await attach(page, {})
+      const got = await page.evaluate((command) => {
+        const c = window.svgEditor.svgCanvas
+        const rect = c.addSVGElementsFromJson({ element: 'rect', attr: { id: c.getNextId(), x: 200, y: 200, width: 100, height: 120, fill: '#f00' } })
+        c.selectOnly([rect, c.getSvgContent().querySelector('path')], true)
+        window.svgEditor.commands.run(command)
+        const text = c.getSvgContent().querySelector('text')
+        return { onPath: !!text.querySelector('textPath'), words: text.textContent, width: text.getBBox().width }
+      }, command)
+      expect(got).toMatchObject({ onPath: false, words: 'Challenge' })
+      expect(got.width).toBeGreaterThan(100)
+    })
+  }
+
+  test('dragging the handle of a centred text slides it by the drag', async ({ page }) => {
+    await attach(page, { 'text-anchor': 'middle' })
+    const box = await page.locator('#selectorTextPathHandle').boundingBox()
+    const at = [box.x + box.width / 2, box.y + box.height / 2]
+    await page.mouse.move(...at)
+    await page.mouse.down()
+    await page.mouse.move(at[0] + 4, at[1], { steps: 3 })
+    await page.mouse.up()
+    const offset = await page.evaluate(() => window.svgEditor.svgCanvas.textPathOffset())
+    expect(offset).toBeGreaterThanOrEqual(50)
+    expect(offset).toBeLessThan(53)
+  })
+
+  test('a named text keeps its name apart from its words, on the path and off it', async ({ page }) => {
+    const state = () => page.evaluate(() => {
+      const text = window.svgEditor.svgCanvas.getSvgContent().querySelector('text')
+      return [text.querySelector('title')?.textContent, window.svgEditor.svgCanvas.getTextWithNewlines(text)]
+    })
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.clear()
+      const rail = c.addSVGElementsFromJson({ element: 'path', attr: { id: c.getNextId(), d: 'M100,300 L500,300', fill: 'none', stroke: '#000' } })
+      const text = c.addSVGElementsFromJson({ element: 'text', attr: { id: c.getNextId(), x: 300, y: 80, fill: '#000', 'xml:space': 'preserve' } })
+      text.textContent = 'a   b'
+      c.selectOnly([text], true)
+      c.setGroupTitle('My name')
+      c.selectOnly([text, rail], true)
+      window.svgEditor.commands.run('tool_text_on_path')
+    })
+    expect(await state()).toEqual(['My name', 'a   b'])
+    const space = () => page.evaluate(() => window.svgEditor.svgCanvas.getSvgContent().querySelector('text').getAttributeNS('http://www.w3.org/XML/1998/namespace', 'space'))
+    expect(await space()).toBe('preserve')
+    await page.evaluate(() => window.svgEditor.svgCanvas.detachTextFromPath())
+    expect(await state()).toEqual(['My name', 'a   b'])
+    expect(await space()).toBe('preserve')
+  })
+
+  test('spaces typed into a new text on a path show as typed', async ({ page }) => {
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.clear()
+      c.addSVGElementsFromJson({ element: 'path', attr: { id: c.getNextId(), d: 'M100,300 L500,300', fill: 'none', stroke: '#000', 'stroke-width': 8 } })
+      c.setMode('text')
+    })
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 200, y: 300 }]))
+    await page.keyboard.type('a   b')
+    const collapse = await page.evaluate(() => getComputedStyle(document.querySelector('#svgcontent textPath')).whiteSpaceCollapse)
+    expect(collapse).toBe('preserve')
+    await page.keyboard.press('Escape')
+  })
+})

@@ -36,6 +36,22 @@ for (const init of [liveEffectsDistortInit, warpInit, distortInit, rotate3dInit]
  */
 export const REPAIRS = [
   {
+    // A boolean, a cut or a join took the path out from under a text on it (checkDrawing's `dangling-ref`): the text draws
+    // nothing and cannot be clicked. It becomes plain text. Where it was is lost with the path, so it lands at the
+    // drawing's top left, one line down, to be dragged back into place.
+    name: 'lost-text-rail',
+    run: (source) => {
+      const ids = new Set(Array.from(source.matchAll(/\sid="([^"]*)"/g), (m) => m[1]))
+      return source.replace(/(<text\b[^>]*(?<!\/)>)([\s\S]*?)(<\/text>)/g, (whole, open, content, close) => {
+        const rail = /<textPath\b[^>]*?\s(?:xlink:)?href="#([^"]*)"/.exec(content)?.[1]
+        if (rail === undefined || ids.has(rail)) return whole
+        const size = parseFloat(/\sfont-size="([^"]*)"/.exec(open)?.[1] ?? '') || 24
+        const placed = open.replace(/\s[xy]="[^"]*"/g, '').replace(/>$/, ` x="0" y="${size}">`)
+        return placed + content.replace(/<textPath\b[^>]*?(?:\/>|>([\s\S]*?)<\/textPath>)/g, (tp, inner) => inner ?? '') + close
+      })
+    }
+  },
+  {
     // Set Clip copied a group or an image into the <clipPath> as it was, which clips everything away: the clipped object
     // vanished (checkDrawing's `clip-content`). The group's shapes go straight into the clip path, each under the group's
     // transform, and an image becomes the rectangle of its box.

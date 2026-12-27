@@ -15,7 +15,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'zero-width-stroke', 'active-content'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'zero-width-stroke', 'active-content'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -349,5 +349,20 @@ describe('repair-drawings: what an unsanitized import left behind', () => {
     const fixed = repairSvg(bad, only('active-content')).source
     expect(fixed).toBe(doc('<rect font-family="a onb=\'c\'"/><image/>'))
     expect(codes(fixed)).not.toContain('active-content')
+  })
+})
+
+describe('repair-drawings: lost-text-rail', () => {
+  const repair = REPAIRS.find((r) => r.name === 'lost-text-rail')
+  const codes = (source) => checkDrawing(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement).map((f) => f.code)
+
+  it('makes a text whose path is gone visible plain text, and leaves one that has its path', () => {
+    const kept = '<path id="p" d="M0 0 L9 9"/><text id="a"><textPath href="#p">on</textPath></text>'
+    const bad = doc(`${kept}<text id="b" font-size="40" xml:space="preserve"><title>Name</title><textPath href="#gone" startOffset="50%">lost words</textPath></text>`)
+    const fixed = doc(`${kept}<text id="b" font-size="40" xml:space="preserve" x="0" y="40"><title>Name</title>lost words</text>`)
+    expect(codes(bad)).toContain('dangling-ref')
+    expect(repair.run(bad)).toBe(fixed)
+    expect(codes(fixed)).not.toContain('dangling-ref')
+    expect(repair.run(fixed)).toBe(fixed)
   })
 })
