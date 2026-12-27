@@ -1,0 +1,62 @@
+# Bug-sweep ledger
+
+When each component was last swept for bugs. A **random** sweep skips any component swept in the last 30 days.
+
+- **Picking:** skip a candidate that has a row here dated within 30 days, or whose main file is in such a row's files.
+  A component with no row, or an older date, is fair game. A bug the user reports is fixed regardless of this file.
+- **Recording:** after a sweep, set the date (add a row if the component is new), even when no bug was found.
+  Put it in the sweep's own commit. "Files" are the component's home files, not every file the fix touched.
+
+| Component | Last swept | Files | Commits |
+|---|---|---|---|
+| Select All and Command Search | 2026-12-27 | commands.ts, coreCommands.ts, panelCommands.ts, Hotkeys.ts | eb9e25ec |
+| Cut, Segment and Knife | 2026-12-27 | cutter.ts, segment.ts | d42baf36 5d4bf448 |
+| Entered group (context) | 2026-12-27 | draw.ts | 7fc66e14 |
+| Magic Wand and Select Same | 2026-12-27 | select-same.ts, ext-magic-wand.ts | c5e32f24 49c7ddb4 |
+| Live corners and shape-to-path | 2026-12-26 | corner-radius.ts, anchor-path.ts | ed5eda04 |
+| Button shortcuts and tool greying | 2026-12-26 | toolShortcutBadges.ts, LeftPanel.ts, seFlyingButton.ts | f78e1bb8 |
+| Preview stand-ins | 2026-12-26 | preview-stand-in.ts, ext-repeat.ts, ext-mirror.ts | e4c06244 |
+| Planar map (Pathfinder / Shape Builder faces) | 2026-12-26 | planar-map.ts | 095eecd4 |
+| Resize gesture | 2026-12-26 | event-resize.ts | 970f9cf2 4aa15a46 |
+| Shape tools | 2026-12-26 | shape-tools.ts, tool-registry.ts | aa13cdc2 |
+| Arc angles | 2026-12-26 | elem-get-set.ts (arc angle) | 2e0027e0 |
+| Node editing | 2026-12-26 | path-actions.ts, path-segment-drag.ts, event-path-edit.ts, path-node-commands.ts | 3ff7b74e c9ea2c80 a8fbe5a5 3658831a 83f4b633 |
+| Trace | 2026-12-26 | trace.ts, quantize.ts, traceImage.ts, seTraceDialog.ts | e773fbdb e17441b5 |
+| Load, import and sanitizing | 2026-12-26 | svg-exec.ts, sanitize.ts, insertImage.ts | 5d011757 1e9018ac |
+| Smooth path (simplify) | 2026-12-26 | path-simplify.ts, seSmoothPathSettings.ts | fd1a02bb |
+| Model reading (text, numbers, visibility) | 2026-12-26 | drawing.ts, bounds.ts, layout.ts, serialize.ts | eee0ce65 |
+| Zoom and rulers | 2026-12-26 | seZoom.ts, BottomPanel.ts, Rulers.ts | f0ab82cb 86af8073 |
+| Clipping and masks | 2026-12-26 | clip-mask.ts, clipMaskRow.ts | b0d56ffc |
+| Color Shift and CSS colours | 2026-12-26 | color.ts, ext-color-shift.ts | 654116cb |
+| Marquee and lasso selection | 2026-12-26 | hit.ts, select-ops.ts | aa867b86 |
+| Extension loading | 2026-12-26 | EditorStartup.ts (extensions), ConfigObj.ts | 9e75b47b |
+| Pan and right-click gestures | 2026-12-26 | gesture-state.ts | f5100a75 |
+| Modals, previews and large selections | 2026-12-26 | domScope.ts, paint-preview.ts, transaction.ts | aaba5908 |
+| Effects (shadow, glow, outline) | 2026-12-26 | fx-filter.ts, fx-region.ts, ext-shadow.ts, ext-glow.ts, ext-outline.ts | 3d336faf de766770 |
+| Width tool | 2026-12-26 | ext-width-tool.ts, width-profile.ts, width-outline.ts | 7d8ef957 447ae030 |
+| Taper stroke | 2026-12-26 | taper-stroke.ts, width-heads.ts | 1cbb32da 4b329e7f |
+| Appearance, blend and Copy style | 2026-12-26 | blend-canvas.ts, paint-layers.ts, styleCopy.ts | ec45fe42 |
+| Action bar | 2026-12-26 | actionBar.ts | 0107882c |
+| Smart guides and snapping | 2026-12-26 | snap-engine.ts, snap-targets.ts | 9163c1e1 |
+| Eyedropper | 2026-12-26 | ext-eyedropper.ts | a54b36a2 |
+| Pathfinder booleans | 2026-12-26 | boolean-ops.ts, shape-builder.ts, shape-input.ts | 92b73b72 5c1f7232 |
+| Dropdown list (se-list) | 2026-12-26 | seList.ts, seListItem.ts | 6eb59aef |
+| Fonts and text outlines | 2026-12-26 | textOutlines.ts, seFontLibrary.ts, seFontSelect.ts | bb9d7e77 04751e7e |
+| Open and save | 2026-12-26 | ext-opensave.ts | 8d6eb745 |
+| Path rewriting and fitting | 2026-12-26 | path-edit.ts, path-fit.ts | 45f29ec2 |
+| Smooth brush | 2026-12-26 | smooth-brush.ts | 569b1b1f |
+| Gradients | 2026-12-25 | gradient-edit.ts, gradient-stops.ts, ext-gradient-tool.ts | d4be8e0a ddd184b6 |
+| Recolor | 2026-12-25 | recolor.ts, ext-recolor.ts, seRecolorDialog.ts | c259b75e |
+| Spin input | 2026-12-25 | seSpinInput.ts | 0e29a296 |
+| Tablet shell | 2026-12-25 | TabletShell.ts, sePalette.ts | 54e7be68 |
+| Bake and recalculate | 2026-12-25 | coords.ts, recalculate.ts, placement.ts | fe926f62 |
+| Grid | 2026-12-25 | ext-grid.ts | 0dbe57a6 3242c607 |
+| Curvature comb | 2026-12-25 | ext-curvature-comb.ts | 0efd598d |
+| Puppet warp | 2026-12-25 | ext-puppet-warp.ts | bcbdbc5d |
+| Toolbar controls and popovers | 2026-12-25 | popoverPlacement.ts, toolOrder.ts, toolDragReorder.ts, toolAutoFold.ts, seToolOverflow.ts | 156dbf47 |
+| Ungroup | 2026-12-25 | group-ops.ts, inherited-paint.ts | c27178b0 |
+| Text spaces | 2026-12-25 | text-space.ts | 97a48e0f |
+| Disabled buttons | 2026-12-25 | seButton.ts, seExplorerButton.ts | 2f2fe949 |
+| Draw Inside stroke | 2026-12-25 | paint-followers.ts | b7d36f15 |
+| Distort and Rotate 3D | 2026-12-25 | ext-distort-tool.ts, ext-rotate3d-tool.ts, framedTarget.ts | 44c8044d |
+| Dash pattern attribute | 2026-12-25 | model-commands.ts (dash attributes) | 267ca97c |

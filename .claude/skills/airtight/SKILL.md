@@ -42,6 +42,12 @@ dark is almost always one of these:
 This skill works in two halves. Passes 1 and 2 come **before** you write the fix. Passes 3 to 6 come after it, and the
 report closes the session.
 
+## Random sweeps
+
+When asked to look for bugs in a random component (no reported bug), read `.claude/sweeps.md` before picking:
+skip every component swept in the last 30 days. When the sweep ends, record it there with today's date, even if it
+found nothing. A subagent doing the sweep needs both instructions in its prompt.
+
 ## Depth scales with risk
 
 | The bug | Depth |
