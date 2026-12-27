@@ -8,6 +8,10 @@
  * Criteria: `fill`, `stroke`, `fillstroke` (both), `strokeweight`, `opacity`,
  * `blendmode`, `type` (the tag name).
  *
+ * An object is what a click selects. Its fill, stroke and type are those of the
+ * shape that holds them (a layers wrapper's base); a group, `<use>` or image
+ * paints nothing itself, so it has a fill or stroke only where it declares one.
+ *
  * @module select-same
  * @license MIT
  */
@@ -17,6 +21,8 @@
 import type SvgCanvas from '../svgcanvas.ts'
 import { blendModeOf } from './transparency.ts'
 import { taperStyleOf } from './width-profile.ts'
+import { baseElementOf } from './paint-layers.ts'
+import { isObjectHidden, isPanelObject } from './object-state.ts'
 import { useMode, useParser, parse, modeRgb, modeOklab, modeHsl, parseHex, parseNamed, parseRgb, parseHsl, parseTransparent } from 'culori/fn'
 
 useMode(modeRgb)
@@ -75,23 +81,34 @@ export const appearanceOf = (el: Element): { fill: string, stroke: string, strok
 /** @param a normalised paint */
 export const samePaint = (a: string, b: string, tolerance: number): boolean => a === b || (tolerance > 0 && colorDistance(a, b) <= tolerance)
 
+/** Elements with no paint of their own: what they declare is only inherited by their content. */
+const UNPAINTED_TAGS = new Set(['g', 'a', 'svg', 'switch', 'use', 'image', 'foreignObject'])
+/** The attributes an unpainted element must declare to be compared by a criterion. */
+const DECLARED: Record<string, string[]> = { fill: ['fill'], stroke: ['stroke'], fillstroke: ['fill', 'stroke'], strokeweight: ['stroke'] }
+
+const hasPaint = (el: Element, criterion: string): boolean =>
+  !UNPAINTED_TAGS.has(el.tagName) || (el.tagName !== 'image' && (DECLARED[criterion] ?? []).every((attr) => el.hasAttribute(attr)))
+
 /**
- * @param ref the primary selected element
+ * @param ref the primary selected element (it always matches itself)
  * @param el a candidate
  * @param tolerance colour tolerance, 0 = exact
  */
 export const matchesSame = (criterion: SelectSameCriterion | string, ref: Element, el: Element, tolerance = 0): boolean => {
-  if (criterion === 'type') return el.tagName === ref.tagName
+  if (el === ref) return true
   if (criterion === 'blendmode') return blendModeOf(el) === blendModeOf(ref)
-  const a = appearanceOf(ref)
-  const b = appearanceOf(el)
+  if (criterion === 'opacity') return Math.abs(appearanceOf(el).opacity - appearanceOf(ref).opacity) < 1e-6
+  const refShape = baseElementOf(ref)
+  const elShape = baseElementOf(el)
+  if (!(criterion in DECLARED)) return elShape.tagName === refShape.tagName
+  if (!hasPaint(refShape, criterion) || !hasPaint(elShape, criterion)) return false
+  const a = appearanceOf(refShape)
+  const b = appearanceOf(elShape)
   switch (criterion) {
     case 'fill': return samePaint(a.fill, b.fill, tolerance)
     case 'stroke': return samePaint(a.stroke, b.stroke, tolerance)
     case 'fillstroke': return samePaint(a.fill, b.fill, tolerance) && samePaint(a.stroke, b.stroke, tolerance)
-    case 'strokeweight': return Math.abs(a.strokeWidth - b.strokeWidth) < 1e-6
-    case 'opacity': return Math.abs(a.opacity - b.opacity) < 1e-6
-    default: return el.tagName === ref.tagName
+    default: return Math.abs(a.strokeWidth - b.strokeWidth) < 1e-6
   }
 }
 
@@ -122,8 +139,8 @@ type FindHost = Pick<SvgCanvas, 'getCurrentGroup' | 'getSvgContent'>
 type SelectHost = FindHost & Pick<SvgCanvas, 'getSelectedElements' | 'selectOnly'>
 
 /**
- * Every element (in the current group context, or on any visible layer) that shares a property with `ref`,
- * `ref` included. Nothing is selected.
+ * Every object (in the current group context, or on any visible layer) that shares a property with `ref`,
+ * `ref` included. Hidden objects are left out, as a click and the marquee leave them. Nothing is selected.
  * @param options `tolerance`: colour distance (see the module comment), default 0 = exact
  */
 export const findSameAs = (svgCanvas: FindHost, ref: Element, criterion: SelectSameCriterion | string, options: { tolerance?: number } = {}): Element[] => {
@@ -131,7 +148,8 @@ export const findSameAs = (svgCanvas: FindHost, ref: Element, criterion: SelectS
   const found: Element[] = []
   const scan = (parent: Element): void => {
     for (const el of parent.children) {
-      if (el.tagName === 'title' || el.hasAttribute('data-frame')) continue
+      // `ref` may be hidden itself (selected from its Layers panel row): it stays selected
+      if (!isPanelObject(el) || el.hasAttribute('data-frame') || (el !== ref && isObjectHidden(el))) continue
       if (matchesSame(criterion, ref, el, tolerance)) found.push(el)
     }
   }

@@ -63,6 +63,7 @@ export default defineFeature({
       },
 
       pointerUp (ctx, ev) {
+        if (ev.dragging) return
         const current = svgCanvas.getSelectedElements().filter(Boolean)
         const target = targetOf(ev)
         const op = selectionOpFor(ev.mods, clickMode)

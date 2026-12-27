@@ -185,6 +185,50 @@ describe('svgCanvas.selectSameAs', () => {
     expect(picked()).toEqual(['inside', 'other'])
   })
 
+  it('leaves hidden objects and non-objects out, but keeps a hidden reference', () => {
+    selected = [item('rect', 'a', { fill: '#000000' })]
+    item('rect', 'gone', { fill: '#000000', display: 'none' })
+    item('rect', 'unseen', { fill: '#000000', visibility: 'hidden' })
+    item('desc', 'note')
+    item('defs', 'res')
+    item('path', 'preview', { 'data-se-ephemeral': '' })
+    selectSameAs(canvas, 'fill')
+    expect(picked()).toEqual(['a'])
+    selected = [layer.querySelector('#gone')]
+    selectSameAs(canvas, 'fill')
+    expect(picked()).toEqual(['a', 'gone'])
+  })
+
+  it('gives a group, use or image only the paint it declares', () => {
+    selected = [item('rect', 'a', { fill: '#000000' })]
+    item('g', 'grp')
+    item('use', 'u')
+    item('image', 'img', { fill: '#000000' })
+    item('g', 'painted', { fill: '#000000' })
+    selectSameAs(canvas, 'fill')
+    expect(picked()).toEqual(['a', 'painted'])
+    selectSameAs(canvas, 'stroke')
+    expect(picked()).toEqual(['a'])
+    selected = [layer.querySelector('#grp')]
+    selectSameAs(canvas, 'fill')
+    expect(picked()).toEqual(['grp'])
+    selectSameAs(canvas, 'type')
+    expect(picked()).toEqual(['grp', 'painted'])
+  })
+
+  it('reads a layers wrapper by its base, and its opacity from the wrapper', () => {
+    selected = [item('rect', 'a', { fill: '#ff0000' })]
+    const wrap = item('g', 'w', { 'se:layers': '1', opacity: '0.5' })
+    item('rect', 'under', { 'se:layer': 'stroke', fill: 'none', stroke: '#000000' }, wrap)
+    item('rect', 'base', { fill: '#ff0000' }, wrap)
+    selectSameAs(canvas, 'fill')
+    expect(picked()).toEqual(['a', 'w'])
+    selectSameAs(canvas, 'type')
+    expect(picked()).toEqual(['a', 'w'])
+    selectSameAs(canvas, 'opacity')
+    expect(picked()).toEqual(['a'])
+  })
+
   it('does nothing without a selection', () => {
     item('rect', 'a')
     selectSameAs(canvas, 'fill')

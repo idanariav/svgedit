@@ -100,6 +100,14 @@ export const layerKind = (el: ModelElement): LayerKind | undefined => {
 export const baseIn = (wrap: ModelElement): ModelElement | undefined =>
   wrap.children.find((c): c is ModelElement => isEl(c) && getAttr(c, LAYER_ATTR) === undefined && BASE_TAGS.has(c.name))
 
+/**
+ * The element that holds an object's own fill and stroke, in the DOM: a layers wrapper's base ({@link baseIn}), else the
+ * object itself. What belongs to the whole object (opacity, blend mode) stays on the wrapper.
+ */
+export const baseElementOf = (el: Element): Element => !el.hasAttribute(WRAP_ATTR)
+  ? el
+  : Array.from(el.children).find((c) => !c.hasAttribute(LAYER_ATTR) && BASE_TAGS.has(c.tagName)) ?? el
+
 /** Path data for the geometry of a shape element, or '' when it has none. */
 export const shapeD = (el: ModelElement): string => {
   const n = (name: string): number => num(getAttr(el, name), 0)

@@ -83,7 +83,7 @@ Done: fill / stroke / fill & stroke / stroke weight / opacity / type, a colour t
 - **The wand's *Click* option (Select / Add / Subtract, in memory) stands in for Shift / Alt on touch**: Shift and Alt still win over it, and empty canvas clears only in Select. It is a select on the options bar (also in the tablet strip), not a toggle button next to the flyout. It has no keyboard shortcut (Illustrator's Y is the Curvature tool here).
 - **The tolerance outside the wand is still a preference only**: the Select Same menu has no field next to it, so changing it there means opening Editor Preferences.
 - **A click picks the top-level shape under the pointer** (the open group's child, else the layer's child); it does not select inside closed groups.
-- Only the **top level of each layer (or the open group)** is scanned; shapes nested inside closed groups are not matched. Gradient and pattern fills only match by identical reference. Weight ignores `vector-effect` and transforms (a scaled shape reports its attribute value).
+- Only the **top level of each layer (or the open group)** is scanned; shapes nested inside closed groups are not matched. A group, blend, brush or repeat object has no paint to compare (only one its `<g>` declares), so a colour or stroke match never finds it; VectorCraft looks inside groups. Gradient and pattern fills only match by identical reference. Weight ignores `vector-effect` and transforms (a scaled shape reports its attribute value).
 
 ## Alignment box (`core/align-box.ts`, `se:align-box`): follow-ups
 

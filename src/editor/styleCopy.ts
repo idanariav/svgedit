@@ -29,7 +29,7 @@
  */
 
 import { TAPER_ATTR, TAPER_DASH_ATTR, parseTaperDash, taperStyleOf } from '@svgedit/svgcanvas/core/width-profile.ts'
-import { WRAP_ATTR, LAYER_ATTR, appearanceOf, type AppearanceSpec } from '@svgedit/svgcanvas/core/paint-layers.ts'
+import { WRAP_ATTR, appearanceOf, baseElementOf, type AppearanceSpec } from '@svgedit/svgcanvas/core/paint-layers.ts'
 import { NS } from '@svgedit/svgcanvas/core/namespaces.ts'
 import { DASH_FIT_ATTR, DASH_FIT_OFFSET_ATTR } from '@svgedit/svgcanvas/core/dash-fit.ts'
 import { relayoutText, getAreaBox } from '@svgedit/svgcanvas/core/text-rows.ts'
@@ -93,11 +93,6 @@ export const styleObjectOf = (el: Element): Element => {
   }
   return object
 }
-
-/** The element of an object that holds its paint: a layered object's base, else the object itself. */
-const paintElementOf = (object: Element): Element => !object.hasAttribute(WRAP_ATTR)
-  ? object
-  : [...object.children].find((c) => !c.hasAttribute(LAYER_ATTR) && !NOT_SHAPES.has(tag(c))) ?? object
 
 /** The object whose look is taken: `el`'s own, or the first shape inside a group. */
 export const styleSourceOf = (el: Element): Element | null => {
@@ -260,9 +255,9 @@ export const copyStyle = (editor: EditorInstance, source: Element, targets: Elem
   const { svgCanvas } = editor
   const from = styleSourceOf(source)
   if (!from) return 0
-  const fromPaint = paintElementOf(from)
+  const fromPaint = baseElementOf(from)
   const shapes = [...new Set(targets.filter(Boolean).flatMap(styleTargetsOf))]
-    .filter((el) => el !== from && !paintElementOf(el).hasAttribute(TAPER_ATTR))
+    .filter((el) => el !== from && !baseElementOf(el).hasAttribute(TAPER_ATTR))
   if (!shapes.length) return 0
   // A clicked run shows its own overrides; a clicked part of a layered object stands for the object.
   const style = readStyle(tag(from) === 'text' && from.contains(source) ? source : fromPaint, from)
@@ -272,7 +267,7 @@ export const copyStyle = (editor: EditorInstance, source: Element, targets: Elem
   const stack = NO_PAINT_TAGS.has(tag(fromPaint)) ? null : appearanceOf(from) ?? PLAIN
   svgCanvas.transact('Copy style', () => {
     for (const shape of shapes) {
-      const paint = paintElementOf(shape)
+      const paint = baseElementOf(shape)
       const isText = TEXT_TAGS.has(tag(paint))
       // The target's own fit would redraw its old pattern over whatever is written here.
       if (style.has('stroke-dasharray') && paint.hasAttribute(DASH_FIT_ATTR)) svgCanvas.setDashFit(false, [paint])

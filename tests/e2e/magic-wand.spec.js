@@ -123,4 +123,60 @@ test.describe('Magic Wand', () => {
     await click(page, 200, 40, { shift: true })
     expect(await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())).toBe(before)
   })
+
+  // Select ids, then run commands on them, as a user would from the Layers panel or the menus.
+  const run = (page, ids, ...commands) => page.evaluate((a) => {
+    const c = window.svgEditor.svgCanvas
+    c.selectOnly(a.ids.map((id) => c.getElement(id)), true)
+    for (const [id, params] of a.commands) window.svgEditor.commands.run(id, params)
+    c.clearSelection()
+  }, { ids, commands: commands.map((x) => [].concat(x)) })
+  const exists = (page, id) => page.evaluate((i) => Boolean(window.svgEditor.svgCanvas.getElement(i)), id)
+
+  test('a hidden object is not picked up, so Delete leaves it in the drawing', async ({ page }) => {
+    await run(page, ['red2'], 'object_hide_selection')
+    await tool(page)
+    await click(page, 40, 40)
+    expect(await selectedIds(page)).toEqual(['red1'])
+    await page.evaluate(() => window.svgEditor.commands.run('delete_selected'))
+    expect(await exists(page, 'red2')).toBe(true)
+  })
+
+  test('a group paints nothing itself: it does not count as a black fill, or as unstroked', async ({ page }) => {
+    await run(page, ['red1', 'red2'], 'tool_group_elements')
+    await page.evaluate(() => window.svgEditor.svgCanvas.getElement('blue1').setAttribute('fill', '#000000'))
+    await tool(page)
+    await click(page, 200, 40)
+    expect(await selectedIds(page)).toEqual(['blue1'])
+    await setOption(page, 'criterion', 'strokeweight')
+    await click(page, 200, 40)
+    expect(await selectedIds(page)).toEqual(['blue1', 'blue2'])
+    // the group itself can still be clicked: it selects itself, not every black or unstroked shape
+    await setOption(page, 'criterion', 'fill')
+    await click(page, 40, 40)
+    expect(await selectedIds(page)).toHaveLength(1)
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements()[0].tagName)).toBe('g')
+  })
+
+  test('a shape with a second stroke matches by its own paint and type', async ({ page }) => {
+    await run(page, ['red1'], ['appearance_add_stroke', { paint: '#000000', width: 8 }])
+    const wrapper = await page.evaluate(() => window.svgEditor.svgCanvas.getElement('red1').parentElement.id)
+    await tool(page)
+    await click(page, 120, 40)
+    expect(await selectedIds(page)).toEqual(['red2', wrapper].sort())
+    await click(page, 40, 40)
+    expect(await selectedIds(page)).toEqual(['red2', wrapper].sort())
+    await setOption(page, 'criterion', 'type')
+    await click(page, 200, 40)
+    expect(await selectedIds(page)).toEqual(['blue1', 'blue2', 'green', wrapper].sort())
+  })
+
+  test('a drag is not a click: it leaves the selection alone', async ({ page }) => {
+    await tool(page)
+    await click(page, 40, 40)
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'drag', x: 400, y: 300, to: { x: 200, y: 40 } }]))
+    expect(await selectedIds(page)).toEqual(['red1', 'red2'])
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'drag', x: 400, y: 300, to: { x: 450, y: 340 } }]))
+    expect(await selectedIds(page)).toEqual(['red1', 'red2'])
+  })
 })

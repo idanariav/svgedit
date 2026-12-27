@@ -19,6 +19,13 @@ reading rows (check the other `getTextWithNewlines` callers), move those childre
 `swapForPath` does for the rail. Not done here: found while fixing the shape side of the swap, and only an imported or
 scripted drawing names a text.
 
+## Select All takes hidden objects (2026-12-26, reproduced)
+
+`selectAllInCurrentLayer` (`svgcanvas.ts`) selects every child of the layer, hidden ones included (`addToSelection`
+drops only locked ones, and must keep taking hidden ones from a Layers panel row), so Select All then Delete removes
+objects the user cannot see. The marquee, Select Same and the Magic Wand leave them out, as VectorCraft's `selectable`
+does for all of these. Small; not done because it changes what Select All means, which is the user's call.
+
 ## Undo history in the mobile and tablet shells
 
 - **Mobile and tablet shells have Undo / Redo buttons but no History tab and no "next step" tooltip** (the tab is the desktop right panel's).
