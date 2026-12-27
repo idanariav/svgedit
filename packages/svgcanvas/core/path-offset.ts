@@ -17,7 +17,7 @@ import ClipperLib from 'clipper-lib'
 import type SvgCanvas from '../svgcanvas.ts'
 import { anchorsToD, polyline } from './anchor-path.ts'
 import { simplifyWith } from './path-fit.ts'
-import { getOwnTransformScale, getPaperScope, getStyleAttrs, scaleStrokeWidth, svgToPaper } from './paper-utils.ts'
+import { getOwnTransformScale, getPaperScope, getStyleAttrs, keepFramedRefs, scaleStrokeWidth, svgToPaper } from './paper-utils.ts'
 import { warn } from '../common/logger.ts'
 
 // Clipper works on integers — scale coordinates up, then back down.
@@ -108,7 +108,7 @@ export const createPathOffset = (canvas: SvgCanvas): PathOffsetApi => {
   const replaceWithPath = (elem: Element, d: string, styleAttrs: Record<string, string>): void => {
     const newPath = svgCanvas.addSVGElementsFromJson({
       element: 'path',
-      attr: { id: svgCanvas.getNextId(), d, ...styleAttrs }
+      attr: keepFramedRefs(elem, { id: svgCanvas.getNextId(), d, ...styleAttrs }, svgCanvas)
     })
     elem.before(newPath)
 

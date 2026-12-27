@@ -8,7 +8,11 @@
 
 import paperCore from 'paper/dist/paper-core.js'
 import type SvgCanvas from '../svgcanvas.ts'
+import SvgPath from 'svgpath'
 import { getPathDFromElement } from './path-utils.ts'
+import { getRotationAngle } from './dom-utils.ts'
+import { rotationFirst } from './rotation-first.ts'
+import { parseAnchors, anchorBBox } from './anchor-path.ts'
 import { getMatrix, getTransformList, transformListToTransform } from './math.ts'
 import { strokeForBake } from './model-commands.ts'
 import { blendModeOf } from './transparency.ts'
@@ -91,6 +95,63 @@ export const scaleStrokeWidth = (styleAttrs: Record<string, string>, scale: numb
   }
   if (!styleAttrs['stroke-width'] || !(scale > 0) || scale === 1) return
   styleAttrs['stroke-width'] = String(parseFloat(styleAttrs['stroke-width']) * scale)
+}
+
+/** References to what is drawn in a shape's own coordinates (its parent's frame with its own transform applied). */
+const FRAMED_REFS = ['clip-path', 'mask', 'filter']
+const BAKED_STROKE_ATTRS = ['stroke-width', 'stroke-dasharray', 'stroke-dashoffset']
+
+/**
+ * The attributes of a `<path>` that takes `source`'s place as its sibling, with `source`'s clip, mask and filter kept.
+ * Those references are stated in `source`'s own coordinates, so a result that had the transform baked into its geometry
+ * is restated in them: `source`'s transform again, its stroke as it was. A filter is copied per result (a blur is found
+ * by its `{id}_blur` name). Without such a reference `attrs` is returned as it is.
+ *
+ * As VectorCraft (https://github.com/storytold/vectorcraft), `crates/engine/src/cmd/draw2/common.rs`
+ * (`replace_with_pieces`), where the pieces of a cut stay under the clip group of their source, MIT OR Apache-2.0.
+ *
+ * @param attrs - the new path's attributes: `d`, `id`, and `transform` if its geometry is stated with one
+ * @param matrix - that transform, as a matrix
+ */
+export const keepFramedRefs = (
+  source: Element, attrs: Record<string, string>, canvas: Pick<SvgCanvas, 'getNextId' | 'getRefElem' | 'findDefs'>,
+  matrix?: SVGMatrix | null
+): Record<string, string> => {
+  const refs = FRAMED_REFS.flatMap((name): Array<[string, string]> => {
+    const value = source.getAttribute(name) || (source as SVGElement).style?.getPropertyValue(name)
+    return value && value !== 'none' ? [[name, value]] : []
+  })
+  if (!refs.length) return attrs
+
+  const out: Record<string, string> = { ...attrs, ...Object.fromEntries(refs) }
+  const own = getMatrix(source)
+  // a shape scaled to nothing shows nothing: there is no frame to go back to
+  if (!(getMatrixScale(own) > 0)) return out
+
+  const n = matrix ? own.inverse().multiply(matrix) : own.inverse()
+  const d = new SvgPath(attrs.d).abs().matrix([n.a, n.b, n.c, n.d, n.e, n.f]).round(6).toString()
+  out.d = d
+  delete out.transform
+  if (source.hasAttribute('transform')) {
+    const box = anchorBBox(parseAnchors(d))
+    out.transform = rotationFirst(own, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, getRotationAngle(source))
+  }
+  if (out.stroke !== 'none') {
+    for (const name of BAKED_STROKE_ATTRS) {
+      const value = source.getAttribute(name)
+      if (value === null) delete out[name]
+      else out[name] = value
+    }
+  }
+
+  const filter = out.filter ? canvas.getRefElem(out.filter) : null
+  if (filter) {
+    const copy = filter.cloneNode(true) as Element
+    copy.id = filter.id === `${source.id}_blur` ? `${attrs.id}_blur` : canvas.getNextId()
+    canvas.findDefs().append(copy)
+    out.filter = `url(#${copy.id})`
+  }
+  return out
 }
 
 // Scratch element reused to run path data through pathActions.convertPath

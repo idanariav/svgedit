@@ -32,7 +32,7 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { getMatrixScale, getOwnTransformScale, getPaperScope, getStyleAttrs, scaleStrokeWidth, svgToPaper, toAbsolutePathData } from './paper-utils.ts'
+import { getMatrixScale, getOwnTransformScale, getPaperScope, getStyleAttrs, keepFramedRefs, scaleStrokeWidth, svgToPaper, toAbsolutePathData } from './paper-utils.ts'
 import { getMatrixToContent, isIdentity } from './math.ts'
 import { warn } from '../common/logger.ts'
 import { isObjectHidden, isObjectLocked } from './object-state.ts'
@@ -463,7 +463,7 @@ const replaceWithPieces = (
     if (compensation) {
       attr.transform = `matrix(${compensation.a} ${compensation.b} ${compensation.c} ${compensation.d} ${compensation.e} ${compensation.f})`
     }
-    const newPath = svgCanvas.addSVGElementsFromJson({ element: 'path', attr })
+    const newPath = svgCanvas.addSVGElementsFromJson({ element: 'path', attr: keepFramedRefs(elem, attr, svgCanvas, compensation) })
     // Preserve z-order by inserting before the original element
     elem.before(newPath)
     resultElems.push(newPath)

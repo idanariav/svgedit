@@ -26,7 +26,7 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { getOwnTransformScale, getPaperScope, getStyleAttrs, scaleStrokeWidth, svgToPaper, toAbsolutePathData } from './paper-utils.ts'
+import { getOwnTransformScale, getPaperScope, getStyleAttrs, keepFramedRefs, scaleStrokeWidth, svgToPaper, toAbsolutePathData } from './paper-utils.ts'
 import { getTransformList, matrixMultiply, transformListToTransform } from './math.ts'
 import { carryFrame } from './object-state.ts'
 import { warn } from '../common/logger.ts'
@@ -183,7 +183,7 @@ const createResultPath = (
     d: toAbsolutePathData(piece.pathData, canvas),
     ...styleAttrs
   }
-  const newPath = canvas.addSVGElementsFromJson({ element: 'path', attr })
+  const newPath = canvas.addSVGElementsFromJson({ element: 'path', attr: keepFramedRefs(elem, attr, canvas) })
   elem.before(newPath)
   newPaths.push(newPath)
 }
