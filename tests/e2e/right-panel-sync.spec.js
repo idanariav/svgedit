@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { visitAndApproveStorage, openPanel } from './helpers.js'
+import { visitAndApproveStorage, openPanel, setSvgSource } from './helpers.js'
 
 // Regression coverage for a gap in the unit tests: unit
 // tests mock the DOM they already know about and can't catch a selection ->
@@ -109,5 +109,82 @@ test.describe('Right panel selection sync', () => {
     expect(await page.evaluate(readSpinValue, 'rect_height')).toBe('20')
     expect(await page.evaluate(readSpinValue, 'selected_x')).toBe('60')
     expect(await page.evaluate(readSpinValue, 'selected_y')).toBe('80')
+  })
+})
+
+test.describe('Right panel writes to the drawing', () => {
+  const SVG = `<svg width="400" height="300" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title>
+    <g id="pair"><rect id="in_a" x="10" y="10" width="40" height="40" fill="red"/><rect id="in_b" x="60" y="10" width="40" height="40" fill="red"/></g>
+    <rect id="loose" x="200" y="100" width="40" height="40" fill="green"/></g></svg>`
+
+  const select = (page, id) => page.evaluate((i) => window.svgEditor.svgCanvas.selectOnly([document.getElementById(i)], true), id)
+  const state = (page) => page.evaluate(() => {
+    const c = window.svgEditor.svgCanvas
+    return {
+      name: document.getElementById('pair').getAttribute('data-name'),
+      field: window.svgEditor.$id('group_name_input').value,
+      unannounced: c.documentChanges.pending(),
+      undo: c.undoMgr.getUndoStackSize(),
+      layers: c.getCurrentDrawing().getNumLayers(),
+      layerOfLoose: document.getElementById('loose').parentElement.querySelector('title')?.textContent,
+      selected: c.getSelectedElements().filter(Boolean).map((e) => e.id)
+    }
+  })
+
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await setSvgSource(page, SVG)
+    await openPanel(page, 'layers')
+  })
+
+  test('the Group name field names the group as one undo step the host is told about', async ({ page }) => {
+    await select(page, 'pair')
+    const before = await state(page)
+    const field = page.locator('#group_name_input')
+    await field.fill('  Hero ')
+    await field.press('Enter')
+    await expect.poll(async () => (await state(page)).unannounced).toBe(false)
+    expect(await state(page)).toMatchObject({ name: 'Hero', field: 'Hero', undo: before.undo + 1 })
+
+    // emptied, the name is removed, not left as data-name=""
+    await field.fill('')
+    await field.press('Enter')
+    expect(await state(page)).toMatchObject({ name: null, undo: before.undo + 2 })
+
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await state(page)).toMatchObject({ name: 'Hero', field: 'Hero' })
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await state(page)).toMatchObject({ name: null, field: '' })
+  })
+
+  test('the Group name field follows a rename made elsewhere while the group is selected', async ({ page }) => {
+    await select(page, 'pair')
+    await page.evaluate(() => window.svgEditor.svgCanvas.setObjectName(document.getElementById('pair'), 'From the tree'))
+    await expect(page.locator('#group_name_input')).toHaveValue('From the tree')
+  })
+
+  const moveToNewLayer = async (page, key) => {
+    await select(page, 'loose')
+    await page.locator('#selLayerNames select').selectOption('__svgedit_move_to_new_layer__')
+    await expect(page.locator('se-text-prompt-dialog input')).toBeVisible()
+    await page.keyboard.press(key)
+    await expect(page.locator('se-text-prompt-dialog input')).toBeHidden()
+  }
+
+  test('cancelling "+ New layer" keeps the selection and puts the dropdown back', async ({ page }) => {
+    const before = await (async () => { await select(page, 'loose'); return state(page) })()
+    await moveToNewLayer(page, 'Escape')
+    expect(await state(page)).toMatchObject({ selected: ['loose'], layers: 1, undo: before.undo })
+    expect(await page.locator('#selLayerNames select').inputValue()).not.toBe('__svgedit_move_to_new_layer__')
+  })
+
+  test('"+ New layer" moves the selection in one undo step', async ({ page }) => {
+    await select(page, 'loose')
+    const before = await state(page)
+    await moveToNewLayer(page, 'Enter')
+    await expect.poll(async () => (await state(page)).layers).toBe(2)
+    expect(await state(page)).toMatchObject({ layerOfLoose: 'Layer 2', undo: before.undo + 1 })
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await state(page)).toMatchObject({ layers: 1, layerOfLoose: 'Layer 1' })
   })
 })

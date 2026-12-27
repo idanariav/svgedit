@@ -326,7 +326,14 @@ class RightPanel {
     $id('group_name_input')?.addEventListener('change', (evt) => {
       const g = this._groupContext
       if (!g) return
-      g.setAttribute('data-name', (evt.target as HTMLInputElement).value)
+      const input = evt.target as HTMLInputElement
+      this.editor.svgCanvas.setObjectName(g, input.value)
+      input.value = g.getAttribute('data-name') ?? '' // as saved: trimmed
+    })
+    // the name can change with the selection standing (a rename in the Layers tree): the field follows, unless typed in
+    this.editor.svgCanvas.bind('documentChanged', () => {
+      const input = $id('group_name_input')
+      if (input && this._groupContext && !input.matches(':focus')) input.value = this._groupContext.getAttribute('data-name') ?? ''
     })
   }
 
@@ -429,22 +436,16 @@ class RightPanel {
 
   /**
    * Create a new layer and move the currently selected elements onto it,
-   * combining the "new layer" and "move elements to" actions into one step.
+   * combining the "new layer" and "move elements to" actions into one undo step.
    */
   async moveSelectedToNewLayer (): Promise<void> {
     const newName = await this.promptUniqueLayerName()
     if (!newName) {
-      // Restore the dropdown so it no longer shows the "+ New layer…" option.
-      this.populateLayers()
+      // Restore the dropdown so it no longer shows the "+ New layer…" option; the selection stays.
+      this.updateContextPanel()
       return
     }
-    // createLayer clears the selection, so capture it first and re-select before
-    // moving (moveSelectedToLayer acts on the current selection).
-    const selected = this.editor.svgCanvas.getSelectedElements().filter(Boolean)
-    this.editor.svgCanvas.createLayer(newName)
-    this.editor.svgCanvas.selectOnly(selected)
-    this.editor.svgCanvas.moveSelectedToLayer(newName)
-    this.editor.svgCanvas.clearSelection()
+    this.editor.svgCanvas.collectInNewLayer(newName)
     this.updateContextPanel()
     this.populateLayers()
   }
