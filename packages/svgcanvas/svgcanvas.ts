@@ -203,6 +203,8 @@ const CLIPBOARD_ID = 'svgedit_clipboard'
 export interface SVGElementJSON {
   /** Set on the clipboard's copies of referenced defs (gradients, filters, …). */
   _defs?: boolean
+  /** Set on a clipboard copy of an object that was inside a group: that group's matrix to the layer (`group-detach.ts`). */
+  _frame?: [number, number, number, number, number, number]
   element: string
   attr: Record<string, string | number>
   curStyles?: boolean

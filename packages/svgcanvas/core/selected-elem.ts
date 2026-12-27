@@ -11,7 +11,7 @@ import { matrixMultiply, transformListToTransform, getTransformList } from './ma
 import { rotationFirst } from './rotation-first.ts'
 import { planPlacement, moveEdit, moveElement } from './placement.ts'
 import { withRails } from './text-path-follow.ts'
-import { getGroupDetachTarget, applyGroupDetachTransform } from './group-detach.ts'
+import { getGroupDetachTarget, applyGroupDetachTransform, applyGroupLook, standAlone } from './group-detach.ts'
 import { createGroupOps } from './group-ops.ts'
 import { getAlignBox } from './align-box.ts'
 import { toCurrentGroupLocalDelta } from './event-group-context.ts'
@@ -216,28 +216,8 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
     // to the selectedElements array (top-first)
     const drawing = svgCanvas.getDrawing()
 
-    // Referenced <defs> elements (filters, gradients, markers, …) must not be
-    // shared between the original and its duplicate — copyElem() below clones
-    // only the selected element's own subtree, so a shape's filter="url(#…)"
-    // would otherwise still point at the original's <filter>. That's most
-    // visible with the shadow effect: since its filter region is a snapshot of
-    // the referencing element's bbox (fx-filter's setRegion), a duplicate that
-    // shares the original's filter renders clipped to the ORIGINAL's position
-    // until something touches the original again. Clone the referenced defs
-    // once up front and remap each duplicate's references onto its own copy,
-    // mirroring what copySelectedElements/pasteElements already do for the
-    // clipboard path.
-    const originalDefs = svgCanvas.getReferencedDefElements(copiedElements)
-    let defIdMap: Record<string, string> = {}
-    let defEntries: Array<{ parent: Element, el: Element }> = []
-    if (originalDefs.length) {
-      const clonedDefs = originalDefs.map((def) => def.cloneNode(true) as Element)
-      defIdMap = svgCanvas.remapElementIdsAndRefs(clonedDefs, () => svgCanvas.getNextId())
-      const defs = svgCanvas.findDefs()
-      defEntries = clonedDefs.map((def) => ({ parent: defs, el: def }))
-    }
-    // old id → new id of everything copied here (the defs above, then the elements)
-    const idMap: Record<string, string> = { ...defIdMap }
+    // old id → new id of everything copied here (the elements, then the defs below)
+    const idMap: Record<string, string> = {}
 
     const clones: Array<{ parent: Element, el: Element }> = []
     const detach = new Map<string, ReturnType<typeof getGroupDetachTarget>['matrix']>()
@@ -252,12 +232,35 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
     // Unlike the original, a duplicate should never inherit group
     // membership: if the original sits inside one or more nested groups,
     // detach the clone all the way out to the layer, baking in the groups'
-    // combined transform so it stays in the same visual spot.
+    // combined transform, paint and opacity so it looks the same.
       const original = copiedElements[i]
       elem = copiedElements[i] = drawing.copyElem(original, idMap)
-      const { targetParent, matrix } = getGroupDetachTarget(original.parentNode as Element)
+      const { targetParent, matrix, groups } = getGroupDetachTarget(original.parentNode as Element)
       clones.push({ parent: targetParent, el: elem })
-      if (targetParent !== original.parentNode) detach.set(elem.id, matrix)
+      if (targetParent !== original.parentNode) {
+        detach.set(elem.id, matrix)
+        applyGroupLook(elem, groups)
+      }
+    }
+
+    // Referenced <defs> elements (filters, gradients, markers, …) must not be
+    // shared between the original and its duplicate — copyElem() above clones
+    // only the selected element's own subtree, so a shape's filter="url(#…)"
+    // would otherwise still point at the original's <filter>. That's most
+    // visible with the shadow effect: since its filter region is a snapshot of
+    // the referencing element's bbox (fx-filter's setRegion), a duplicate that
+    // shares the original's filter renders clipped to the ORIGINAL's position
+    // until something touches the original again. Clone the referenced defs
+    // once and remap each duplicate's references onto its own copy,
+    // mirroring what copySelectedElements/pasteElements already do for the
+    // clipboard path. Read from the clones: they also name the paint a group gave.
+    const originalDefs = svgCanvas.getReferencedDefElements(copiedElements)
+    let defEntries: Array<{ parent: Element, el: Element }> = []
+    if (originalDefs.length) {
+      const clonedDefs = originalDefs.map((def) => def.cloneNode(true) as Element)
+      Object.assign(idMap, svgCanvas.remapElementIdsAndRefs(clonedDefs, () => svgCanvas.getNextId()))
+      const defs = svgCanvas.findDefs()
+      defEntries = clonedDefs.map((def) => ({ parent: defs, el: def }))
     }
 
     // once all are copied: a connector, mirror twin or textPath copied with what it points at follows the copy
@@ -270,6 +273,7 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
         const live = copiedElements.map((el) => svgCanvas.getElement(el.id) as Element)
         // baking in the groups' transform needs the element in the drawing
         for (const el of live) { const m = detach.get(el.id); if (m) applyGroupDetachTransform(el, m) }
+        svgCanvas.leaveContextIfOutside(live)
         svgCanvas.addToSelection(live.reverse(), true) // Need to reverse for correct selection-adding; show grips so the clone is ready to resize
         moveSelectedElements(x, y, false)
         // the paths that came along stay unselected, as they were
@@ -442,11 +446,17 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
 
   const copySelectedElements = (): void => {
     const selectedElements = svgCanvas.getSelectedElements().filter(Boolean)
-    const elemsJson = withRails(selectedElements).sort(documentOrder).map((x) => svgCanvas.getJsonFromSvgElements(x))
+    // each as it looks in the drawing: one inside a group takes the group's place, paint and opacity with it
+    const copied = withRails(selectedElements).sort(documentOrder).map(standAlone)
+    const elemsJson = copied.map(({ el, frame }) => {
+      const json = svgCanvas.getJsonFromSvgElements(el)
+      if (json && frame) json._frame = frame
+      return json
+    })
     // Carry the referenced paint servers (gradients, filters, markers, …) on the
     // clipboard, tagged `_defs`, so a paste into another drawing recreates them
     // instead of leaving dangling url(#…) references and a corrupted <defs>.
-    const defsJson = svgCanvas.getReferencedDefElements(selectedElements)
+    const defsJson = svgCanvas.getReferencedDefElements(copied.map((c) => c.el))
       .map((d) => {
         const json = svgCanvas.getJsonFromSvgElements(d)
         if (json) json._defs = true
@@ -549,7 +559,9 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
     if (!allElems.length) {
       return
     }
-    if (!curElem) {
+    // nothing to go on from: the selection is empty, or not among these (on another layer, or a copy just pasted out of
+    // the entered group)
+    if (!curElem || !allElems.includes(curElem)) {
       num = next ? allElems.length - 1 : 0
       elem = allElems[num]
     } else {

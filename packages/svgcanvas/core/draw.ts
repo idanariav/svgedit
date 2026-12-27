@@ -874,6 +874,8 @@ export interface DrawContextApi {
   leaveContext(): void
   /** Leave the group being edited when it is no longer in the drawing. */
   leaveContextIfGone(): void
+  /** Leave the group being edited when one of `els` (about to be selected) is not inside it. */
+  leaveContextIfOutside(els: Element[]): void
   setContext(elem: Element | string): void
   /** Show the drawing undimmed while the user stays inside the group; call the returned function to dim it again. */
   suspendContextDimming(): () => void
@@ -945,6 +947,16 @@ export const createDrawContext = (canvas: SvgCanvas): DrawContextApi => {
   }
 
   /**
+ * End the group context when a command put what it is about to select outside the group (Duplicate and Paste make
+ * top-level copies). Kept entered, the copies are dimmed with the rest of the drawing, take no press, and are moved in
+ * the group's frame instead of the page's.
+ */
+  const leaveContextIfOutside = (els: Element[]): void => {
+    const group = svgCanvas.getCurrentGroup()
+    if (group && els.some((el) => !group.contains(el))) leaveContext()
+  }
+
+  /**
  * Show the drawing undimmed and hand back a function that dims it again, leaving the current group and selection
  * untouched. For work that must see the drawing's true colours on screen while the user stays inside the group, across
  * async gaps (the colour dialog's screen eyedropper). The returned function is idempotent.
@@ -999,6 +1011,7 @@ export const createDrawContext = (canvas: SvgCanvas): DrawContextApi => {
     // Attach the per-instance layer/context operations to the canvas.
     leaveContext,
     leaveContextIfGone,
+    leaveContextIfOutside,
     setContext,
     suspendContextDimming,
     // what the dimming covers, for debug tooling (see svgCanvas.getDebugSnapshot())

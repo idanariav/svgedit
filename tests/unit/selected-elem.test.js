@@ -396,6 +396,43 @@ describe('selected-elem', () => {
     expect(cloneBox.height).toBeCloseTo(originalBox.height)
   })
 
+  it('a duplicate out of a group keeps the paint and opacity the group gave it, and leaves the group', () => {
+    const group = svgCanvas.addSVGElementsFromJson({
+      element: 'g',
+      attr: { id: 'painted', fill: '#ff0000', stroke: '#0000ff', opacity: 0.5 }
+    })
+    const rect = document.createElementNS(NS.SVG, 'rect')
+    for (const [name, value] of Object.entries({ id: 'member', width: 30, height: 40, stroke: '#00ff00', opacity: 0.5 })) {
+      rect.setAttribute(name, value)
+    }
+    group.append(rect)
+    svgCanvas.setContext(group)
+    svgCanvas.selectOnly([rect], true)
+
+    svgCanvas.cloneSelectedElements(0, 0)
+
+    const clone = svgCanvas.getSelectedElements()[0]
+    expect(clone.getAttribute('fill')).toBe('#ff0000')
+    expect(clone.getAttribute('stroke')).toBe('#00ff00') // its own wins
+    expect(clone.getAttribute('opacity')).toBe('0.25')
+    expect(svgCanvas.getCurrentGroup()).toBeNull()
+    expect(rect.hasAttribute('fill')).toBe(false)
+  })
+
+  it('a duplicate of a shape in an inverted mask stays in the wrapper that inverts it', () => {
+    const wrapper = svgCanvas.addSVGElementsFromJson({ element: 'g', attr: { id: 'invert', 'data-mask-invert': 'true' } })
+    const rect = document.createElementNS(NS.SVG, 'rect')
+    rect.id = 'masking'
+    wrapper.append(rect)
+    svgCanvas.setContext(wrapper)
+    svgCanvas.selectOnly([rect], true)
+
+    svgCanvas.cloneSelectedElements(0, 0)
+
+    expect(svgCanvas.getSelectedElements()[0].parentNode).toBe(wrapper)
+    expect(svgCanvas.getCurrentGroup()).toBe(wrapper)
+  })
+
   it('duplicating an element inside nested groups fully detaches it to the layer', () => {
     const layer = svgCanvas.getCurrentDrawing().getCurrentLayer()
     const outer = svgCanvas.addSVGElementsFromJson({

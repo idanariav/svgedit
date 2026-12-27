@@ -1,7 +1,7 @@
 // paste-elem.js — Paste handler
 import { withoutActiveContent } from './sanitize.ts'
 import { remapJsonReferences } from './id-refs.ts'
-import { getGroupDetachTarget, applyGroupDetachTransform } from './group-detach.ts'
+import { getGroupDetachTarget, enterPasted, fadeForGroups } from './group-detach.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { SVGElementJSON } from '../svgcanvas.ts'
 
@@ -95,11 +95,9 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
     const looseDefs = defsEntries.map((elem) => svgCanvas.buildElementFromJson(withId(elem))).filter((el): el is Element => Boolean(el))
     if (looseDefs.length) svgCanvas.insertLooseElements(looseDefs.map((el) => ({ parent: svgCanvas.findDefs(), el })), 'Paste elements')
 
-    // If pasting while isolated inside a group, addSVGElementsFromJson drops the
-    // new content straight into that group (matching draw-a-new-shape
-    // behavior). A paste — unlike drawing — should always produce independent
-    // top-level content, so detach it from the group nesting here, baking in
-    // the group's combined transform so it lands in the same visual spot.
+    // If pasting while isolated inside a group, the copies go to the layer: a paste — unlike drawing — should always
+    // produce independent top-level content (and the group is left, below). Where each goes is what the clipboard says
+    // of its source (`_frame`), not the frame of the group being edited now.
     // Pasting in front of / behind the selection puts the copies in the selection's own parent, next to it
     const reference = stacked
       ? svgCanvas.getSelectedElements().filter((el): el is Element => Boolean(el?.parentNode))
@@ -116,16 +114,19 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
     // Move elements to lastClickPoint
     if (!elemEntries.length) { tx.cancel(); return }
     const container = stackAt ? stackAt.parent : detachTarget ? detachTarget.targetParent : (currentGroup || svgCanvas.getDrawing().getTargetLayerGroup())
+    const frames = new Map(elemEntries.map((elem) => [String(elem.attr?.id), elem._frame]))
     const loose = [...elemEntries].reverse()
       .map((elem) => svgCanvas.buildElementFromJson(withId(elem)))
       .filter((el): el is Element => Boolean(el))
+    if (stackAt) for (const el of loose) fadeForGroups(el, stackAt.parent)
     const inserted = svgCanvas.insertLooseElements(loose.map((el) => ({ parent: container as Element, el, before: stackAt?.before })), 'Paste elements')
     for (const copy of inserted) {
-      if (detachTarget) applyGroupDetachTransform(copy, detachTarget.matrix) // baking in needs the element in the drawing
+      enterPasted(copy, frames.get(copy.id)) // measuring needs the element in the drawing
       pasted.push(copy)
     }
 
     if (!pasted.length) { tx.cancel(); return }
+    svgCanvas.leaveContextIfOutside(pasted)
     svgCanvas.selectOnly(pasted, true) // show grips so the pasted element is ready to resize
 
     if (type !== 'in_place' && !stacked) {

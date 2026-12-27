@@ -9,7 +9,8 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| View menu (rows, settings popovers, Escape) | 2026-12-27 | viewMenu.ts, seSettingsPopover.ts | |
+| Duplicate, copy/paste, flip and align (selected-element operations) | 2026-12-27 | selected-elem.ts, paste-elem.ts, group-detach.ts | |
+| View menu (rows, settings popovers, Escape) | 2026-12-27 | viewMenu.ts, seSettingsPopover.ts | 10e0b8c6 |
 | Export dialog (raster formats, frame regions) | 2026-12-27 | exportDialog.ts, page-frame.ts (frame region) | 551c9c96 |
 | Shape family tools (spiral, arc, grids) | 2026-12-27 | ext-shape-family.ts, shape-family.ts | d1c16487 |
 | Text on a path (rail removal, start handle, attach and release) | 2026-12-27 | text-path.ts, text-path-follow.ts, text-path-handle.ts, ext-text-path.ts | 5915389e |

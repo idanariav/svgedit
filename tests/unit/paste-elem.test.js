@@ -196,6 +196,24 @@ describe('paste-elem', () => {
     expect(pasted.id).not.toBe('ellipse-fresh') // still gets a fresh id via checkIDs
   })
 
+  it('copies a group member with what the group gave it, whoever pastes it', () => {
+    const group = svgCanvas.addSVGElementsFromJson({
+      element: 'g',
+      attr: { id: 'painted', fill: '#ff0000', opacity: 0.5, transform: 'translate(100,150)' }
+    })
+    const rect = document.createElementNS(NS.SVG, 'rect')
+    rect.id = 'member'
+    group.append(rect)
+    svgCanvas.selectOnly([rect], true)
+
+    svgCanvas.copySelectedElements()
+
+    const [json] = JSON.parse(sessionStorage.getItem(svgCanvas.getClipboardID()))
+    expect(json.attr).toMatchObject({ fill: '#ff0000', opacity: '0.5' })
+    expect(json._frame).toEqual([1, 0, 0, 1, 100, 150])
+    expect(rect.hasAttribute('fill')).toBe(false) // the drawing is left as it was
+  })
+
   it('pastes an independent, ungrouped copy even while isolated inside a group', () => {
     const layer = svgCanvas.getCurrentDrawing().getCurrentLayer()
     const rect = svgCanvas.addSVGElementsFromJson({
@@ -214,14 +232,16 @@ describe('paste-elem', () => {
 
     svgCanvas.pasteElements('in_place')
 
-    expect(svgCanvas.getCurrentGroup()).toBe(group)
+    // the copy is outside the group, so the group is left: it would be dimmed and unclickable otherwise
+    expect(svgCanvas.getCurrentGroup()).toBeNull()
     const pasted = svgCanvas.getSelectedElements()[0]
     expect(pasted).toBeTruthy()
     // Independent of the isolated group — a direct child of the layer.
     expect(pasted.parentNode).toBe(layer)
     expect(group.children).toHaveLength(0)
 
-    // Baking in the group's transform keeps it in the same visual spot.
+    // In place is where it was copied, not moved by the group that happens to be entered.
+    expect(pasted.getAttribute('transform')).toBeNull()
     const pastedBox = svgCanvas.getStrokedBBoxDefaultVisible([pasted])
     expect(pastedBox.x).toBeCloseTo(originalBox.x)
     expect(pastedBox.y).toBeCloseTo(originalBox.y)
