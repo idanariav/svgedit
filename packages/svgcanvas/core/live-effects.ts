@@ -20,7 +20,9 @@
  * `d` holds the baked result, so the element renders identically anywhere.
  * `se:` attributes bypass the sanitize whitelist and survive save/load.
  *
- * Effects are computed against the bbox of the *source* subpaths. Size
+ * Effects are computed against the bbox of the *source* subpaths, in its own
+ * axes: a mirror, turn or skew is never baked into an effect path, it stays the
+ * element's transform (`sourcesFollow`). Size
  * parameters are never rescaled when a transform is baked into the element
  * (`relative=true` ones follow the bbox by definition; absolute ones keep
  * their pixel size) — only the stored source is transformed, then `d` is
@@ -417,7 +419,7 @@ export interface LiveEffectsApi {
 export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
   const svgCanvas = canvas
 
-  registerGeometryRemap(FX_SOURCE_ATTR, remapFxSource)
+  registerGeometryRemap(FX_SOURCE_ATTR, remapFxSource, { upright: true })
   registerAttrValidator(FX_SOURCE_ATTR, pathDataValidator)
   registerAttrValidator(FX_ATTR, (value) => {
     const named = value.split(';').filter((part) => part.trim()).length

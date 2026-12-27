@@ -65,6 +65,91 @@ test.describe('multi-selection resize', () => {
   })
 })
 
+// A shape with an effect, rounded corners or a tapered stroke has no size the model can state: its preview was skipped, so it
+// stayed as it was while the rest of the selection scaled.
+test.describe('multi-selection resize of shapes with feature data', () => {
+  const shapes = {
+    'a live effect': ['<rect id="a" x="100" y="100" width="100" height="50" fill="red"/>',
+      (c) => c.applyLiveEffects([{ name: 'perspective', params: { topLeftX: 0.4 } }]), 'se:fx-d'],
+    'rounded corners': ['<rect id="a" x="100" y="100" width="100" height="50" fill="red"/>',
+      (c) => c.applyCornerRadius(10), 'se:orig-d'],
+    'a tapered stroke': ['<path id="a" d="M100 100 L200 150" fill="none" stroke="#000" stroke-width="8"/>',
+      (c) => c.applyTaperStroke({ start: 100, end: 20 }), 'se:taper-d']
+  }
+  for (const [name, [markup, apply, attr]] of Object.entries(shapes)) {
+    test(`${name} scales with the selection, as previewed, in one undo step`, async ({ page }) => {
+      await visitAndApproveStorage(page)
+      await page.evaluate(() => window.svgEditor.setConfig({ gridSnapping: false }))
+      await load(page, `${markup}<rect id="b" x="250" y="100" width="50" height="100" fill="blue"/>`)
+      await page.evaluate(`(() => {
+        const c = window.svgEditor.svgCanvas
+        c.selectOnly([document.getElementById('a')], true)
+        ;(${apply})(c)
+        c.clearSelection()
+        c.selectOnly(['a', 'b'].map((id) => document.getElementById(id)), true)
+      })()`)
+      // the drawn width of the shape itself
+      const width = () => page.evaluate(() => {
+        const el = document.getElementById('a')
+        const m = el.parentNode.getScreenCTM().inverse().multiply(el.getScreenCTM())
+        const length = el.getTotalLength()
+        const xs = []
+        for (let at = 0; at <= length; at += 0.5) xs.push(el.getPointAtLength(at).matrixTransform(m).x)
+        return Math.max(...xs) - Math.min(...xs)
+      })
+      const before = await width()
+      const source = await page.evaluate((a) => document.getElementById('a').getAttribute(a), attr)
+      const zoom = await page.evaluate(() => window.svgEditor.svgCanvas.getZoom())
+      const g = await gripCentre(page, 'e')
+      await page.mouse.move(g.x, g.y)
+      await page.mouse.down()
+      await page.mouse.move(g.x + 200 * zoom, g.y, { steps: 8 })
+      const during = await width()
+      expect(during / before).toBeCloseTo(2, 0)
+      await page.mouse.up()
+      // baked, with its source (a tapered stroke is drawn again at its own width, so its ends differ by a few units)
+      expect(Math.abs(await width() - during)).toBeLessThan(8)
+      expect(await page.evaluate(() => document.getElementById('a').getAttribute('transform'))).toBeNull()
+      expect(await page.evaluate((a) => document.getElementById('a').getAttribute(a), attr)).not.toBe(source)
+      await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+      expect(await width()).toBeCloseTo(before, 1)
+      expect(await page.evaluate((a) => document.getElementById('a').getAttribute(a), attr)).toBe(source)
+    })
+  }
+
+  test('a turned shape with rounded corners is left as the preview showed it', async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate(() => window.svgEditor.setConfig({ gridSnapping: false }))
+    await load(page, '<rect id="a" x="100" y="100" width="100" height="80" fill="red"/><rect id="b" x="250" y="100" width="50" height="100" fill="blue"/>')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([document.getElementById('a')], true)
+      c.applyCornerRadius(15)
+      c.setRotationAngle(30)
+      c.clearSelection()
+      c.selectOnly(['a', 'b'].map((id) => document.getElementById(id)), true)
+    })
+    const drawn = () => page.evaluate(() => {
+      const el = document.getElementById('a')
+      const m = el.parentNode.getScreenCTM().inverse().multiply(el.getScreenCTM())
+      const length = el.getTotalLength()
+      const pts = []
+      for (let at = 0; at <= length; at += 0.5) pts.push(el.getPointAtLength(at).matrixTransform(m))
+      return [Math.min, Math.max].flatMap((f) => [f(...pts.map((p) => p.x)), f(...pts.map((p) => p.y))].map(Math.round))
+    })
+    const zoom = await page.evaluate(() => window.svgEditor.svgCanvas.getZoom())
+    const g = await gripCentre(page, 'e')
+    await page.mouse.move(g.x, g.y)
+    await page.mouse.down()
+    await page.mouse.move(g.x + 200 * zoom, g.y, { steps: 8 })
+    const during = await drawn()
+    await page.mouse.up()
+    expect(await drawn()).toEqual(during)
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.reconcileLiveStack(document.getElementById('a')) !== false &&
+      document.getElementById('a').hasAttribute('se:orig-d'))).toBe(true)
+  })
+})
+
 test.describe('path node Shift-snap', () => {
   test.beforeEach(async ({ page }) => {
     await visitAndApproveStorage(page)

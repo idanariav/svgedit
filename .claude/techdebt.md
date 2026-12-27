@@ -232,3 +232,11 @@ not restated: a box-relative clip or mask (`clipPathUnits` / `maskContentUnits="
 re-fitted to each piece's box, and a `userSpaceOnUse` gradient or pattern on a transformed shape with none of the three
 still has the transform baked away from under it. `keepFramedRefs` adds the filter copy to `<defs>` directly (dom-writes
 baseline 1 → 2). Also Stroke to Path ignores an inherited `stroke-width`. Small.
+
+## Scribble and the fill it repaints (2026-12-27, seen in the editor)
+
+A stroke-output effect (`hatchPaint`, `core/live-effects.ts`) paints the fill's colour as the stroke and drops its
+`fill-opacity`, so a see-through fill scribbles opaque. A fill picked while the effect is on shows until the next
+param edit, and removing the effect restores the saved fill over it. Small; needs a decision on what the fill picker means
+there, and a `stroke-opacity` slot in `se:fx-style`.
+

@@ -393,11 +393,17 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
   // `anchored`: the scale in the parent's coordinates that a `<text>` or `<use>` takes (scaleElement)
   const previewWith = (plan: Map<Element, DragEntry>, total: (own: Affine) => Affine, anchored: (own: DragEntry) => Matrix6): void => {
     let shown: (root: ModelElement) => ModelElement
-    svgCanvas.snapshotHistory.preview(shown = (root) => {
+    svgCanvas.snapshotHistory.preview(shown = lastPreview = (root) => {
       let out = root
       for (const [el, own] of plan) {
         if (own.anchored) {
           out = scaleElement(out, el.id, own, anchored(own)) ?? out
+          continue
+        }
+        if (own.matrix) {
+          // a shape with feature data has no size to state: the scale goes in front of its matrix, baked at the release
+          // (`bakeDrag`). Skipped here, it stayed at its old size while the rest of the selection scaled
+          out = setAttrsById(out, el.id, { transform: `matrix(${multiply(toMatrix(total(own)), own.matrix).join(' ')})` })
           continue
         }
         const node = findById(root, el.id)
@@ -419,7 +425,7 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
       if (value !== null) centres.push([el.id, value])
     }
     if (centres.length) {
-      svgCanvas.snapshotHistory.preview((root) => centres.reduce((out, [id, transform]) => setAttrsById(out, id, { transform }), shown(root)))
+      svgCanvas.snapshotHistory.preview(lastPreview = (root) => centres.reduce((out, [id, transform]) => setAttrsById(out, id, { transform }), shown(root)))
     }
   }
   /** A moved element put on the grid. A text moves its anchor there and its rows go with it; a shape snaps what it writes. */

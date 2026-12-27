@@ -1,4 +1,4 @@
-import { registerGeometryRemap, runGeometryRemaps } from '../../packages/svgcanvas/core/geometry-remap-registry.ts'
+import { registerGeometryRemap, runGeometryRemaps, sourcesFollow } from '../../packages/svgcanvas/core/geometry-remap-registry.ts'
 
 describe('geometry-remap-registry', function () {
   /**
@@ -54,5 +54,20 @@ describe('geometry-remap-registry', function () {
 
     assert.equal(firstCalled, false)
     assert.equal(secondCalled, true)
+  })
+
+  it('says which maps a source can follow', function () {
+    registerGeometryRemap('se:test-turns', () => {})
+    registerGeometryRemap('se:test-upright', () => {}, { upright: true })
+    const turns = fakeElem({ 'se:test-turns': '1' })
+    const upright = fakeElem({ 'se:test-upright': '1' })
+    const scale = { a: 2, b: 0, c: 0, d: 3 }
+    const mirror = { a: -1, b: 0, c: 0, d: 1 }
+    const turn = { a: 0, b: 1, c: -1, d: 0 }
+    const skew = { a: 1, b: 0, c: 0.5, d: 1 }
+    assert.deepEqual([scale, mirror, turn, skew].map((m) => sourcesFollow(upright, m)), [true, false, false, false])
+    assert.deepEqual([scale, mirror, turn, skew].map((m) => sourcesFollow(turns, m)), [true, true, true, false])
+    // a shape with no source takes any map: its own geometry decides
+    assert.deepEqual([scale, mirror, turn, skew].map((m) => sourcesFollow(fakeElem({}), m)), [true, true, true, true])
   })
 })

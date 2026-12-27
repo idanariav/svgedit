@@ -23,6 +23,8 @@ export type RemapScale = (n: number) => number
 export type GeometryRemapFn = (elem: Element, remap: RemapPoint, scalew: RemapScale, scaleh: RemapScale, svgCanvas: SvgCanvas) => void
 
 const registry = new Map<string, GeometryRemapFn>()
+/** The source attributes that can only follow a move and a positive scale (see `registerGeometryRemap`). */
+const uprightOnly = new Set<string>()
 
 /**
  * The determinant of the affine map behind `remap`: negative for a mirror, and its square root (of the absolute value) is
@@ -40,9 +42,27 @@ export const remapDeterminant = (remap: RemapPoint): number => {
  * Register a remap hook for elements carrying `attrName`.
  * @function module:geometry-remap-registry.registerGeometryRemap
  * @param attrName - Attribute that marks an element as owned by this hook, e.g. `se:orig-d`.
+ * @param options - `upright`: the feature computes its result in the source's own axes (a distortion, a warp), so a
+ *   mirrored, turned or skewed source would give another shape, not that transform of this one.
  */
-export const registerGeometryRemap = (attrName: string, remapFn: GeometryRemapFn): void => {
+export const registerGeometryRemap = (attrName: string, remapFn: GeometryRemapFn, { upright = false } = {}): void => {
   registry.set(attrName, remapFn)
+  if (upright) uprightOnly.add(attrName)
+}
+
+/**
+ * Whether baking `m` into `elem`'s sources draws what `m` as a transform draws; where it does not, the map has to stay the
+ * element's transform. A move and a positive scale always do. A turn or a mirror does unless a source is `upright`. A
+ * skew (a turned shape scaled along the page) does for no source: rounded corners or a stroke outline drawn again on
+ * skewed geometry are another shape.
+ * @function module:geometry-remap-registry.sourcesFollow
+ */
+export const sourcesFollow = (elem: Element, m: { a: number, b: number, c: number, d: number }): boolean => {
+  if (m.a > 0 && m.d > 0 && Math.abs(m.b) < 1e-9 && Math.abs(m.c) < 1e-9) return true
+  const sources = [...registry.keys()].filter((attr) => elem.hasAttribute(attr))
+  if (!sources.length) return true
+  const skews = Math.abs(m.a * m.c + m.b * m.d) > 1e-6 * Math.hypot(m.a, m.b) * Math.hypot(m.c, m.d)
+  return !skews && !sources.some((attr) => uprightOnly.has(attr))
 }
 
 /**

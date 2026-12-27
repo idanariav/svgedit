@@ -5,7 +5,8 @@
  */
 
 import { getUnits } from './units.ts'
-import { assignAttributes, getRotationAngle } from './dom-utils.ts'
+import { assignAttributes, consolidateRotationFirst, getRotationAngle } from './dom-utils.ts'
+import { sourcesFollow } from './geometry-remap-registry.ts'
 import { strokeForBake } from './model-commands.ts'
 import { takesPositions } from './placement.ts'
 import { getBBox } from './bbox-utils.ts'
@@ -85,6 +86,7 @@ const POINT_SHAPES = new Set(['path', 'polyline', 'polygon', 'line'])
  */
 const canBake = (el: Element, m: { a: number, b: number, c: number, d: number }): boolean => {
   if (!((Math.abs(m.b) < 1e-9 && Math.abs(m.c) < 1e-9) || POINT_SHAPES.has(el.tagName))) return false
+  if (!sourcesFollow(el, m)) return false
   // A mirror needs the matrix on what cannot draw itself the other way round (a text's letters, an image, a gradient: the
   // placement policy's `affineEdit` refuses the same). Baked, it was dropped: a flipped text, moved, read forwards again.
   const mirrors = m.a < 0 || m.d < 0
@@ -333,6 +335,16 @@ export const createRecalculate = (canvas: SvgCanvas): RecalculateApi => {
 
     // Handle elements without a bounding box (e.g., <defs>, <metadata>)
     if (!box && selected.tagName !== 'path') return false
+
+    // A resize past the other side of a shape whose sources cannot draw mirrored stays its transform, as the drag showed it
+    const count = tlist.numberOfItems
+    if (count >= 3 && tlist.getItem(count - 3).type === SVGTransform.SVG_TRANSFORM_TRANSLATE &&
+      tlist.getItem(count - 2).type === SVGTransform.SVG_TRANSFORM_SCALE &&
+      tlist.getItem(count - 1).type === SVGTransform.SVG_TRANSFORM_TRANSLATE &&
+      !sourcesFollow(selected, tlist.getItem(count - 2).matrix)) {
+      consolidateRotationFirst(selected)
+      return false
+    }
 
     let m: SVGMatrix // Transformation matrix
 
