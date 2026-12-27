@@ -10,13 +10,10 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import Layer, { layerColorLabel, layerColorValue } from './layer.ts'
+import Layer, { layerColorLabel, layerColorValue, layerLike } from './layer.ts'
 import type { LayerRef } from './layer.ts'
 import { appendIdsTo, mergeInto, removeIds, reverseIds, setAttrsById } from './model/edit.ts'
-import { carryCopiesFrame, isPanelObject, reparentEdit } from './object-state.ts'
-import { NS } from './namespaces.ts'
-import { toXml } from './encoding-utils.ts'
-import { getMatrixToContent } from './math.ts'
+import { isPanelObject, reparentEdit } from './object-state.ts'
 
 /** The members `layer-batch.ts` gives its canvas. */
 export interface LayerBatchApi {
@@ -164,13 +161,11 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
       taken.add(`${base} ${n}`)
       return `${base} ${n}`
     }
-    const doc = src.ownerDocument
-    const xml = new XMLSerializer()
-    // each new layer is parsed from its markup (nothing is written on a live element); a build layer carries copies of the objects so far
+    // each new layer is what the source layer is (a build layer carries copies of the objects so far)
     const made = objects.map((_, i) => {
-      const copies = build ? drawing().copyElems(objects.slice(0, i + 1)).map((o) => xml.serializeToString(o)).join('') : ''
-      const markup = `<g xmlns="${NS.SVG}" class="${Layer.CLASS_NAME}" id="${svgCanvas.getNextId('layer')}"><title>${toXml(nextName())}</title>${copies}</g>`
-      return doc.importNode(new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement, true) as unknown as SVGGElement
+      const group = layerLike(src, nextName(), build ? drawing().copyElems(objects.slice(0, i + 1)) : [])
+      group.id = svgCanvas.getNextId('layer')
+      return group
     })
     // the new layers go in front of the next layer (never of a `<defs>` or the like, which would be given an id)
     let after = src.nextElementSibling
@@ -178,19 +173,15 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
     const before = after && withId(after) ? after : null
     svgCanvas.transact(build ? 'Release to Layers (Build)' : 'Release to Layers', () => {
       svgCanvas.insertLooseElements(made.map((el) => ({ parent: src.parentNode as Element, el, before })))
-      const fromM = getMatrixToContent(src)
       const gone = withId(src)
-      const moves = made.map((g, i) => ({ into: g.id, id: objects[i].id }))
       for (const o of objects) withId(o)
-      const carried = build ? [] : objects.map((el, i) => ({ el, to: made[i] }))
-      reparentEdit(svgCanvas, 'Release to Layers', carried, (root) => {
+      const moves = made.map((g, i) => ({ into: g.id, id: objects[i].id }))
+      // no pairs to keep in place: each new layer has the source layer's frame
+      reparentEdit(svgCanvas, 'Release to Layers', [], (root) => {
         const out = build ? root : moves.reduce((r, m) => appendIdsTo(r, m.into, [m.id]), root)
         // the layer goes, unless it holds something that is no object (and so did not move)
         return Array.from(src.children).some((c) => c.localName !== 'title' && !isPanelObject(c)) ? out : removeIds(out, [gone])
       })
-      // a build layer's copies were serialized without the source layer's frame: restate each so it is drawn where its original is
-      // (after the edit, which rebuilds the live elements from the model; `fromM` was read before the layer could go)
-      if (build) carryCopiesFrame(made.map((g) => svgCanvas.getElement(g.id)), fromM)
     })
     settle(svgCanvas.getElement(made[made.length - 1].id) as SVGGElement | null)
     return true

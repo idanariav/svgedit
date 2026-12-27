@@ -60,6 +60,7 @@ const buildEditor = (layerGroups) => {
     topPanel: { updateContextPanel: () => {} },
     svgCanvas: {
       clearSelection: () => {},
+      interactionStyle: { mark: () => {}, unmark: () => {} },
       getCurrentDrawing: () => drawing,
       getNextId: () => `svg_${nextId++}`,
       getResolution: () => ({ w: 640, h: 480 }),

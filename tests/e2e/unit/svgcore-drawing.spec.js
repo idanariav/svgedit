@@ -52,7 +52,7 @@ test.describe('SVG core drawing', () => {
     expect(result.orphanParentTag).toBe('g')
   })
 
-  test('toggles layer visibility and opacity', async ({ page }) => {
+  test('reads layer visibility and opacity', async ({ page }) => {
     const result = await page.evaluate(() => {
       const { draw, namespaces } = window.svgHarness
       const svg = document.createElementNS(namespaces.NS.SVG, 'svg')
@@ -61,7 +61,7 @@ test.describe('SVG core drawing', () => {
       drawing.identifyLayers() // creates first layer
       const target = drawing.getCurrentLayerName()
       drawing.getCurrentLayer().setAttribute('display', 'none')
-      drawing.setLayerOpacity(target, 0.5)
+      drawing.getCurrentLayer().setAttribute('opacity', '0.5')
       return { target, visible: drawing.getLayerVisibility(target), opacity: drawing.getLayerOpacity(target) }
     })
 

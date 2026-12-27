@@ -5,7 +5,7 @@
  * @copyright 2011 Jeff Schiller
  */
 
-import Layer from './layer.ts'
+import Layer, { layerLike } from './layer.ts'
 import type { LayerRef } from './layer.ts'
 import { createLayerOps } from './layer-ops.ts'
 import { createLayerBatch } from './layer-batch.ts'
@@ -609,8 +609,9 @@ export class Drawing {
 
     // Create new group and add to DOM just after current_layer
     const currentGroup = this.current_layer.getGroup()
-    const layer = new Layer(name, currentGroup, this.svgElem_)
-    const group = layer.getGroup()
+    const group = layerLike(currentGroup, name)
+    currentGroup.insertAdjacentElement('afterend', group)
+    const layer = new Layer(name, group)
 
     // Clone children
     const idMap: Record<string, string> = {}
@@ -809,27 +810,6 @@ export class Drawing {
       return null
     }
     return layer.getOpacity()
-  }
-
-  /**
-   * Sets the opacity of the given layer.  If the input name is not a layer,
-   * nothing happens. If opacity is not a value between 0.0 and 1.0, then
-   * nothing happens.
-   * NOTE: this function exists solely to apply a highlighting/de-emphasis
-   * effect to a layer. When it is possible for a user to affect the opacity
-   * of a layer, we will need to allow this function to produce an undo-able
-   * action.
-   * @param layerName Name of the layer on which to set the opacity
-   * @param opacity A float value in the range 0.0-1.0
-   */
-  setLayerOpacity (layerName: LayerRef, opacity: number): void {
-    if (typeof opacity !== 'number' || opacity < 0.0 || opacity > 1.0) {
-      return
-    }
-    const layer = this.layerOf(layerName)
-    if (layer) {
-      layer.setOpacity(opacity)
-    }
   }
 
   /**

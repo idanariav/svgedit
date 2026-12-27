@@ -49,9 +49,7 @@ describe('Layer', function () {
     assert.equal(layer.isVisible(), true)
 
     assert.equal(layer.getOpacity(), 1)
-    layer.setOpacity(0.25)
-    assert.equal(layer.getOpacity(), 0.25)
-    layer.setOpacity(2)
+    group.setAttribute('opacity', '0.25')
     assert.equal(layer.getOpacity(), 0.25)
 
     assert.equal(layer.isLocked(), false)

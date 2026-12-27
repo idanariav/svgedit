@@ -118,4 +118,35 @@ describe('layer operations (layer-ops.ts)', () => {
     expect(drawing().getCurrentLayerName()).toBe('Art')
     expect(canvas.getElement('a')).toBeTruthy()
   })
+
+  describe('a layer made from another keeps what the layer is', () => {
+    const SE = 'http://svg-edit.googlecode.com'
+    const source = '<g class="layer" opacity="0.5" display="none" transform="translate(20,30)" se:comment="true" se:locked="true" se:color="red" xmlns:se="' + SE + '">' +
+      '<title>Notes</title>' + rect('a') + rect('b') + '</g>'
+    const kept = (g) => [...g.attributes].filter((a) => a.name !== 'id').map((a) => `${a.name}=${a.value}`).sort()
+
+    it('Duplicate Layer copies its opacity, visibility, transform and flags, in one undo step', () => {
+      load(source)
+      const [original] = layers()
+      const want = kept(original)
+      canvas.cloneLayer('Copy')
+      expect(names()).toEqual(['Notes', 'Copy'])
+      expect(kept(layers()[1])).toEqual(want)
+      expect(layers()[1].id).not.toBe(layers()[0].id)
+      expect(drawing().getCurrentLayer()).toBe(layers()[1])
+      canvas.undoMgr.undo()
+      expect(names()).toEqual(['Notes'])
+    })
+
+    for (const build of [false, true]) {
+      it(`Release to Layers${build ? ' (build)' : ''} gives each new layer the same`, () => {
+        load(source)
+        const want = kept(layers()[0])
+        expect(canvas.releaseToLayers(undefined, build)).toBe(true)
+        expect(layers()).toHaveLength(2)
+        for (const g of layers()) expect(kept(g)).toEqual(want)
+        for (const r of canvas.getSvgContent().querySelectorAll('rect')) expect(r.getAttribute('transform')).toBeNull()
+      })
+    }
+  })
 })

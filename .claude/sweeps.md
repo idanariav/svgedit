@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Layers (highlight, duplicate, release) | 2026-12-27 | layer.ts, layer-ops.ts, layer-batch.ts, layerGestures.ts, layerKeyboard.ts | |
 | Select All and Command Search | 2026-12-27 | commands.ts, coreCommands.ts, panelCommands.ts, Hotkeys.ts | eb9e25ec |
 | Cut, Segment and Knife | 2026-12-27 | cutter.ts, segment.ts | d42baf36 5d4bf448 |
 | Entered group (context) | 2026-12-27 | draw.ts | 7fc66e14 |

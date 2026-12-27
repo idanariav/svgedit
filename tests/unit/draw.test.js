@@ -596,28 +596,6 @@ describe('draw.Drawing', function () {
     cleanupSVG(svg)
   })
 
-  it('Test setLayerOpacity()', function () {
-    const drawing = new draw.Drawing(svg)
-    setupSVGWith3Layers(svg)
-    drawing.identifyLayers()
-
-    assert.ok(drawing.setLayerOpacity)
-    assert.equal(typeof drawing.setLayerOpacity, typeof function () { /* empty fn */ })
-
-    drawing.setLayerOpacity(LAYER1, 0.4)
-    drawing.setLayerOpacity(LAYER2, 'invalid-string')
-    drawing.setLayerOpacity(LAYER3, -1.4)
-
-    assert.strictEqual(drawing.getLayerOpacity(LAYER1), 0.4)
-    assert.strictEqual(drawing.getLayerOpacity(LAYER2), 1.0)
-    assert.strictEqual(drawing.getLayerOpacity(LAYER3), 1.0)
-
-    drawing.setLayerOpacity(LAYER3, 100)
-    assert.strictEqual(drawing.getLayerOpacity(LAYER3), 1.0)
-
-    cleanupSVG(svg)
-  })
-
   it('Test setAllLayersMode() / getAllLayersMode()', function () {
     const drawing = new draw.Drawing(svg)
     // which layers take presses (roadmap R11: the canvas's interaction sheet shows it, nothing is written on the group)

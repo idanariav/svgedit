@@ -198,17 +198,6 @@ class Layer {
   }
 
   /**
-   * Sets the opacity of this layer. If opacity is not a value between 0.0 and 1.0,
-   * nothing happens.
-   * @param opacity - A float value in the range 0.0-1.0
-   */
-  setOpacity (opacity: number): void {
-    if (typeof opacity === 'number' && opacity >= 0.0 && opacity <= 1.0) {
-      this.group_.setAttribute('opacity', String(opacity))
-    }
-  }
-
-  /**
    * Append children to this layer.
    * @param children - The children to append to this layer.
    */
@@ -227,6 +216,21 @@ class Layer {
     return !!elem && elem.tagName === 'g' && Layer.CLASS_REGEX.test(elem.getAttribute('class') ?? '')
   }
 }
+/**
+ * A new, detached layer group that is what `source` is (its opacity, visibility, transform, `se:` flags and whatever else
+ * it carries) under another name, with no id, holding `objects` (none of the source's own): what a layer made from another one starts as
+ * (Duplicate Layer, Release to Layers). A bare `<g>` would show a hidden or faded layer's art and export a comment layer's
+ * notes. (VectorCraft's `duplicate_rows` copies the whole node.)
+ */
+export const layerLike = (source: Element, name: string, objects: readonly Element[] = []): SVGGElement => {
+  const group = source.cloneNode(false) as SVGGElement
+  group.removeAttribute('id')
+  const title = source.ownerDocument.createElementNS(NS.SVG, 'title')
+  title.textContent = name
+  group.append(title, ...objects)
+  return group
+}
+
 /**
  * Add class `Layer.CLASS_NAME` to the element (usually `class='layer'`).
  *

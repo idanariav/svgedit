@@ -572,20 +572,23 @@ class RightPanel {
   }
 
   /**
-   * This function highlights the layer passed in (by fading out the other layers).
-   * If no layer is passed in, this function restores the other layers.
+   * Fade every layer but `layerToHighlight` while the pointer is on its row (none passed: end the fade). A rule in the
+   * canvas's interaction sheet: written on the layers it would replace their own opacity, and be saved while it is on.
    */
   toggleHighlightLayer (layerToHighlight?: SVGGElement | null): void {
-    const drawing = this.editor.svgCanvas.getCurrentDrawing()
-    for (const l of drawing.all_layers as Array<{ getGroup(): SVGGElement }>) {
-      const g = l.getGroup()
-      drawing.setLayerOpacity(g, layerToHighlight && g !== layerToHighlight ? 0.5 : 1.0)
+    const canvas = this.editor.svgCanvas
+    if (!layerToHighlight) {
+      canvas.interactionStyle.unmark('layer-highlight')
+      return
     }
+    canvas.interactionStyle.mark('layer-highlight', () => (canvas.getCurrentDrawing().all_layers as Array<{ getGroup(): SVGGElement }>)
+      .map((l) => l.getGroup()).filter((g) => g !== layerToHighlight), 'opacity: 0.5 !important')
   }
 
   populateLayers (): void {
     const { $req } = this.editor // container-scoped lookups (see EditorStartup constructor)
     this.editor.svgCanvas.clearSelection()
+    this.toggleHighlightLayer() // the row under the pointer is about to go, so its mouseout never comes
     const self = this
     const layerlist = $req('layerlist').querySelector('tbody') as HTMLTableSectionElement
     while (layerlist.firstChild) { layerlist.removeChild(layerlist.firstChild) }

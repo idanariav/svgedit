@@ -141,18 +141,6 @@ export const reparentEdit = (
 ): void => keepingPlace(pairs, () => svgCanvas.snapshotHistory.edit(label, edit))
 
 /**
- * Copies written into new layers from markup carry no frame: restate every child of each `parents` (but its `<title>`) so it is
- * drawn where its original was in the layer whose matrix to the content root was `fromM`. Call it after the edit that put them in.
- */
-export const carryCopiesFrame = (parents: ReadonlyArray<Element | null | undefined>, fromM: SVGMatrix): void => {
-  for (const parent of parents) {
-    if (!parent) continue
-    const toM = getMatrixToContent(parent)
-    for (const c of Array.from(parent.children)) if (c.localName !== 'title') carryFrame(c, fromM, toM)
-  }
-}
-
-/**
  * Where Show All and Unlock All look: the `document` (every layer), the `group` (inside the groups that hold the selected
  * objects, a selected group holding its own members; with nothing selected, the group being edited), or `auto`: inside the group
  * being edited when one is entered (an isolated group is a world of its own), else the document.
