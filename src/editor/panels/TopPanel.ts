@@ -133,9 +133,7 @@ class TopPanel {
       ['opacityIdClassFields', () => {
         // All elements including image and group have opacity
         if (this.selectedElement) {
-          const opacPerc =
-            Number(this.selectedElement.getAttribute('opacity') || 1.0) * 100
-          $req('opacity').value = opacPerc
+          $req('opacity').value = this.opacityPercent(this.selectedElement)
           $req('elem_id').value = this.selectedElement.id
           $req('elem_class').refresh(this.selectedElement)
         }
@@ -144,9 +142,14 @@ class TopPanel {
     ])
   }
 
+  /** The Opacity field's number for one object: what it is drawn with, a group's members included. */
+  opacityPercent (el: Element): number {
+    return Math.round(this.editor.svgCanvas.getDrawnOpacity(el) * 10000) / 100
+  }
+
   /** A several-shape selection shows the opacity they share, or a blank field when they differ (as the stroke-width field does). */
   updateMultiOpacity (elems: Array<Element | null>): void {
-    const opacities = new Set(elems.filter((e): e is Element => !!e).map(e => Number(e.getAttribute('opacity') || 1.0) * 100))
+    const opacities = new Set(elems.filter((e): e is Element => !!e).map(e => this.opacityPercent(e)))
     this.editor.$req('opacity').value = opacities.size === 1 ? [...opacities][0] : ''
   }
 

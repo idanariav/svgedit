@@ -336,6 +336,8 @@ These controls are always available when any element is selected.
 | `stroke_linecap` | `stroke-linecap` | Butt / Round / Square |
 | `opacity` | `opacity` | 0–100%, step 5 |
 
+The `opacity` field reads and writes what the object is **drawn** with (`core/group-opacity.ts`): when everything inside a group shares an opacity below 100 % of its own (faded shapes, then grouped), the field shows it times the group's own, and an edit goes onto the members and clears the group's. A group whose members are solid or differ reads and sets its own `opacity`. Generated groups (blend, brush, paint layers, repeat) count as one object.
+
 ### Multi-select (when ≥2 elements selected)
 
 Clone, Delete, Group, Hyperlink, Align L/C/R/T/M/B, Distribute H/V, Boolean ops (Union / Intersect / Subtract), **Set Clip / Set Mask** (`tool_clip_set` / `tool_mask_set` — require exactly 2 selected)

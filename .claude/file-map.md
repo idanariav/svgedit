@@ -93,6 +93,7 @@
 | `group-by.ts` | Group by Row, Group by Column and Group Overlapping Objects: sort the selected objects into clusters by where they sit and make one group of each cluster of two or more, at the stacking place of its front-most member,… |
 | `group-depth.ts` | How deep groups may nest |
 | `group-detach.ts` | Helpers for detaching content from group nesting so it becomes independent top-level content (used by Duplicate, Copy and Paste) while looking the same: in the same place, with the paint and opacity its groups gave it |
+| `group-opacity.ts` | The opacity a selected object is drawn with, and the writes that give it another: a group whose members share an opacity of their own (drawn faded, then grouped) is read and set on the members, not on the group that… |
 | `group-ops.ts` | Grouping operations (group, ungroup, convert-to-group, push group properties down to children), split out of selected-elem.js |
 | `guides.ts` | Ruler guides: horizontal and vertical lines the user drags out of the rulers to align things by |
 | `history-entry.ts` | One undo step, and the rules that decide how many are kept |

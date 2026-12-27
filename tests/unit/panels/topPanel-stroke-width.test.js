@@ -11,6 +11,7 @@ vi.mock('@svgedit/svgcanvas', () => ({
 }))
 
 const { default: TopPanel } = await import('../../../src/editor/panels/TopPanel.ts')
+const { drawnOpacity } = await import('../../../packages/svgcanvas/core/group-opacity.ts')
 
 const buildContainer = () => {
   const container = document.createElement('div')
@@ -40,6 +41,7 @@ const makeTopPanel = (container, elem) => {
     $req: $id,
     $qa,
     selectedElement: elem,
+    svgCanvas: { getDrawnOpacity: drawnOpacity },
     bottomPanel: {
       updateColorpickers: () => {},
       updateToolButtonState: () => {}

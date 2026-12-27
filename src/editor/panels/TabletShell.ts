@@ -316,7 +316,7 @@ class TabletShell {
       stroke: paint('stroke'),
       // '' is a group of mixed widths
       width: shared(elems.map(selectionStrokeWidth)) || null,
-      opacity: shared(elems.map((e) => Math.round(Number(e.getAttribute('opacity') ?? 1) * 100)))
+      opacity: shared(elems.map((e) => Math.round(this.svgCanvas.getDrawnOpacity(e) * 100)))
     }
   }
 

@@ -7,6 +7,7 @@
  * @copyright 2010 Alexis Deveria, 2010 Pavol Rusnak, 2010 Jeff Schiller, 2021 OptimistikSAS
  *
  */
+import { drawnOpacity, opacityEdits } from './core/group-opacity.ts'
 import { createInteractionStyle, type InteractionStyle } from './core/interaction-style.ts'
 import { createFrames, type Frames } from './core/frames.ts'
 import './core/path-seg-shim.js' // SVGPathSeg/SVGPathSegList replacement (see core/path-seg-shim.js)
@@ -1883,11 +1884,25 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   }
 
   /**
-   * Sets the given opacity on the current selected elements.
+   * Sets the given opacity on the current selected elements (on a group's members when they are what carries it).
    */
   setOpacity (val: number): void {
     this.state.style.shape.opacity = val
-    this.changeSelectedAttribute('opacity', val)
+    const selected = this.getSelectedElements().filter((el): el is Element => Boolean(el))
+    const edits = selected.flatMap((el) => opacityEdits(el, val))
+    if (edits.every(({ el }) => selected.includes(el))) {
+      this.changeSelectedAttribute('opacity', val)
+      return
+    }
+    const changing = edits.filter(({ el, value }) => el.getAttribute('opacity') !== value)
+    this.setElementsAttributes('Change opacity', changing.map(({ el, value }) => ({ el, attrs: { opacity: value } })))
+  }
+
+  /**
+   * @returns The opacity (0..1) the object is drawn with, as the Opacity field shows it
+   */
+  getDrawnOpacity (el: Element): number {
+    return drawnOpacity(el)
   }
 
   /**
