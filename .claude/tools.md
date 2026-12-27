@@ -425,3 +425,9 @@ Clicking the Fill / Stroke / Background swatch opens `<se-color-dialog>` as a **
 ## Canvas page commands
 
 `canvasCommands.ts` registers size, background and layout as commands with typed params (`canvas_set_size`, `canvas_set_background`, `canvas_apply_layout`, `canvas_save_layout`, `canvas_delete_layout`; saving over an existing name is the overwrite). The Canvas Settings popover (`seCanvasSettings.ts`) and the bottom panel's solid background colour run them through `commands.tryRun(id, params, source)`, so they appear as `action` entries in the debug log. Gradient backgrounds still call `editor.setBackground(…, true)` directly (a gradient element is not a command param). A `ParamSpec.values` may be a function, read on every `list()` and validation.
+
+**Rebuilding a shape keeps its clip, mask and filter.** Cutter, Segment split, Offset and Stroke to Path state the results
+in the source's own frame when it has one of them, so the reference still fits (an outward Offset stays inside its clip).
+
+**Select All** takes what a click could: not hidden objects. **Command Search / Keyboard shortcuts** list a command once; a
+twin control (`viewOf`, or a button's `command="<other id>"`) shows only when a key is bound to it.

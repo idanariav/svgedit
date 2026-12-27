@@ -83,6 +83,7 @@ export default defineFeature({
           })
           svgEditor.commands.register({
             id: 'tool_node_add_anchors',
+            viewOf: 'path_add_anchors',
             label: t('addAnchors'),
             group: 'Tools',
             pd: true,
@@ -125,6 +126,7 @@ export default defineFeature({
           multiAnchor.after(btn)
           svgEditor.commands.register({
             id: 'tool_join_paths_multi',
+            viewOf: 'path_join',
             label: t('join'),
             group: 'Tools',
             pd: true,

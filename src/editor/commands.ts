@@ -58,6 +58,11 @@ export interface CommandSpec {
   palette?: boolean
   /** a second button for another command (e.g. the multi-selection toolbar's clone): it owns no keys, so a key can't end up bound twice and rebinding the real command frees it; not listed in palettes or the shortcut manager */
   alias?: boolean
+  /**
+   * The id of the command this one is another control for (a toolbar twin, a multi-selection button). It keeps its own id
+   * and keys, but is not listed beside that command unless it has a key. A button's `command="<other id>"` says the same.
+   */
+  viewOf?: string
   /** its key never reaches the browser, even when the command is disabled: the browser's action for it would be wrong here */
   ownsKey?: boolean
   /** run inside `svgCanvas.transact()` so a throw rolls the drawing back and the whole command is one undo step. Only for synchronous, document-only commands. */
@@ -272,7 +277,8 @@ export class CommandRegistry {
   labelFor (rec: CommandRecord): string {
     const key = rec.el ? (rec.el.getAttribute('title') || rec.labelKey) : rec.labelKey
     const translated = t(key) || key
-    return translated.split(/ — | \(/)[0].trim() || translated
+    // "(…)" starts a hint, unless it is an amount: that is what tells the two nudges apart
+    return translated.split(/ — | \((?!\d+px\))/)[0].trim() || translated
   }
 
   /** Effective (user-overridable) keys of a command. */

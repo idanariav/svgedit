@@ -324,6 +324,7 @@ export default defineFeature({
           else anchor.append(btn)
           svgEditor.commands.register({
             id,
+            viewOf: id === 'tool_mirror_copy' ? undefined : 'tool_mirror_copy',
             label: title,
             group: 'Tools',
             pd: true,

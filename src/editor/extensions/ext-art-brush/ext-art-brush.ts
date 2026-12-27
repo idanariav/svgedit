@@ -297,8 +297,8 @@ export default defineFeature({
             svgCanvas.pathActions.toEditMode(spine)
           }
         })
-        reg('brush_expand', 'expand', { enabled: needBrushed, run: () => { svgCanvas.expandArtBrush(); refresh() } })
-        reg('brush_release', 'release', { enabled: needBrushed, run: () => { svgCanvas.releaseArtBrush(); refresh() } })
+        reg('brush_expand', 'expandCommand', { enabled: needBrushed, run: () => { svgCanvas.expandArtBrush(); refresh() } })
+        reg('brush_release', 'releaseCommand', { enabled: needBrushed, run: () => { svgCanvas.releaseArtBrush(); refresh() } })
       },
     }
   }

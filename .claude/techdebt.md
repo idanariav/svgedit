@@ -27,13 +27,6 @@ converts by the current group, not by the selection's parent): at `scale(2)`, ha
 the child. Needs a decision: restore only what the context reaches, or move the context to the restored selection
 (VectorCraft keeps both and has commands skip what is outside isolation). Small.
 
-## Select All takes hidden objects (2026-12-26, reproduced)
-
-`selectAllInCurrentLayer` (`svgcanvas.ts`) selects every child of the layer, hidden ones included (`addToSelection`
-drops only locked ones, and must keep taking hidden ones from a Layers panel row), so Select All then Delete removes
-objects the user cannot see. The marquee, Select Same and the Magic Wand leave them out, as VectorCraft's `selectable`
-does for all of these. Small; not done because it changes what Select All means, which is the user's call.
-
 ## Undo history in the mobile and tablet shells
 
 - **Mobile and tablet shells have Undo / Redo buttons but no History tab and no "next step" tooltip** (the tab is the desktop right panel's).
@@ -55,15 +48,6 @@ while fixing node edits on arcs; not reproduced. Rewriting with `toLinesAndCubic
 `remapElement` (`coords.ts`) reads an arc's `data-cx` / `cy` / `rx` / `ry` back from the baked `d`, which for an arc with
 effects or rounded corners is their output, not the pie. `isArcShape` then rejects the result, so nothing is redrawn from
 it: the shape is kept but its arc fields disappear. Remap the parameters from the stage's source instead. Small.
-
-## Cut, Segment and Offset lose a shape's clip, mask and filter (2026-12-26, reproduced for the Cutter's clip)
-
-Their results take `getStyleAttrs` (`core/paper-utils.ts`), which has no `clip-path`, `mask` or `filter`, so cutting a
-clipped shape shows the hidden part again. The same holds for Segment split and Offset / Stroke to Path (by reading).
-Pathfinder handles this (`shape-input.ts`: geometry cut by the clip, filter cloned, masks refused). Copying the attribute
-is only right when no transform is baked into the result, so it needs a decision: cut the geometry by the clip like
-Pathfinder, carry the reference in its frame, or refuse. Also by reading: Stroke to Path ignores an inherited
-`stroke-width`. Medium, a drawing-safety item.
 
 ## Smaller things seen in `elem-get-set.ts` (2026-12-26)
 
@@ -241,11 +225,10 @@ again until the release. A busy machine or a GC pause is enough, so `pencil-tool
 while drawing" fails intermittently under load (seen on a clean tree). The committed stroke is unaffected. Fix: try the fit
 again after some moves, or decide on the stroke's length rather than the clock. Small; a product choice.
 
-## A button that views a command is also listed as a command of its own (2026-12-26)
+## What Cut, Segment and Offset still restate wrongly (2026-12-27, by reading)
 
-`se-button` registers every button with an id as a hotkey action, also one whose `command=` names another id
-(`arrange_raise` > `raise`, `align_left_btn` > `align_left`, `tool_hints_view` > `view_tool_hints`; 17 of them). Command
-Search and the Keyboard shortcuts dialog therefore list "Align Left", "Bring to Front" and the like twice. Not hidden yet
-because a few labels differ ("Bring Forward" / "Raise": hiding the button's row loses that search word) and the button ids
-are persisted (a user's own key or favorite on one must keep working). Proper shape: a button that is a view has no action
-of its own (as in VectorCraft, where a toolbar button only names a command); move the better label to the command.
+A shape with a clip, mask or filter keeps them in its own frame (`keepFramedRefs`, `core/paper-utils.ts`). Two cases are
+not restated: a box-relative clip or mask (`clipPathUnits` / `maskContentUnits="objectBoundingBox"`, imports only) is
+re-fitted to each piece's box, and a `userSpaceOnUse` gradient or pattern on a transformed shape with none of the three
+still has the transform baked away from under it. `keepFramedRefs` adds the filter copy to `<defs>` directly (dom-writes
+baseline 1 → 2). Also Stroke to Path ignores an inherited `stroke-width`. Small.

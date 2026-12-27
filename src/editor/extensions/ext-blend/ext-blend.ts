@@ -302,8 +302,8 @@ export default defineFeature({
           enabled: () => (svgCanvas.canBlend() ? true : tr('needShapes')),
           run: () => { svgCanvas.makeBlend(); refresh() }
         })
-        reg('blend_expand', 'expand', { enabled: needBlend, run: () => { svgCanvas.expandBlend(); refresh() } })
-        reg('blend_release', 'release', { enabled: needBlend, run: () => { svgCanvas.releaseBlend(); refresh() } })
+        reg('blend_expand', 'expandCommand', { enabled: needBlend, run: () => { svgCanvas.expandBlend(); refresh() } })
+        reg('blend_release', 'releaseCommand', { enabled: needBlend, run: () => { svgCanvas.releaseBlend(); refresh() } })
         reg('blend_replace_spine', 'replaceSpine', {
           enabled: () => (svgCanvas.canReplaceBlendSpine() ? true : tr('needBlendAndPath')),
           run: () => { svgCanvas.replaceBlendSpine(); refresh() }

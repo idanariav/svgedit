@@ -128,7 +128,7 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
   {
     id: 'raise',
     group: 'Arrange',
-    label: 'hotkeys.raise',
+    label: 'tools.move_forward',
     key: ['mod+]', true],
     fn: () => {
       editor.moveUpDownSelected('Up')
@@ -137,7 +137,7 @@ export const buildEditorShortcuts = (editor: EditorInstance) => [
   {
     id: 'lower',
     group: 'Arrange',
-    label: 'hotkeys.lower',
+    label: 'tools.move_backward',
     key: ['mod+[', true],
     fn: () => {
       editor.moveUpDownSelected('Down')

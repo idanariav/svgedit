@@ -253,6 +253,7 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
   })
   commands.register({
     id: 'history_show',
+    viewOf: 'panel_history',
     label: 'history.title',
     group: 'Edit',
     run: (editor) => editor.rightPanel.showPanel('history')

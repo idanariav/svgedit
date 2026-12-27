@@ -463,6 +463,9 @@ export default class HotkeyManager {
     const groups: Map<string, Array<{ id: string, label: string, keys: string[], decorative: (string | null), readonly: boolean, customised: boolean }>> = new Map()
     for (const a of this.actions.values()) {
       if (a.alias) continue
+      // another control for a listed command would name it twice; with a key of its own it stays, to show and change it
+      const viewOf = a.viewOf ?? a.el?.getAttribute?.('command')
+      if (viewOf && viewOf !== a.id && this.actions.has(viewOf) && !this.effectiveKeys(a.id).length) continue
       if (!groups.has(a.group)) groups.set(a.group, [])
       ;(groups.get(a.group) as Array<unknown>).push({
         id: a.id,

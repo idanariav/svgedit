@@ -47,11 +47,11 @@
 
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
-| `lower` | Lower | `meta+[` |  |  |
+| `lower` | Send Backward | `meta+[` |  |  |
 | `move_to_back` | Send to Back |  |  |  |
 | `move_to_front` | Bring to Front |  |  |  |
 | `object_send_to_current_layer` | Send to Current Layer |  |  |  |
-| `raise` | Raise | `meta+]` |  |  |
+| `raise` | Bring Forward | `meta+]` |  |  |
 | `switch_zorder` | Switch Layers |  |  |  |
 
 ## Boolean
@@ -82,14 +82,14 @@
 
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
-| `clone_down` | Clone down | `alt+arrowdown` |  |  |
-| `clone_down_big` | Clone down | `alt+shift+arrowdown` |  |  |
-| `clone_left` | Clone left | `alt+arrowleft` |  |  |
-| `clone_left_big` | Clone left | `alt+shift+arrowleft` |  |  |
-| `clone_right` | Clone right | `alt+arrowright` |  |  |
-| `clone_right_big` | Clone right | `alt+shift+arrowright` |  |  |
-| `clone_up` | Clone up | `alt+arrowup` |  |  |
-| `clone_up_big` | Clone up | `alt+shift+arrowup` |  |  |
+| `clone_down` | Clone down (1px) | `alt+arrowdown` |  |  |
+| `clone_down_big` | Clone down (10px) | `alt+shift+arrowdown` |  |  |
+| `clone_left` | Clone left (1px) | `alt+arrowleft` |  |  |
+| `clone_left_big` | Clone left (10px) | `alt+shift+arrowleft` |  |  |
+| `clone_right` | Clone right (1px) | `alt+arrowright` |  |  |
+| `clone_right_big` | Clone right (10px) | `alt+shift+arrowright` |  |  |
+| `clone_up` | Clone up (1px) | `alt+arrowup` |  |  |
+| `clone_up_big` | Clone up (10px) | `alt+shift+arrowup` |  |  |
 | `transform_again` | Transform again | `meta+d` |  |  |
 
 ## Edit
@@ -189,14 +189,14 @@
 
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
-| `move_down` | Nudge down | `arrowdown` |  |  |
-| `move_down_big` | Nudge down | `shift+arrowdown` |  |  |
-| `move_left` | Nudge left | `arrowleft` |  |  |
-| `move_left_big` | Nudge left | `shift+arrowleft` |  |  |
-| `move_right` | Nudge right | `arrowright` |  |  |
-| `move_right_big` | Nudge right | `shift+arrowright` |  |  |
-| `move_up` | Nudge up | `arrowup` |  |  |
-| `move_up_big` | Nudge up | `shift+arrowup` |  |  |
+| `move_down` | Nudge down (1px) | `arrowdown` |  |  |
+| `move_down_big` | Nudge down (10px) | `shift+arrowdown` |  |  |
+| `move_left` | Nudge left (1px) | `arrowleft` |  |  |
+| `move_left_big` | Nudge left (10px) | `shift+arrowleft` |  |  |
+| `move_right` | Nudge right (1px) | `arrowright` |  |  |
+| `move_right_big` | Nudge right (10px) | `shift+arrowright` |  |  |
+| `move_up` | Nudge up (1px) | `arrowup` |  |  |
+| `move_up_big` | Nudge up (10px) | `shift+arrowup` |  |  |
 
 ## Navigate
 
@@ -278,13 +278,13 @@
 | Id | Label | Keys | Params | |
 |---|---|---|---|---|
 | `tool_bold` | Bold Text | `b` |  |  |
-| `tool_char_style_clear` | Clear overrides |  |  |  |
+| `tool_char_style_clear` | Clear character overrides |  |  |  |
 | `tool_char_style_new` | New character style from selection |  |  |  |
-| `tool_char_style_update` | Redefine the style from selection |  |  |  |
+| `tool_char_style_update` | Redefine the character style from selection |  |  |  |
 | `tool_italic` | Italic Text | `i` |  |  |
-| `tool_para_style_clear` | Clear overrides |  |  |  |
+| `tool_para_style_clear` | Clear paragraph overrides |  |  |  |
 | `tool_para_style_new` | New paragraph style from selection |  |  |  |
-| `tool_para_style_update` | Redefine the style from selection |  |  |  |
+| `tool_para_style_update` | Redefine the paragraph style from selection |  |  |  |
 | `tool_text_allcaps` | All caps |  |  |  |
 | `tool_text_area` | Area text |  |  |  |
 | `tool_text_autosize` | Let the box grow with its text |  |  |  |
@@ -315,18 +315,18 @@
 | `arrange_to_front` | Bring to Front |  |  |  |
 | `blend_align_path` | Align to path |  |  |  |
 | `blend_detach_spine` | Detach spine |  |  |  |
-| `blend_expand` | Expand |  |  |  |
+| `blend_expand` | Expand blend |  |  |  |
 | `blend_make` | Make blend |  |  |  |
-| `blend_release` | Release |  |  |  |
+| `blend_release` | Release blend |  |  |  |
 | `blend_replace_spine` | Replace spine |  |  |  |
 | `blend_reverse_spine` | Reverse spine |  |  |  |
 | `brush_delete` | Delete brush |  |  |  |
 | `brush_edit_path` | Edit path |  |  |  |
-| `brush_expand` | Expand |  |  |  |
+| `brush_expand` | Expand brush |  |  |  |
 | `brush_new_art` | New art brush |  |  |  |
 | `brush_new_pattern` | New pattern brush |  |  |  |
 | `brush_redefine` | Redefine |  |  |  |
-| `brush_release` | Release |  |  |  |
+| `brush_release` | Release brush |  |  |  |
 | `brush_stroke_apply` | Brush: apply the current brush to the selected strokes |  |  |  |
 | `brush_stroke_release` | Brush: release the selected strokes into plain strokes |  |  |  |
 | `brush_tile_clear` | Clear tile |  |  |  |

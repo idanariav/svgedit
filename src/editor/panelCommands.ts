@@ -163,7 +163,7 @@ const MODE_BUTTONS = [
 ]
 
 /** [id, group, TopPanel method, extra spec] */
-const TOP_PANEL: Array<[string, string, string, { enabled?: (editor: EditorInstance) => true | string, interactive?: boolean }?]> = [
+const TOP_PANEL: Array<[string, string, string, { enabled?: (editor: EditorInstance) => true | string, interactive?: boolean, viewOf?: string }?]> = [
   ['tool_frame', 'View', 'clickFrame'],
   ['tool_wireframe', 'View', 'clickWireframe'],
   ['tool_grayscale_view', 'View', 'clickGrayscaleView'],
@@ -174,9 +174,9 @@ const TOP_PANEL: Array<[string, string, string, { enabled?: (editor: EditorInsta
   ['tool_match_strokes', 'Tools', 'clickMatchStrokes', { enabled: needsSelection }],
   ['tool_dash_fit', 'Tools', 'clickDashFit', { enabled: dashFittable }],
   ['tool_make_link', 'Group', 'makeHyperlink', { enabled: needsSelection }],
-  ['tool_make_link_multi', 'Group', 'makeHyperlink', { enabled: needsSelection }],
-  ['tool_flip_h', 'Transform', 'clickFlipHorizontal', { enabled: needsSelection }],
-  ['tool_flip_v', 'Transform', 'clickFlipVertical', { enabled: needsSelection }],
+  ['tool_make_link_multi', 'Group', 'makeHyperlink', { enabled: needsSelection, viewOf: 'tool_make_link' }],
+  ['tool_flip_h', 'Transform', 'clickFlipHorizontal', { enabled: needsSelection, viewOf: 'flip_horizontal' }],
+  ['tool_flip_v', 'Transform', 'clickFlipVertical', { enabled: needsSelection, viewOf: 'flip_vertical' }],
   ['tool_clip_set', 'Mask', 'clickClipSet', { enabled: canClip }],
   ['tool_mask_set', 'Mask', 'clickMaskSet', { enabled: needsTwo }],
   ['clipmask_release', 'Mask', 'clickClipRelease', { enabled: hasClipOrMask }],

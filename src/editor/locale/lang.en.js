@@ -301,8 +301,6 @@ export default {
     rotate_cw: 'Rotate +5°',
     zoom_in: 'Zoom in',
     zoom_out: 'Zoom out',
-    raise: 'Raise (move up stack)',
-    lower: 'Lower (move down stack)',
     delete_selected: 'Delete selection',
     select_all: 'Select all',
     cut: 'Cut',

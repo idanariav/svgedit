@@ -107,7 +107,7 @@ import { createCornerRadius } from './core/corner-radius.ts'
 import type { CornerRadiusApi } from './core/corner-radius.ts'
 import { createTaperStroke } from './core/taper-stroke.ts'
 import type { TaperStrokeApi } from './core/taper-stroke.ts'
-import { createObjectState } from './core/object-state.ts'
+import { createObjectState, isObjectHidden, isPanelObject } from './core/object-state.ts'
 import type { ObjectStateApi } from './core/object-state.ts'
 import { createDrawSnap } from './core/draw-snap.ts'
 import { createSnap } from './core/snap.ts'
@@ -1821,8 +1821,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     if (currentLayer) {
       this.state.drawing.currentMode = 'select'
       const parent = this.state.selection.currentGroup ?? currentLayer
-      // a preview's throwaway node is not an element of the drawing
-      this.selectOnly(Array.from(parent.children).filter((el) => !el.hasAttribute('data-se-ephemeral')))
+      // only objects, and only those the user can see: what a click or a marquee could take, so Delete removes nothing unseen
+      this.selectOnly(Array.from(parent.children).filter((el) => isPanelObject(el) && !isObjectHidden(el)))
     }
   }
 
