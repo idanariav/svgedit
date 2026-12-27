@@ -84,7 +84,7 @@ describe('SeSettingsPopover (base class)', () => {
   // the two events, on the second click, before our click handler runs.
   const clickTrigger = (el) => {
     el.$trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-    el.$trigger.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    el.$trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
   }
 
   it('clicking the trigger toggles the popup open, and again closes it', () => {
@@ -103,13 +103,23 @@ describe('SeSettingsPopover (base class)', () => {
     // popover (as it does for an outside click) before click fires.
     el.$trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
     el.$popup.hidePopover()
-    el.$trigger.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    el.$trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
     expect(el.isOpen).toBe(false)
   })
 
   it('is a native "auto" popover (light-dismiss/Escape/top-layer delegated to the browser)', () => {
     const el = mountElement('se-test-settings-popover')
     expect(el.$popup.getAttribute('popover')).toBe('auto')
+  })
+
+  it('a click from the keyboard or a script goes by the popover as it is, not by an earlier pointer press', () => {
+    const el = mountElement('se-test-settings-popover')
+    clickTrigger(el)
+    clickTrigger(el) // leaves "was open at pointerdown" set
+    el.$trigger.click()
+    expect(el.isOpen).toBe(true)
+    el.$trigger.click()
+    expect(el.isOpen).toBe(false)
   })
 
   it('syncs isOpen/aria-expanded/display when the browser closes the popover directly (outside click / Escape / another popover opening)', () => {

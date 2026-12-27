@@ -9,7 +9,8 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| Export dialog (raster formats, frame regions) | 2026-12-27 | exportDialog.ts, page-frame.ts (frame region) | |
+| View menu (rows, settings popovers, Escape) | 2026-12-27 | viewMenu.ts, seSettingsPopover.ts | |
+| Export dialog (raster formats, frame regions) | 2026-12-27 | exportDialog.ts, page-frame.ts (frame region) | 551c9c96 |
 | Shape family tools (spiral, arc, grids) | 2026-12-27 | ext-shape-family.ts, shape-family.ts | d1c16487 |
 | Text on a path (rail removal, start handle, attach and release) | 2026-12-27 | text-path.ts, text-path-follow.ts, text-path-handle.ts, ext-text-path.ts | 5915389e |
 | Colour dialog gradient tabs (edit, dial, stop bar) | 2026-12-27 | LinearPanel.ts, RadialPanel.ts, PaintModel.ts, StopBar.ts, Dial.ts, paint.ts | a70362cc |

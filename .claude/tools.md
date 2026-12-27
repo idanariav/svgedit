@@ -112,7 +112,7 @@ A horizontal flex bar of rounded **trays** (shared `.quick_tray` style) that say
 
 ### View menu (`#view_menu`, `panels/viewMenu.ts`)
 
-`#view_menu_button` ("View ▾") opens `#editor_panel` as a dropdown (`#view_menu.open`, placed with `placeBelow`). On each open `initViewMenu` wraps every child control (extensions append theirs at any time) in a `.vm-row`: the control, a `.vm-label` and a `kbd.vm-keys`. `rowText` gives the label: the control's `data-menu-label` (a locale key, for a command label too long for a menu: Grayscale → "Grayscale mode"), else its command's label and first key, else its `title`. A click on the row presses the control (`shadowRoot .trigger` for the popover components); a pressed toggle shows its label in the accent colour. Outside pointerdown or Escape closes it. Command `view_tray_toggle` (id kept) → `TopPanel.toggleViewTray(open?)` → `viewMenu.toggle`.
+`#view_menu_button` ("View ▾") opens `#editor_panel` as a dropdown (`#view_menu.open`, placed with `placeBelow`). On each open `initViewMenu` wraps every child control (extensions append theirs at any time) in a `.vm-row`: the control, a `.vm-label` and a `kbd.vm-keys`. `rowText` gives the label: the control's `data-menu-label` (a locale key, for a command label too long for a menu: Grayscale → "Grayscale mode"), else its command's label and first key, else its `title`. A click on the row presses the control (`shadowRoot .trigger` for the popover components); a pressed toggle shows its label in the accent colour. Row names and keys are rewritten on each open (the Hotkey Manager can change them). A row press leaves the focus on the editor, so Escape is a capture listener on the document: one press closes one layer, a settings popover open over the menu, then the menu; the canvas never sees it. A settings popover's trigger reads `isOpen` itself on a click with no pointer (`e.detail === 0`: a row press, the keyboard). An outside pointerdown also closes the menu. Command `view_tray_toggle` (id kept) → `TopPanel.toggleViewTray(open?)` → `viewMenu.toggle`.
 
 ### Selection box (`#selection_bar`)
 
@@ -138,7 +138,7 @@ The live-symmetry drawing mode (`svgCanvas.setMirrorAxis('v'|'h'|null)` / `getMi
 
 ### Object actions (moved out of the top bar)
 
-The old `.selected_panel` / `.multiselected_panel` / `.g_panel` trays are gone; their commands remain (ids are user data). Clone / delete (`tool_clone`, `tool_delete`, the `_multi` twins) and crop are offered by the floating action bar and the right-click menu; D and G, once the removed buttons' `shortcut` attributes, are the `keys` of `tool_clone` / `tool_group_elements` in `coreCommands.ts`. Escape in the open View menu only closes it. Order, flip and align are **Properties › Arrange** (`#sidepanel_arrange`, below).
+The old `.selected_panel` / `.multiselected_panel` / `.g_panel` trays are gone; their commands remain (ids are user data). Clone / delete (`tool_clone`, `tool_delete`, the `_multi` twins) and crop are offered by the floating action bar and the right-click menu; D and G, once the removed buttons' `shortcut` attributes, are the `keys` of `tool_clone` / `tool_group_elements` in `coreCommands.ts`. Escape in the open View menu only closes it (or the settings popover over it). Order, flip and align are **Properties › Arrange** (`#sidepanel_arrange`, below).
 
 ### Alignment box (registry-only: command picker, favorites / quick-action menu)
 

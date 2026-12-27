@@ -83,7 +83,8 @@ export class SeSettingsPopover extends HTMLElement {
     })
     this.$trigger.addEventListener('click', e => {
       e.stopPropagation()
-      if (this._wasOpenOnPointerDown) {
+      // a click from the keyboard or a script (the View menu's row) has no pointerdown: the flag is an earlier press's
+      if (e.detail ? this._wasOpenOnPointerDown : this.isOpen) {
         this.close()
       } else {
         this.open()

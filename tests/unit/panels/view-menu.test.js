@@ -22,6 +22,7 @@ const build = () => {
   const editor = {
     $req: (id) => document.getElementById(id),
     $svgEditor: document.getElementById('root'),
+    $container: document.body,
     listenerAbort: new AbortController(),
     commands: {
       get: (id) => (LABELS[id] ? { id } : undefined),

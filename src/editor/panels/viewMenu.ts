@@ -4,7 +4,8 @@
  * add there: grid, smart snapping, layer view), so their commands, pressed states and popovers are unchanged; the menu
  * lays each out as a row with its name and shortcut, and a click on the row presses the control.
  */
-import { placeBelow } from '../components/popoverPlacement.ts'
+import { escapeCloses, placeBelow } from '../components/popoverPlacement.ts'
+import { ownsInput } from '../domScope.ts'
 import { formatCanonicalShortcut } from '../Hotkeys.ts'
 import { t } from '../locale.ts'
 
@@ -42,20 +43,32 @@ export const initViewMenu = (editor: EditorInstance): ViewMenu => {
   const menu = editor.$req('editor_panel')
   const wrap = button.parentElement as HTMLElement
 
-  /** Give every control in the menu its row (extensions add theirs after start-up, so this runs on each open). */
+  /**
+   * Give every control in the menu its row (extensions add theirs after start-up, so this runs on each open), and
+   * write each row's name and key as they are now: the Hotkey Manager can change them.
+   */
   const buildRows = (): void => {
-    for (const control of Array.from(menu.children)) {
-      if (control.classList.contains('vm-row')) continue
-      const row = document.createElement('div')
-      row.className = 'vm-row'
-      row.setAttribute('role', 'menuitem')
-      menu.insertBefore(row, control)
+    for (let row of Array.from(menu.children)) {
+      if (!row.classList.contains('vm-row')) {
+        const control = row
+        row = document.createElement('div')
+        row.className = 'vm-row'
+        row.setAttribute('role', 'menuitem')
+        menu.insertBefore(row, control)
+        row.append(control, Object.assign(document.createElement('span'), { className: 'vm-label' }),
+          Object.assign(document.createElement('kbd'), { className: 'vm-keys' }))
+      }
+      const [control, text, kbd] = row.children as unknown as HTMLElement[]
       const { label, keys } = rowText(editor, control)
-      const text = Object.assign(document.createElement('span'), { className: 'vm-label', textContent: label })
-      row.append(control, text)
-      if (keys) row.append(Object.assign(document.createElement('kbd'), { className: 'vm-keys', textContent: keys }))
+      text.textContent = label
+      kbd.textContent = keys
+      kbd.hidden = !keys
     }
   }
+  /** The settings popover open over the menu (`se-grid-settings`, `se-canvas-settings`), if one is. */
+  const openPopover = (): (Element & { close: () => void }) | undefined =>
+    Array.from(menu.querySelectorAll<HTMLElement & { isOpen?: boolean, close: () => void }>('.vm-row > :first-child'))
+      .find((control) => control.isOpen)
   const toggle = (open?: boolean): void => {
     open ??= !wrap.classList.contains('open')
     if (open) buildRows()
@@ -80,13 +93,19 @@ export const initViewMenu = (editor: EditorInstance): ViewMenu => {
     const inside = path.includes(wrap) || path.some((n) => (n as Element).localName === 'se-color-dialog')
     if (wrap.classList.contains('open') && !inside) toggle(false)
   }, { capture: true, signal })
-  wrap.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && wrap.classList.contains('open')) {
-      // closing the menu is all Escape does here: the canvas must not also leave the tool
-      e.stopPropagation()
-      toggle(false)
-      button.focus()
-    }
+  const closeAndRefocus = escapeCloses(wrap, () => {
+    toggle(false)
+    button.focus()
   })
+  // On the document: a press on a row leaves the focus on the editor, not in the menu. Escape closes one layer, the
+  // popover over the menu before the menu, and the canvas must not also leave the tool.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !wrap.classList.contains('open') || !ownsInput(editor, e.target)) return
+    const popover = openPopover()
+    if (!popover) return closeAndRefocus(e)
+    e.preventDefault()
+    e.stopPropagation()
+    popover.close()
+  }, { capture: true, signal })
   return { toggle }
 }
