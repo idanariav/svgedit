@@ -27,6 +27,13 @@ converts by the current group, not by the selection's parent): at `scale(2)`, ha
 the child. Needs a decision: restore only what the context reaches, or move the context to the restored selection
 (VectorCraft keeps both and has commands skip what is outside isolation). Small.
 
+## An inserted motif group holds identity transforms (2026-12-27, seen in a debug log, not reproduced)
+
+A "Fire (motif)" group (`data-vault-link`, scaled into the drawing) has children with `matrix(1 0 0 1 0 0)`, and one with
+that in front of a translate, which `checkDrawing` reports as `identity-transform`. The motif's own file has no identity
+items, so something on the way in (the vault-link insert) writes them. Harmless to look at. Find the writer, then add a
+`scripts/repair-drawings.mjs` entry.
+
 ## Undo history in the mobile and tablet shells
 
 - **Mobile and tablet shells have Undo / Redo buttons but no History tab and no "next step" tooltip** (the tab is the desktop right panel's).

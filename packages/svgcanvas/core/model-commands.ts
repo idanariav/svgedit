@@ -296,10 +296,9 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
         const s = m ? Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) : 1
         return [el, changes && { ...changes, ...strokeForBake(el, { a: s, d: s, e: 0, f: 0 }) }] as const
       })
-      const show = lastPreview
-      if (show && baked.length && baked.every(([, changes]) => changes)) {
-        svgCanvas.snapshotHistory.preview((root) => {
-          let out = show(root)
+      if (baked.length && baked.every(([, changes]) => changes)) {
+        svgCanvas.snapshotHistory.amendPreview((root) => {
+          let out = root
           for (const [el, changes] of baked) out = setAttrsById(out, el.id, changes as Record<string, string | null>)
           return out
         })
@@ -390,8 +389,7 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
 
   // `anchored`: the scale in the parent's coordinates that a `<text>` or `<use>` takes (scaleElement)
   const previewWith = (plan: Map<Element, DragEntry>, total: (own: Affine) => Affine, anchored: (own: DragEntry) => Matrix6): void => {
-    let shown: (root: ModelElement) => ModelElement
-    svgCanvas.snapshotHistory.preview(shown = lastPreview = (root) => {
+    svgCanvas.snapshotHistory.preview((root) => {
       let out = root
       for (const [el, own] of plan) {
         if (own.anchored) {
@@ -423,7 +421,7 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
       if (value !== null) centres.push([el.id, value])
     }
     if (centres.length) {
-      svgCanvas.snapshotHistory.preview(lastPreview = (root) => centres.reduce((out, [id, transform]) => setAttrsById(out, id, { transform }), shown(root)))
+      svgCanvas.snapshotHistory.amendPreview((root) => centres.reduce((out, [id, transform]) => setAttrsById(out, id, { transform }), root))
     }
   }
   /** A moved element put on the grid. A text moves its anchor there and its rows go with it; a shape snaps what it writes. */
@@ -439,14 +437,13 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
     const set = Object.fromEntries(written.attrs.map((a) => [a.name, a.value]))
     return setAttrsById(moved, el.id, snapEdit(el, set, snap))
   }
-  let lastPreview: ((root: ModelElement) => ModelElement) | null = null
   /** The grid, when it is on: a move's written coordinates land on it (the drag's delta is snapped by the gesture). */
   const grid = (): GridSnap | null => svgCanvas.getGridSnapping?.()
     ? { point: (x, y) => svgCanvas.snapPointToGrid(x, y), value: (v) => svgCanvas.snapToGrid(v) }
     : null
   const previewDrag = (plan: Map<Element, DragEntry>, dx: number, dy: number): void => {
     const snap = grid()
-    svgCanvas.snapshotHistory.preview(lastPreview = (root) => {
+    svgCanvas.snapshotHistory.preview((root) => {
       let out = root
       for (const [el, entry] of plan) {
         // what the drag shows is what it writes: on the grid, before the release (a turned shape turns about a centre the

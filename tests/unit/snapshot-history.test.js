@@ -185,6 +185,16 @@ describe('SnapshotHistory', () => {
       expect(xs()).toEqual(['a:9', 'b:2'])
     })
 
+    it('amendPreview adds to what is shown, and does nothing once the preview has ended', () => {
+      history.preview(setX('a', '5'))
+      history.amendPreview(setX('b', '6'))
+      expect(history.endPreview('drag')).toBe(true)
+      const after = document.getElementById('a').parentNode.innerHTML
+      history.amendPreview(setX('b', '9'))
+      expect(document.getElementById('a').parentNode.innerHTML).toBe(after)
+      expect(history.previewing).toBe(false)
+    })
+
     it('a baseline while a preview is on does not take the preview as the start', () => {
       history.preview(setX('a', '5'))
       history.baseline()

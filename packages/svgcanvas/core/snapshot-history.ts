@@ -408,6 +408,16 @@ export class SnapshotHistory {
     this.previewShown = next
   }
 
+  /**
+   * Add to the preview that is on: `fn` maps the drawing as it is shown now. A release that finishes what its drag showed uses
+   * this, so it never keeps a function of its own: one kept past its gesture was replayed by the next release, which undid a
+   * multi-selection resize and moved the shape dragged before it once more.
+   */
+  amendPreview (fn: (root: ModelElement) => ModelElement): void {
+    const shown = this.previewShown
+    if (shown) this.preview(() => fn(shown))
+  }
+
   /** The preview is final: it is the step `label`. Returns false when it changed nothing. */
   endPreview (label: string): boolean {
     const base = this.previewBase

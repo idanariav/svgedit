@@ -117,6 +117,36 @@ test.describe('multi-selection resize of shapes with feature data', () => {
     })
   }
 
+  // A release that bakes such a shape once replayed the preview of the last move drag: the resize was undone, and the shape
+  // dragged before it moved once more.
+  test('a resize after a move drag resizes the selection and leaves the moved shape alone', async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate(() => window.svgEditor.setConfig({ gridSnapping: false, smartSnapping: false }))
+    await load(page, '<rect id="a" x="100" y="100" width="100" height="50" fill="red"/>' +
+      '<rect id="b" x="250" y="100" width="50" height="100" fill="blue"/><rect id="mover" x="100" y="300" width="40" height="40"/>')
+    // the move presses on the shape itself, so the page has to be in view
+    await page.evaluate(() => window.svgEditor.updateCanvas(true))
+    const at = (id) => page.evaluate((i) => document.getElementById(i).getBoundingClientRect().toJSON(), id)
+    const start = await at('mover')
+    await drag(page, { x: start.x + 10, y: start.y + 10 }, { x: start.x + 70, y: start.y + 50 })
+    const moved = await at('mover')
+    expect(moved.x).toBeGreaterThan(start.x + 50)
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([document.getElementById('a')], true)
+      c.applyCornerRadius(10)
+      c.clearSelection()
+      c.selectOnly(['a', 'b'].map((id) => document.getElementById(id)), true)
+    })
+    const before = await union(page, ['a', 'b'])
+    const g = await gripCentre(page, 'se')
+    await drag(page, g, { x: g.x + 100, y: g.y + 60 })
+    const after = await union(page, ['a', 'b'])
+    expect(after.width).toBeGreaterThan(before.width + 50)
+    expect(after.height).toBeGreaterThan(before.height + 30)
+    expect(await at('mover')).toEqual(moved)
+  })
+
   test('a turned shape with rounded corners is left as the preview showed it', async ({ page }) => {
     await visitAndApproveStorage(page)
     await page.evaluate(() => window.svgEditor.setConfig({ gridSnapping: false }))
