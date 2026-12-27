@@ -1,5 +1,14 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.53
+- Fix (opacity): a group whose objects are all faded shows their opacity (not 100), and setting it changes the objects.
+- Fix (copies and libraries): duplicating a grouped shape, or saving it to the shape library, keeps its paint, opacity, stacking and place; moving or merging library shapes never replaces a same-named one.
+- Fix (layers and names): highlighting a layer no longer overwrites its opacity; Duplicate Layer and Release to Layers keep the layer's attributes; Merge All leaves comment layers alone; naming a group is undoable and saved.
+- Fix (transforms): a release never replays an earlier gesture's preview; mirroring and multi-selection resize work on shapes with effects, rounded corners or tapered strokes.
+- Fix (export): a JPEG shows the empty page white, a format the browser cannot write is refused (BMP is gone), and a turned or grouped frame exports the area it covers.
+- Fix (text and shapes): text on a path keeps showing when its path is consumed and its start handle drags without a jump; line shapes stay visible at stroke width 0 and a filled pie keeps no outline.
+- Fix (interface): gradient editing keeps placement and referenced stops, the radial Ellipse and Angle sliders that changed nothing are gone, and View menu rows, Escape and rebound shortcuts behave.
+
 ## 7.4.1-fork.52
 - Feat: drag a path's outline in node editing to reshape it, with a cursor over an outline that can be dragged. Entering node editing, or pressing a node or handle without dragging, writes nothing.
 - Fix (lost work): undoing or deleting the group being edited no longer swallows new drawings; a click with a shape tool picks what you clicked and leaves no speck, and no longer makes Delete remove the previous selection; Select All, the Magic Wand, Select Same and the knife leave hidden objects alone.
