@@ -106,6 +106,14 @@ describe('colour dialog: editing a loaded gradient', () => {
 const fire = (el, type, init = {}) => el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, ...init }), { pointerId: 1 }))
 const stubCapture = (el) => { el.setPointerCapture = () => {} }
 
+describe('colour dialog: the radial shape controls', () => {
+  it('offers only a radius (an ellipse or angle slider would change nothing on the drawing)', () => {
+    const panel = createRadialPanel(null, null)
+    const shape = [...panel.querySelectorAll('.cp-section')].find((s) => s.querySelector('.cp-section-title')?.textContent === 'Shape')
+    expect(shape.children).toHaveLength(2) // the title and the radius
+  })
+})
+
 describe('colour dialog: the direction dial', () => {
   it('stops following the pointer when the button is released', () => {
     const dial = createDial(0)

@@ -41,7 +41,6 @@ export interface PaintState {
   /** radial radius, percent */
   r?: number
   /** radial squash, percent (100 = circle) */
-  ellip?: number
   /** radial: the focal point follows the centre */
   matchCenter?: boolean
   /** gradient: the loaded element the controls edit; what no control changed is kept as it has it */
@@ -288,8 +287,6 @@ export function paintToState (paint: Paint | null | undefined): PaintState {
     const fx = read('fx', cx)
     const fy = read('fy', cy)
     const r = read('r', 0.5)
-    const ellip = parseFloat(el.getAttribute('data-ellip') ?? '1')
-    const angle = parseFloat(el.getAttribute('data-angle') ?? '0')
     const matchCenter = fx === cx && fy === cy
     return {
       tab: 'radial',
@@ -300,8 +297,6 @@ export function paintToState (paint: Paint | null | undefined): PaintState {
       fx,
       fy,
       r: Math.round(r * 100),
-      ellip: Math.round(ellip * 100),
-      angle: Math.round(angle),
       spreadMethod,
       alpha,
       matchCenter,
@@ -377,12 +372,6 @@ function buildGradient (state: PaintState) {
     el.setAttribute('fy', fy)
     el.setAttribute('r', r)
     el.setAttribute('gradientUnits', 'objectBoundingBox')
-    if (state.ellip !== undefined && state.ellip !== 100) {
-      el.setAttribute('data-ellip', (state.ellip / 100).toFixed(4))
-    }
-    if (state.angle) {
-      el.setAttribute('data-angle', String(state.angle))
-    }
   }
 
   el.setAttribute('spreadMethod', state.spreadMethod || 'pad')
@@ -445,7 +434,7 @@ function editGradient (source: SVGGradientElement, state: PaintState) {
     if (userSpace || state.tab === 'linear') el.removeAttribute('gradientTransform')
   }
 
-  for (const name of ['spreadMethod', 'data-ellip', 'data-angle', 'data-monocolor', 'data-monomode']) {
+  for (const name of ['spreadMethod', 'data-monocolor', 'data-monomode']) {
     if (changed(name)) take(name)
   }
 

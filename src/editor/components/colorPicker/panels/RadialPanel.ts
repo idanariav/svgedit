@@ -17,7 +17,7 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
   }
 
   const state = paintToState(paint)
-  let panelState: { mode: 'two' | 'mono' | 'multi', stops: GradientStop[], cx: number, cy: number, fx: number, fy: number, r: number, ellip: number, angle: number, spreadMethod: string, alpha: number, matchCenter: boolean, monoMode: string, source?: SVGGradientElement } = {
+  let panelState: { mode: 'two' | 'mono' | 'multi', stops: GradientStop[], cx: number, cy: number, fx: number, fy: number, r: number, spreadMethod: string, alpha: number, matchCenter: boolean, monoMode: string, source?: SVGGradientElement } = {
     mode: (state.tab === 'radial' ? state.mode : 'two') || 'two',
     stops: (state.tab === 'radial' ? state.stops : null) || [
       { color: '2962ff', position: 0, alpha: 100 },
@@ -28,8 +28,6 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
     fx: state.tab === 'radial' ? (state.fx ?? 0.5) : 0.5,
     fy: state.tab === 'radial' ? (state.fy ?? 0.5) : 0.5,
     r: state.tab === 'radial' ? (state.r ?? 50) : 50,
-    ellip: state.tab === 'radial' ? (state.ellip ?? 100) : 100,
-    angle: state.tab === 'radial' ? (state.angle ?? 0) : 0,
     spreadMethod: state.tab === 'radial' ? (state.spreadMethod || 'pad') : 'pad',
     alpha: state.tab === 'radial' ? (state.alpha ?? 100) : 100,
     matchCenter: state.tab === 'radial' ? (state.matchCenter ?? true) : true,
@@ -143,14 +141,8 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
   shapeSection.innerHTML = '<div class="cp-section-title">Shape</div>'
 
   const radiusSlider = createSlider({ label: t('config.jgraduate_radius') || 'Radius', min: 0, max: 100, value: panelState.r, unit: '%' })
-  const ellipSlider = createSlider({ label: t('config.jgraduate_ellip') || 'Ellipse', min: 0, max: 200, value: panelState.ellip, unit: '%' })
-  const angleSlider = createSlider({ label: t('config.jgraduate_angle') || 'Angle', min: 0, max: 360, value: panelState.angle, unit: '°' })
   radiusSlider.addEventListener('change', (e) => { panelState.r = (e as CustomEvent).detail.value; _updatePreview(); _updateMarkers() })
-  ellipSlider.addEventListener('change', (e) => { panelState.ellip = (e as CustomEvent).detail.value; _updatePreview() })
-  angleSlider.addEventListener('change', (e) => { panelState.angle = (e as CustomEvent).detail.value; _updatePreview() })
   shapeSection.appendChild(radiusSlider)
-  shapeSection.appendChild(ellipSlider)
-  shapeSection.appendChild(angleSlider)
   bottomRow.appendChild(shapeSection)
 
   // Focal point section
@@ -338,8 +330,6 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
     fx: panelState.matchCenter ? panelState.cx : panelState.fx,
     fy: panelState.matchCenter ? panelState.cy : panelState.fy,
     r: panelState.r,
-    ellip: panelState.ellip,
-    angle: panelState.angle,
     spreadMethod: panelState.spreadMethod,
     alpha: panelState.alpha,
     matchCenter: panelState.matchCenter,
@@ -358,8 +348,6 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
         fx: s.fx ?? s.cx ?? 0.5,
         fy: s.fy ?? s.cy ?? 0.5,
         r: s.r ?? 50,
-        ellip: s.ellip ?? 100,
-        angle: s.angle ?? 0,
         spreadMethod: s.spreadMethod || 'pad',
         alpha: s.alpha ?? 100,
         matchCenter: s.matchCenter ?? true,
@@ -369,8 +357,6 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
       stopBar.setStops(panelState.stops)
       stopBar.setMode(panelState.mode)
       radiusSlider.setValue(panelState.r)
-      ellipSlider.setValue(panelState.ellip)
-      angleSlider.setValue(panelState.angle)
       opacSlider.setValue(panelState.alpha)
       spreadSelect.value = panelState.spreadMethod
       ;(selectWrap.querySelector('.cp-select-val') as HTMLElement).textContent = panelState.spreadMethod

@@ -403,15 +403,14 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     svgCanvas.changeSvgContent()
   }
 
+  /** Merge every layer into the bottom one. Comment layers stay as they are: their notes are not art. */
   const mergeAllLayers = (): void => {
     const drawing = svgCanvas.getCurrentDrawing()
-    svgCanvas.transact('Merge all Layers', () => {
-      drawing.setCurrentLayer(drawing.all_layers[drawing.getNumLayers() - 1].getGroup())
-      while (drawing.getNumLayers() > 1) mergeOne()
-    })
-    svgCanvas.clearSelection()
-    svgCanvas.leaveContext()
-    svgCanvas.changeSvgContent()
+    const art = (drawing.all_layers as Array<{ getGroup(): SVGGElement, isCommentLayer(): boolean }>)
+      .filter((l) => !l.isCommentLayer()).map((l) => l.getGroup())
+    // with no refs, `mergeLayers` would take the selection's layers, comment layers among them
+    if (art.length < 2) return
+    svgCanvas.transact('Merge all Layers', () => { svgCanvas.mergeLayers(art) })
   }
 
   return {

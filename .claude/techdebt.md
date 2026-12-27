@@ -126,13 +126,6 @@ Found while implementing the comparison; none has a file in `tests/e2e/fixtures/
   text write onto a group, or an id collision, are the suspects); the sanitizer's hoisting was one source and is fixed.
 - **The page scale cannot be changed or reset in the editor** (`data-se-page-scale`): canvas settings only say it.
 
-## A member copied out of a group leaves its filter, clip and blend behind (2026-12-27)
-
-Duplicate and Copy carry a group's transform, inherited paint and opacity onto the copy (`group-detach.ts`), not its
-`filter` (shadow / glow), `clip-path`, `mask` or blend mode: they act on the group as a whole. Ungroup does push the
-filter down (`pushFilter`, `group-ops.ts`), so a shadowed group's duplicated member loses the shadow. Which of the two
-is right for a copy is a product call. Small.
-
 ## A duplicated repeat source keeps the original's repeat key (2026-12-23, not reproduced)
 
 `se:repeat-source` / `se:repeat-copy` hold a shared key, not an element id, so copying a source leaves both under one
@@ -174,8 +167,6 @@ delegation; it changes what the tool offers on such shapes.
 The dialog edits the loaded gradient (`editGradient`, `colorPicker/PaintModel.ts`): only what a control changed is written.
 Still open:
 
-- **The radial Ellipse and Angle sliders change nothing on the drawing**: they are written as `data-ellip` / `data-angle`,
-  which nothing renders. They need a `gradientTransform` (read back by the dialog), or removal. Needs a decision.
 - **Switching the Linear / Radial tab drops the stops**: the other tab starts from blue to white.
 - **The dialog's preview swatches ignore placement**: they draw a box-wide gradient from the angle / centre.
 - **Apply always records a step the first time**: `setPaint` writes `fill-opacity="1"` / `stroke-opacity="1"` for every

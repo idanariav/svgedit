@@ -275,10 +275,6 @@ export default {
     jgraduate_spread_method: 'Spread method',
     jgraduate_radius: 'Radius:',
     jgraduate_set_radius: 'Click to set radius',
-    jgraduate_ellip: 'Ellip:',
-    jgraduate_set_ellip: 'Click to set Ellip',
-    jgraduate_angle: 'Angle:',
-    jgraduate_set_angle: 'Click to set Angle',
     jgraduate_deg: 'deg:',
     jgraduate_opac: 'Opac:',
     jgraduate_set_opac: 'Click to set Opac'

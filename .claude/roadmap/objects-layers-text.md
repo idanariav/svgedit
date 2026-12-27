@@ -47,7 +47,7 @@ Done (from a comparison with VectorCraft's layer engine): layers addressable by 
 - **Colour labels are shown on the row only** (a stripe on the name), not on the selection outline of the layer's objects; the outline view is not saved with the drawing.
 - **Not ported on purpose**: sublayers, printable and layer clip masks, dim images.
 - **Layer locks and object locks stay two questions** (`isObjectLocked`: can it be picked; `isLockedWithin`: may something be moved in); a drag in the Layers tree onto a locked layer or group is refused (`objectMoveIssue`), so is the "Move selected to layer" list.
-- **Merging drops the merged layer's own look**: Merge / Flatten keep every object's place, but a merged layer's `opacity` / `filter` / paint (only imported files carry them; the editor has no control for them) is not pushed down to its objects as Ungroup does (`inherited-paint.ts`), so they are drawn with the target's. **Merge all** (the older menu item) also merges comment layers into the art, which Flatten Artwork leaves alone.
+- **Merging drops the merged layer's own look**: Merge / Flatten keep every object's place, but a merged layer's `opacity` / `filter` / paint (only imported files carry them; the editor has no control for them) is not pushed down to its objects as Ungroup does (`inherited-paint.ts`), so they are drawn with the target's.
 
 ## Layers panel gestures (`panels/layerGestures.ts`): follow-ups from T3.6
 

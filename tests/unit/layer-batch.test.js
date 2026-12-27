@@ -191,6 +191,27 @@ describe('layer batch operations (layer-batch.ts)', () => {
     expect(canvas.setOtherLayersVisible(false)).toBe(false)
   })
 
+  it('mergeAllLayers leaves a comment layer and its notes out of the art, in one undo step', () => {
+    canvas.setLayerComment('L2', true)
+    const before = canvas.undoMgr.getUndoStackSize()
+    canvas.mergeAllLayers()
+    expect(names()).toEqual(['L1', 'L2'])
+    expect(ids(layers()[1])).toEqual(['c'])
+    expect(ids(layers()[0])).not.toContain('c')
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(before + 1)
+    canvas.undoMgr.undo()
+    expect(names()).toEqual(['L1', 'L2', 'L3'])
+  })
+
+  it('mergeAllLayers does nothing with fewer than two art layers, even with comment layers selected', () => {
+    canvas.setLayerComment('L2', true)
+    canvas.setLayerComment('L3', true)
+    const steps = canvas.undoMgr.getUndoStackSize()
+    canvas.mergeAllLayers()
+    expect(names()).toEqual(['L1', 'L2', 'L3'])
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(steps)
+  })
+
   it('mergeLayers: fewer than two layers does nothing', () => {
     expect(canvas.mergeLayers(['L1'])).toBe(false)
     expect(canvas.mergeLayers(['nope'])).toBe(false)
