@@ -246,6 +246,22 @@ test.describe('Blend', () => {
       expect(await state(page)).toEqual([true, false, false])
     })
 
+    test('Release leaves a replaced spine behind as a path that paints nothing', async ({ page }) => {
+      await select(page, ['ra', 'cb'])
+      await run(page, 'blend_make')
+      const group = await page.evaluate(() => document.querySelector('[se\\:blend]').id)
+      await addSpine(page)
+      await select(page, [group, 'spine'])
+      await run(page, 'blend_replace_spine')
+      await run(page, 'blend_release')
+      const left = await page.evaluate(() => {
+        const path = document.getElementById('ra').previousElementSibling
+        return [path.tagName, path.getAttribute('fill'), path.getAttribute('stroke'), path.getAttribute('d').replace(/[MLC]\s*/g, ' ').trim().slice(0, 6)]
+      })
+      expect(left).toEqual(['path', 'none', 'none', '80,400'])
+      expect(await healthy(page)).toEqual([])
+    })
+
     test('Reverse spine swaps the ends; Detach spine gives the path back and the steps go straight', async ({ page }) => {
       await select(page, ['ra', 'cb'])
       await run(page, 'blend_make')
@@ -513,8 +529,10 @@ test.describe('Blend', () => {
         expect(await undoSize(page)).toBe(undo0 + 1)
         expect(await boxes(page, ['ra', 'cb'])).toEqual(before)
         expect(await page.evaluate(() => !!document.querySelector('[se\\:blend], [se\\:blend-key], [se\\:blend-steps]'))).toBe(false)
-        if (change === 'fade') expect(await page.evaluate(() => [document.getElementById('ra').getAttribute('opacity'), document.getElementById('cb').getAttribute('opacity')])).toEqual(['0.5', '0.5'])
-        expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean).map((e) => e.id).sort())).toEqual(['cb', 'ra'])
+        const picked = await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean).map((e) => e.id).sort())
+        // a faded blend keeps a group around its shapes, which carries the fade
+        if (change === 'fade') expect(await page.evaluate(() => document.getElementById('ra').parentElement.getAttribute('opacity'))).toBe('0.5')
+        else expect(picked).toEqual(['cb', 'ra'])
         await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
         expect(await html(page)).toEqual(drawn)
         await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.redo())

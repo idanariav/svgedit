@@ -830,12 +830,7 @@ export const createBlend = (canvas: SvgCanvas): BlendApi => {
     const group = blendGroupOf(getSelected()[0])
     const spine = parseSpine(group?.getAttribute(SPINE_ATTR) ?? null)
     if (!group || !spine) return null
-    const path = svgNS(group.ownerDocument, 'path')
-    path.setAttribute('id', newId())
-    path.setAttribute('d', applyMatrix(spine.d, localMatrix(group)))
-    path.setAttribute('fill', 'none')
-    path.setAttribute('stroke', '#000000')
-    path.setAttribute('stroke-width', '1')
+    const path = spinePath(group, spine, '#000000')
     svgCanvas.transact('Detach blend spine', () => {
       group.after(path)
       if (isAligned(group)) turnKeys(group, spine, -1)
@@ -902,6 +897,21 @@ export const createBlend = (canvas: SvgCanvas): BlendApi => {
     return groups
   }
 
+  /** The spine of a blend as a path of its own, where it is drawn. */
+  const spinePath = (group: Element, spine: Spine, stroke: string): Element => {
+    const path = svgNS(group.ownerDocument, 'path')
+    for (const [name, value] of Object.entries({ id: newId(), d: applyMatrix(spine.d, localMatrix(group)), fill: 'none', stroke, 'stroke-width': '1' })) {
+      path.setAttribute(name, value)
+    }
+    return path
+  }
+
+  /** The blend's group has a look or a name its shapes would lose with it. */
+  const carriesItsOwn = (g: Element): boolean =>
+    ['clip-path', 'mask', 'filter', 'data-name'].some((name) => g.hasAttribute(name)) ||
+    Number(g.getAttribute('opacity') ?? 1) < 1 || Boolean(g.getAttribute('style')?.includes('mix-blend-mode')) ||
+    Array.from(g.children).some((c) => c.tagName === 'title')
+
   /**
    * Take the selected blends apart (one undo step): the steps go, the keys stay where they are drawn, with what was set on
    * the blend as a whole (a move, a turn, an opacity) handed down to them, as Ungroup does.
@@ -918,11 +928,20 @@ export const createBlend = (canvas: SvgCanvas): BlendApi => {
         const p = blendParts(g) as BlendParts
         // the model addresses elements by id: a loaded drawing's may have none
         for (const el of [g, ...p.keys, ...p.gaps]) if (!el.id) el.id = newId()
+        // a spine the person drew stays behind as a path that paints nothing, below the keys (VectorCraft)
+        const spine = parseSpine(g.getAttribute(SPINE_ATTR))
+        if (spine) {
+          const path = spinePath(g, spine, 'none')
+          g.before(path)
+          released.push(path)
+        }
         svgCanvas.snapshotHistory.edit('Release blend', (root) => p.keys.reduce(
           (out, key) => setAttrsById(out, key.id, { [KEY_ATTR]: null }),
           setAttrsById(removeIds(root, p.gaps.map((gap) => gap.id)), g.id, { [BLEND_ATTR]: null, [SPINE_ATTR]: null, [ALIGN_ATTR]: null, [PINS_ATTR]: null })
         ))
-        released.push(...svgCanvas.releaseGroup(g))
+        // what the blend itself carries stays on a group around the keys (VectorCraft)
+        if (carriesItsOwn(g)) released.push(g)
+        else released.push(...svgCanvas.releaseGroup(g))
       }
     })
     svgCanvas.selectOnly(released, true)

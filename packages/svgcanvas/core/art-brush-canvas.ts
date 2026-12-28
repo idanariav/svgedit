@@ -29,6 +29,8 @@ import { getPathDFromElement } from './path-utils.ts'
 import { getTransformList, transformListToTransform, matrixMultiply } from './math.ts'
 import { parseAnchors, anchorsToD, sameAnchorGeometry, sameInk, CLOSE_TOL } from './anchor-path.ts'
 import { registerAttrValidator } from './drawing-invariants.ts'
+import { effectRegion } from './fx-region.ts'
+import { getBBox } from './bbox-utils.ts'
 import { LIVE_ATTRS } from './path-join.ts'
 import { ART_DEFAULTS, PATTERN_DEFAULTS, CORNER_SOURCES, artAlongPath, patternAlongPath } from './art-brush.ts'
 import type { ArtPath, PatternParts } from './art-brush.ts'
@@ -48,7 +50,7 @@ export const LINK_ATTR = 'se:brush-from'
 export const PART_ATTR = 'se:brush-part'
 export const PART_SLOTS = ['start', 'end', 'outer', 'inner'] as const
 export type PartSlot = (typeof PART_SLOTS)[number]
-/** The spine's own opacity, kept while it is hidden (restored by release). */
+/** The path's opacity, as drawings brushed before the group carried it keep it on the spine (restored by release). */
 const SPINE_OPACITY_ATTR = 'se:art-opacity'
 
 /** Presentation attributes the artwork keeps. */
@@ -56,6 +58,24 @@ const STYLE_ATTRS = [
   'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap',
   'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'opacity'
 ]
+/**
+ * What belongs to the whole object, not to its hidden centre line: on the brushed group while the brush is on, so the art
+ * shows it (VectorCraft's brush is part of the path's appearance, so these never leave the object).
+ */
+const objectAttrs = (el: Element): string[] => [
+  'filter', 'clip-path', 'mask', 'opacity', 'data-name',
+  ...(el.getAttribute('style')?.includes('mix-blend-mode') ? ['style'] : [])
+].filter((name) => el.hasAttribute(name))
+
+const moveObjectLook = (from: Element, to: Element): void => {
+  for (const name of objectAttrs(from)) {
+    to.setAttribute(name, from.getAttribute(name) as string)
+    from.removeAttribute(name)
+  }
+  const title = Array.from(from.children).find((c) => c.tagName === 'title')
+  if (title) to.prepend(title)
+}
+
 /** Shapes that can be a spine or artwork (they have a path form). */
 const SHAPES = new Set(['path', 'line', 'polyline', 'polygon', 'rect', 'ellipse', 'circle'])
 /** Geometry attributes dropped when a shape becomes a path. */
@@ -361,6 +381,15 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
    * @param force regenerate even when nothing it is made from changed
    * @returns whether the art was rewritten
    */
+  /** An effect's region is sized to the element that wears it: the art is wider than the path was. */
+  const fitFilter = (group: Element): void => {
+    const id = /url\(#([^)]+)\)/.exec(group.getAttribute('filter') ?? '')?.[1]
+    const filter = id ? svgCanvas.getElement(id) : null
+    if (!filter?.hasAttribute('data-fx')) return
+    const box = getBBox(group)
+    if (box) for (const [name, value] of Object.entries(effectRegion(filter, group, box))) filter.setAttribute(name, value)
+  }
+
   const regenerate = (group: Element, force = false): boolean => {
     const p = brushParts(group)
     if (!p) return false
@@ -391,6 +420,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     }
     writeArtPaths(group.ownerDocument, p.out, art, newId)
     mark([...p.out.children])
+    fitFilter(group)
     return true
   }
 
@@ -475,11 +505,11 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
    */
   const makeSpine = (elem: Element, doc: Document): Element => {
     const spine = svgNS(doc, 'path')
-    for (const attr of elem.attributes) if (!GEOMETRY_ATTRS.includes(attr.name) && attr.name !== 'transform') spine.setAttribute(attr.name, attr.value)
+    const skip = ['transform', ...GEOMETRY_ATTRS, ...objectAttrs(elem)]
+    for (const attr of elem.attributes) if (!skip.includes(attr.name)) spine.setAttribute(attr.name, attr.value)
     spine.setAttribute('d', getPathDFromElement(elem) as string)
     spine.setAttribute('id', newId())
     spine.setAttribute(SPINE_ATTR, '1') // not empty: the saver drops empty attributes
-    if (spine.hasAttribute('opacity')) spine.setAttribute(SPINE_OPACITY_ATTR, spine.getAttribute('opacity') as string)
     spine.setAttribute('opacity', '0')
     return spine
   }
@@ -489,6 +519,9 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     const g = svgNS(doc, 'g')
     g.setAttribute('id', elem.id)
     if (elem.hasAttribute('transform')) g.setAttribute('transform', elem.getAttribute('transform') as string)
+    for (const name of objectAttrs(elem)) g.setAttribute(name, elem.getAttribute(name) as string)
+    const title = Array.from(elem.children).find((c) => c.tagName === 'title')
+    if (title) g.append(title.cloneNode(true))
     g.setAttribute(BRUSH_ATTR, formatBrush(type))
     g.setAttribute(LINK_ATTR, def.id)
     const src = svgNS(doc, 'g')
@@ -608,13 +641,14 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
         } else {
           spine.removeAttribute('opacity')
         }
+        moveObjectLook(g, spine)
         const id = g.id
         if (!spine.id) spine.id = newId()
         src.remove()
         out.remove()
         g.removeAttribute(BRUSH_ATTR)
         g.removeAttribute(LINK_ATTR)
-        // what was set on the brushed group (a move, a turn, an opacity, a filter) goes to the path, as Ungroup does
+        // the rest of what was set on the brushed group (a move, a turn) goes to the path, as Ungroup does
         const [path] = svgCanvas.releaseGroup(g)
         path.id = id
         paths.push(path)

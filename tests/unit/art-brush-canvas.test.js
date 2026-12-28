@@ -109,7 +109,7 @@ describe('art brushes on the canvas', () => {
     const spine = part(g, 'spine')
     expect(spine.getAttribute('d')).toBe('M0,100 L200,100')
     expect(spine.getAttribute('opacity')).toBe('0')
-    expect(spine.getAttribute('se:art-opacity')).toBe('0.8')
+    expect(g.getAttribute('opacity')).toBe('0.8') // what belongs to the whole object is on the group
     expect(spine.id).not.toBe('sp')
     expect(spine.hasAttribute('transform')).toBe(false)
     const src = part(g, 'src')

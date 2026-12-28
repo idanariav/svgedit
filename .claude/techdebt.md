@@ -314,11 +314,3 @@ edit is lossless. svgedit keeps the file's markup until something rewrites it (`
   token exists, `SvgData.ts`). Fix in the plugin: stamp the token on save and hand `bgGradient` back.
 - **Ruler guides (`se:guides` on the root) are not part of a layout** (found by test): only layers and defs are applied.
   Whether applying a layout should add its guides is a product decision.
-
-## Applying an art brush hides a path's own filter, clip and name (2026-12-28, found by reading, not reproduced)
-
-`buildGroup` (`core/art-brush-canvas.ts`) gives the brushed group only the path's id and transform; its filter (shadow,
-glow), clip, mask, `data-name` and opacity stay on the hidden spine, so the generated art does not show them. Release
-gives them back with the path. The proper fix moves what belongs to the whole object to the group on apply, and
-`releaseArtBrush` (which already dissolves the group with `releaseGroup`) then hands it back.
-

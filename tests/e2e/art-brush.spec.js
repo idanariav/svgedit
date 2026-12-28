@@ -307,4 +307,26 @@ test.describe('Art and pattern brushes', () => {
       return [el.tagName, el.getAttribute('opacity'), window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean)[0] === el]
     })).toEqual(['path', '0.5', true])
   })
+
+  test("the path's shadow and name show on the brushed art, and go back with it", async ({ page }) => {
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([document.getElementById('line')], true)
+      c.setBlur(3)
+      c.setGroupTitle('Vine')
+    })
+    const worn = () => page.evaluate(() => {
+      const el = document.getElementById('line')
+      return { tag: el.tagName, filter: el.getAttribute('filter'), title: el.querySelector(':scope > title')?.textContent }
+    })
+    const before = await worn()
+    expect(before.filter).toBeTruthy()
+    await apply(page, brush, 'line')
+    expect(await worn()).toEqual({ ...before, tag: 'g' })
+    await select(page, 'line')
+    await run(page, 'brush_release')
+    expect(await worn()).toEqual(before)
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
+  })
 })
