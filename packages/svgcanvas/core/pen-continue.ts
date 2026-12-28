@@ -12,6 +12,7 @@
 import { parseAnchors, anchorsToD, CLOSE_TOL } from './anchor-path.ts'
 import { joinEnds, joinSubpaths, reversedSubpath } from './path-edit.ts'
 import { LIVE_ATTRS } from './path-join.ts'
+import { isOutOfReach } from './object-state.ts'
 import { getTransformList, transformListToTransform, isIdentity } from './math.ts'
 import type { Pt, SubPath } from './anchor-path.ts'
 
@@ -92,7 +93,7 @@ export const localD = (elem: Element, parentSpace: SubPath): string | null => {
  * own `transform` is offered in that space too: its `point` and `subpath` are mapped through the transform, and
  * `localD` writes the result back. Paths with live geometry (`se:taper-d`, `se:orig-d`, `se:fx-d`) are skipped:
  * extending them would desync their source. So are paths with several subpaths
- * and closed ones (they have no end).
+ * and closed ones (they have no end). Locked and hidden paths are left alone.
  * @param container the layer or group that new shapes are drawn into (anything with `children`)
  * @returns The closest end, or null.
  */
@@ -103,7 +104,7 @@ export const findPenEnd = (
   for (const elem of container?.children ?? []) {
     if (elem.tagName !== 'path' || exclude.includes(elem)) continue
     const local = openSubpath(elem)
-    if (!local || isLive(elem)) continue
+    if (!local || isLive(elem) || isOutOfReach(elem)) continue
     const m = ownMatrix(elem)
     if (m && !inverseOf(m)) continue
     const subpath = m ? mapSubpath(local, m) : local

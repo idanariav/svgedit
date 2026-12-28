@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
-import { isPanelObject, isExpandableGroup, isObjectLocked, isLockedWithin, isObjectHidden, hasLockMark, canHoldObjects, createObjectState as init } from '../../packages/svgcanvas/core/object-state.ts'
+import { isPanelObject, isExpandableGroup, isObjectLocked, isLockedWithin, isObjectHidden, hasLockMark, isOutOfReach, canHoldObjects, createObjectState as init } from '../../packages/svgcanvas/core/object-state.ts'
 
 const make = (tag, attrs = {}, parent = document.body) => {
   const el = document.createElementNS(NS.SVG, tag)
@@ -87,6 +87,21 @@ describe('locked and hidden state', () => {
     expect(isObjectLocked(inner)).toBe(true)
     lay.removeAttributeNS(NS.SE, 'template')
     expect(isObjectLocked(inner)).toBe(false)
+  })
+
+  it('counts an object out of reach when it is locked, hidden or inside a hidden group, not for a hidden layer', () => {
+    const lay = layer(document.body)
+    const grp = make('g', {}, lay)
+    const rect = make('rect', {}, grp)
+    expect(isOutOfReach(rect)).toBe(false)
+    grp.setAttribute('display', 'none')
+    expect(isOutOfReach(rect)).toBe(true)
+    grp.removeAttribute('display')
+    rect.setAttributeNS(NS.SE, 'se:locked', 'true')
+    expect(isOutOfReach(rect)).toBe(true)
+    rect.removeAttributeNS(NS.SE, 'locked')
+    lay.setAttribute('display', 'none')
+    expect(isOutOfReach(rect)).toBe(false)
   })
 
   it('reports display="none" as hidden', () => {

@@ -94,6 +94,19 @@ export const isLockedWithin = (el: Element | null | undefined): boolean => {
 export const isObjectHidden = (el: Element): boolean =>
   el.getAttribute('display') === 'none' || ['hidden', 'collapse'].includes(el.getAttribute('visibility') ?? '')
 
+/**
+ * Is `el` beyond the user's reach: locked (`isObjectLocked`), or hidden itself or inside a hidden group? What reaches for objects
+ * the user did not pick (the Pen's path ends, the Blob Brush's merge, Tab, the entered group) leaves these alone. A hidden
+ * *layer* is not counted. (VectorCraft's `Document::is_editable`, MIT OR Apache-2.0.)
+ */
+export const isOutOfReach = (el: Element): boolean => {
+  if (isObjectLocked(el)) return true
+  for (let cur: Element | null = el; cur && !isLayer(cur) && cur.tagName !== 'svg'; cur = cur.parentNode instanceof Element ? cur.parentNode : null) {
+    if (isObjectHidden(cur)) return true
+  }
+  return false
+}
+
 /** Can `parent` receive moved objects? A layer, or a plain group. */
 export const canHoldObjects = (parent: Element | null): boolean => !!parent && (isLayer(parent) || isExpandableGroup(parent))
 

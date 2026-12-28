@@ -53,6 +53,12 @@ describe('Pen continue and join', () => {
   afterEach(() => layer.remove())
 
   describe('findPenEnd', () => {
+    it('leaves locked and hidden paths alone', () => {
+      add('M0,0 L10,0', { display: 'none' })
+      add('M0,0 L10,0').setAttributeNS('http://svg-edit.googlecode.com', 'se:locked', 'true')
+      assert.equal(findPenEnd(layer, 10, 0, 3), null)
+    })
+
     it('finds the first or last anchor of an open path within reach', () => {
       const p = add('M0,0 L50,0 L50,40')
       const last = findPenEnd(layer, 52, 43, 6)

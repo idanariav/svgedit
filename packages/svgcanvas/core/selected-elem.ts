@@ -10,6 +10,7 @@ import { assignAttributes, consolidateTransformList, getRotationAngle, remapRefe
 import { matrixMultiply, transformListToTransform, getTransformList } from './math.ts'
 import { rotationFirst } from './rotation-first.ts'
 import { planPlacement, moveEdit, moveElement } from './placement.ts'
+import { isOutOfReach } from './object-state.ts'
 import { withRails } from './text-path-follow.ts'
 import { getGroupDetachTarget, applyGroupDetachTransform, applyGroupLook, standAlone } from './group-detach.ts'
 import { createGroupOps } from './group-ops.ts'
@@ -553,9 +554,10 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
     let num: number
     const curElem = selectedElements[0]
     let elem: Element | undefined
+    // a locked object takes no selection (Tab would stop there) and a hidden one would be selected unseen
     const allElems = svgCanvas.getVisibleElements(
       currentGroup || svgCanvas.getCurrentDrawing().getCurrentLayer() as Element
-    )
+    ).filter((el) => !isOutOfReach(el))
     if (!allElems.length) {
       return
     }

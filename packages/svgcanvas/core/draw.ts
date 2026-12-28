@@ -10,6 +10,7 @@ import type { LayerRef } from './layer.ts'
 import { createLayerOps } from './layer-ops.ts'
 import { createLayerBatch } from './layer-batch.ts'
 
+import { isOutOfReach } from './object-state.ts'
 import { NS } from './namespaces.ts'
 import { spaceHostOf } from './math.ts'
 import { copyElem as utilCopyElem } from './copy-elem.ts'
@@ -937,13 +938,14 @@ export const createDrawContext = (canvas: SvgCanvas): DrawContextApi => {
   }
 
   /**
- * End the group context when its group is no longer in the drawing (undo or redo took it out, a command deleted it).
- * Kept current, a detached group takes every new shape, paste and duplicate out of the drawing, where it is lost. Every
+ * End the group context when its group is no longer in the drawing (undo or redo took it out, a command deleted it), or
+ * was locked or hidden. Kept current, such a group takes every new shape, paste and duplicate where it is lost: out of
+ * the drawing, unseen, or beyond selecting. Every
  * step that lands or is shown asks this (undo.ts).
  */
   const leaveContextIfGone = (): void => {
     const group = svgCanvas.getCurrentGroup()
-    if (group && !svgCanvas.getSvgContent().contains(group)) leaveContext()
+    if (group && (!svgCanvas.getSvgContent().contains(group) || isOutOfReach(group))) leaveContext()
   }
 
   /**

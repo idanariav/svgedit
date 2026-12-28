@@ -5,7 +5,7 @@
  * A shape takes part when it is a plain filled `<path>` in the same layer or group as the blob, painted the same way
  * (fill, fill and element opacity, no stroke), without a transform of its own or live geometry behind its `d`, and it
  * touches the blob (its outline crosses the blob's, or one lies inside the other). With `onlySelected`, only the selected
- * ones. The union is the Pathfinder's (`boolean-ops.ts`), so a blob that bridges two shapes joins all three.
+ * ones; never a locked or hidden shape. The union is the Pathfinder's (`boolean-ops.ts`), so a blob that bridges two shapes joins all three.
  *
  * @module blob-merge
  * @license MIT
@@ -15,6 +15,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import { getPaperScope } from './paper-utils.ts'
 import { LIVE_ATTRS } from './path-join.ts'
 import { BRUSH_ATTR } from './brush-model.ts'
+import { isOutOfReach } from './object-state.ts'
 import { warn } from '../common/logger.ts'
 
 /** The paint a blob is merged by: shapes with the same one are one shape. */
@@ -63,7 +64,7 @@ export const mergeBlob = (canvas: SvgCanvas, blob: Element, onlySelected: boolea
   const look = lookOf(blob)
   const selected = new Set(canvas.getSelectedElements().filter(Boolean))
   const touching = [...(blob.parentElement?.children ?? [])].filter((el) =>
-    el !== blob && mergeable(el) && lookOf(el) === look && (!onlySelected || selected.has(el)) &&
+    el !== blob && mergeable(el) && !isOutOfReach(el) && lookOf(el) === look && (!onlySelected || selected.has(el)) &&
     outlinesTouch(el.getAttribute('d') ?? '', blob.getAttribute('d') ?? ''))
   if (!touching.length) return blob
   canvas.selectOnly([...touching, blob], true)
