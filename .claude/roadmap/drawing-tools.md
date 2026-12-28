@@ -62,6 +62,7 @@ Done: line / rectangle / ellipse / regular polygon recognition, scribble-to-dele
 - **Returns to Select after a created shape**, like every drawing tool (Alt at release or tool lock keeps it). A Shaper-specific "stay in the tool" preference would suit sketching several shapes in a row.
 - **Scribble hit-testing is sample-based** (`strokeTouches`): spacing is ≥ 0.5 document units and at most 2,000 samples, so a hairline crossed by a very long scribble at very low zoom can be missed. Text and images are tested by their bounding box.
 - No options bar (waits for the `options()` tool hook).
+- **Recognition of very flat strokes**: a rectangle thinner than about 1:10 reads as an ellipse, and one traced round several times flatter than about 1:10 simplifies to nothing and can read as an ellipse rather than a scribble (both inherited from `recognize.rs`; nothing is deleted by either).
 
 ## Pencil and Smooth Path fit (`core/path-fit.js`): follow-ups from T2.15
 

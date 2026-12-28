@@ -218,6 +218,36 @@ describe('recognize', () => {
     assert.equal(recognize(curl), null)
   })
 
+  // A flat loop turns back sharply at both ends, as a scribble does; reading it as one deleted what it was drawn round.
+  it('a flat ellipse or a thin rectangle is never a scribble, wherever it starts', () => {
+    const ellipse = (h) => (t) => P(100 * Math.cos(TAU * t), h / 2 * Math.sin(TAU * t))
+    const corners = (h) => [P(0, 0), P(200, 0), P(200, h), P(0, h)]
+    for (const h of [5, 15, 30, 50]) {
+      for (const deg of [0, 30, 45]) {
+        for (const start of [0, 0.13, 0.25, 0.4, 0.6, 0.8]) {
+          for (const turns of [1, 1.1]) { // closed, and a little past where it began
+            const loop = Array.from({ length: 121 }, (_, i) => ellipse(h)(start + turns * i / 120)).map(xform(300, 300, deg))
+            assert.notEqual(recognize(loop)?.type, 'scribble', `ellipse ${h} ${deg} ${start} ${turns}`)
+          }
+          const rect = rotateLeft(wobbly(corners(h), 40, 0.4).slice(0, -1), Math.round(start * 160))
+          assert.notEqual(recognize([...rect, rect[0]].map(xform(300, 300, deg)))?.type, 'scribble', `rect ${h} ${deg} ${start}`)
+        }
+      }
+    }
+  })
+
+  it('going over a flat area back and forth is still a scribble', () => {
+    const through = (pts) => pts.slice(1).flatMap((b, i) => Array.from({ length: 20 }, (_, j) => lerp(pts[i], b, j / 20)))
+    // out, back, out: ends away from the start
+    assert.equal(recognize(through([P(0, 0), P(200, 20), P(0, 40), P(200, 60)]))?.type, 'scribble')
+    // out and back twice, ending where it began
+    assert.equal(recognize(through([P(0, 0), P(200, 20), P(0, 40), P(200, 60), P(0, 0)]))?.type, 'scribble')
+    // a tall zig-zag of few strokes crosses itself once closed
+    assert.equal(recognize(through([P(0, 0), P(100, 0), P(0, 100), P(100, 100)]))?.type, 'scribble')
+    // round and round
+    assert.equal(recognize(Array.from({ length: 361 }, (_, i) => P(100 * Math.cos(TAU * i / 120), 30 * Math.sin(TAU * i / 120))))?.type, 'scribble')
+  })
+
   it('a scribble reports the box it covers', () => {
     const z = Array.from({ length: 40 }, (_, i) => P(100 + (i % 2) * 60, 100 + i * 2))
     assert.deepEqual(recognize(z).rect, { x: 100, y: 100, width: 60, height: 78 })

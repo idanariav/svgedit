@@ -9,7 +9,8 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| Tool options bar (kept controls, focused field, "⋯" popover) | 2026-12-28 | toolOptionsBar.ts |  |
+| Shaper tool (recognition, scribble delete) | 2026-12-28 | ext-shaper.ts, shape-recognize.ts | |
+| Tool options bar (kept controls, focused field, "⋯" popover) | 2026-12-28 | toolOptionsBar.ts | a46c48af |
 | CSS transforms on load (transform-origin, style transform, text perspective round trip) | 2026-12-28 | transform-origin.ts, sanitize.ts (style transform) | f27840f9 |
 | Shape library (save selection, insert, stored user shapes) | 2026-12-27 | userShapes.ts, addToShapeLibrary.ts, ext-shapes.ts | 0b108be7 |
 | Duplicate, copy/paste, flip and align (selected-element operations) | 2026-12-27 | selected-elem.ts, paste-elem.ts, group-detach.ts | 83d0f6f9 |

@@ -142,4 +142,62 @@ test.describe('Shaper tool', () => {
     await draw(page, zig)
     await expect(page.locator('#svgcontent #ring')).toHaveCount(1)
   })
+
+  test('a rough flat ellipse drawn around things is an ellipse, not a scribble over them', async ({ page }) => {
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer"><title>Layer 1</title><rect id="word" x="180" y="185" width="200" height="30" fill="#ffcc00" /></g>
+    </svg>`)
+    // started at the top of the loop, as a circling stroke often is
+    await draw(page, Array.from({ length: 73 }, (_, i) => {
+      const a = -Math.PI / 2 + 2 * Math.PI * i / 72
+      return { x: 280 + 130 * Math.cos(a), y: 200 + 28 * Math.sin(a) }
+    }))
+    await expect(page.locator('#svgcontent #word')).toHaveCount(1)
+    await expect(layer(page).locator('> ellipse')).toHaveCount(1)
+  })
+
+  test('a click whose pointer wobbles draws nothing', async ({ page }) => {
+    const before = await undoSize(page)
+    await draw(page, [{ x: 200, y: 200 }, { x: 202, y: 200 }, { x: 203, y: 200 }])
+    expect(await layer(page).locator('> *:not(title)').count()).toBe(0)
+    expect(await undoSize(page)).toBe(before)
+  })
+
+  test('a scribble leaves hidden objects, and groups it only meets in a hidden part, alone', async ({ page }) => {
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer">
+        <title>Layer 1</title>
+        <rect id="shown" x="100" y="100" width="80" height="80" fill="#ffcc00" />
+        <rect id="hidden" x="200" y="100" width="80" height="80" fill="#00ccff" display="none" />
+        <rect id="invisible" x="300" y="100" width="80" height="80" fill="#00ccff" visibility="hidden" />
+        <g id="hidden_group" display="none"><rect x="200" y="200" width="80" height="80" fill="#000000" /></g>
+        <g id="group"><rect x="500" y="400" width="20" height="20" fill="#000000" /><rect x="300" y="200" width="80" height="80" fill="#000000" display="none" /></g>
+        <text id="hidden_text" x="120" y="250" font-size="40" display="none">words</text>
+      </g>
+    </svg>`)
+    const zig = Array.from({ length: 60 }, (_, i) => ({ x: 90 + (i % 2) * 300, y: 105 + i * 3 }))
+    await draw(page, zig)
+    await expect(page.locator('#svgcontent #shown')).toHaveCount(0)
+    for (const id of ['hidden', 'invisible', 'hidden_group', 'group', 'hidden_text']) await expect(page.locator(`#svgcontent #${id}`)).toHaveCount(1)
+  })
+
+  test('a scribble on a hidden layer deletes nothing', async ({ page }) => {
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer" display="none"><title>Layer 1</title><rect id="unseen" x="100" y="100" width="80" height="80" fill="#ffcc00" /></g>
+    </svg>`)
+    await draw(page, Array.from({ length: 30 }, (_, i) => ({ x: 90 + (i % 2) * 100, y: 105 + i * 2 })))
+    await expect(page.locator('#svgcontent #unseen')).toHaveCount(1)
+  })
+
+  test('a scribble over a placed copy (<use>) deletes it, and one over empty space beside it does not', async ({ page }) => {
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+      <defs><symbol id="sym" overflow="visible"><rect width="80" height="80" fill="#000000" /></symbol></defs>
+      <g class="layer"><title>Layer 1</title><use id="copy" x="300" y="300" href="#sym" /></g>
+    </svg>`)
+    const zig = (x, y) => Array.from({ length: 24 }, (_, i) => ({ x: x + (i % 2) * 70, y: y + i * 3 }))
+    await draw(page, zig(40, 40))
+    await expect(page.locator('#svgcontent #copy')).toHaveCount(1)
+    await draw(page, zig(305, 305))
+    await expect(page.locator('#svgcontent #copy')).toHaveCount(0)
+  })
 })

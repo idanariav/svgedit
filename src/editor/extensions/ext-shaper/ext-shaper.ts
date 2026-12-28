@@ -88,14 +88,19 @@ export const sampleStroke = (pts: { x: number, y: number }[]): { x: number, y: n
  * tested with the browser's own `isPointInFill` / `isPointInStroke`, but only
  * for paint the element actually has (browsers disagree about `fill="none"`).
  * Groups recurse; anything else (text, images) falls back to its bounding box.
+ * What is hidden is never touched: a scribble deletes only what can be seen.
  * @param samples in the space of `base`
  * @param base the screen matrix of the space the samples are in
  */
 export const strokeTouches = (el: Element, samples: { x: number, y: number }[], base: Matrix): boolean => {
   if (el.hasAttribute('data-se-ephemeral') || el.hasAttribute('data-frame')) return false
+  const style = getComputedStyle(el)
+  if (style.display === 'none') return false
   if (el.tagName === 'g' || el.tagName === 'a') {
+    // a hidden group's child may still state itself visible, so only the leaves answer for `visibility`
     return [...el.children].some((child) => strokeTouches(child, samples, base))
   }
+  if (style.visibility === 'hidden' || style.visibility === 'collapse') return false
   const geom = el as SVGGeometryElement
   const ctm = geom.getScreenCTM?.()
   if (!ctm || !Number.isFinite(ctm.a * ctm.d - ctm.b * ctm.c) || ctm.a * ctm.d - ctm.b * ctm.c === 0) return false
@@ -106,7 +111,6 @@ export const strokeTouches = (el: Element, samples: { x: number, y: number }[], 
     const box = geom.getBBox()
     return local.some((p) => p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height)
   }
-  const style = getComputedStyle(el)
   const filled = style.fill !== 'none' && style.fill !== ''
   const stroked = style.stroke !== 'none' && style.stroke !== '' && parseFloat(style.strokeWidth) !== 0
   return local.some((p) => (filled && geom.isPointInFill(p)) || (stroked && geom.isPointInStroke(p)))
@@ -183,6 +187,10 @@ export default defineFeature({
       const parent = svgCanvas.getCurrentGroup() || svgCanvas.getCurrentDrawing().getCurrentLayer()
       const base = (parent as SVGGraphicsElement | null)?.getScreenCTM?.()
       if (!parent || !base) return []
+      // a hidden layer (or entered group) shows nothing to scribble over
+      for (let p: Element | null = parent; p && p !== svgCanvas.getSvgContent(); p = p.parentElement) {
+        if (getComputedStyle(p).display === 'none') return []
+      }
       const samples = sampleStroke(points)
       const box = samples.reduce((b, p) => ({
         x1: Math.min(b.x1, p.x), y1: Math.min(b.y1, p.y), x2: Math.max(b.x2, p.x), y2: Math.max(b.y2, p.y)
@@ -234,6 +242,8 @@ export default defineFeature({
 
       pointerUp (ctx, ev) {
         if (!stroke) return 'cancel'
+        // a press that never became a drag is a click (core/pointer-intent.ts): a wobble of a few pixels draws nothing
+        if (!ev.dragging) return 'cancel'
         const { points } = stroke
         points.push({ x: ev.rawX, y: ev.rawY })
         stroke = null

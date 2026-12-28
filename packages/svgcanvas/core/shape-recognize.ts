@@ -4,7 +4,8 @@
  * The stroke is classified by how closed it is, how many corners survive a coarse polyline
  * simplification independent of where drawing began, its edge/angle fit and how well it fills
  * its bounding box. Samples are spaced by distance so pointer speed does not bias the fit. A
- * zig-zag stroke with several reversals is a scribble (the Shaper deletes what it covers).
+ * zig-zag stroke with several reversals, that is not one outline drawn round once, is a scribble (the Shaper deletes what
+ * it covers).
  *
  * DOM-free: points in, a description out. Ported from VectorCraft
  * (https://github.com/storytold/vectorcraft), `crates/geom/src/recognize.rs`, MIT OR Apache-2.0.
@@ -183,6 +184,41 @@ const area = (poly: Point[]): number => {
     sum += (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
   }
   return Math.abs(sum) / 2
+}
+
+/**
+ * The convex hull of `pts` (monotone chain), in order round it.
+ */
+const hull = (pts: Point[]): Point[] => {
+  const sorted = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y)
+  const half = (points: Point[]): Point[] => {
+    const out: Point[] = []
+    for (const p of points) {
+      while (out.length > 1) {
+        const a = out[out.length - 2]
+        const b = out[out.length - 1]
+        if ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) > 0) break
+        out.pop()
+      }
+      out.push(p)
+    }
+    out.pop()
+    return out
+  }
+  return [...half(sorted), ...half(sorted.reverse())]
+}
+
+/**
+ * Is the stroke one outline, drawn round once: about as long as its convex hull and enclosing most of it? A scribble goes
+ * over the same ground again (longer) or crosses itself (less area). A flat ellipse or a thin rectangle "reverses" at both
+ * ends just as a scribble does, so reversals alone would delete what it was drawn round.
+ */
+const isOutline = (pts: Point[], size: number): boolean => {
+  const h = hull(pts)
+  if (h.length < 3) return false
+  // the hand's jitter is not distance travelled
+  const travelled = pathLen(simplify(pts, size * 0.02))
+  return travelled <= 1.3 * pathLen([...h, h[0]]) && area(pts) >= 0.75 * area(h)
 }
 
 /**
@@ -369,16 +405,9 @@ export const recognize = (stroke: Point[]): Recognized | null => {
   const last = pts[pts.length - 1]
   const chord = dist(first, last)
 
-  // Scribble: several sharp reversals packed into a small area relative to the stroke length.
-  if (reversals(pts, size * 0.08) >= 2 && len > 1.5 * size) {
-    // An equilateral triangle turns 120° at its vertices: drawing noise can make all three turns
-    // just exceed the reversal threshold. Its closed, straight edges and substantial area
-    // distinguish it from a deletion scribble.
-    const corners = closedCorners(pts, size * 0.12)
-    const triangle = chord <= 0.25 * size && corners.length === 3 && area(pts) > 0.2 * size * size &&
-      isPolygonal(pts, corners, size, 0.055)
-    if (!triangle) return { type: 'scribble', rect: b }
-  }
+  // Scribble: several sharp reversals packed into a small area relative to the stroke length, and no single outline
+  // (a flat ellipse, a thin rectangle, a noisy triangle turns that sharply too).
+  if (reversals(pts, size * 0.08) >= 2 && len > 1.5 * size && !isOutline(pts, size)) return { type: 'scribble', rect: b }
 
   // Line: every point near the chord.
   const maxDev = pts.reduce((m, p) => Math.max(m, distToSegment(p, first, last)), 0)

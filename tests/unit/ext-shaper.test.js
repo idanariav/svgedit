@@ -103,6 +103,15 @@ describe('strokeTouches', () => {
     assert.equal(strokeTouches(hidden, [P(1, 1)], IDENTITY), false)
   })
 
+  it('never touches what is hidden, in a group or not', () => {
+    const style = { fill: 'rgb(0, 0, 0)', stroke: 'none', strokeWidth: '1' }
+    for (const hidden of [{ display: 'none' }, { visibility: 'hidden' }]) {
+      const el = geometry({ ...style, inFill: () => true })
+      vi.spyOn(window, 'getComputedStyle').mockReturnValue({ ...style, ...hidden })
+      assert.equal(strokeTouches(el, [P(1, 1)], IDENTITY), false)
+    }
+  })
+
   it('looks inside groups', () => {
     const group = document.createElementNS(NS.SVG, 'g')
     group.append(geometry({ fill: 'none', stroke: 'none' }), geometry({ fill: 'rgb(0, 0, 0)', stroke: 'none', inFill: () => true }))
@@ -144,6 +153,7 @@ describe('ext-shaper', () => {
     screenX: x,
     screenY: y,
     dragDistance: 0,
+    dragging: true,
     button: 0,
     event: {},
     mods: { shift: false, alt: false, ctrl: false, meta: false, mod: false }
@@ -294,6 +304,11 @@ describe('ext-shaper', () => {
     svgContent.getScreenCTM = () => IDENTITY
     const zig = Array.from({ length: 40 }, (_, i) => P(100 + (i % 2) * 60, 100 + i * 2))
     assert.equal(stroke(zig), 'cancel')
+  })
+
+  it('a press that never became a drag draws nothing', () => {
+    tools.shaper.pointerDown(ctx, ev(0, 0))
+    assert.equal(tools.shaper.pointerUp(ctx, { ...ev(3, 0), dragging: false }), 'cancel')
   })
 
   it('cancel() forgets a stroke in progress', () => {
