@@ -241,6 +241,11 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
       }
     }
 
+    // null-paint: a missing paint written as the word, which no renderer reads
+    for (const name of ['fill', 'stroke']) {
+      if (el.getAttribute(name) === 'null') add('null-paint', `<${tag}> ${name}="null" is not a paint`, el)
+    }
+
     // bad-number
     for (const name of NUMERIC_ATTRS) {
       const value = el.getAttribute(name)

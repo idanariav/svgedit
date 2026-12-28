@@ -328,6 +328,7 @@
 | `layerCommands.ts` | The registry commands that act on several layers at once (merge, flatten, reverse, collect, hide / lock the others), thin wrappers over `svgCanvas` `layer-batch` |
 | `locale.ts` | Localizing script for SVG-edit UI |
 | `MainMenu.ts` | Export, Preferences, Tablet / Mobile mode toggles (`clickTabletMode`, `clickMobileMode`), Hotkey Manager launcher (`tool_hotkeys` → opens `se-hotkey-dialog`), Favorites launcher (`tool_favorites` → opens… |
+| `markerRefs.ts` | Who draws with a `<marker>`: asked before an arrowhead is removed, resized or given an id, because clone and paste give a copy its own heads but an imported file, or a mirror twin, shares them |
 | `paletteCommands.ts` | The palette as files: export the palette strip (or every colour the drawing uses) as a GIMP palette, a hex list or JSON, and import one of those files as the palette |
 | `panelCommands.ts` | The commands behind the panel / menu buttons, as real registry commands (see commands.js, coreCommands.js) |
 | `panelI18n.ts` | Localise the literal English labels in the static panel templates (RightPanel.html / TopPanel.html) |

@@ -15,7 +15,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'zero-width-stroke', 'active-content'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -364,5 +364,20 @@ describe('repair-drawings: lost-text-rail', () => {
     expect(repair.run(bad)).toBe(fixed)
     expect(codes(fixed)).not.toContain('dangling-ref')
     expect(repair.run(fixed)).toBe(fixed)
+  })
+})
+
+describe('repair-drawings: null-marker-paint', () => {
+  const head = (paint) => `<svg xmlns="http://www.w3.org/2000/svg" id="svgcontent"><defs><marker id="mkr_end_a" se_type="triangle"><path d="M0,0 L1,1" ${paint}/></marker></defs><g class="layer"><title>L</title><line marker-end="url(#mkr_end_a)"/></g></svg>`
+  const parse = (svg) => new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+
+  it('drops the paint written as "null", which checkDrawing reports', () => {
+    const bad = head('fill="null" stroke="null"')
+    expect(checkDrawing(parse(bad)).map((f) => f.code)).toContain('null-paint')
+    const out = repairSvg(bad)
+    expect(out.applied).toEqual(['null-marker-paint'])
+    expect(checkDrawing(parse(out.source))).toEqual([])
+    const good = head('fill="#000000" stroke="none"')
+    expect(repairSvg(good)).toEqual({ source: good, applied: [] })
   })
 })

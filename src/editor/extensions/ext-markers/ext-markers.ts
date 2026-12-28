@@ -3,6 +3,7 @@ import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { defineFeature } from '../defineFeature.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
 import { placeSection } from '../../panels/panelSections.ts'
+import { markerUsedElsewhere, freeMarkerId, copyMarker } from '../../markerRefs.ts'
 /**
  * @file ext-markers.ts
  *
@@ -101,8 +102,20 @@ export default defineFeature({
  * @param elem - A graphic element will have an attribute like marker-start
  * @returns The marker element that is linked to the graphic element
      */
-    /** What a head of `elem` is painted with: a width stroke is a filled outline, so its paint is the fill. */
-    const paintOf = (elem: Element): string | null => elem.getAttribute(elem.hasAttribute('se:taper-d') ? 'fill' : 'stroke')
+    /**
+     * What a head of `elem` is painted with: a width stroke is a filled outline, so its paint is the fill. A paint the
+     * element does not name is its group's.
+     */
+    const paintOf = (elem: Element): string => {
+      const prop = elem.hasAttribute('se:taper-d') ? 'fill' : 'stroke'
+      for (let node: Element | null = elem; node && node !== svgCanvas.getSvgContent(); node = node.parentElement) {
+        const value = (node as SVGElement).style?.getPropertyValue(prop) || node.getAttribute(prop)
+        if (value && value !== 'inherit') return value
+      }
+      // no attribute names one: a class in the file's own stylesheet may
+      return getComputedStyle(elem).getPropertyValue(prop) || 'none'
+    }
+    const isOpen = (seType: string): boolean => seType.endsWith('_o') || strokeOnly.includes(seType)
     /** Where `elem` names its head: `marker-*`, or `se:head-*` on a width stroke, whose outline draws it. */
     const refAttr = (elem: Element, attr: 'marker-start' | 'marker-mid' | 'marker-end'): string =>
       elem.hasAttribute('se:taper-d') ? attr.replace('marker-', 'se:head-') : attr
@@ -177,12 +190,8 @@ export default defineFeature({
       if (!marker) return undefined
 
       const mel = addElem(markerTypes[seType] as import('@svgedit/svgcanvas').SVGElementJSON)
-      const fillcolor = (seType.substr(-2) === '_o' || strokeOnly.includes(seType))
-        ? 'none'
-        : color
-
-      mel.setAttribute('fill', String(fillcolor))
-      mel.setAttribute('stroke', String(color))
+      mel.setAttribute('fill', isOpen(seType) ? 'none' : color)
+      mel.setAttribute('stroke', color)
       mel.setAttribute('stroke-width', String(strokeWidth))
       marker.append(mel)
 
@@ -199,11 +208,18 @@ export default defineFeature({
     /** Size one head as a percent of the default, as one undo step; an aligned element is trimmed again for the new size. */
     const setMarkerSize = (pos: 'start' | 'mid' | 'end', percent: number): void => {
       const el = svgCanvas.getSelectedElements()[0]
-      const marker = el && getLinked(el, `marker-${pos}`)
+      let marker = el && getLinked(el, `marker-${pos}`)
       if (!marker?.hasAttribute('se_type') || !(percent > 0)) return
       const size = String(Math.round(DEFAULT_SIZE * percent) / 100)
       if (marker.getAttribute('markerWidth') === size) return
       svgCanvas.transact('Marker size', () => {
+        const ref = refAttr(el, `marker-${pos}`)
+        // a head others draw with too is left to them
+        if (markerUsedElsewhere(svgCanvas, marker as Element, el, ref)) {
+          svgCanvas.changeSelectedAttribute(ref, copyMarker(svgCanvas, marker as Element, el, pos), [el])
+          marker = getLinked(el, `marker-${pos}`) as Element
+        }
+        marker = marker as Element
         marker.setAttribute('markerWidth', size)
         marker.setAttribute('markerHeight', size)
         if (el.hasAttribute('se:taper-d')) svgCanvas.redrawWidthStroke(el)
@@ -230,25 +246,15 @@ export default defineFeature({
         element: 'polyline',
         attr: {
           points: (p1.x + ',' + p1.y + ' ' + ((p1.x + p2.x) / 2) + ',' + ((p1.y + p2.y) / 2) + ' ' + p2.x + ',' + p2.y),
-          stroke: (elem.getAttribute('stroke') as string),
-          // A missing stroke-width means the SVG initial value of 1 — pass
-          // that through explicitly, since assignAttributes would otherwise
-          // set the attribute to the literal string "null".
-          'stroke-width': elem.getAttribute('stroke-width') ?? 1,
-          fill: 'none',
-          opacity: elem.getAttribute('opacity') || 1
+          fill: 'none'
         }
       })
-      mtypes.forEach((pos) => { // get any existing marker definitions
-        const nam = 'marker-' + pos
-        const m = elem.getAttribute(nam)
-        if (m) { pline.setAttribute(nam, m) }
-      })
-      // Carry over any effect filter (outline/shadow). The polyline reuses the
-      // line's id below, so the filter url still resolves; without this the
-      // halo/shadow would be dropped when a mid-marker forces the conversion.
-      const filterAttr = elem.getAttribute('filter')
-      if (filterAttr) { pline.setAttribute('filter', filterAttr) }
+      // It is the same object: everything but the line's geometry (and the trim of it) goes along, the title too.
+      const geometry = ['id', 'fill', 'x1', 'y1', 'x2', 'y2', 'se:arrow-align', 'se:arrow-pts', 'se:arrow-trim']
+      for (const { namespaceURI, name, value } of elem.attributes) {
+        if (!geometry.includes(name)) pline.setAttributeNS(namespaceURI, name, value)
+      }
+      pline.append(...elem.childNodes)
       const align = svgCanvas.getArrowAlign(elem)
 
       elem.insertAdjacentElement('afterend', pline)
@@ -269,14 +275,14 @@ export default defineFeature({
         const markerName = `marker-${pos}` as 'marker-start' | 'marker-mid' | 'marker-end'
         let el = selElems[0]
         const marker = getLinked(el, markerName)
-        if (marker) { marker.remove() }
         const ref = refAttr(el, markerName)
         el.removeAttribute(ref)
+        if (marker && !markerUsedElsewhere(svgCanvas, marker, el)) { marker.remove() }
         let val = markerType
         if (val === '') { val = 'nomarker' }
         if (val !== 'nomarker') {
           // Set marker on element
-          const id = 'mkr_' + pos + '_' + el.id
+          const id = freeMarkerId(svgCanvas, el, pos)
           addMarker(id, val)
           svgCanvas.changeSelectedAttribute(ref, 'url(#' + id + ')')
           if (el.tagName === 'line' && pos === 'mid') {
@@ -303,10 +309,9 @@ export default defineFeature({
         if (!marker.hasAttribute('se_type')) { return } // not created by this extension
         const ch = marker.lastElementChild
         if (!ch) { return }
-        const curfill = ch.getAttribute('fill')
-        const curstroke = ch.getAttribute('stroke')
-        if (curfill && curfill !== 'none') { ch.setAttribute('fill', String(color)) }
-        if (curstroke && curstroke !== 'none') { ch.setAttribute('stroke', String(color)) }
+        // from the kind, not from what the head shows now: a line that had no stroke gets its heads back
+        ch.setAttribute('fill', isOpen(marker.getAttribute('se_type') as string) ? 'none' : color)
+        ch.setAttribute('stroke', color)
       })
     }
 
@@ -327,10 +332,10 @@ export default defineFeature({
         const partners = (other: Element) => other.getAttribute('se:mirror-of') === el.id || el.getAttribute('se:mirror-of') === other.id
         const shared = Array.from(svgCanvas.getSvgContent().querySelectorAll('*'))
           .some((other) => other !== el && other.getAttribute(ref) === url && !partners(other))
-        const newMarkerId = 'mkr_' + pos + '_' + el.id
-        if (shared && url !== `url(#${newMarkerId})`) {
-          addMarker(newMarkerId, (marker.getAttribute('se_type') as string), el)
-          svgCanvas.changeSelectedAttribute(ref, 'url(#' + newMarkerId + ')', [el])
+        // the element the marker is named after keeps it
+        if (shared && url !== `url(#mkr_${pos}_${el.id})`) {
+          svgCanvas.changeSelectedAttribute(ref, copyMarker(svgCanvas, marker, el, pos), [el])
+          colorChanged(el)
           svgCanvas.syncArrowAlign(el)
           svgCanvas.call('changed', selElems)
         }

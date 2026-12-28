@@ -245,6 +245,18 @@ describe('styleCopy', () => {
       expect(a.hasAttribute('marker-end')).toBe(false)
     })
 
+    it('leaves the other shape its head when the target\'s own marker name is shared', () => {
+      marker('mkr_end_a', { se_type: 'box' })
+      marker('mkr_end_c', { se_type: 'star' })
+      const a = make('line', { id: 'a', 'marker-end': 'url(#mkr_end_a)' })
+      const b = make('line', { id: 'b', 'marker-end': 'url(#mkr_end_a)' })
+      copyStyle(editor, make('line', { id: 'c', 'marker-end': 'url(#mkr_end_c)' }), [a])
+      expect(a.getAttribute('marker-end')).toBe('url(#mkr_end_a_2)')
+      expect(document.getElementById('mkr_end_a_2').getAttribute('se_type')).toBe('star')
+      expect(b.getAttribute('marker-end')).toBe('url(#mkr_end_a)')
+      expect(document.getElementById('mkr_end_a').getAttribute('se_type')).toBe('box')
+    })
+
     it('does not give a <line> a mid marker', () => {
       marker('m1', { se_type: 'box' })
       const source = make('path', { 'marker-mid': 'url(#m1)' })

@@ -283,6 +283,14 @@ export const REPAIRS = [
       source.includes(`id="${id}"`) ? attr : '')
   },
   {
+    // An arrowhead picked for a line that took its stroke from its group was painted fill="null" stroke="null"
+    // (checkDrawing's `null-paint`). Both are ignored by every renderer, so dropping them leaves the picture unchanged; the
+    // head takes the line's colour at the line's next edit.
+    name: 'null-marker-paint',
+    run: (source) => source.replace(/<marker\b[^>]*\sse_type="[^"]*"[\s\S]*?<\/marker>/g, (marker) =>
+      marker.replace(/\s(?:fill|stroke)="null"/g, ''))
+  },
+  {
     // A turn baked into a width stroke scaled its width by the matrix's diagonal, which a quarter turn takes to zero
     // (checkDrawing's `se:taper-style` rule). The outline drawn is still right but the width is lost and the next edit
     // would draw it 1 unit wide: drops the live data and keeps the outline as a plain filled path.

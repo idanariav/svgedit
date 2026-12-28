@@ -28,6 +28,7 @@
  * @module styleCopy
  */
 
+import { markerUsedElsewhere, copyMarker } from './markerRefs.ts'
 import { TAPER_ATTR, TAPER_DASH_ATTR, parseTaperDash, taperStyleOf } from '@svgedit/svgcanvas/core/width-profile.ts'
 import { WRAP_ATTR, appearanceOf, baseElementOf, type AppearanceSpec } from '@svgedit/svgcanvas/core/paint-layers.ts'
 import { NS } from '@svgedit/svgcanvas/core/namespaces.ts'
@@ -202,11 +203,6 @@ const linkedMarker = (svgCanvas: import('@svgedit/svgcanvas').default, el: Eleme
   return m ? svgCanvas.getElement(m[1]) : null
 }
 
-/** Whether an element other than `el` draws with `marker`. */
-const usedByOthers = (svgCanvas: import('@svgedit/svgcanvas').default, marker: Element, el: Element): boolean =>
-  [...svgCanvas.getSvgContent().querySelectorAll('[marker-start], [marker-mid], [marker-end]')]
-    .some((other) => other !== el && MARKER_POSITIONS.some((pos) => linkedMarker(svgCanvas, other, `marker-${pos}`) === marker))
-
 /** Give `target` a copy of `source`'s markers (cloned: marker ids are per element). */
 const copyMarkers = (svgCanvas: import('@svgedit/svgcanvas').default, source: Element, target: Element): void => {
   if (!MARKER_TAGS.has(tag(source)) || !MARKER_TAGS.has(tag(target))) return
@@ -216,23 +212,20 @@ const copyMarkers = (svgCanvas: import('@svgedit/svgcanvas').default, source: El
     const old = linkedMarker(svgCanvas, target, attr)
     const from = linkedMarker(svgCanvas, source, attr)
     // (a mirror twin, or a copy made without its <defs>, shares its source's marker)
-    if (old && old !== from && old.hasAttribute('se_type') && !usedByOthers(svgCanvas, old, target)) old.remove()
+    if (old && old !== from && old.hasAttribute('se_type') && !markerUsedElsewhere(svgCanvas, old, target, attr)) old.remove()
     if (!from) {
       target.removeAttribute(attr)
     } else if (!from.hasAttribute('se_type')) {
       target.setAttribute(attr, source.getAttribute(attr) ?? '') // not ours (imported): share it
     } else {
-      const id = `mkr_${pos}_${target.id}`
+      const own = `mkr_${pos}_${target.id}`
       // the source already draws with the target's own marker: cloning it over itself would leave neither
-      if (from.id === id) {
-        target.setAttribute(attr, `url(#${id})`)
+      if (from.id === own) {
+        target.setAttribute(attr, `url(#${own})`)
         continue
       }
-      svgCanvas.getElement(id)?.remove()
-      const clone = from.cloneNode(true) as Element
-      clone.setAttribute('id', id)
-      from.after(clone)
-      target.setAttribute(attr, `url(#${id})`)
+      target.removeAttribute(attr)
+      target.setAttribute(attr, copyMarker(svgCanvas, from, target, pos))
     }
   }
 }
