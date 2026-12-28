@@ -420,6 +420,19 @@ test.describe('Text to outlines', () => {
     expect(await page.evaluate(() => document.getElementById('t').tagName)).toBe('text')
   })
 
+  test('the outlines of the text\'s own paint keep its palette link, a run painted otherwise does not', async ({ page }) => {
+    await page.evaluate(() => {
+      const t = document.getElementById('t')
+      t.innerHTML = '<tspan x="40" y="100">Hello <tspan fill="#0000ff">fi</tspan></tspan>'
+      t.setAttribute('se:fill-swatch', 'p6')
+      window.svgEditor.svgCanvas.selectOnly([t], true)
+    })
+    await page.evaluate(() => window.svgEditor.commands.run('tool_text_outlines'))
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll('#svgcontent text').length)).toBe(0)
+    const links = await page.evaluate(() => [...document.querySelectorAll('#t > path')].map((p) => `${p.getAttribute('fill')} ${p.getAttribute('se:fill-swatch')}`).sort())
+    expect(links).toEqual(['#0000ff null', '#cc0000 p6'])
+  })
+
   test('keeps the blend mode of the text', async ({ page }) => {
     await page.evaluate(() => window.svgEditor.commands.run('transparency_blend_mode', { mode: 'multiply' }))
     await page.evaluate(() => window.svgEditor.commands.run('tool_text_outlines'))

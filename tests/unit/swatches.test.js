@@ -1,6 +1,6 @@
 import { element, getAttr } from '../../packages/svgcanvas/core/model/node.ts'
 import { findById } from '../../packages/svgcanvas/core/model/edit.ts'
-import { normalizeHex, linkSwatch, recolorSwatch } from '../../packages/svgcanvas/core/swatches.ts'
+import { normalizeHex, linkSwatch, recolorSwatch, movedSwatchLink } from '../../packages/svgcanvas/core/swatches.ts'
 
 const a = (o) => Object.entries(o).map(([name, value]) => ({ name, value }))
 const shape = (id, o = {}) => element('rect', a({ id, x: '0', y: '0', width: '10', height: '10', fill: '#ff0000', ...o }))
@@ -58,5 +58,19 @@ describe('palette links', () => {
     const r = linked()
     expect(recolorSwatch(r, 'p6', '#ff0000', '#ff0000')).toBe(r)
     expect(recolorSwatch(r, 'p6', 'notacolour', '#00f')).toBe(r)
+  })
+})
+
+describe('a paint that moves', () => {
+  const read = (attrs) => (name) => attrs[name] ?? null
+
+  it('takes its link, replacing whatever the other property had', () => {
+    expect(movedSwatchLink(read({ 'se:stroke-swatch': 'p6', 'se:fill-swatch': 'p1' }), 'stroke', 'fill'))
+      .toEqual({ 'se:fill-swatch': 'p6', 'se:stroke-swatch': null })
+  })
+
+  it('leaves no link behind when it had none', () => {
+    expect(movedSwatchLink(read({ 'se:stroke-swatch': 'p1' }), 'fill', 'stroke'))
+      .toEqual({ 'se:stroke-swatch': null, 'se:fill-swatch': null })
   })
 })

@@ -251,7 +251,7 @@ export const createPathOffset = (canvas: SvgCanvas): PathOffsetApi => {
     const drawn = HEAD_POSITIONS.filter(pos => svgCanvas.getRefElem(elem.getAttribute(`marker-${pos}`) ?? '')?.getAttribute('se_type'))
     // a marker that stays (not one of the editor's arrowheads) is sized by the stroke width
     const sized = HEAD_POSITIONS.some(pos => !drawn.includes(pos) && elem.hasAttribute(`marker-${pos}`))
-    const gone = ['transform', 'se:fx-base', ...OBJECT_ATTRS, ...STROKE_ATTRS.filter(name => !(sized && name === 'stroke-width')), ...ARROW_ATTRS, ...drawn.map(pos => `marker-${pos}`)]
+    const gone = ['transform', 'se:fx-base', 'se:stroke-swatch', ...OBJECT_ATTRS, ...STROKE_ATTRS.filter(name => !(sized && name === 'stroke-width')), ...ARROW_ATTRS, ...drawn.map(pos => `marker-${pos}`)]
     const set: Record<string, string | null> = Object.fromEntries(gone.map(name => [name, null]))
     set.stroke = 'none'
     set.style = [...gone, 'stroke', 'mix-blend-mode'].reduce((style, name) => styleWith(style, name, null), elem.getAttribute('style'))
@@ -324,6 +324,8 @@ export const createPathOffset = (canvas: SvgCanvas): PathOffsetApi => {
 
     // The outline is a filled region painted as the stroke was. It is filled non-zero.
     const attrs: Record<string, string> = { fill: paint.stroke, stroke: 'none' }
+    const swatch = elem.getAttribute('se:stroke-swatch')
+    if (swatch) attrs['se:fill-swatch'] = swatch
     const opacity = paint['stroke-opacity'] ?? (paint['fill-opacity'] !== undefined ? '1' : undefined)
     if (opacity !== undefined) attrs['fill-opacity'] = opacity
     if (paint['fill-rule'] === 'evenodd') attrs['fill-rule'] = 'nonzero'

@@ -56,6 +56,7 @@ import type { OutlineOptions } from './width-outline.ts'
 import { parseDashes } from './dash-fit.ts'
 import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR, WIDTH_PROFILE_ATTR, parseProfile, parseTaper, taperStyleOf, parseTaperDash, formatTaperDash, validateTaperDash, formatProfile, validateProfile, endPercents, isProfile } from './width-profile.ts'
 import type { WidthPoint } from './width-profile.ts'
+import { movedSwatchLink } from './swatches.ts'
 
 export { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR } from './width-profile.ts'
 
@@ -297,6 +298,10 @@ export interface TaperStrokeApi {
 export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
   const svgCanvas = canvas
 
+  /** A stroke that becomes a width stroke is painted by the outline's `fill`: its palette link goes there. */
+  const widthSwatch = (elem: Element): Record<string, string | null> =>
+    elem.hasAttribute(TAPER_SOURCE_ATTR) ? {} : movedSwatchLink((name) => elem.getAttribute(name), 'stroke', 'fill')
+
   registerGeometryRemap(TAPER_SOURCE_ATTR, remapTaperSource)
   registerAttrValidator(TAPER_SOURCE_ATTR, pathDataValidator)
   registerAttrValidator(TAPER_ATTR, (value) => {
@@ -388,6 +393,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
 
     const tapered = {
       ...heads,
+      ...widthSwatch(elem),
       [WIDTH_PROFILE_ATTR]: null, // the sliders replace a width profile
       [TAPER_DASH_ATTR]: null,
       ...(dash ? { 'stroke-dasharray': dash.array.join(','), 'stroke-dashoffset': dash.offset ? String(dash.offset) : null } : {}),
@@ -426,6 +432,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     const align = elem.getAttribute(HEAD_ALIGN_ATTR)
     const restored: Record<string, string | null> = {
       ...headMoves(elem, false),
+      ...movedSwatchLink((name) => elem.getAttribute(name), 'fill', 'stroke'),
       [HEAD_ALIGN_ATTR]: null,
       [TAPER_DASH_ATTR]: null,
       ...(dash ? { 'stroke-dasharray': dash.array.join(','), 'stroke-dashoffset': dash.offset ? String(dash.offset) : null } : {}),
@@ -512,6 +519,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
       attrs: {
         ...heads,
         ...tips,
+        ...widthSwatch(elem),
         fill: paint as string,
         'fill-opacity': opacity,
         stroke: 'none',

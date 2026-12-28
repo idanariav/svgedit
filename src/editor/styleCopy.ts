@@ -30,6 +30,7 @@
 
 import { markerUsedElsewhere, copyMarker } from './markerRefs.ts'
 import { TAPER_ATTR, TAPER_DASH_ATTR, parseTaperDash, taperStyleOf } from '@svgedit/svgcanvas/core/width-profile.ts'
+import { movedSwatchLink } from '@svgedit/svgcanvas/core/swatches.ts'
 import { WRAP_ATTR, appearanceOf, baseElementOf, type AppearanceSpec } from '@svgedit/svgcanvas/core/paint-layers.ts'
 import { NS } from '@svgedit/svgcanvas/core/namespaces.ts'
 import { DASH_FIT_ATTR, DASH_FIT_OFFSET_ATTR } from '@svgedit/svgcanvas/core/dash-fit.ts'
@@ -232,10 +233,14 @@ const copyMarkers = (svgCanvas: import('@svgedit/svgcanvas').default, source: El
 
 /** A paint's link to a palette colour goes with the paint; a target keeps none the source does not have. */
 const copySwatchLinks = (source: Element, target: Element): void => {
-  for (const prop of ['fill', 'stroke']) {
-    const id = source.getAttribute(`se:${prop}-swatch`)
-    if (id) target.setAttributeNS(NS.SE, `se:${prop}-swatch`, id)
-    else target.removeAttributeNS(NS.SE, `${prop}-swatch`)
+  const read = (name: string) => source.getAttribute(name)
+  // a width stroke's paint is its outline's fill, and is given as a stroke (`readStyle`)
+  const links = taperStyleOf(source)
+    ? movedSwatchLink(read, 'fill', 'stroke')
+    : { 'se:fill-swatch': read('se:fill-swatch'), 'se:stroke-swatch': read('se:stroke-swatch') }
+  for (const [name, id] of Object.entries(links)) {
+    target.removeAttribute(name)
+    if (id) target.setAttributeNS(NS.SE, name, id)
   }
 }
 

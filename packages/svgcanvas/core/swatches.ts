@@ -10,8 +10,11 @@
  * colour afterwards is not dragged along). A drawing opened after the palette changed keeps the colours it was saved with; its
  * links simply no longer match, so nothing is rewritten on open.
  *
- * Inspired by VectorCraft (https://github.com/storytold/vectorcraft), `crates/color/src/swatch.rs` (global swatches), MIT OR
- * Apache-2.0.
+ * The link names a paint, not a property: a command that moves a paint between `fill` and `stroke` (a width stroke, Stroke to
+ * Path, Scribble, Copy style) takes the link with it (`movedSwatchLink`), or the next edit of the slot would let go of it.
+ *
+ * Inspired by VectorCraft (https://github.com/storytold/vectorcraft), `crates/color/src/swatch.rs` (global swatches; there the
+ * link is part of the paint value, `crates/color/src/lib.rs` `Paint::Solid`, so it moves with it), MIT OR Apache-2.0.
  * @module swatches
  * @license MIT
  */
@@ -24,6 +27,10 @@ import { normalizeOpaque } from './color.ts'
 
 export type PaintProp = 'fill' | 'stroke'
 const linkAttr = (prop: PaintProp): string => `se:${prop}-swatch`
+
+/** The link attributes after the paint of `from` became the paint of `to`, as attribute changes (null: remove). */
+export const movedSwatchLink = (read: (name: string) => string | null, from: PaintProp, to: PaintProp): Record<string, string | null> =>
+  ({ [linkAttr(to)]: read(linkAttr(from)), [linkAttr(from)]: null })
 
 const isEl = (n: ModelNode): n is ModelElement => n.kind === 'element'
 

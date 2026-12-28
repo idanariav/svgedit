@@ -9,7 +9,8 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| Right-click menus (the canvas quick-action menu and the right press itself; the Layers menu's dismissal) | 2026-12-28 | cmenuDialog.ts, positionContextMenu.ts, cmenuLayersDialog.ts, event.ts (right press) | (this commit) |
+| Palette links (a palette colour that stays linked: what moves or copies a paint, and the Recent row) | 2026-12-28 | swatches.ts, sePalette.ts | (this commit) |
+| Right-click menus (the canvas quick-action menu and the right press itself; the Layers menu's dismissal) | 2026-12-28 | cmenuDialog.ts, positionContextMenu.ts, cmenuLayersDialog.ts, event.ts (right press) | 3fc9a9de |
 | Path Offset and Stroke to Path (Expand) | 2026-12-28 | path-offset.ts, seOffsetSettings.ts | ab12c172 |
 | Join paths (the select tool's Join / Close, and a pencil stroke that joins two paths) | 2026-12-28 | path-join.ts, path-edit.ts (join), pencil-tool.ts (join) | 4802aa8f |
 | Area text and text rows (wrapping, row layout, text made of inline `<tspan>` runs) | 2026-12-28 | text-rows.ts, text-wrap.ts, text-frame.ts | 846ae08b |

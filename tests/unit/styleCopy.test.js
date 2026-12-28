@@ -45,6 +45,15 @@ describe('styleCopy', () => {
     expect(target.hasAttribute('fill-opacity')).toBe(false)
   })
 
+  it('a width stroke\'s palette link (on its fill) lands on the stroke it gives', () => {
+    const source = make('path', { fill: '#ef4444', stroke: 'none', 'se:taper-style': '10|#ef4444', 'se:fill-swatch': 'p6', 'se:stroke-swatch': 'p9' })
+    const target = make('rect', { fill: '#000000', 'se:fill-swatch': 'p1' })
+    copyStyle(editor, source, [target])
+    expect(target.getAttribute('stroke')).toBe('#ef4444')
+    expect(target.getAttribute('se:stroke-swatch')).toBe('p6')
+    expect(target.hasAttribute('se:fill-swatch')).toBe(false)
+  })
+
   it('copies the blend mode, and a source without one clears the target\'s (other style declarations stay)', () => {
     const source = make('rect', { style: 'mix-blend-mode: multiply' })
     const target = make('ellipse', { style: 'pointer-events: none' })

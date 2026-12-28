@@ -134,7 +134,7 @@ const writeAttrs = (canvas: Canvas, paint: Element, attrs: Record<string, string
     for (const [attr, value] of Object.entries(attrs)) {
       if (attr === 'opacity' || (TEXT_ATTRS.includes(attr) && !isText(paint))) continue
       // a paint from the class is no longer the palette colour the shape was linked to
-      if ((attr === 'fill' || attr === 'stroke') && paint.getAttribute(attr) !== value) paint.removeAttributeNS(NS.SE, `${attr}-swatch`)
+      if ((attr === 'fill' || attr === 'stroke') && paint.getAttribute(attr) !== value) paint.removeAttribute(`se:${attr}-swatch`)
       set(paint, attr, value)
     }
     // Mirror the normal stroke-width path: paint the stroke beneath the fill so it grows outward (matters for text).

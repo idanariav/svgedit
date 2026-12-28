@@ -57,6 +57,18 @@ const paintOf = (cs: CSSStyleDeclaration): Record<string, string> => {
   return attr
 }
 
+/** The palette links of a run's paints: each is the link of the element, up to the text, that names that paint. */
+const swatchesOf = (run: Element, text: Element, attr: Record<string, string>): Record<string, string> => {
+  const links: Record<string, string> = {}
+  for (const prop of ['fill', 'stroke']) {
+    let owner = run
+    while (owner !== text && !owner.hasAttribute(prop)) owner = owner.parentElement as Element
+    const id = owner.getAttribute(`se:${prop}-swatch`)
+    if (id && attr[prop] && attr[prop] !== 'none') links[`se:${prop}-swatch`] = id
+  }
+  return links
+}
+
 const featuresOf = (cs: CSSStyleDeclaration): Record<string, boolean> => {
   const out: Record<string, boolean> = {}
   const caps = cs.fontVariantCaps
@@ -122,7 +134,8 @@ export const outlineText = (text: SVGTextContentElement, fontFor: (query: FontQu
     const letter = cs.letterSpacing === 'normal' ? 0 : Number.parseFloat(cs.letterSpacing) || 0
     const word = cs.wordSpacing === 'normal' ? 0 : Number.parseFloat(cs.wordSpacing) || 0
     const upper = cs.textTransform === 'uppercase'
-    const attr = paintOf(cs)
+    const painted = paintOf(cs)
+    const attr = { ...painted, ...swatchesOf(el, text, painted) }
     const key = JSON.stringify(attr)
     const entry = groups.get(key) ?? { attr, d: '' }
     groups.set(key, entry)

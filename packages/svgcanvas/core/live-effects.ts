@@ -66,7 +66,8 @@ export const FX_ATTR = 'se:fx'
 export const FX_SOURCE_ATTR = 'se:fx-d'
 export const FX_STYLE_ATTR = 'se:fx-style'
 
-const STYLE_ATTRS = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin']
+// the palette links of both paints last: `se:fx-style` is read by position (core/swatches.ts)
+const STYLE_ATTRS = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'se:fill-swatch', 'se:stroke-swatch']
 
 /** Total anchor budget per element, to keep the DOM responsive. */
 export const MAX_FX_ANCHORS = 20000
@@ -345,11 +346,16 @@ const originalStyle = (elem: Element): Record<string, string | null> => {
   const style = Object.fromEntries(STYLE_ATTRS.map((a, i) => [a, vals[i] ?? null]))
   const ink = elem.getAttribute('stroke')
   if (saved !== null && ink && ink !== 'none') {
-    const from = style.fill === 'none' ? 'stroke' : 'fill'
+    const from = inkPropOf(style)
     if (ink !== inkOf(style)) style[from] = ink
+    // the visible stroke's palette link names the ink, wherever that came from
+    style[`se:${from}-swatch`] = elem.getAttribute('se:stroke-swatch')
   }
   return style
 }
+
+/** The property a stroke-output effect takes its ink from. */
+const inkPropOf = ({ fill }: Record<string, string | null>): 'fill' | 'stroke' => (fill === 'none' ? 'stroke' : 'fill')
 
 /** The colour a stroke-output effect paints with: the original fill, else the stroke. */
 const inkOf = ({ fill, stroke }: Record<string, string | null>): string =>
@@ -359,11 +365,13 @@ const inkOf = ({ fill, stroke }: Record<string, string | null>): string =>
  * Paint attributes for an element whose stack outputs a stroked centerline:
  * the original fill (else stroke) becomes the stroke paint.
  */
-const hatchPaint = (elem: Element, width: number): Record<string, string> => {
-  const ink = inkOf(originalStyle(elem))
+const hatchPaint = (elem: Element, width: number): Record<string, string | null> => {
+  const original = originalStyle(elem)
   return {
     fill: 'none',
-    stroke: ink,
+    stroke: inkOf(original),
+    'se:fill-swatch': null,
+    'se:stroke-swatch': original[`se:${inkPropOf(original)}-swatch`] ?? null,
     'stroke-width': String(round6(width)),
     'stroke-linecap': 'round',
     'stroke-linejoin': 'round'
@@ -375,6 +383,13 @@ const setAttrs = (elem: Element, attrs: Record<string, string | null>): void => 
     if (v === null) elem.removeAttribute(k)
     else elem.setAttribute(k, v)
   }
+}
+
+/** The `se:fx-style` value: the style by position, the palette links left off when there are none. */
+const savedStyleOf = (elem: Element): string => {
+  const vals = STYLE_ATTRS.map((a) => elem.getAttribute(a) ?? '')
+  const linked = vals.slice(STYLE_ATTRS.indexOf('se:fill-swatch')).some(Boolean)
+  return (linked ? vals : vals.slice(0, STYLE_ATTRS.indexOf('se:fill-swatch'))).join('|')
 }
 
 /**
@@ -564,7 +579,7 @@ export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
     if (paint) {
       const attrs = hatchPaint(target, paint.width)
       if (!target.hasAttribute(FX_STYLE_ATTR)) {
-        target.setAttribute(FX_STYLE_ATTR, STYLE_ATTRS.map((a) => target.getAttribute(a) ?? '').join('|'))
+        target.setAttribute(FX_STYLE_ATTR, savedStyleOf(target))
       }
       setAttrs(target, attrs)
     } else {

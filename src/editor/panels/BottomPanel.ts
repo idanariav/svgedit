@@ -220,7 +220,7 @@ class BottomPanel {
         $id('palette')?.setDocumentColors?.(collectDocumentColors(this.editor.svgCanvas.getSvgContent()))
       })
     }
-    ;['changed', 'elementInserted', 'selected', 'updateCanvas'].forEach(ev =>
+    ;['changed', 'documentChanged', 'elementInserted', 'selected', 'updateCanvas'].forEach(ev =>
       this.editor.svgCanvas.bind(ev, refreshDocColors))
     this.initPaint()
   }
