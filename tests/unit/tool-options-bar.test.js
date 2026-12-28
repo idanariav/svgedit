@@ -73,6 +73,67 @@ describe('tool options bar', () => {
     expect(String(steps.getAttribute('value'))).toBe('5') // built once; the value property is what is refreshed
   })
 
+  it('repaints a kept button\'s tooltip', () => {
+    options = [{ id: 'delete', type: 'button', label: 'x', title: 'Delete slot 1', value: false }]
+    refreshToolOptions(editor)
+    const btn = tray.querySelector('[data-option="delete"]')
+    options = [{ ...options[0], title: 'Delete slot 2' }]
+    refreshToolOptions(editor)
+    expect(tray.querySelector('[data-option="delete"]')).toBe(btn)
+    expect(btn.getAttribute('title')).toBe('Delete slot 2')
+  })
+
+  it('a focused field keeps what is typed until its value changes from outside, then shows it and lets go', () => {
+    document.body.append(tray)
+    refreshToolOptions(editor)
+    const steps = tray.querySelector('[data-option="steps"]')
+    const input = steps.shadowRoot.querySelector('input')
+    input.focus()
+    input.value = '' // half typed
+    refreshToolOptions(editor) // nothing changed
+    expect(input.value).toBe('')
+    expect(document.activeElement).toBe(steps)
+    options = options.map((o) => (o.id === 'steps' ? { ...o, value: 9 } : o))
+    refreshToolOptions(editor)
+    expect(input.value).toBe('9')
+    expect(document.activeElement).not.toBe(steps)
+  })
+
+  it('a change of its own leaves the focused field as typed; leaving it shows what the tool took', () => {
+    editor.svgCanvas.setToolOption = vi.fn(() => {
+      options = options.map((o) => (o.id === 'steps' ? { ...o, value: 200 } : o)) // clamped
+      return true
+    })
+    refreshToolOptions(editor)
+    const steps = tray.querySelector('[data-option="steps"]')
+    const input = steps.shadowRoot.querySelector('input')
+    input.focus()
+    input.value = '999'
+    steps.dispatchEvent(new Event('change'))
+    expect(input.value).toBe('999')
+    expect(document.activeElement).toBe(steps)
+    input.blur()
+    expect(input.value).toBe('200')
+  })
+
+  it('laying the bar out again does not move the focused control, and the others keep their order around it', async () => {
+    document.body.append(tray)
+    refreshToolOptions(editor)
+    const steps = tray.querySelector('[data-option="steps"]')
+    steps.shadowRoot.querySelector('input').focus()
+    const moved = []
+    const watch = new MutationObserver((records) => records.forEach((r) => moved.push(...r.removedNodes)))
+    watch.observe(tray, { childList: true, subtree: true })
+    fitToolOptions(tray, () => controls(tray).length > 1) // everything that may fold does
+    expect(controls(tray)).toEqual(['steps'])
+    expect(folded(tray)).toEqual(['mode', 'flag'])
+    fitToolOptions(tray, () => false)
+    await Promise.resolve()
+    watch.disconnect()
+    expect(moved).not.toContain(steps)
+    expect(controls(tray)).toEqual(['mode', 'steps', 'flag'])
+  })
+
   it('rebuilds when an option appears or the tool changes', () => {
     refreshToolOptions(editor)
     const steps = tray.querySelector('[data-option="steps"]')

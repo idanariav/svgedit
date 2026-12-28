@@ -3,8 +3,8 @@
  * (`ToolDef.options` / `setOption`, core/tool-registry.js). A tool never builds UI of its own for these.
  *
  * The controls are kept while the set of visible options stays the same (so a field being typed in keeps its
- * focus); only their values are refreshed. A change goes to `svgCanvas.setToolOption`, then the bar is read again,
- * because one option may show or hide another.
+ * focus); every refresh paints what the option says now onto the kept control (`paintControl`). A change goes to
+ * `svgCanvas.setToolOption`, then the bar is read again, because one option may show or hide another.
  *
  * The bar never clips a control: a `detail` option always lives in the tray's "⋯" popover, and when the bar is too
  * narrow the controls move there by `rank`, lowest first (`foldOrder`). The top panel decides when its bar is too narrow
@@ -51,26 +51,28 @@ const parts = (tray: HTMLElement): { more: HTMLButtonElement | null, pop: HTMLDi
 const controlsOf = (tray: HTMLElement): HTMLElement[] => (Array.from(tray.querySelectorAll('[data-order]')) as HTMLElement[])
   .sort((a, b) => Number(a.dataset.order) - Number(b.dataset.order))
 
+/** Put a control into `parent` at its place in bar order (before `end` when it is the last). */
+const putInOrder = (parent: HTMLElement, c: HTMLElement, end: HTMLElement | null): void => {
+  const after = Array.from(parent.children).find((el) => Number((el as HTMLElement).dataset.order) > Number(c.dataset.order))
+  parent.insertBefore(c, after ?? end)
+}
+
 /**
  * Lay the tray out for its width: every control inline but the details, then, while `overflows()`, the next one in
  * `foldOrder` into the popover. The "⋯" button shows while the popover holds anything.
+ * A control that has the focus stays where it is: moving a node takes the focus, and with it the keys being typed.
  */
 export const fitToolOptions = (tray: HTMLElement, overflows: () => boolean): void => {
   const { more, pop } = parts(tray)
   if (!more || !pop) return
-  const controls = controlsOf(tray)
-  for (const c of controls) {
-    if (c.dataset.detail) pop.append(c)
-    else tray.insertBefore(c, more)
-  }
+  const controls = controlsOf(tray).filter((c) => !c.contains(document.activeElement))
+  for (const c of controls) putInOrder(c.dataset.detail ? pop : tray, c, c.dataset.detail ? null : more)
   more.hidden = !pop.childElementCount
   for (const id of (tray.dataset.foldOrder ?? '').split(',').filter(Boolean)) {
     if (!overflows()) break
     const c = controls.find((el) => el.dataset.option === id)
     if (!c) continue
-    // keep the popover in bar order
-    const after = Array.from(pop.children).find((el) => Number((el as HTMLElement).dataset.order) > Number(c.dataset.order))
-    pop.insertBefore(c, after ?? null)
+    putInOrder(pop, c, null)
     more.hidden = false
   }
   if (more.hidden) setOpen(tray, false)
@@ -88,23 +90,31 @@ const setOpen = (tray: HTMLElement, open: boolean): void => {
 }
 
 /** The "⋯" button and popover, once per tray; outside presses and Escape close the popover. */
-const ensureParts = (editor: EditorInstance, tray: HTMLElement): void => {
+const ensureParts = (tray: HTMLElement): void => {
   if (parts(tray).more) return
   const more = document.createElement('button')
   more.type = 'button'
   more.className = 'tool-options-more'
   more.title = t('tools.more_options')
   more.setAttribute('aria-haspopup', 'true')
-  more.setAttribute('aria-expanded', 'false')
+  // a rebuild makes new parts while the popover may be open
+  more.setAttribute('aria-expanded', String(tray.classList.contains('options-open')))
   more.textContent = '⋯'
   more.hidden = true
   const pop = document.createElement('div')
   pop.className = 'tool-options-pop'
   more.addEventListener('click', () => setOpen(tray, !tray.classList.contains('options-open')))
-  tray.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && tray.classList.contains('options-open')) { setOpen(tray, false); more.focus() }
-  })
   tray.append(more, pop)
+  if (tray.dataset.escape) return // the tray outlives its parts
+  tray.dataset.escape = '1'
+  tray.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !tray.classList.contains('options-open')) return
+    // the popover's own Escape: the editor's would leave the tool as well
+    e.preventDefault()
+    e.stopPropagation()
+    setOpen(tray, false)
+    parts(tray).more?.focus()
+  })
 }
 
 /** Close a tray's popover on a press anywhere else (once per editor). */
@@ -141,7 +151,7 @@ const fillTray = (editor: EditorInstance, tray: HTMLElement, options: ToolOption
       if (o.detail) c.dataset.detail = '1'
       return c
     }))
-    ensureParts(editor, tray)
+    ensureParts(tray)
     closeOnOutsidePress(editor)
     tray.dataset.foldOrder = foldOrder(options).join(',')
     tray.dataset.signature = signature
@@ -149,18 +159,35 @@ const fillTray = (editor: EditorInstance, tray: HTMLElement, options: ToolOption
   }
   tray.style.display = ''
   for (const o of options) {
-    const control = tray.querySelector(`[data-option="${o.id}"]`) as HTMLInputElement
-    if (!control) continue
-    if (o.type === 'buttons') {
-      o.choices?.forEach((c, i) => paintChoice((control.children[i] as HTMLButtonElement), c))
-      continue
-    }
-    if (o.type === 'button') continue
-    if (o.type === 'checkbox') (control.querySelector('input') as HTMLInputElement).checked = Boolean(o.value)
-    else if (String(control.value) !== String(o.value) && document.activeElement !== control) control.value = String(o.value)
+    const control = tray.querySelector(`[data-option="${o.id}"]`) as HTMLInputElement | null
+    if (control) paintControl(control, o)
   }
   if (rebuilt) unfoldToolOptions(tray) // details into the popover; the width is fitted by the caller
   return rebuilt
+}
+
+/** What the option says now, on its (possibly kept) control. */
+const paintControl = (control: HTMLInputElement, o: ToolOption): void => {
+  if (o.type === 'buttons') {
+    o.choices?.forEach((c, i) => paintChoice((control.children[i] as HTMLButtonElement), c))
+    return
+  }
+  if (o.title) control.setAttribute('title', o.title)
+  if (o.type === 'button') return
+  if (o.type === 'checkbox') {
+    (control.querySelector('input') as HTMLInputElement).checked = Boolean(o.value)
+    return
+  }
+  const value = String(o.value)
+  const known = control.dataset.value
+  control.dataset.value = value
+  const focused = document.activeElement === control
+  // Under the user's own edit, or with nothing changed, a focused field keeps its text (it may be half typed).
+  if (focused && (control.dataset.sending || known === value)) return
+  if (String(control.value) !== value) control.value = value
+  // Changed from outside (another point picked on the canvas): this visit to the field is over, so that the next key
+  // is the drawing's and the next edit its own undo step.
+  if (focused) ((control.shadowRoot?.activeElement ?? control) as HTMLElement).blur()
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -197,9 +224,14 @@ const paintChoice = (btn: HTMLButtonElement, c: NonNullable<ToolOption['choices'
 
 const buildControl = (editor: EditorInstance, o: ToolOption): HTMLElement => {
   const { svgCanvas } = editor
-  const send = (value: number | string | boolean) => {
-    svgCanvas.setToolOption(o.id, value)
-    refreshToolOptions(editor)
+  const send = (value: number | string | boolean, from?: HTMLElement) => {
+    if (from) from.dataset.sending = '1'
+    try {
+      svgCanvas.setToolOption(o.id, value)
+      refreshToolOptions(editor)
+    } finally {
+      delete from?.dataset.sending
+    }
   }
   if (o.type === 'button') {
     const btn = document.createElement('button')
@@ -249,7 +281,7 @@ const buildControl = (editor: EditorInstance, o: ToolOption): HTMLElement => {
       for (const c of o.choices ?? []) select.addOption(c.value, c.label)
       select.value = String(o.value)
     })
-    select.addEventListener('change', (e) => send((e.target as HTMLInputElement).value))
+    select.addEventListener('change', (e) => send((e.target as HTMLInputElement).value, select))
     return select
   }
   const spin = document.createElement('se-spin-input')
@@ -261,7 +293,12 @@ const buildControl = (editor: EditorInstance, o: ToolOption): HTMLElement => {
   }
   spin.addEventListener('change', (e) => {
     const n = parseFloat((e.target as HTMLInputElement).value)
-    if (Number.isFinite(n)) send(n)
+    if (Number.isFinite(n)) send(n, spin)
+  })
+  // Left: what the tool took, not what was typed (it clamps a number to the option's limits).
+  spin.addEventListener('focusout', () => {
+    const now = svgCanvas.getToolOptions().find((x) => x.id === o.id)
+    if (now) (spin as unknown as HTMLInputElement).value = String(now.value)
   })
   return spin
 }
