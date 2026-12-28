@@ -4,6 +4,7 @@ import {
   getClasses,
   saveClass,
   deleteClass,
+  getClassesForScope,
   getDefaultClasses,
   getDefaultClassForTag,
   setDefaultClassForTag,
@@ -156,5 +157,17 @@ describe('classLibrary — applyDefaultClassAttrs', () => {
     const rect = makeRect()
     applyDefaultClassAttrs(rect, { name: 'plain', attrs: { fill: 'red' } })
     expect(rect.hasAttribute('paint-order')).toBe(false)
+  })
+})
+
+describe('classLibrary — getClassesForScope', () => {
+  afterEach(() => localStorage.removeItem(CLASSES_KEY))
+
+  it('lists the scope and universal classes, not the text styles', () => {
+    saveClass({ name: 'plain', scope: 'text', attrs: {} })
+    saveClass({ name: 'every', scope: 'any', attrs: {} })
+    saveClass({ name: 'Head', scope: 'text', kind: 'paragraph', attrs: {} })
+    saveClass({ name: 'box', scope: 'shape', attrs: {} })
+    expect(getClassesForScope('text').map(c => c.name)).toEqual(['plain', 'every'])
   })
 })

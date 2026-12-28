@@ -9,7 +9,8 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| Name prompts (the `sePrompt` dialog and its callers: layer names, text styles, brush slots, Make link) | 2026-12-28 | seTextPromptDialog.ts, textStyles.ts, TopPanel.ts (makeHyperlink) | |
+| Style presets (the class picker: save, apply, default for new objects) | 2026-12-28 | classLibrary.ts, classApply.ts, seClassSelect.ts | |
+| Name prompts (the `sePrompt` dialog and its callers: layer names, text styles, brush slots, Make link) | 2026-12-28 | seTextPromptDialog.ts, textStyles.ts, TopPanel.ts (makeHyperlink) | 94840424 |
 | History (History tab, undo / redo / jump, step folding) | 2026-12-28 | historyPanel.ts, history.js, history-entry.ts, historyLabels.ts | c57c2304 |
 | Element copies and their per-node data (what a duplicate, paste or undo remembers about a `<use>` or imported `<svg>`) | 2026-12-28 | copy-elem.ts, svg-defs.ts (node data) | 1c78fbde |
 | Connector (line binding and following) | 2026-12-28 | ext-connector.ts | 1a693d55 |

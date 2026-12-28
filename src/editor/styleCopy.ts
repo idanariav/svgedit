@@ -33,7 +33,8 @@ import { WRAP_ATTR, appearanceOf, baseElementOf, type AppearanceSpec } from '@sv
 import { NS } from '@svgedit/svgcanvas/core/namespaces.ts'
 import { DASH_FIT_ATTR, DASH_FIT_OFFSET_ATTR } from '@svgedit/svgcanvas/core/dash-fit.ts'
 import { relayoutText, getAreaBox } from '@svgedit/svgcanvas/core/text-rows.ts'
-import { isAreaText, getInset, TEXT_ASCENT } from '@svgedit/svgcanvas/core/text-frame.ts'
+import { isAreaText, getInset, columnWidth, TEXT_ASCENT } from '@svgedit/svgcanvas/core/text-frame.ts'
+import { anchorPercent, setStartOffset } from '@svgedit/svgcanvas/core/text-path.ts'
 import { blendModeOf, styleWithBlendMode } from '@svgedit/svgcanvas/core/transparency.ts'
 
 /** Paint and stroke attributes copied between any two shapes. */
@@ -162,21 +163,35 @@ const writeValue = (shape: Element, attr: string, value: string | null): void =>
   else shape.removeAttribute(attr)
 }
 
+/** What a text's written rows depend on. */
+const LAYOUT_ATTRS = [...TEXT_STYLE_ATTRS, 'letter-spacing', 'word-spacing', 'text-anchor']
+
 /**
- * Lay a text's rows out again for a new font: they are written geometry, so nothing else moves them. An area text's box
- * stays where it is (its first baseline sits an ascent below the top, as `setFontSize` keeps it).
+ * Lay a text's rows out again for a new font, spacing or alignment: they are written geometry, so nothing else moves them.
+ * An area text's box stays where it is (its first baseline sits an ascent below the top, as `setFontSize` keeps it, and `x`
+ * is its anchor, as `setTextAnchor` keeps it); a text on a path still at its alignment's own place goes to the new one's.
  */
-const refont = (text: Element, write: () => void): void => {
-  const font = () => TEXT_STYLE_ATTRS.map((a) => text.getAttribute(a)).join('|')
+export const refont = (text: Element, write: () => void): void => {
+  const font = () => LAYOUT_ATTRS.map((a) => text.getAttribute(a)).join('|')
   const before = font()
   const size = text.getAttribute('font-size')
+  const anchor = text.getAttribute('text-anchor')
   const area = isAreaText(text)
   const rows = area || [...text.children].some((c) => tag(c) === 'tspan')
-  const top = area ? getAreaBox(text).y : 0
+  const box = area ? getAreaBox(text) : null
   write()
-  if (!rows || font() === before) return
-  if (area && text.getAttribute('font-size') !== size) {
-    text.setAttribute('y', String(top + getInset(text) + TEXT_ASCENT * (parseFloat(shownValue(text, 'font-size') ?? '') || 16)))
+  const next = text.getAttribute('text-anchor')
+  if (next !== anchor) {
+    const path = text.querySelector('textPath')
+    if (path && (parseFloat(path.getAttribute('startOffset') ?? '') || 0) === anchorPercent(anchor)) setStartOffset(path, anchorPercent(next))
+  }
+  if (font() === before || !rows) return
+  if (box && text.getAttribute('font-size') !== size) {
+    text.setAttribute('y', String(box.y + getInset(text) + TEXT_ASCENT * (parseFloat(shownValue(text, 'font-size') ?? '') || 16)))
+  }
+  if (box && next !== anchor) {
+    const factor = ({ start: 0, middle: 0.5, end: 1 } as Record<string, number>)[next ?? 'start'] ?? 0
+    text.setAttribute('x', String(box.x + getInset(text) + factor * columnWidth(text)))
   }
   relayoutText(text)
 }

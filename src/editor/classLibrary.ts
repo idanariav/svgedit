@@ -12,7 +12,12 @@
  *     shadow?: { angle, length, blur, opacity, color },
  *     outline?: { width, color, opacity },
  *     glow?: { outer: { blur, color, opacity } | null,
- *              inner: { blur, color, opacity, source } | null } }
+ *              inner: { blur, color, opacity, source } | null },
+ *     defs?: string }
+ *
+ * `defs` is the markup of the gradients and patterns the captured paints name,
+ * so a preset paints the same in a drawing that does not have them (see
+ * classApply.ts).
  *
  * A drop shadow, outline or glow is not a plain attribute (each is a `filter`
  * reference plus filter primitives in <defs>), so they are captured separately
@@ -34,6 +39,8 @@ export interface ClassPreset {
   /** `'text'`, `'shape'` or `'any'` */
   scope: string
   attrs: Record<string, string>
+  /** The gradients and patterns `attrs` and `appearance` paint with, as markup: the library outlives the drawing */
+  defs?: string
   /** A text style (`text-styles`: linked to the texts that use it); a preset without one is stamped once, never linked */
   kind?: 'character' | 'paragraph'
   shadow?: { angle: number, length: number, blur: number, opacity: number, color: string }
@@ -115,10 +122,11 @@ const writeClasses = (classes: ClassPreset[]): void => {
 
 /**
  * Presets visible for a given element scope: those tagged with the same scope
- * plus universal (`any`) presets.
+ * plus universal (`any`) presets. Text styles (`kind`) are not classes: their
+ * own pickers list, redefine and link them (textStyles.ts).
  */
 export const getClassesForScope = (scope: 'text' | 'shape'): ClassPreset[] =>
-  getClasses().filter(c => c.scope === scope || c.scope === 'any')
+  getClasses().filter(c => !c.kind && (c.scope === scope || c.scope === 'any'))
 
 /** The text styles of one kind (character or paragraph), in the order they were made. */
 export const getTextStyles = (kind: 'character' | 'paragraph'): ClassPreset[] =>

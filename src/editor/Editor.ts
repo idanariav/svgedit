@@ -43,6 +43,7 @@ import { blurActiveField } from './components/fieldAutoBlur.ts'
 import { runSteps } from './runSteps.ts'
 import { buildEditorShortcuts } from './editorShortcuts.ts'
 import { getDefaultClassForTag, getClass, applyDefaultClassAttrs } from './classLibrary.ts'
+import { adoptPaints } from './classApply.ts'
 import { setLogSink, setLogLevel } from '@svgedit/svgcanvas/common/logger.ts'
 import { missingFonts } from '@svgedit/svgcanvas/core/font-use.ts'
 
@@ -745,7 +746,7 @@ host restore) leave this false to avoid polluting history.
     if (!name) return
     const preset = getClass(name)
     if (!preset) return
-    applyDefaultClassAttrs(elem, preset)
+    applyDefaultClassAttrs(elem, adoptPaints(this.svgCanvas, preset))
   }
 
   /**

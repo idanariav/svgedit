@@ -24,7 +24,8 @@ vi.mock('../../../src/editor/classLibrary.ts', () => ({
     return next || null
   }),
   getDefaultClassForTag: vi.fn(),
-  setDefaultClassForTag: vi.fn()
+  setDefaultClassForTag: vi.fn(),
+  TEXT_ATTRS: ['font-size']
 }))
 
 /** Build a minimal SVG rect element with a class attribute for use as selection. */
@@ -51,6 +52,8 @@ describe('se-class-select', () => {
     svgCanvas = {
       getSelectedElements: vi.fn(() => []),
       transact: vi.fn((_label, fn) => fn()),
+      getElement: vi.fn(() => null),
+      selectOnly: vi.fn(),
       paintLayers: { capture: vi.fn(() => null), applyAppearance: vi.fn() }
     }
     topPanel = { update: vi.fn(), updateContextPanel: vi.fn() }
@@ -212,7 +215,7 @@ describe('se-class-select', () => {
 
       el.applyClass('halo')
 
-      expect(svgCanvas.paintLayers.applyAppearance).toHaveBeenCalledWith(appearance)
+      expect(svgCanvas.paintLayers.applyAppearance).toHaveBeenCalledWith(appearance, rect)
     })
 
     it('leaves a paint stack alone when several objects are selected', () => {

@@ -297,6 +297,7 @@
 | `browser-not-supported.js` | Redirects to `browser-not-supported.html` when the browser has no SVG support |
 | `canvasCommands.ts` | The canvas page itself (size, background colour, saved layouts) as commands, so the Canvas Settings popover, the bottom panel's background swatch, a host and a debug log / LLM all go through one named, typed, logged… |
 | `canvasLayouts.ts` | Saved canvas "layouts" (templates) for the Canvas Settings popover (`seCanvasSettings.js`) |
+| `classApply.ts` | Put a saved class (style preset, `classLibrary.ts`) on an object, and read the look a new one captures: the writer behind the class picker, and where the "default for new objects" stamp gets its paints |
 | `classLibrary.ts` | Class library — a global, browser-persisted store of named style presets ("classes") |
 | `colorVision.ts` | A view-only preview of how the drawing looks to a person with colour blindness (the command `view_color_vision`) |
 | `commandGates.ts` | Shared `enabled` checks for registry commands (see commands.js) |

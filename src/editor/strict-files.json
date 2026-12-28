@@ -16,6 +16,7 @@
   "src/editor/browser-not-supported.js",
   "src/editor/canvasCommands.ts",
   "src/editor/canvasLayouts.ts",
+  "src/editor/classApply.ts",
   "src/editor/classLibrary.ts",
   "src/editor/commandGates.ts",
   "src/editor/commandJournal.ts",

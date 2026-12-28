@@ -8,10 +8,10 @@ import {
   deleteClass,
   elementScope,
   attrCatalog,
-  nextClassString,
   getDefaultClassForTag,
   setDefaultClassForTag
 } from '../classLibrary.ts'
+import { adoptPaints, classValue, paintServersOf, stampClass } from '../classApply.ts'
 import { ownerEditor, requireOwnerEditor } from '../domScope.ts'
 
 /**
@@ -234,24 +234,18 @@ select {
 </div>
 `
 
-/**
- * Set an attribute only if the new value differs from the current one.
- * `value === null` removes the attribute.
- */
-const setAttrIfChanged = (elem: Element, attr: string, value: string | null): void => {
-  const current = elem.getAttribute(attr)
-  const next = value === null ? null : String(value)
-  if (current === next) return
-  if (next === null) elem.removeAttribute(attr)
-  else elem.setAttribute(attr, next)
-}
-
 /** The user-facing (library) class token currently on an element. */
 const currentUserClass = (elem: Element) =>
   (elem.getAttribute('class') || '')
     .split(/\s+/)
     .filter((tk: string) => tk && !tk.startsWith('se_'))
     .join(' ')
+
+/** The class called `name`; a text style of that name is not one. */
+const classNamed = (name: string) => {
+  const preset = getClass(name)
+  return preset?.kind ? undefined : preset
+}
 
 class SeClassSelect extends HTMLElement {
   _shadowRoot: ShadowRoot
@@ -371,7 +365,7 @@ class SeClassSelect extends HTMLElement {
 
   _updateDelState () {
     const name = this.$select.value
-    this.$del.disabled = !(name && getClass(name))
+    this.$del.disabled = !(name && classNamed(name))
   }
 
   /**
@@ -383,39 +377,14 @@ class SeClassSelect extends HTMLElement {
     const svgCanvas = requireOwnerEditor(this).svgCanvas
     const elems = svgCanvas.getSelectedElements().filter(Boolean)
     if (!elems.length) return
-    const preset = name ? getClass(name) : null
+    const preset = name ? classNamed(name) : null
+    const editor = requireOwnerEditor(this)
     svgCanvas.transact('Apply class', () => {
-      elems.forEach(elem => {
-        setAttrIfChanged(elem, 'class', nextClassString(elem, name))
-        if (preset) {
-          Object.entries(preset.attrs).forEach(([k, v]) =>
-            setAttrIfChanged(elem, k, v)
-          )
-          // Mirror the normal stroke-width path: paint the stroke beneath the
-          // fill so it grows outward rather than inward (matters for text).
-          if ('stroke-width' in preset.attrs) {
-            setAttrIfChanged(elem, 'paint-order', 'stroke')
-          }
-        }
-        // A captured drop shadow / outline / glow can't be stamped as a flat attribute —
-        // rebuild the per-element effect filter via the extension APIs, in this same step.
-        // Both share one filter (fx-filter), so order doesn't matter; each preserves the others' slices.
-        const shadowApi = requireOwnerEditor(this).shadowApi
-        if (preset?.shadow && shadowApi) {
-          shadowApi.apply(elem, preset.shadow)
-        }
-        const outlineApi = requireOwnerEditor(this).outlineApi
-        if (preset?.outline && outlineApi) {
-          outlineApi.apply(elem, preset.outline)
-        }
-        const glowApi = requireOwnerEditor(this).glowApi
-        if (preset?.glow && glowApi) {
-          glowApi.apply(elem, preset.glow)
-        }
-      })
+      let adopted = preset ? adoptPaints(svgCanvas, preset) : null
+      // a paint stack is built for one object at a time
+      if (adopted && elems.length > 1) adopted = { ...adopted, appearance: undefined }
+      elems.forEach(elem => stampClass(editor, elem, name, adopted))
     })
-    // A paint stack is rebuilt on one object at a time (its own undo step, after the attributes above).
-    if (preset?.appearance && elems.length === 1) svgCanvas.paintLayers.applyAppearance(preset.appearance)
     // Refresh the panels so the stamped fill/size/etc. are reflected. These
     // also re-run refresh() on this control, keeping the dropdown in sync.
     requireOwnerEditor(this).topPanel.update()
@@ -431,7 +400,7 @@ class SeClassSelect extends HTMLElement {
   openSave () {
     if (!this._elem) return
     const current = this.$select.value
-    const editing = current ? getClass(current) : null
+    const editing = current ? classNamed(current) : null
     this._editingPreset = editing ?? null
     const scope = editing?.scope ?? elementScope(this._elem)
     this.$name.value = editing?.name ?? currentUserClass(this._elem)
@@ -454,7 +423,7 @@ class SeClassSelect extends HTMLElement {
     if (!elem) return
     this.$checklist.replaceChildren()
     attrCatalog((scope as 'text' | 'shape' | 'any')).forEach(attr => {
-      const elemVal = elem.getAttribute(attr)
+      const elemVal = classValue(elem, attr)
       const presetVal = editing?.attrs?.[attr]
       const hasVal = elemVal != null || presetVal != null
       const row = document.createElement('label')
@@ -564,7 +533,7 @@ class SeClassSelect extends HTMLElement {
       if (!cb.checked) return
       const attr = cb.dataset.attr
       if (!attr) return
-      const v = elem.getAttribute(attr) ?? this._editingPreset?.attrs?.[attr]
+      const v = classValue(elem, attr) ?? this._editingPreset?.attrs?.[attr]
       if (v != null) attrs[attr] = v
     })
     // Capture the drop shadow (structured params) when its row is checked,
@@ -588,6 +557,11 @@ class SeClassSelect extends HTMLElement {
       ? (requireOwnerEditor(this).svgCanvas.paintLayers.capture() || this._editingPreset?.appearance)
       : undefined
     const existing = getClass(name)
+    // The library is keyed by name: saving would turn that text style into a plain class.
+    if (existing?.kind) {
+      window.seAlert(`A text style named "${name}" already exists.`)
+      return
+    }
     if (existing && this._editingPreset?.name !== name) {
       if (!window.confirm(`A class named "${name}" already exists. Overwrite it?`)) {
         return
@@ -598,6 +572,10 @@ class SeClassSelect extends HTMLElement {
     if (outline) preset.outline = outline
     if (glow) preset.glow = glow
     if (appearance) preset.appearance = appearance
+    // What it paints with goes too; a value kept from the edited preset has only that preset's definitions.
+    const referenced = [attrs.fill, attrs.stroke, ...(appearance?.layers.map(l => l.paint) ?? [])].some(p => p?.startsWith('url('))
+    const defs = paintServersOf(requireOwnerEditor(this).svgCanvas, preset) ?? (referenced ? this._editingPreset?.defs : undefined)
+    if (defs) preset.defs = defs
     saveClass(preset)
     // Persist the "default for new <tag> objects" toggle. Only clear the
     // existing default when it pointed at *this* preset (by its old name) —
@@ -611,14 +589,16 @@ class SeClassSelect extends HTMLElement {
       setDefaultClassForTag(defaultTag, null)
     }
     this.closeSave()
-    // Tag the source object with the new class (a no-op on its attributes) so
-    // the dropdown reflects it and panels refresh.
-    this.applyClass(name)
+    // Tag the source object with the new class, and nothing else: its look is what was saved.
+    const editor = requireOwnerEditor(this)
+    editor.svgCanvas.transact('Apply class', () => stampClass(editor, elem, name, null))
+    editor.topPanel.update()
+    editor.topPanel.updateContextPanel()
   }
 
   deleteCurrent () {
     const name = this.$select.value
-    if (!name || !getClass(name)) return
+    if (!name || !classNamed(name)) return
     if (!window.confirm(`Delete class "${name}"?`)) return
     deleteClass(name)
     this.refresh(this._elem)
