@@ -240,6 +240,11 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
     rawAddCommand(cmd)
   }
 
+  const moves = {
+    undo: () => undoMgr.getUndoStackSize() > 0,
+    redo: () => undoMgr.getRedoStackSize() > 0,
+    jumpTo: (count: number) => count !== undoMgr.getUndoStackSize()
+  }
   for (const method of (['undo', 'redo', 'jumpTo'] as const)) {
     const raw = undoMgr[method].bind(undoMgr) as (...args: unknown[]) => unknown
     ;(undoMgr as unknown as Record<string, (...args: unknown[]) => unknown>)[method] = (...args: unknown[]) => {
@@ -249,6 +254,9 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
       if (session) {
         try { abort(true) } catch (err) { error('failed to cancel transaction before undo/redo', err, LOG) }
       }
+      // A text being edited holds its content in a buffer that does not move with the drawing: the next letter would
+      // write it back. Not when nothing is going to move.
+      if (moves[method](...args as [number])) svgCanvas.textActions?.endForHistory()
       return raw(...args)
     }
   }

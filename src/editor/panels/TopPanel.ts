@@ -373,13 +373,10 @@ class TopPanel {
   }
 
   clickUndo (): void {
-    const { undoMgr, textActions } = this.editor.svgCanvas
+    const { undoMgr } = this.editor.svgCanvas
     if (undoMgr.getUndoStackSize() > 0) {
       undoMgr.undo()
       this.editor.rightPanel.refreshAfterHistory()
-      if (this.editor.svgCanvas.getMode() === 'textedit') {
-        textActions.clear()
-      }
     }
   }
 

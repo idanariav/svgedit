@@ -584,7 +584,10 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
 * @param val - String with the new text
 */
   const setTextContentMethod = (val: string): void => {
-    svgCanvas.changeSelectedAttribute('#text', val)
+    // typing into a text just placed is part of the step that placed it (the history takes it in); into any other, it is a
+    // step of the editing session
+    if (svgCanvas.getTextFreshCreate()) svgCanvas.changeSelectedAttributeNoUndo('#text', val)
+    else svgCanvas.textActions.recordTyping(() => svgCanvas.changeSelectedAttribute('#text', val))
     svgCanvas.textActions.init()
     svgCanvas.textActions.setCursor()
   }

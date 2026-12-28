@@ -18,6 +18,15 @@
  * @property {Array<{ elem: Element, oldValues: Record<string, string | null> }>} changes - The elements that changed, and the values they had
  */
 import { DEFAULT_LIMITS, canCoalesce, historyBytes, mergeEntries, nextSerial, planTrim } from './history-entry.ts'
+import { getTextWithNewlines } from './text-rows.ts'
+
+/**
+ * What an undoable change compares: an attribute, or for `#text` (not an attribute) the text a text element shows.
+ * @param {Element} elem
+ * @param {string} attrName
+ * @returns {string | null}
+ */
+const undoableValue = (elem, attrName) => attrName === '#text' ? getTextWithNewlines(elem) : elem.getAttribute(attrName)
 
 // Attributes that affect an element's bounding box. Only these require
 // recalculating the rotation center when changed.
@@ -304,6 +313,9 @@ export class UndoManager {
    */
   _moved (kind, ids, restore) {
     this.snapshots?.takeBaselineSelection?.()
+    // the step the drawing now stands on was gone back to: the next one does not fold into it, which would lose that state
+    const top = this.undoStack[this.undoStackPointer - 1]
+    if (top) top.coalesceKey = null
     if (restore) this.selection?.restore(ids)
     this.onChange?.(kind)
   }
@@ -432,7 +444,7 @@ export class UndoManager {
       const elem = elems[i]
       if (!elem) { continue }
       elements[i] = elem
-      oldValues[i] = elem.getAttribute(attrName)
+      oldValues[i] = undoableValue(elem, attrName)
     }
     this.undoableChangeStack[p] = {
       attrName,
@@ -456,7 +468,7 @@ export class UndoManager {
     while (i--) {
       const elem = changeset.elements[i]
       if (!elem) { continue }
-      if (changeset.oldValues[i] !== elem.getAttribute(attrName)) {
+      if (changeset.oldValues[i] !== undoableValue(elem, attrName)) {
         changes.push({ elem, oldValues: { [attrName]: changeset.oldValues[i] } })
       }
     }

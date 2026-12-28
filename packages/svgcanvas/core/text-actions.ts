@@ -39,6 +39,10 @@ export interface TextActionsApi {
   getSelectionRange(): { elem: SVGTextElement, start: number, end: number } | null
   toEditMode(x?: number, y?: number): void
   toSelectMode(selectElem?: boolean | Element): void
+  /** Run a change of the edited text's content; all of one editing session's changes are one undo step. */
+  recordTyping(change: () => void): void
+  /** The drawing is about to move through its history: end the editing session, whose buffer would be stale after it. */
+  endForHistory(): void
   setInputElem(elem: HTMLTextAreaElement): void
   clear(): void
   init(inputElem?: Element): void
@@ -67,6 +71,7 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
     #clicks = 0 // presses in a row on the text (a double press selects a word, a triple one the paragraph)
     #lastDownAt = 0
     #dragLocked = false // a multi-press chose the selection: the drag and release that follow must not undo it
+    #typingStep: number | null = null // the serial of the undo step holding this editing session's typing
 
     constructor () {
       // The text being edited shows a text cursor: a mark on the interaction sheet (roadmap R11), never an inline style on
@@ -451,6 +456,7 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       this.#lastX = x ?? null
       this.#lastY = y ?? null
       svgCanvas.setCurrentMode('textedit')
+      this.#typingStep = null
       svgCanvas.selectorManager.requestSelector(this.#curtext).showGrips(false)
       // Make selector group accept clicks
       /* const selector = */ svgCanvas.selectorManager.requestSelector(this.#curtext) // Do we need this? Has side effect of setting lock, so keeping for now, but next line wasn't being used
@@ -473,10 +479,32 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       }
     }
 
+    recordTyping (change: () => void): void {
+      const { undoMgr } = svgCanvas
+      const top = () => undoMgr.getHistory().steps[undoMgr.getUndoStackSize() - 1]?.serial
+      const before = top()
+      change()
+      if (svgCanvas.getCurrentMode() !== 'textedit' || top() === before) return
+      this.#foldIntoTypingStep()
+      this.#typingStep = top() ?? null
+    }
+
+    /** The step on top joins this session's typing step, when that is the one right below it. */
+    #foldIntoTypingStep (): void {
+      if (this.#typingStep === null) return
+      const { undoMgr } = svgCanvas
+      if (undoMgr.getHistory().steps[undoMgr.getUndoStackSize() - 2]?.serial === this.#typingStep) undoMgr.mergeTop()
+    }
+
+    endForHistory (): void {
+      // a text just placed and still empty is left alone: deleting it here would be a step, and the one the undo takes back
+      if (svgCanvas.getCurrentMode() === 'textedit') this.toSelectMode(undefined, svgCanvas.getTextFreshCreate())
+    }
+
     /**
    * @fires module:svgcanvas.SvgCanvas#event:selected
    */
-    toSelectMode (selectElem?: boolean | Element): void {
+    toSelectMode (selectElem?: boolean | Element, keepEmpty = false): void {
     // Lock mode: a freshly-placed text re-arms the text tool instead of
     // dropping back to select, so the user can place several texts in a row.
     // Use setCurrentMode (not setMode) to avoid re-entering textActions.clear().
@@ -513,10 +541,13 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
         svgCanvas.call('selected', [curtext])
         svgCanvas.addToSelection([curtext], true)
       }
-      if (this.#curtext && !getTextWithNewlines(this.#curtext).length) {
+      if (this.#curtext && !keepEmpty && !getTextWithNewlines(this.#curtext).length) {
       // No content (not even blank rows), so delete
         svgCanvas.deleteSelectedElements()
+        // erasing a text's content and so the text is one step: an undo brings both back
+        this.#foldIntoTypingStep()
       }
+      this.#typingStep = null
 
       this.#textinput?.blur()
 

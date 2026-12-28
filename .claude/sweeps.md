@@ -9,7 +9,8 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| Element copies and their per-node data (what a duplicate, paste or undo remembers about a `<use>` or imported `<svg>`) | 2026-12-28 | copy-elem.ts, svg-defs.ts (node data) | |
+| History (History tab, undo / redo / jump, step folding) | 2026-12-28 | historyPanel.ts, history.js, history-entry.ts, historyLabels.ts | |
+| Element copies and their per-node data (what a duplicate, paste or undo remembers about a `<use>` or imported `<svg>`) | 2026-12-28 | copy-elem.ts, svg-defs.ts (node data) | 1c78fbde |
 | Connector (line binding and following) | 2026-12-28 | ext-connector.ts | 1a693d55 |
 | Object lock and hide (what still reaches a locked or hidden object) | 2026-12-28 | object-state.ts | d82a3d12 |
 | Shaper tool (recognition, scribble delete) | 2026-12-28 | ext-shaper.ts, shape-recognize.ts | 5f4dca20 |

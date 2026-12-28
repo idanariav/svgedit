@@ -239,6 +239,34 @@ describe('the undo stack as a history', () => {
       expect(mgr().getUndoStackSize()).toBe(1)
       expect(mgr().getRedoStackSize()).toBe(0)
     })
+
+    it('does not fold into a step an undo, redo or jump has stopped at', () => {
+      canvas.selectOnly([rect], true)
+      for (const move of [() => mgr().undo(), () => mgr().jumpTo(1), () => { mgr().undo(); mgr().redo(); mgr().undo() }]) {
+        mgr().resetUndoStack()
+        setX(rect, 0)
+        mgr().resetUndoStack()
+        mgr().coalesce('nudge', () => setX(rect, 1))
+        setX(rect, 2)
+        move()
+        mgr().coalesce('nudge', () => setX(rect, 3))
+        expect(mgr().getUndoStackSize()).toBe(2)
+        mgr().undo()
+        expect(x(rect)).toBe(1)
+      }
+    })
+  })
+
+  // `#text` is not an attribute: read as one, a text change was never a step
+  it('sees a text change as undoable', () => {
+    const text = canvas.getSvgContent().ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'text')
+    text.textContent = 'a'
+    rect.parentNode.append(text)
+    mgr().beginUndoableChange('#text', [text])
+    text.textContent = 'ab'
+    expect(mgr().finishUndoableChange().changes).toHaveLength(1)
+    mgr().beginUndoableChange('#text', [text])
+    expect(mgr().finishUndoableChange().changes).toHaveLength(0)
   })
 
   describe('announcements', () => {
