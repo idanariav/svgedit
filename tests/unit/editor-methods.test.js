@@ -14,7 +14,6 @@ describe('Editor.cancelOverlays (the source dialog\'s Done button)', () => {
     dialog.setAttribute('dialog', 'open')
     self = {
       $req: vi.fn(() => dialog),
-      docprops: false,
       configObj: { preferences: false },
       i18next: { t: (key) => key },
       svgCanvas: { getSvgString: () => '<svg/>' },

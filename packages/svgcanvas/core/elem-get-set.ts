@@ -189,6 +189,31 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
   }
 
   /**
+   * Size the page to the art of every shown layer (not comment layers, which are not exported) and bring the drawing, its
+   * hidden content and ruler guides included, to the page's corner: one undo step (VectorCraft's `artboard.fitToArt`).
+   */
+  const fitToContent = (): boolean => {
+    const layers = Array.from(svgCanvas.getSvgContent().children).filter((c) => c.tagName === 'g')
+    const shown = layers.filter((l) => l.getAttribute('display') !== 'none' && !l.hasAttributeNS(NS.SE, 'comment') && !l.hasAttribute('se:comment'))
+    const art = shown.flatMap((l) => svgCanvas.getVisibleElements(l))
+    const bbox = art.length ? svgCanvas.getStrokedBBoxDefaultVisible(art) : null
+    if (!bbox) return false
+    svgCanvas.leaveContext()
+    svgCanvas.transact('Fit Canvas to Content', () => {
+      const all = layers.flatMap((l) => Array.from(l.children).filter((c) => c.tagName !== 'title'))
+      svgCanvas.clearSelection()
+      svgCanvas.addToSelection(all)
+      // content units, one each
+      svgCanvas.moveSelectedElements(all.map(() => -bbox.x), all.map(() => -bbox.y), false)
+      svgCanvas.clearSelection()
+      const { v, h } = svgCanvas.getGuides()
+      svgCanvas.setGuides({ v: v.map((n) => n - bbox.x), h: h.map((n) => n - bbox.y) })
+      setResolutionMethod(Math.max(1, Math.ceil(bbox.width)), Math.max(1, Math.ceil(bbox.height)))
+    })
+    return true
+  }
+
+  /**
 * Changes the document's dimensions to the given size.
 * @param x - Number with the width of the new dimensions in user units.
 * Can also be the string "fit" to indicate "fit to content".
@@ -197,34 +222,10 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * It will fail on "fit to content" option with no content to fit to.
 */
   const setResolutionMethod = (x: number | string, y: number | string): boolean => {
+    if (x === 'fit') return fitToContent()
     const res = svgCanvas.getResolution()
     const { w, h } = res
-    let label = 'Change Image Dimensions'
 
-    if (x === 'fit') {
-    // Get bounding box
-      const bbox = svgCanvas.getStrokedBBoxDefaultVisible()
-
-      if (bbox) {
-        label = 'Fit Canvas to Content'
-        const visEls = svgCanvas.getVisibleElements()
-        svgCanvas.addToSelection(visEls)
-        const dx: number[] = []
-        const dy: number[] = []
-        visEls.forEach(() => {
-          dx.push(bbox.x * -1)
-          dy.push(bbox.y * -1)
-        })
-
-        svgCanvas.moveSelectedElements(dx, dy, false)
-        svgCanvas.clearSelection()
-
-        x = Math.round(bbox.width)
-        y = Math.round(bbox.height)
-      } else {
-        return false
-      }
-    }
     const newW = convertToNum('width', x)
     const newH = convertToNum('height', y)
     if (newW !== w || newH !== h) {
@@ -235,7 +236,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       svgCanvas.contentW = newW
       svgCanvas.contentH = newH
       svgContent.setAttribute('viewBox', [0, 0, newW, newH].join(' '))
-      svgCanvas.undoMgr.record(label)
+      svgCanvas.undoMgr.record('Change Image Dimensions')
       svgCanvas.call('changed', [svgContent])
     }
     return true

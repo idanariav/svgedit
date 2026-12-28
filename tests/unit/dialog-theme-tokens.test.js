@@ -17,7 +17,6 @@ const DIALOGS = {
   'se-edit-prefs-dialog': 'dialogs/editorPreferencesDialog.html',
   'se-export-dialog': 'dialogs/exportDialog.html',
   'se-svg-source-editor-dialog': 'dialogs/svgSourceDialog.html',
-  'se-img-prop-dialog': 'dialogs/imagePropertiesDialog.html',
   'se-plain-alert-dialog': 'dialogs/SePlainAlertDialog.ts',
   'se-cmenu_canvas-dialog': 'dialogs/cmenuDialog.html',
   'se-cmenu-layers': 'dialogs/cmenuLayersDialog.html',

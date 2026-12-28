@@ -86,7 +86,6 @@
   "src/editor/dialogs/favoritesDialog.ts",
   "src/editor/dialogs/hotkeyDialog.ts",
   "src/editor/dialogs/imageImportDialog.ts",
-  "src/editor/dialogs/imagePropertiesDialog.ts",
   "src/editor/dialogs/index.ts",
   "src/editor/dialogs/insertImage.ts",
   "src/editor/dialogs/positionContextMenu.ts",

@@ -76,7 +76,6 @@ class Editor extends EditorStartup {
   customExportImage: boolean
   configObj: ConfigObj
   setConfig: (opts: Record<string, unknown>, cfgCfg?: { allowInitialUserOverride?: boolean; }) => void
-  docprops: boolean
   goodLangs: string[]
   shortcuts: ({ id: string; group: string; label: string; key: (string | boolean)[]; fn: () => void; atomic?: undefined; enabled?: undefined; } | { id: string; group: string; label: string; key: string; fn: () => void; atomic?: undefined; enabled?: undefined; } | { id: string; atomic: boolean; group: string; label: string; key: (string | boolean)[]; fn: () => void; enabled?: undefined; } | { id: string; atomic: boolean; group: string; label: string; key: string; fn: () => void; enabled?: undefined; } | { id: string; group: string; label: string; fn: () => void; key?: undefined; atomic?: undefined; enabled?: undefined; } | { enabled: (editor: EditorInstance) => true | string; id: string; group: string; label: string; key: (string | boolean)[]; fn: () => void; atomic?: undefined; } | { enabled: (editor: EditorInstance) => true | string; id: string; group: string; label: string; key: string; fn: () => void; atomic?: undefined; } | { enabled: (editor: EditorInstance) => true | string; id: string; atomic: boolean; group: string; label: string; key: (string | boolean)[]; fn: () => void; } | { enabled: (editor: EditorInstance) => true | string; id: string; atomic: boolean; group: string; label: string; key: string; fn: () => void; } | { enabled: (editor: EditorInstance) => true | string; id: string; group: string; label: string; fn: () => void; key?: undefined; atomic?: undefined; })[]
   commands: CommandRegistry
@@ -117,7 +116,6 @@ class Editor extends EditorStartup {
     this.callbacks = []
     this.curContext = null
     this.exportWindowName = null
-    this.docprops = false
     this.configObj.preferences = false
     this.goodLangs = ['en']
 
@@ -1018,7 +1016,7 @@ contents to paste, bypassing the sessionStorage snapshot (see
     const { $req } = this // container-scoped lookup (see EditorStartup constructor)
     const $editorDialog = $req('se-svg-editor-dialog')
     const editingsource = $editorDialog.getAttribute('dialog') === 'open'
-    if (!editingsource && !this.docprops && !this.configObj.preferences) {
+    if (!editingsource && !this.configObj.preferences) {
       if (this.curContext) {
         this.svgCanvas.leaveContext()
       }

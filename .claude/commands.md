@@ -74,6 +74,7 @@
 |---|---|---|---|---|
 | `canvas_apply_layout` | Apply canvas layout |  | `name!: ` |  |
 | `canvas_delete_layout` | Delete canvas layout |  | `name!: ` |  |
+| `canvas_fit_content` | Fit canvas to content |  |  |  |
 | `canvas_save_layout` | Save canvas as layout |  | `name!: string` |  |
 | `canvas_set_background` | Set canvas background colour |  | `color!: string` |  |
 | `canvas_set_size` | Set canvas size |  | `width!: number 1..20000`<br>`height!: number 1..20000` |  |

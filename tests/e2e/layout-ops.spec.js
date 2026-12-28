@@ -431,3 +431,23 @@ test.describe('Effect filters of copied shapes', () => {
     await expectOwnAndDrawn(page, 2)
   })
 })
+
+test('Fit canvas to content sizes the page to every shown layer and moves all of it, guides too, in one step', async ({ page }) => {
+  await visitAndApproveStorage(page)
+  await setSvgSource(page, '<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com/se" se:guides="v:150">' +
+    '<g class="layer"><title>A</title><rect id="a" x="100" y="100" width="50" height="40" fill="#f00"/></g>' +
+    '<g class="layer"><title>B</title><rect id="b" x="200" y="160" width="50" height="40" fill="#0f0"/></g>' +
+    '<g class="layer" display="none"><title>H</title><rect id="h" x="300" y="300" width="10" height="10"/></g></svg>')
+  const state = () => page.evaluate(() => {
+    const c = window.svgEditor.svgCanvas
+    const at = (id) => { const b = c.getStrokedBBoxDefaultVisible([c.getElement(id)]); return [Math.round(b.x), Math.round(b.y)] }
+    return { size: c.getResolution(), a: at('a'), b: at('b'), h: at('h'), guides: c.getGuides().v, steps: c.undoMgr.getUndoStackSize() }
+  })
+  const before = await state()
+  await page.evaluate(() => window.svgEditor.commands.run('canvas_fit_content'))
+  const after = await state()
+  expect(after).toMatchObject({ a: [0, 0], b: [100, 60], h: [200, 200], guides: [50], steps: before.steps + 1 })
+  expect([after.size.w, after.size.h]).toEqual([150, 100])
+  await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+  expect(await state()).toMatchObject({ a: [100, 100], b: [200, 160], h: [300, 300], guides: [150] })
+})

@@ -1,5 +1,4 @@
 // index.ts — Imports every dialog element so that each registers itself
-import './imagePropertiesDialog.ts'
 import './editorPreferencesDialog.ts'
 import './svgSourceDialog.ts'
 import './cmenuDialog.ts'

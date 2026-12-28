@@ -254,11 +254,6 @@ class EditorStartup {
       // allow to prepare the dom without display
       this.$svgEditor.style.visibility = 'hidden'
       this.workarea = $req('workarea')
-      // Image props dialog added to DOM
-      const newSeImgPropDialog = document.createElement('se-img-prop-dialog')
-      newSeImgPropDialog.setAttribute('id', 'se-img-prop')
-      this.$container.append(newSeImgPropDialog)
-      newSeImgPropDialog.init(this.i18next)
       // editor prefences dialoag added to DOM
       const newSeEditPrefsDialog = document.createElement('se-edit-prefs-dialog')
       newSeEditPrefsDialog.setAttribute('id', 'se-edit-prefs')
@@ -430,18 +425,6 @@ class EditorStartup {
     } else {
       this.setBackground(bkgdColor, this.configObj.pref('bkgd_url'))
     }
-
-    // update resolution option with actual resolution
-    const res: { w: number | string, h: number | string } = { ...this.svgCanvas.getResolution() }
-    if (this.configObj.curConfig.baseUnit !== 'px') {
-      res.w = this.svgCanvas.convertUnit(res.w as number) + this.configObj.curConfig.baseUnit
-      res.h = this.svgCanvas.convertUnit(res.h as number) + this.configObj.curConfig.baseUnit
-    }
-    $req('se-img-prop').setAttribute('dialog', 'close')
-    $req('se-img-prop').setAttribute('title', String(this.svgCanvas.getDocumentTitle()))
-    $req('se-img-prop').setAttribute('width', String(res.w))
-    $req('se-img-prop').setAttribute('height', String(res.h))
-    $req('se-img-prop').setAttribute('save', this.configObj.pref('img_save'))
 
     // Lose focus for select elements when changed (Allows keyboard shortcuts to work better)
     const selElements = this.$qa('select') // container-scoped (see constructor)

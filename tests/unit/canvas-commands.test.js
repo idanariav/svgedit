@@ -28,7 +28,7 @@ describe('canvas commands', () => {
     const list = makeEditor().commands.list()
     const byId = Object.fromEntries(list.map((c) => [c.id, c]))
     expect(Object.keys(byId).filter((id) => id.startsWith('canvas_')).sort()).toEqual([
-      'canvas_apply_layout', 'canvas_delete_layout', 'canvas_save_layout', 'canvas_set_background', 'canvas_set_size'
+      'canvas_apply_layout', 'canvas_delete_layout', 'canvas_fit_content', 'canvas_save_layout', 'canvas_set_background', 'canvas_set_size'
     ])
     expect(byId.canvas_set_size).toMatchObject({ group: 'Canvas', params: { width: { type: 'number', required: true } } })
   })

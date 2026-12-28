@@ -42,11 +42,8 @@ interface ElementIdMap {
   blur: HTMLElementTagNameMap['se-spin-input']
   caniuse: HTMLDivElement
   canvas_h: HTMLElementTagNameMap['se-spin-input']
-  canvas_height: HTMLInputElement
-  canvas_title: HTMLInputElement
   canvas_w: HTMLElementTagNameMap['se-spin-input']
   canvas_watermark: HTMLDivElement
-  canvas_width: HTMLInputElement
   choiceButtonContainer: HTMLDivElement
   circle_arc: HTMLElementTagNameMap['se-spin-input']
   circle_cx: HTMLElementTagNameMap['se-spin-input']
@@ -179,7 +176,6 @@ interface ElementIdMap {
   fav_toolbar: HTMLDivElement
   favorites_dialog: HTMLDialogElement
   fill_color: HTMLElementTagNameMap['se-colorpicker']
-  fitToContent: HTMLOptionElement
   font_missing_note: HTMLDivElement
   font_size: HTMLElementTagNameMap['se-spin-input']
   frame_name: HTMLElementTagNameMap['se-input']
@@ -219,7 +215,6 @@ interface ElementIdMap {
   image_browse_btn: HTMLButtonElement
   image_dropzone: HTMLDivElement
   image_dropzone_text: HTMLSpanElement
-  image_embed: HTMLInputElement
   image_file_input: HTMLInputElement
   image_height: HTMLElementTagNameMap['se-spin-input']
   image_import_body: HTMLDivElement
@@ -233,15 +228,12 @@ interface ElementIdMap {
   image_import_ok: HTMLButtonElement
   image_import_or_text: HTMLSpanElement
   image_import_title: HTMLParagraphElement
-  image_opt_embed: HTMLSpanElement
-  image_opt_ref: HTMLSpanElement
   image_paths_label: HTMLSpanElement
   image_paths_row: HTMLLabelElement
   image_paths_toggle: HTMLInputElement
   image_preview: HTMLImageElement
   image_preview_name: HTMLSpanElement
   image_preview_row: HTMLDivElement
-  image_ref: HTMLInputElement
   image_url: HTMLElementTagNameMap['se-input']
   image_url_input: HTMLInputElement
   image_url_label: HTMLLabelElement
@@ -366,7 +358,6 @@ interface ElementIdMap {
   repeat_path_span: HTMLElementTagNameMap['se-spin-input']
   repeat_rows: HTMLElementTagNameMap['se-spin-input']
   repeat_sweep: HTMLElementTagNameMap['se-spin-input']
-  resolution: HTMLSelectElement
   ruler_corner: HTMLDivElement
   ruler_x: HTMLDivElement
   ruler_y: HTMLDivElement
@@ -398,7 +389,6 @@ interface ElementIdMap {
   selected_x: HTMLElementTagNameMap['se-spin-input']
   selected_y: HTMLElementTagNameMap['se-spin-input']
   'selected-value': HTMLDivElement
-  selectedPredefined: HTMLOptionElement
   selection_bar: HTMLDivElement
   selLayerNames: HTMLElementTagNameMap['se-select']
   shadow_angle: HTMLElementTagNameMap['se-spin-input']
@@ -441,8 +431,6 @@ interface ElementIdMap {
   stroke_style: HTMLElementTagNameMap['se-select']
   stroke_width: HTMLElementTagNameMap['se-spin-input']
   styleoverrides: HTMLStyleElement
-  svg_docprops: HTMLDialogElement
-  svg_docprops_container: HTMLDivElement
   svg_prefs: HTMLDialogElement
   svg_prefs_container: HTMLDivElement
   svg_source_container: HTMLDivElement
@@ -450,7 +438,6 @@ interface ElementIdMap {
   svg_source_textarea: HTMLTextAreaElement
   svgcanvas: HTMLDivElement
   svginfo_editor_prefs: HTMLHeadingElement
-  svginfo_height: HTMLSpanElement
   svginfo_history_memory_mb: HTMLSpanElement
   svginfo_history_steps: HTMLSpanElement
   svginfo_pen_auto_edit: HTMLSpanElement
@@ -462,9 +449,7 @@ interface ElementIdMap {
   svginfo_select_same: HTMLSpanElement
   svginfo_text_enter: HTMLSpanElement
   svginfo_theme: HTMLSpanElement
-  svginfo_title: HTMLSpanElement
   svginfo_unit: HTMLSpanElement
-  svginfo_width: HTMLSpanElement
   swatch: HTMLDivElement
   tab_history: HTMLDivElement
   tab_layers: HTMLDivElement
@@ -513,9 +498,6 @@ interface ElementIdMap {
   tool_command_search: HTMLElementTagNameMap['se-menu-item']
   tool_dash_fit: HTMLElementTagNameMap['se-button']
   tool_distribute_spacing: HTMLElementTagNameMap['se-spin-input']
-  tool_docprops_back: HTMLDivElement
-  tool_docprops_cancel: HTMLButtonElement
-  tool_docprops_save: HTMLButtonElement
   tool_editor_prefs: HTMLElementTagNameMap['se-menu-item']
   tool_ellipse: HTMLElementTagNameMap['se-button']
   tool_export: HTMLElementTagNameMap['se-menu-item']

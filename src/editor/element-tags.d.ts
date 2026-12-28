@@ -38,7 +38,6 @@ interface HTMLElementTagNameMap {
   'se-favorites-dialog': import('./dialogs/favoritesDialog.js').SeFavoritesDialog
   'se-hotkey-dialog': import('./dialogs/hotkeyDialog.js').SeHotkeyDialog
   'se-image-import-dialog': import('./dialogs/imageImportDialog.js').SeImageImportDialog
-  'se-img-prop-dialog': import('./dialogs/imagePropertiesDialog.js').SeImgPropDialog
   'se-params-dialog': import('./dialogs/seParamsDialog.js').default
   'se-recolor-dialog': import('./dialogs/seRecolorDialog.js').default
   'se-text-prompt-dialog': import('./dialogs/seTextPromptDialog.js').SeTextPromptDialog

@@ -28,6 +28,14 @@ export const registerCanvasCommands = (commands: import('./commands.ts').Command
     }
   })
   commands.register({
+    id: 'canvas_fit_content',
+    label: 'Fit canvas to content',
+    group: 'Canvas',
+    run: (editor) => {
+      if (editor.svgCanvas.setResolution('fit', 'fit')) editor.updateCanvas()
+    }
+  })
+  commands.register({
     id: 'canvas_set_background',
     label: 'Set canvas background colour',
     group: 'Canvas',

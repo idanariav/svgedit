@@ -109,7 +109,7 @@ export default class ConfigObj {
       * @property {string} [lang="en"] Two-letter language code. This fork ships English only (see `src/editor/locale/`); non-English codes fall back to "en" via `locale.js`.
       * @property {string} [bkgd_color="#FFF"] Color hex for canvas background color. Defaults to white.
       * @property {string} [bkgd_url=""] Background raster image URL. This image will fill the background of the document; useful for tracing purposes.
-      * @property {"embed"|"ref"} [img_save="embed"] Defines whether included raster images should be saved as Data URIs when possible, or as URL references. Settable in the Document Properties dialog.
+      * @property {"embed"|"ref"} [img_save="embed"] Defines whether included raster images should be saved as Data URIs when possible, or as URL references.
       * @property {boolean} [save_notice_done=false] Used to track alert status
       * @property {boolean} [export_notice_done=false] Used to track alert status
       * @todo `save_notice_done` and `export_notice_done` should be changed to flags rather than preferences

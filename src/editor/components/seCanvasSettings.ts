@@ -232,7 +232,7 @@ const TEMPLATE_HTML = `
     color: var(--danger, #E5484D);
     background: var(--icon-hover-bg, #EEF1F5);
   }
-  .add-preset {
+  .add-preset, .fit-content {
     padding: 6px 0;
     border: 1px dashed var(--field-border, #E2E5EA);
     border-radius: 7px;
@@ -244,7 +244,7 @@ const TEMPLATE_HTML = `
     cursor: pointer;
     transition: background .12s, border-color .12s;
   }
-  .add-preset:hover {
+  .add-preset:hover, .fit-content:hover {
     border-color: var(--accent-border, #C7D7FF);
     background: var(--icon-hover-bg, #EEF1F5);
   }
@@ -458,6 +458,7 @@ const TEMPLATE_HTML = `
       <se-spin-input id="canvas_h" label="H" min="1" step="1"></se-spin-input>
     </div>
     <div class="output-size" hidden></div>
+    <button class="fit-content" type="button">Fit to content</button>
     <div class="bg-row">
       <span>Background</span>
       <se-colorpicker id="bg_color" src="canvas_bg.svg" label="Background Color" type="background"></se-colorpicker>
@@ -571,6 +572,11 @@ class SeCanvasSettings extends SeSettingsPopover {
     }, true)
     this.$bg.addEventListener('dialogclose', () => { if (this._staged) this.open() })
     this.$apply.addEventListener('click', () => this.apply())
+    ;(this._shadowRoot.querySelector('.fit-content') as HTMLButtonElement).addEventListener('click', () => {
+      requireOwnerEditor(this).commands.tryRun('canvas_fit_content', undefined, 'popover')
+      this._staged = null
+      this.close()
+    })
     this.$reset.addEventListener('click', () => this.reset())
     this.$manageToggle.addEventListener('click', () => this.enterManageMode())
     this.$addPreset.addEventListener('click', () => this.addManageRow())
