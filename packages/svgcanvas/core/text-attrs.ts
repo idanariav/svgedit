@@ -535,12 +535,6 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
         svgCanvas.changeSelectedAttribute('font-size', val, changedTextElements)
       }
     }
-    // Re-flow multiline rows so line spacing tracks the new font size.
-    changedTextElements.forEach((el) => {
-      if (Array.from(el.children).some((c) => c.tagName === 'tspan')) {
-        setMultilineTextMethod(el, getTextWithNewlinesMethod(el))
-      }
-    })
     if (!textElements.some(el => el.textContent)) {
       svgCanvas.textActions.setCursor()
     }

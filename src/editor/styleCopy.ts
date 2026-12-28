@@ -34,7 +34,7 @@ import { WRAP_ATTR, appearanceOf, baseElementOf, type AppearanceSpec } from '@sv
 import { NS } from '@svgedit/svgcanvas/core/namespaces.ts'
 import { DASH_FIT_ATTR, DASH_FIT_OFFSET_ATTR } from '@svgedit/svgcanvas/core/dash-fit.ts'
 import { relayoutText, getAreaBox } from '@svgedit/svgcanvas/core/text-rows.ts'
-import { isAreaText, getInset, columnWidth, TEXT_ASCENT } from '@svgedit/svgcanvas/core/text-frame.ts'
+import { isAreaText, hasEditorRows, getInset, columnWidth, TEXT_ASCENT } from '@svgedit/svgcanvas/core/text-frame.ts'
 import { anchorPercent, setStartOffset } from '@svgedit/svgcanvas/core/text-path.ts'
 import { blendModeOf, styleWithBlendMode } from '@svgedit/svgcanvas/core/transparency.ts'
 
@@ -178,7 +178,7 @@ export const refont = (text: Element, write: () => void): void => {
   const size = text.getAttribute('font-size')
   const anchor = text.getAttribute('text-anchor')
   const area = isAreaText(text)
-  const rows = area || [...text.children].some((c) => tag(c) === 'tspan')
+  const rows = area || hasEditorRows(text)
   const box = area ? getAreaBox(text) : null
   write()
   const next = text.getAttribute('text-anchor')

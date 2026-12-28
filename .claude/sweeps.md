@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Area text and text rows (wrapping, row layout, text made of inline `<tspan>` runs) | 2026-12-28 | text-rows.ts, text-wrap.ts, text-frame.ts | (this commit) |
 | Line markers (arrowheads: the Markers section, shared heads, mid-marker conversion, head colour) | 2026-12-28 | ext-markers.ts, markerRefs.ts, arrow-align.ts | 56ff83fd |
 | Style presets (the class picker: save, apply, default for new objects) | 2026-12-28 | classLibrary.ts, classApply.ts, seClassSelect.ts | f177090c |
 | Name prompts (the `sePrompt` dialog and its callers: layer names, text styles, brush slots, Make link) | 2026-12-28 | seTextPromptDialog.ts, textStyles.ts, TopPanel.ts (makeHyperlink) | 94840424 |

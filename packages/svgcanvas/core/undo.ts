@@ -15,7 +15,7 @@ import {
 } from './dom-utils.ts'
 import { getBBox as utilsGetBBox } from './bbox-utils.ts'
 import { SnapshotHistory } from './snapshot-history.ts'
-import { reflowAreaText, LAYOUT_ATTRS } from './text-rows.ts'
+import { reflowAfter, shiftSpans, LAYOUT_ATTRS } from './text-rows.ts'
 import { isObjectLocked } from './object-state.ts'
 import {
   isGecko
@@ -122,12 +122,13 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
           setHref(elem, String(newValue))
         } else {
           const value = attributeValue(newValue)
+          if ((attr === 'x' || attr === 'y') && elem.tagName === 'text') shiftSpans(elem, attr, Number(value))
           if (value === null) elem.removeAttribute(attr)
           else elem.setAttribute(attr, value)
         }
 
-        // An area text wraps to its box: any attribute that changes the measure re-wraps it.
-        if (attr !== '#text' && LAYOUT_ATTRS.has(attr)) reflowAreaText(elem)
+        // A text's rows are derived: an attribute that changes where they go lays them out again.
+        if (attr !== '#text' && LAYOUT_ATTRS.has(attr)) reflowAfter(elem, attr)
 
         // Go into "select" mode for text changes
         // NOTE: Important that this happens AFTER elem.setAttribute() or else attributes like

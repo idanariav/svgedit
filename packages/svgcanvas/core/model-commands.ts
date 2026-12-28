@@ -217,7 +217,8 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
     const targets = elems.filter(Boolean)
     if (!targets.length || targets.some((el) => !el.id)) return false
     if ((attr === 'x' || attr === 'y') && targets.some((el) => ['g', 'polyline', 'path'].includes(el.tagName))) return false
-    if (LAYOUT_ATTRS.has(attr) && targets.some(isAreaText)) return false
+    // (a text's rows and spans follow these: the DOM writer lays them out)
+    if (LAYOUT_ATTRS.has(attr) && targets.some((el) => isAreaText(el) || (el.tagName === 'text' && el.querySelector('tspan')))) return false
     if (attr !== 'transform' && BBOX_AFFECTING_ATTRS.has(attr) && targets.some((el) => getRotationAngle(el) !== 0)) return false
     const value = attributeValue(val)
     const changing = targets.filter((el) => (el.getAttribute(attr) ?? '') !== String(val))

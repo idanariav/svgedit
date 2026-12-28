@@ -103,17 +103,33 @@ describe('readDrawing: items', () => {
 
   // the editor's reading (`text-rows.ts` getTextWithNewlines): a wrapped row is content, only its break is not
   it('joins the soft (wrapped) rows of an area text with the spaces their break swallowed', () => {
-    const t = one('<text se:wrap-width="80"><tspan>one</tspan><tspan se:soft="1">wrapped</tspan><tspan se:soft="0">word</tspan><tspan>two</tspan></text>')
+    const t = one('<text se:wrap-width="80"><tspan x="0" y="0">one</tspan><tspan x="0" y="20" se:soft="1">wrapped</tspan><tspan x="0" y="40" se:soft="0">word</tspan><tspan x="0" y="60">two</tspan></text>')
     expect(t.content).toBe('one wrappedword\ntwo')
     // without a box the mark means nothing: one row per line
-    expect(one('<text><tspan>a</tspan><tspan se:soft="1">b</tspan></text>').content).toBe('a\nb')
+    expect(one('<text><tspan x="0" y="0">a</tspan><tspan x="0" y="20" se:soft="1">b</tspan></text>').content).toBe('a\nb')
     expect(one('<text><textPath href="#p">on a path</textPath></text>')).toMatchObject({ onPath: true, content: 'on a path' })
   })
 
   it('reads an area text as the editor does', () => {
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com"><text se:wrap-width="80"><tspan>the quick</tspan><tspan se:soft="1">brown</tspan><tspan>fox</tspan></text></svg>'
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com"><text se:wrap-width="80"><tspan x="0" y="0">the quick</tspan><tspan x="0" y="20" se:soft="1">brown</tspan><tspan x="0" y="40">fox</tspan></text></svg>'
     const dom = new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('text')
     expect(read(svg).orphans[0].content).toBe(getTextWithNewlines(dom))
+  })
+
+  it('reads spans that are inline runs as one flow, a line only where they move down (VectorCraft’s import rule)', () => {
+    const cases = {
+      '<text x="0" y="20">Hello <tspan fill="red">red</tspan> world</text>': 'Hello red world',
+      '<text><tspan>Hel</tspan><tspan>lo</tspan></text>': 'Hello',
+      '<text x="0" y="20"><tspan x="0" y="20">first </tspan><tspan x="80" y="20">second</tspan></text>': 'first second',
+      '<text y="20" font-size="20"><tspan x="0">first</tspan><tspan x="0" dy="1.2em">second</tspan></text>': 'first\nsecond',
+      '<text y="20" font-size="20">x<tspan dy="-3">2</tspan></text>': 'x2',
+      '<text y="20">\n  <tspan x="0" y="20">a</tspan>\n  <tspan x="0" y="40">b</tspan>\n</text>': 'a\nb'
+    }
+    for (const [markup, content] of Object.entries(cases)) {
+      expect(one(markup).content, markup).toBe(content)
+      const dom = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`, 'image/svg+xml').querySelector('text')
+      expect(getTextWithNewlines(dom), markup).toBe(content)
+    }
   })
 
   it('reads points written without separators, up to the first error', () => {

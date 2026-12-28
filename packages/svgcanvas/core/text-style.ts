@@ -10,7 +10,7 @@
  */
 
 import {
-  getTextRuns, setTextRuns, relayoutText, getAreaBox, contentHeightOf, isAreaOverflowing
+  getTextRuns, setTextRuns, relayoutText, getAreaBox, contentHeightOf, isAreaOverflowing, hasEditorRows
 } from './text-rows.ts'
 import {
   LEADING_ATTR, PARA_SPACE_ATTR, INDENT_ATTR, INSET_ATTR, COLUMNS_ATTR, GUTTER_ATTR, WRAP_HEIGHT_ATTR,
@@ -158,9 +158,11 @@ export const createTextStyle = (canvas: SvgCanvas): TextStyleApi => {
           else merged[k] = v
         }
         writeRunStyle(el, merged)
-        let runs = getTextRuns(el)
-        for (const k of Object.keys(patch)) runs = clearRunProp(runs, k)
-        setTextRuns(el, runs, fallbackSize())
+        const runs = getTextRuns(el)
+        // inline runs made elsewhere keep their places unless one of them holds its own value of what is being set
+        const inline = !isAreaText(el) && !hasEditorRows(el) && el.querySelector('tspan')
+        if (inline && !runs.some((r) => Object.keys(patch).some((k) => k in r.style))) continue
+        setTextRuns(el, Object.keys(patch).reduce(clearRunProp, runs), fallbackSize())
       }
     })
     svgCanvas.call('changed', texts)

@@ -17,7 +17,7 @@ import { TEXT_ASCENT, rowSizeOf } from './text-rows.ts'
 import { wordRangeAt, paragraphRangeAt } from './text-select.ts'
 import { getBBox as utilsGetBBox } from './bbox-utils.ts'
 import { supportsGoodTextCharPos } from '../common/browser.ts'
-import { isAreaText, rowsOf, softCount } from './text-rows.ts'
+import { isAreaText, hasEditorRows, rowsOf, softCount } from './text-rows.ts'
 
 import type SvgCanvas from '../svgcanvas.ts'
 
@@ -643,7 +643,7 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
         glyph[s] = { x0, x1 }
       }
 
-      const rows = rowsOf(text)
+      const rows = isAreaText(text) || hasEditorRows(text) ? rowsOf(text) : []
       if (rows.length) {
         // Rows: each is a tspan with its own baseline and size; a soft break stands for the spaces it swallowed, a hard one
         // for the newline.

@@ -271,3 +271,15 @@ there, and a `stroke-opacity` slot in `se:fx-style`.
 clips: content the `<svg>` cut off (outside its size, or by `slice`) shows afterwards. Keeping it would take a clip path.
 Duplicating a `<use>` also copies its `<symbol>` (one per copy), and converting one of them leaves the symbol in `<defs>`
 while any other `<use>` exists. Small.
+
+## Text made elsewhere (inline runs), 2026-12-28
+
+VectorCraft converts `<text>` into characters with kerning, baseline shift and line spacing on import, so every later
+edit is lossless. svgedit keeps the file's markup until something rewrites it (`core/text-frame.ts` `groupLines`):
+
+- Editing the content (or a box / spacing control) rewrites inline runs into editor rows: kerning and side-by-side
+  positions (`x` / `dx` of a span), mid-line vertical shifts and span properties outside `RUN_ATTRS` (opacity,
+  `fill-opacity`, `rotate`, `<a>` links) are dropped. Every character and the run styles stay.
+- The caret of such a text assumes rows one line height apart, so it sits off for `dy` steps of another size.
+- Resizing a `dy`-placed text scales `x` / `y` and the type, not a `dy` given in user units (`coords.ts`).
+

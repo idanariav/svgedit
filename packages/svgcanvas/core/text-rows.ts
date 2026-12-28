@@ -29,7 +29,7 @@ import {
   TEXT_LINE_HEIGHT, TEXT_ASCENT, WRAP_WIDTH_ATTR, WRAP_HEIGHT_ATTR, VALIGN_ATTR, SOFT_ATTR, LAYOUT_ATTRS,
   getWrapWidth, isAreaText, getWrapHeight, getValign, getLeading, getParaSpace, getIndent, getInset, getColumns, getGutter,
   anchorFactor, columnWidth, getAreaBoxFor, areaAttrsForBox, writeAreaAttrs, softCount, rowsOf, hasTextPath, fontSizeOf,
-  WRAP_POLY_ATTR, getSe
+  WRAP_POLY_ATTR, getSe, inlineLines, hasEditorRows, dyOffset
 } from './text-frame.ts'
 import type { AreaBox } from './text-frame.ts'
 import {
@@ -40,7 +40,7 @@ import { parsePoly, polySpan, formatPoly, scalePoly } from './text-shape.ts'
 
 export {
   TEXT_LINE_HEIGHT, TEXT_ASCENT, WRAP_WIDTH_ATTR, WRAP_HEIGHT_ATTR, VALIGN_ATTR, SOFT_ATTR, LAYOUT_ATTRS,
-  getWrapWidth, isAreaText, getWrapHeight, getValign, anchorFactor, areaAttrsForBox, writeAreaAttrs, softCount, rowsOf
+  getWrapWidth, isAreaText, getWrapHeight, getValign, anchorFactor, areaAttrsForBox, writeAreaAttrs, softCount, rowsOf, hasEditorRows
 }
 export type { AreaBox }
 
@@ -63,6 +63,7 @@ const setContent = (elem: Element, ...content: (string | Node)[]): void => {
  */
 export const getTextWithNewlines = (elem: Element): string => {
   if (!elem) { return '' }
+  if (inlineLines(elem)) return readRuns(elem).map((r) => r.text).join('')
   const tspans = rowsOf(elem)
   if (!tspans.length) {
     const meta: Node[] = metadataOf(elem)
@@ -284,7 +285,8 @@ const writePlan = (elem: Element, plan: TextPlan, runs: Run[] | null): void => {
     setContent(elem)
     return
   }
-  const existing = rowsOf(elem)
+  // rows are reused; an inline run is not (its `dy` or opacity would become the row's)
+  const existing = hasEditorRows(elem) ? rowsOf(elem) : []
   setContent(elem, ...existing)
   plan.rows.forEach((row, i) => {
     const tspan = existing[i] ?? document.createElementNS(NS.SVG, 'tspan')
@@ -297,6 +299,18 @@ const writePlan = (elem: Element, plan: TextPlan, runs: Run[] | null): void => {
     if (!tspan.parentNode) elem.append(tspan)
   })
   existing.slice(plan.rows.length).forEach((t) => t.remove())
+}
+
+/**
+ * Before inline runs are rewritten as plain content or rows: where the first line was placed by its own span, the text
+ * takes that place, so rewriting what it says does not move it.
+ */
+const takeFirstPlace = (elem: Element): void => {
+  const first = inlineLines(elem)?.[0].find((n) => (n.textContent ?? '').trim())
+  if (first?.nodeType !== 1) return
+  const span = first as Element
+  const at = (attr: 'x' | 'y'): number => parseFloat(span.getAttribute(attr) ?? elem.getAttribute(attr) ?? '') || 0
+  writeAreaAttrs(elem, { x: at('x'), y: at('y') + dyOffset(span.getAttribute('dy'), fontSizeOf(elem)) })
 }
 
 /**
@@ -330,6 +344,7 @@ export const setMultilineText = (elem: Element, value: string | null | undefined
     runs = retextRuns(normalizeRuns([{ text: getTextWithNewlines(elem), style: {} }]), val, typing)
   }
   if (runs && !isStyled(runs)) runs = null
+  takeFirstPlace(elem)
   const plain = !area && !val.includes('\n') && !runs && getIndent(elem) === 0
   if (plain) {
     // Single row — plain text node (also clears any existing tspans)
@@ -351,6 +366,7 @@ export const getTextRuns = (elem: Element): Run[] =>
 export const setTextRuns = (elem: Element, runs: Run[], fontSizeFallback = 16): void => {
   const styled = isStyled(runs)
   const value = runs.map((r) => r.text).join('')
+  takeFirstPlace(elem)
   if (!styled && !isAreaText(elem) && !value.includes('\n') && getIndent(elem) === 0) {
     setContent(elem, value)
     return
@@ -376,6 +392,30 @@ export const reflowAreaText = (elem: Element): boolean => {
   if (!isAreaText(elem)) { return false }
   relayoutText(elem)
   return true
+}
+
+/**
+ * After `attr` of a text was written: lay out again what the editor derives from it (an area text's wrapping; the rows'
+ * step for a new font size, their indent for a new alignment). Inline runs made elsewhere are left to the renderer.
+ */
+export const reflowAfter = (elem: Element, attr: string): void => {
+  if (reflowAreaText(elem)) return
+  if ((attr === 'font-size' || (attr === 'text-anchor' && getIndent(elem) > 0)) && hasEditorRows(elem)) relayoutText(elem)
+}
+
+/**
+ * Before the `x` or `y` of a text is set to `value`: move the spans that have their own position by the same amount, so
+ * the whole text goes where the number says (rows and inline runs alike). Text on a path is placed by its path.
+ */
+export const shiftSpans = (elem: Element, attr: 'x' | 'y', value: number): void => {
+  if (hasTextPath(elem)) return
+  const spans = Array.from(elem.querySelectorAll('tspan')).filter((t) => t.hasAttribute(attr))
+  const from = parseFloat(elem.getAttribute(attr) ?? spans[0]?.getAttribute(attr) ?? '') || 0
+  if (!Number.isFinite(value) || value === from) return
+  for (const span of spans) {
+    const list = (span.getAttribute(attr) ?? '').trim().split(/[\s,]+/).map(Number)
+    if (list.every(Number.isFinite)) writeAreaAttrs(span, { [attr]: list.map((n) => n + value - from).join(' ') })
+  }
 }
 
 /**
@@ -494,9 +534,9 @@ export const areaTextAtPoint = (root: ParentNode, clientX: number, clientY: numb
  */
 export const makeAreaText = (elem: Element, contentWidth: number): boolean => {
   if (elem.localName !== 'text' || hasTextPath(elem) || getWrapWidth(elem)) { return false }
-  const value = getTextWithNewlines(elem)
+  const runs = getTextRuns(elem) // read before the box: its spans read as rows once it has one
   writeAreaAttrs(elem, { [WRAP_WIDTH_ATTR]: Math.ceil(contentWidth) + 2 })
-  setMultilineText(elem, value)
+  setTextRuns(elem, runs)
   return true
 }
 

@@ -153,7 +153,7 @@ export const areaAttrsForBox = (box: AreaBox, anchor: string, fontSize: number, 
 }
 
 /**
- * Write attributes from {@link areaAttrsForBox} (a `null` value removes it).
+ * Write a text's layout attributes, such as those from {@link areaAttrsForBox} (a `null` value removes it).
  * `se:` attributes are namespaced so a saved drawing declares the prefix.
  */
 export const writeAreaAttrs = (elem: Element, attrs: Record<string, number | string | null>): void => {
@@ -181,3 +181,81 @@ export const softCount = (tspan: Element): number | null => {
 }
 
 export const rowsOf = (elem: Element): Element[] => Array.from(elem.children).filter((c) => c.tagName === 'tspan')
+
+// ─── Rows or inline runs ──────────────────────────────────────────────────────────────────────────
+
+/** One child of a `<text>` (its `<title>`, `<desc>` and comments left out), as much of it as its layout depends on. */
+export interface TextPiece {
+  /** A `<tspan>`; bare characters are `text`, any other element (`<a>`) `other`. */
+  kind: 'tspan' | 'text' | 'other'
+  blank: boolean
+  x?: string | null
+  y?: string | null
+  dx?: string | null
+  dy?: string | null
+  soft?: boolean
+}
+
+/** How far down, as a share of the font size, a span has to move to start a line. */
+const LINE_MOVE = 0.2
+
+/** A `dy` (its first value), which other tools often give in `em`. */
+export const dyOffset = (dy: string | null | undefined, size: number): number => {
+  const raw = (dy ?? '').trim().split(/[\s,]+/)[0]
+  const n = parseFloat(raw) || 0
+  return raw.endsWith('em') ? n * size : raw.endsWith('%') ? n * size / 100 : n
+}
+
+/**
+ * The `<tspan>` children of the editor's own text are its rows: each placed by its own `x` / `y`, with nothing between
+ * them. A text made elsewhere also uses `<tspan>` for inline runs (a coloured word, a kerned or shifted piece), and
+ * reading those as rows would drop the characters between them and stack what sits on one line. This is the one rule that
+ * tells the two apart, for the DOM (`inlineLines`) and the model (`model/drawing.ts`). As in VectorCraft's import, inline
+ * content starts a new line only where it moves to another height.
+ * @param pieces the children of the text
+ * @returns `null` when the spans are rows (or there are none), else the pieces of each line, as indices into `pieces`
+ */
+export const groupLines = (pieces: TextPiece[], { area, textY, size }: { area: boolean, textY: number, size: number }): number[][] | null => {
+  const spans = pieces.filter((p) => p.kind === 'tspan')
+  if (!spans.length) return null
+  const placed = (p: TextPiece): boolean => !!p.soft || (p.x != null && p.y != null && p.dx == null && p.dy == null)
+  // the columns of an area text start at the same height; rows of a point text never share one
+  const rows = pieces.every((p) => p.kind === 'tspan' ? placed(p) : p.kind === 'text' && p.blank) &&
+    (area || spans.every((p, i) => i === 0 || p.y !== spans[i - 1].y))
+  if (rows) return null
+  const lines: number[][] = [[]]
+  let y = textY
+  let drawn = false
+  pieces.forEach((p, i) => {
+    if (p.kind === 'tspan') {
+      const own = parseFloat(p.y ?? '')
+      const by = dyOffset(p.dy, size)
+      const moved = (Number.isFinite(own) ? own - y : 0) + by
+      if (drawn && Math.abs(moved) >= LINE_MOVE * size) {
+        lines.push([])
+        drawn = false
+      }
+      y = (Number.isFinite(own) ? own : y) + by
+    }
+    lines[lines.length - 1].push(i)
+    if (!p.blank) drawn = true
+  })
+  return lines
+}
+
+/** The nodes of each line of a text whose `<tspan>`s are inline runs, or `null` when they are rows (see `groupLines`). */
+export const inlineLines = (elem: Element): Node[][] | null => {
+  const nodes = Array.from(elem.childNodes).filter((n) => n.nodeType === 3 || (n.nodeType === 1 && !['title', 'desc'].includes((n as Element).localName)))
+  const pieces = nodes.map((n): TextPiece => {
+    const blank = !(n.textContent ?? '').trim()
+    if (n.nodeType === 3) return { kind: 'text', blank }
+    const c = n as Element
+    if (c.localName !== 'tspan') return { kind: 'other', blank }
+    return { kind: 'tspan', blank, x: c.getAttribute('x'), y: c.getAttribute('y'), dx: c.getAttribute('dx'), dy: c.getAttribute('dy'), soft: getSe(c, 'soft') !== null }
+  })
+  const lines = groupLines(pieces, { area: isAreaText(elem), textY: parseFloat(elem.getAttribute('y') ?? '') || 0, size: fontSizeOf(elem) })
+  return lines && lines.map((line) => line.map((i) => nodes[i]))
+}
+
+/** Whether the `<tspan>`s of a text are the editor's rows: the only ones it may lay out again without being asked to. */
+export const hasEditorRows = (elem: Element): boolean => rowsOf(elem).length > 0 && inlineLines(elem) === null

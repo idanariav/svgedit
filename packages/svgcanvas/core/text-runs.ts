@@ -14,6 +14,7 @@
  * @license MIT
  */
 
+import { inlineLines } from './text-frame.ts'
 import { NS } from './namespaces.ts'
 
 /** Properties a run overrides as a presentation attribute on its `<tspan>`. */
@@ -224,11 +225,44 @@ const flatten = (node: Node, inherited: RunStyle, out: Run[]): void => {
 }
 
 /**
+ * The lines of inline content as runs: white space reads as it is drawn (collapsed and trimmed at a line's ends, or kept
+ * under `xml:space="preserve"`, where only a line break of the source becomes a space).
+ */
+const flowRuns = (elem: Element, lines: Node[][]): Run[] => {
+  const preserve = elem.getAttribute('xml:space') === 'preserve'
+  const out: Run[] = []
+  lines.forEach((nodes, i) => {
+    const line: Run[] = []
+    for (const node of nodes) {
+      if (node.nodeType === 3) line.push({ text: node.textContent ?? '', style: {} })
+      else flatten(node, readRunStyle(node as Element), line)
+    }
+    let last = ''
+    for (const run of line) {
+      run.text = preserve ? run.text.replace(/[\t\n\r]/g, ' ') : run.text.replace(/\s+/g, ' ')
+      if (!preserve && (last === '' || last.endsWith(' '))) run.text = run.text.replace(/^ /, '')
+      last += run.text
+    }
+    if (!preserve) {
+      for (let j = line.length - 1; j >= 0; j--) {
+        line[j].text = line[j].text.replace(/ $/, '')
+        if (line[j].text) break
+      }
+    }
+    if (i > 0) out.push({ text: '\n', style: {} })
+    out.push(...line)
+  })
+  return normalizeRuns(out)
+}
+
+/**
  * The runs of a `<text>`: its rows' runs, joined by `\n` for a hard row and by the spaces a soft row swallowed (the same
  * content `getTextWithNewlines` returns), each separator in the style of the character before it.
  * @param softOf the spaces the break before a row swallowed, `null` for a row that starts a paragraph
  */
 export const readRuns = (elem: Element, softOf: (row: Element) => number | null = () => null): Run[] => {
+  const lines = inlineLines(elem)
+  if (lines) return flowRuns(elem, lines)
   const rows = rowTspans(elem)
   const out: Run[] = []
   if (!rows.length) {

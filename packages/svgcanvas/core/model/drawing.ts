@@ -16,7 +16,8 @@ import { parseAnchors } from '../anchor-path.ts'
 import { parseGuides } from '../guides.ts'
 import { element, getAttr } from './node.ts'
 import { scanNumbers } from './matrix.ts'
-import { SOFT_ATTR, WRAP_WIDTH_ATTR } from '../text-frame.ts'
+import { SOFT_ATTR, WRAP_WIDTH_ATTR, groupLines } from '../text-frame.ts'
+import type { TextPiece } from '../text-frame.ts'
 import { readFeatures } from './features.ts'
 
 import type { ModelNode, ModelElement, ModelDocument, NodePath } from './node.ts'
@@ -113,15 +114,31 @@ const isHidden = (el: ModelElement): boolean =>
 
 /**
  * The content of a text as the editor reads it (`text-rows.ts` `getTextWithNewlines`): a row per `<tspan>`, the rows an
- * area text's wrapping added (`se:soft`) joined back with the spaces their break swallowed. A text with characters of its
- * own beside its tspans (another tool's inline runs) is one flow.
+ * area text's wrapping added (`se:soft`) joined back with the spaces their break swallowed. Spans that are inline runs
+ * (another tool's) are one flow, broken only where it moves to another height (`text-frame.ts` `groupLines`).
  */
 const textContent = (el: ModelElement): string => {
-  const rows = el.children.filter((c): c is ModelElement => c.kind === 'element' && c.name === 'tspan')
-  const hasText = el.children.some((c) => c.kind === 'text' && c.value.trim() !== '')
   // its <title> names it and its <desc> describes it: neither is what it says
-  if (!rows.length || hasText) return textOf(element(el.name, el.attrs, el.children.filter((c) => c.kind !== 'element' || (c.name !== 'title' && c.name !== 'desc'))))
+  const kids = el.children.filter((c) => c.kind === 'text' || c.kind === 'cdata' || (c.kind === 'element' && c.name !== 'title' && c.name !== 'desc'))
+  const all = (): string => textOf(element(el.name, el.attrs, kids))
   const area = parseFloat(getAttr(el, WRAP_WIDTH_ATTR) ?? '') > 0 && !el.children.some((c) => c.kind === 'element' && c.name === 'textPath')
+  const chars = kids.map((c) => c.kind === 'element' ? textOf(c) : c.kind === 'text' || c.kind === 'cdata' ? c.value : '')
+  const pieces = kids.map((c, i): TextPiece => {
+    const blank = !chars[i].trim()
+    if (c.kind !== 'element') return { kind: 'text', blank }
+    if (c.name !== 'tspan') return { kind: 'other', blank }
+    return { kind: 'tspan', blank, x: getAttr(c, 'x'), y: getAttr(c, 'y'), dx: getAttr(c, 'dx'), dy: getAttr(c, 'dy'), soft: getAttr(c, SOFT_ATTR) !== undefined }
+  })
+  const lines = groupLines(pieces, { area, textY: parseFloat(getAttr(el, 'y') ?? '') || 0, size: parseFloat(getAttr(el, 'font-size') ?? '') || 16 })
+  if (lines) {
+    const preserve = getAttr(el, 'xml:space') === 'preserve'
+    return lines.map((line) => {
+      const s = line.map((i) => chars[i]).join('')
+      return preserve ? s.replace(/[\t\n\r]/g, ' ') : s.replace(/\s+/g, ' ').trim()
+    }).join('\n')
+  }
+  const rows = el.children.filter((c): c is ModelElement => c.kind === 'element' && c.name === 'tspan')
+  if (!rows.length) return all()
   return rows.map((row, i) => {
     const soft = area ? getAttr(row, SOFT_ATTR) : undefined
     const before = i === 0 ? '' : soft === undefined ? '\n' : ' '.repeat(Math.max(0, parseInt(soft, 10) || 0))
