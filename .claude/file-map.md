@@ -218,7 +218,7 @@
 | `touch.ts` | Http://ross.posterous.com/2008/08/19/iphone-touch-events-in-javascript/ |
 | `transaction.ts` | Undo transactions: `begin → (mutate freely / preview) → commit \| cancel` |
 | `transform-each.ts` | Transform Each: scale, move, rotate and reflect every selected object about **its own** reference point (one of nine points of its own bounding box), optionally with a random amount per object and optionally on copies |
-| `transform-origin.ts` | CSS `transform-origin` on loaded content, folded into the `transform` attribute: the editor's matrix math reads only the latter, so an origin left beside it would draw the object in one place and edit it in another |
+| `transform-origin.ts` | CSS transforms on loaded content, restated as the `transform` attribute: a `transform-origin` is folded into it and a flat CSS `transform` is rewritten in its syntax |
 | `transparency.ts` | Blend modes and isolated groups (Illustrator's Transparency panel beside opacity): the 16 modes as CSS `mix-blend-mode` and Isolate Blending as `isolation: isolate`, both `style` declarations on the element (they are… |
 | `undo.ts` | Tools for undo |
 | `units.ts` | Tools for working with units |

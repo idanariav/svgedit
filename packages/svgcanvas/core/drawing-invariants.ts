@@ -138,6 +138,9 @@ export const EDITOR_CURSOR_RE = /(?:^|;)\s*cursor\s*:\s*(?:move|text)\s*(?=;|$)/
 const ZERO = String.raw`[-+]?0*\.?0+`
 const ONE = String.raw`\+?0*1(?:\.0*)?`
 const SEP = String.raw`(?:\s*,\s*|\s+)`
+/** CSS written into a `transform` attribute (a 3D function, a value with a unit): the browser then ignores all of it. */
+const CSS_IN_TRANSFORM_RE = /\b(?:perspective|matrix3d|(?:rotate|translate|scale)(?:X|Y|Z|3d))\s*\(|\d(?:deg|g?rad|turn|px|%)/
+
 /** A transform item that does nothing: `matrix(1 0 0 1 0 0)`, `translate(0)`, `translate(0 0)`. */
 const IDENTITY_ITEM_RE = new RegExp(String.raw`\b(?:matrix\(\s*${ONE}${SEP}${ZERO}${SEP}${ZERO}${SEP}${ONE}${SEP}${ZERO}${SEP}${ZERO}\s*\)|translate\(\s*${ZERO}(?:${SEP}${ZERO})?\s*\))[\s,]*`, 'g')
 /**
@@ -286,6 +289,10 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
       add('stacked-translate', `<${tag}> transform="${transform.length > 60 ? transform.slice(0, 60) + '…' : transform}" stacks translate() items`, el)
     }
 
+    // css-transform: a `style`'s CSS `transform` copied into the attribute, which cannot say it
+    if (transform && CSS_IN_TRANSFORM_RE.test(transform)) {
+      add('css-transform', `<${tag}> transform="${transform.length > 60 ? transform.slice(0, 60) + '…' : transform}" holds CSS syntax`, el)
+    }
     // identity-transform: an item that does nothing in a transform list (the drag's own translate, left by a press that never
     // became a drag)
     if (transform && withoutIdentityItems(transform) !== transform.trim()) {

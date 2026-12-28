@@ -221,4 +221,45 @@ describe('sanitize', function () {
 
     assert.ok(svg.querySelector('rect'))
   })
+
+  const styled = (name, attrs) => {
+    const el = createSvgElement(name)
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value)
+    svg.append(el)
+    sanitize.sanitizeSvg(el)
+    return el
+  }
+
+  it('sanitizeSvg() keeps a 3D CSS transform as CSS, with its origin, and leaves the attribute alone', function () {
+    const style = 'transform:perspective(100px) rotateX(60deg);transform-origin:165px 77px;backface-visibility:hidden'
+    const text = styled('text', { transform: 'rotate(20 180 80)', style })
+    expect(text.getAttribute('transform')).toBe('rotate(20 180 80)')
+    expect(text.hasAttribute('transform-origin')).toBe(false)
+    expect(text.getAttribute('style').replace(/:\s*/g, ':').replace(/;\s*/g, ';').replace(/;$/, '')).toBe(style)
+  })
+
+  it('sanitizeSvg() moves an origin attribute into the style with the CSS transform it places', function () {
+    for (const attrs of [
+      { 'transform-origin': '5px 6px', style: 'transform: rotateY(30deg)' },
+      { style: 'transform: rotateY(30deg)', 'transform-origin': '5px 6px' }
+    ]) {
+      const rect = styled('rect', attrs)
+      expect(rect.hasAttribute('transform-origin')).toBe(false)
+      expect(rect.getAttribute('style')).toContain('transform-origin: 5px 6px')
+      expect(rect.getAttribute('style')).toContain('transform: rotateY(30deg)')
+    }
+  })
+
+  it('sanitizeSvg() drops a transform-box attribute, which browsers ignore, and keeps the CSS one', function () {
+    expect(styled('rect', { 'transform-box': 'fill-box' }).hasAttribute('transform-box')).toBe(false)
+    expect(styled('rect', { style: 'transform-box: fill-box' }).getAttribute('transform-box')).toBe('fill-box')
+  })
+
+  it('sanitizeSvg() writes a flat CSS transform in the attribute\'s syntax, over the attribute it overrides', function () {
+    const rect = styled('rect', { transform: 'translate(1 2)', style: 'transform: rotate(45deg); fill: red' })
+    expect(rect.getAttribute('transform')).toBe('rotate(45)')
+    expect(rect.getAttribute('fill')).toBe('red')
+    expect(rect.hasAttribute('style')).toBe(false)
+    expect(styled('rect', { style: 'transform: none', transform: 'translate(1 2)' }).hasAttribute('transform')).toBe(false)
+  })
 })

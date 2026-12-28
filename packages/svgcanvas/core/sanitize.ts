@@ -12,8 +12,11 @@ import { warn } from '../common/logger.ts'
 import type { LoadReport } from './load-report.ts'
 import { keptStyleDeclarations } from './transparency.ts'
 import { normalizeTextSpace } from './text-space.ts'
+import { cssTransformToAttr } from './transform-origin.ts'
 
 const REVERSE_NS = getReverseNS()
+/** What a CSS `transform` needs to draw as it did, beside it in the `style`. */
+const CSS_TRANSFORM = ['transform', 'transform-origin', 'transform-box', 'backface-visibility']
 const FONT_ATTRIBUTES = ['font-family', 'font-size', 'font-stretch', 'font-style', 'font-variant', 'font-weight']
 
 // Todo: Split out into core attributes, presentation attributes, etc. so consistent
@@ -23,7 +26,8 @@ const FONT_ATTRIBUTES = ['font-family', 'font-size', 'font-stretch', 'font-style
  */
 /* eslint-disable max-len */
 // What changes how a drawing looks is kept wherever it stands: a property left on a group, a link or the root `<svg>`
-// reaches the children by inheritance. (`transform-origin`/`transform-box` are folded into `transform` after the load.)
+// reaches the children by inheritance. (`transform-origin`/`transform-box` are folded into `transform` after the load;
+// beside a CSS `transform` the attribute cannot say, they stay CSS with it.)
 const PRESENTATION_ATTRIBUTES = [
   ...FONT_ATTRIBUTES, 'clip-path', 'clip-rule', 'color', 'color-interpolation', 'direction', 'dominant-baseline', 'fill',
   'fill-opacity', 'fill-rule', 'filter', 'image-rendering', 'letter-spacing', 'marker-end', 'marker-mid', 'marker-start',
@@ -267,6 +271,11 @@ export const sanitizeSvg = (node: Element, report?: LoadReport): void => {
   // if this element is supported, sanitize it
   if (typeof allowedAttrs !== 'undefined') {
     const seAttrs: Array<[string, string, string | null]> = []
+    // what the `style`'s CSS `transform` asks of the attributes, done after the walk over them
+    let cssOnly: string[] = []
+    let flatTransform: string | null = null
+    // browsers read `transform-box` from CSS only: an attribute of that name draws nothing, and must not be folded
+    node.removeAttribute('transform-box')
     let i = node.attributes.length
     while (i--) {
       // if the attribute is not in our whitelist, then remove it
@@ -305,9 +314,24 @@ export const sanitizeSvg = (node: Element, report?: LoadReport): void => {
         const hiddenStroke = node.hasAttribute('stroke') && node.getAttribute('stroke') !== 'none' && !node.hasAttribute('se:layer') &&
           node.parentElement?.hasAttribute('se:layers') === true && /(^|;)\s*stroke\s*:\s*none\s*(;|$)/.test(attr.value)
         const declared = cascadedStyle(attr.value)
+        // A CSS `transform` overrides the attribute. A flat one is restated in the attribute's syntax; one it cannot say
+        // (text perspective's 3D turn, a relative unit) stays CSS, with what places it, and the attribute is not touched.
+        const transform = declared.get('transform')
+        // (not the root's: a transform on the editor's content root would move the drawing under its own overlays)
+        const canTransform = allowedAttrs.includes('transform') && node.parentNode !== doc
+        const flat = transform && canTransform ? cssTransformToAttr(transform) : null
+        cssOnly = []
+        if (transform && flat === null && canTransform) {
+          for (const name of CSS_TRANSFORM) {
+            const value = declared.get(name) ?? (name === 'transform-origin' ? node.getAttribute(name) : null)
+            if (value) cssOnly.push(`${name}: ${value}`)
+          }
+        }
         for (const [name, value] of declared) {
           // Now check that this attribute is supported
-          if (value && allowedAttrs.includes(name) && !(hiddenStroke && name === 'stroke')) {
+          if (name === 'transform') {
+            if (flat !== null) flatTransform = flat
+          } else if (value && allowedAttrs.includes(name) && !(hiddenStroke && name === 'stroke') && !(cssOnly.length && CSS_TRANSFORM.includes(name))) {
             node.setAttribute(name, value)
           }
         }
@@ -317,13 +341,19 @@ export const sanitizeSvg = (node: Element, report?: LoadReport): void => {
           // a vendor's own properties (`-inkscape-…`) change nothing outside its app
           // (and the root's own isolation is written again by every save)
           const regenerated = name === 'isolation' && node.parentNode === doc
-          if (!name.startsWith('-') && !regenerated && !allowedAttrs.includes(name) && !css.includes(name)) report?.add('attribute', name)
+          const moved = cssOnly.length && CSS_TRANSFORM.includes(name)
+          if (!name.startsWith('-') && !regenerated && !moved && !allowedAttrs.includes(name) && !css.includes(name)) report?.add('attribute', name)
         }
-        const kept = [css, hiddenStroke ? 'stroke: none' : ''].filter(Boolean).join('; ')
+        const kept = [css, ...cssOnly, hiddenStroke ? 'stroke: none' : ''].filter(Boolean).join('; ')
         if (kept) node.setAttribute('style', kept)
         else node.removeAttribute('style')
       }
     }
+
+    if (flatTransform) node.setAttribute('transform', flatTransform)
+    else if (flatTransform === '') node.removeAttribute('transform') // `transform: none`
+    // left as attributes, the load would fold them into the attribute the CSS overrides
+    if (cssOnly.length) for (const name of ['transform-origin', 'transform-box']) node.removeAttribute(name)
 
     // If legacy xlink:href is present but href is missing, mirror it to href for modern browsers
     const xlinkHref = node.getAttributeNS(NS.XLINK, 'href')

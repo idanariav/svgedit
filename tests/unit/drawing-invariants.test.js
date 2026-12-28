@@ -65,6 +65,12 @@ describe('checkDrawing', () => {
     expect(codes(wrap('<g id="a" transform="matrix(10 0 0 1 0 0)"/>'))).toEqual([])
   })
 
+  it('css-transform (a style\'s CSS transform copied into the attribute)', () => {
+    expect(codes(wrap('<text id="t" transform="translate(1 2) perspective(100px) rotateX(60deg) translate(-1 -2)">a</text>'))).toEqual(['css-transform'])
+    expect(codes(wrap('<rect id="a" transform="rotate(45deg)"/>'))).toEqual(['css-transform'])
+    expect(codes(wrap('<rect id="a" transform="rotate(45) matrix(1e-7 1 -1 1e-7 0 0) skewX(3) scale(2)"/>'))).toEqual([])
+  })
+
   it('editor-cursor-style (the text edit\'s cursor saved on the <text>)', () => {
     expect(codes(wrap('<text id="t" style="cursor: move;">a</text>'))).toEqual(['editor-cursor-style'])
     expect(codes(wrap('<text id="t" style="fill: red; cursor:text">a</text>'))).toEqual(['editor-cursor-style'])

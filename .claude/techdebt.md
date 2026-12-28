@@ -119,8 +119,9 @@ Found while implementing the comparison; none has a file in `tests/e2e/fixtures/
 - **A `style` property loses to a stylesheet once it is an attribute.** The sanitizer rewrites `style="fill: red"` as
   `fill="red"`, which a `<style>` class rule outranks (`core/sanitize.ts`): an inline override in a file with a
   stylesheet stops applying. Keeping the style would make the panel's attribute edits invisible; needs a decision.
-- **The CSS `transform` property in a `style` attribute** becomes a `transform` attribute in CSS syntax (`rotate(45deg)`),
-  which is invalid there.
+- **A CSS `transform` the attribute cannot say stays CSS** (a 3D function, `%` / `em`; `core/sanitize.ts`,
+  `transform-origin.ts`): it looks as the file does, but overrides every move, turn or resize made on the object
+  through the attribute, and the model's bounds do not see it.
 - **HTML inside `<foreignObject>` loses its `style`** (reported by the load, still a visible change). Keeping it verbatim
   lets CSS `url()` fetch from outside.
 - **Editing another program's inline `<tspan>`s deletes the text around them** (2026-12-25, reproduced): every direct
@@ -132,6 +133,21 @@ Found while implementing the comparison; none has a file in `tests/e2e/fixtures/
   them would delete the only copy of those words. How a `<g>` came to hold text is unexplained and worth a bug session (a
   text write onto a group, or an id collision, are the suspects); the sanitizer's hoisting was one source and is fixed.
 - **The page scale cannot be changed or reset in the editor** (`data-se-page-scale`): canvas settings only say it.
+
+## Text perspective is a CSS 3D transform (2026-12-28, reproduced)
+
+`applyTextPerspective` (`core/text-attrs.ts`, the X / Y perspective spins) writes `style="transform: perspective() rotate…;
+transform-origin: <px>"` on the `<text>`. A save and reopen keep it now, but the design cannot be made right:
+
+- the CSS `transform` replaces the attribute, so a turned or scaled text loses that on screen while perspective is on,
+  and turning, resizing or flipping it then shows nothing;
+- the origin is the text's centre at the moment the spin was set, so a moved text is projected about where it was
+  (Chrome's flattening of `perspective()` on SVG depends on the absolute position: moving by 200 lands elsewhere);
+  `transform-box: fill-box` does not cure it (tried);
+- the model, the selection maths and other SVG viewers know nothing of it.
+
+The proper fix is a perspective that is geometry: the `perspective` live effect on the text's outlines, or retiring the
+spins. A design decision, not made here.
 
 ## A duplicated repeat source keeps the original's repeat key (2026-12-23, not reproduced)
 
