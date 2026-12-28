@@ -189,6 +189,14 @@ Needs a decision: draw the square grid at the step (thinned when dense), or keep
 `gridSnapping`, `gridColor`, `gridShape` and `snappingStep` passed to `setConfig` before `load()` are overwritten.
 The Obsidian plugin passes none of them. Needs a decision on precedence (stored preference, host, default).
 
+## Some lengths ignore the base unit (2026-12-28, found by reading)
+
+The geometry fields convert through `displayUnits.ts`; stroke width, font size and spacing, canvas size, offset /
+effect distances, Arrange spacing and Transform Each moves are pixels whatever the unit. The `min` / `max` of a
+converted spin field (width `min="1"`, corner radius `max="1000"`) apply to the number shown, so in inches the arrows
+stop at 1 in (typing a smaller value works). Needs a decision on which fields follow the unit (VectorCraft has
+separate General / Stroke / Type units).
+
 ## The gradient tools cannot reach an aligned or blended stroke (2026-12-25, found by reading)
 
 Such a base reads `style="stroke: none"` while a `base-stroke` layer paints it (`core/paint-layers.ts`), and

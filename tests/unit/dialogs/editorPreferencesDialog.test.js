@@ -38,9 +38,13 @@ describe('se-edit-prefs-dialog theme', () => {
 describe('se-edit-prefs-dialog theme preference', () => {
   afterEach(() => { document.body.innerHTML = '' })
 
-  it('reflects the theme attribute and reports the chosen theme on save', () => {
+  it('shows the theme it is given each time and reports the chosen one on save', () => {
     const dialog = mount(false)
-    dialog.setAttribute('theme', 'dark')
+    dialog.theme = 'dark'
+    expect(dialog.$theme.value).toBe('dark')
+    // a choice that was cancelled is overwritten by the next open, even with the same value
+    dialog.$theme.value = 'light'
+    dialog.theme = 'dark'
     expect(dialog.$theme.value).toBe('dark')
     let detail
     dialog.addEventListener('change', (e) => { detail = e.detail })

@@ -47,6 +47,7 @@ test.describe('Main menu logic', () => {
         },
         svgCanvas,
         updateCanvas: () => { window.__updated = true },
+        topPanel: { updateContextPanel: () => {} },
         i18next: { t: (key) => key },
         exportWindowCt: 0,
         customExportImage: false,

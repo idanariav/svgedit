@@ -77,7 +77,7 @@ export class SeEditPrefsDialog extends HTMLElement {
    */
   static get observedAttributes (): string[] {
     // eslint-disable-next-line max-len
-    return ['dialog', 'showrulers', 'baseunit', 'theme', 'common-ok', 'common-cancel', 'config-editor_prefs', 'config-theme', 'config-show_rulers', 'config-base_unit', 'config-scrub_fields', 'config-text_enter_newline', 'config-select_same_tolerance', 'config-pen_auto_edit', 'config-pen_readout', 'config-pencil_stabilization', 'config-pencil_fidelity', 'config-history_steps', 'config-history_memory_mb']
+    return ['dialog', 'common-ok', 'common-cancel', 'config-editor_prefs', 'config-theme', 'config-show_rulers', 'config-base_unit', 'config-scrub_fields', 'config-text_enter_newline', 'config-select_same_tolerance', 'config-pen_auto_edit', 'config-pen_readout', 'config-pencil_stabilization', 'config-pencil_fidelity', 'config-history_steps', 'config-history_memory_mb']
   }
 
   /** @function attributeChangedCallback */
@@ -95,16 +95,6 @@ export class SeEditPrefsDialog extends HTMLElement {
           this.$dialog.close()
         }
         break
-      case 'showrulers':
-        if (newValue === 'true') {
-          this.$showRulers.checked = true
-        } else if (newValue === 'false') {
-          this.$showRulers.checked = false
-        }
-        break
-      case 'baseunit':
-        this.$baseUnit.value = newValue
-        break
       case 'common-ok':
         this.$saveBtn.textContent = newValue
         break
@@ -114,9 +104,6 @@ export class SeEditPrefsDialog extends HTMLElement {
       case 'config-editor_prefs':
         node = (this._shadowRoot.querySelector('#svginfo_editor_prefs') as HTMLHeadingElement)
         node.textContent = newValue
-        break
-      case 'theme':
-        this.$theme.value = newValue
         break
       case 'config-theme':
         node = (this._shadowRoot.querySelector('#svginfo_theme') as HTMLSpanElement)
@@ -181,24 +168,31 @@ export class SeEditPrefsDialog extends HTMLElement {
     this.setAttribute('dialog', String(value))
   }
 
-  /** @function get */
-  get showrulers (): string | null {
-    return this.getAttribute('showrulers')
+  /** Whether the rulers show (the checkbox). The values of the controls are properties, set on each open. */
+  set showRulers (on: boolean) {
+    this.$showRulers.checked = Boolean(on)
   }
 
-  /** @function set */
-  set showrulers (value: string | number) {
-    this.setAttribute('showrulers', String(value))
+  get showRulers () {
+    return this.$showRulers.checked
   }
 
-  /** @function get */
-  get baseunit (): string | null {
-    return this.getAttribute('baseunit')
+  /** The unit the length fields and rulers use. */
+  set baseUnit (unit: string) {
+    this.$baseUnit.value = unit
   }
 
-  /** @function set */
-  set baseunit (value: string | number) {
-    this.setAttribute('baseunit', String(value))
+  get baseUnit () {
+    return this.$baseUnit.value
+  }
+
+  /** 'light' | 'dark'. */
+  set theme (theme: string) {
+    this.$theme.value = theme
+  }
+
+  get theme () {
+    return this.$theme.value
   }
 
   /**

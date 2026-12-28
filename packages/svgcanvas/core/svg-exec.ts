@@ -56,7 +56,7 @@ export interface SvgExecApi {
 
 export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
   const svgCanvas = canvas // per-instance; functions below are closed over it
-  const { convertUnit, shortFloat, convertToNum } = getUnits(canvas)
+  const { shortFloat, convertToNum } = getUnits(canvas)
 
   /**
    * A detached copy of the drawing, which every output is made from (the saved file and the exports). A preview a dialog
@@ -243,21 +243,11 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         }
       } else if (elem.id === 'svgcontent') {
       // Process root element separately
-        // (w / h become strings with a unit below)
-        const res: { w: number | string, h: number | string } = svgCanvas.getResolution()
+        // The page is written in user units whatever the base unit is: that is how the panels read, not what the file is
+        // (a rounded "6.67in" with no viewBox resizes the page, and a host reading the number gets 6.67 pixels)
+        const res = svgCanvas.getResolution()
 
         let vb = ''
-        // TODO: Allow this by dividing all values by current baseVal
-        // Note that this also means we should properly deal with this on import
-        // if (curConfig.baseUnit !== 'px') {
-        //   const unit = curConfig.baseUnit;
-        //   const unitM = getTypeMap()[unit];
-        //   res.w = shortFloat(res.w / unitM);
-        //   res.h = shortFloat(res.h / unitM);
-        //   vb = ' viewBox="' + [0, 0, res.w, res.h].join(' ') + '"';
-        //   res.w += unit;
-        //   res.h += unit;
-        // }
         if (curConfig.dynamicOutput) {
           vb = elem.getAttribute('viewBox') ?? ''
           if (!vb) {
@@ -271,10 +261,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
             vb = [0, 0, res.w, res.h].join(' ')
             res.w = outputLength(Number(res.w), scale.x)
             res.h = outputLength(Number(res.h), scale.y)
-          }
-          if (unit !== 'px') {
-            res.w = convertUnit(res.w, unit) + unit
-            res.h = convertUnit(res.h, unit) + unit
           }
           out.push(
             ' width="' + res.w + '" height="' + res.h + '"' + (vb ? ` viewBox="${vb}"` : '') + ' xmlns="' + NS.SVG + '"'

@@ -102,6 +102,8 @@ class MainMenu {
     }
 
     // set ruler / unit settings (grid settings live in the grid-settings popover)
+    if (showrulers !== undefined) this.editor.configObj.pref('show_rulers', showrulers, true)
+    if (baseunit !== undefined) this.editor.configObj.pref('base_unit', baseunit, true)
     this.editor.configObj.curConfig.showRulers = showrulers
     if (this.editor.configObj.curConfig.showRulers) {
       this.editor.rulers.display(true)
@@ -112,6 +114,8 @@ class MainMenu {
     this.editor.configObj.curConfig.baseUnit = baseunit
     this.editor.svgCanvas.setConfig(this.editor.configObj.curConfig)
     this.editor.updateCanvas()
+    // the length fields show the unit: read them again, or the next edit reads an old number in the new one
+    this.editor.topPanel.updateContextPanel()
     this.hidePreferences()
   }
 
@@ -169,8 +173,11 @@ class MainMenu {
       return
     }
     this.editor.configObj.preferences = true
-    $req('se-edit-prefs').setAttribute('theme', this.editor.configObj.pref('theme') || 'light')
     const $editDialog = ($req('se-edit-prefs') as unknown) as PrefsDialog
+    // Every control is written on each open: what a cancelled edit left in one would be applied by the next OK.
+    $editDialog.theme = this.editor.configObj.pref('theme') || 'light'
+    $editDialog.showRulers = Boolean(this.editor.configObj.curConfig.showRulers)
+    $editDialog.baseUnit = this.editor.configObj.curConfig.baseUnit || 'px'
     $editDialog.scrubFields = String(this.editor.configObj.pref('scrub_numeric_fields')) !== 'false'
     $editDialog.textEnterNewline = String(this.editor.configObj.pref('text_enter_newline')) === 'true'
     $editDialog.penAutoEdit = this.editor.configObj.curConfig.penAutoEdit !== false

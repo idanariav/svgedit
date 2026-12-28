@@ -16,6 +16,19 @@ describe('ConfigObj', () => {
     expect(regexEscape('a+b?')).toBe('a\\+b\\?')
   })
 
+  it('seeds the rulers and the unit from a choice made in Preferences, and leaves a host\'s config alone otherwise', () => {
+    const cfg = new ConfigObj(stubEditor())
+    cfg.setupCurConfig()
+    cfg.curConfig.showRulers = true
+    cfg.curConfig.baseUnit = 'mm'
+    cfg.seedRulerConfigFromPrefs()
+    expect(cfg.curConfig).toMatchObject({ showRulers: true, baseUnit: 'mm' })
+    cfg.pref('show_rulers', false, true)
+    cfg.pref('base_unit', 'in', true)
+    cfg.seedRulerConfigFromPrefs()
+    expect(cfg.curConfig).toMatchObject({ showRulers: false, baseUnit: 'in' })
+  })
+
   it('seeds the pencil config from the stored preferences, clamped, and keeps defaults when none', () => {
     const cfg = new ConfigObj(stubEditor())
     cfg.setupCurConfig()

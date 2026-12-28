@@ -61,6 +61,7 @@ describe('MainMenu', () => {
       rulers: { updateRulers: vi.fn(), display: vi.fn() },
       setBackground: vi.fn(),
       updateCanvas: vi.fn(),
+      topPanel: { updateContextPanel: vi.fn() },
       customExportImage: false
     }
     globalThis.seAlert = vi.fn()
@@ -88,6 +89,8 @@ describe('MainMenu', () => {
     expect(editor.rulers.updateRulers).toHaveBeenCalled()
     expect(editor.svgCanvas.setConfig).toHaveBeenCalled()
     expect(editor.updateCanvas).toHaveBeenCalled()
+    expect(prefStore).toMatchObject({ show_rulers: true, base_unit: 'cm' })
+    expect(editor.topPanel.updateContextPanel).toHaveBeenCalled()
     expect(editor.configObj.preferences).toBe(false)
     expect(document.getElementById('se-edit-prefs').getAttribute('dialog')).toBe('close')
   })

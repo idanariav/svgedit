@@ -917,7 +917,6 @@ class EditorStartup {
       const preTool = $id(`tool_${this.configObj.curConfig.initTool}`)
       const regTool = $id(this.configObj.curConfig.initTool)
       const selectTool = $id('tool_select')
-      const $editDialog = $req('se-edit-prefs')
 
       if (preTool) {
         preTool.click()
@@ -935,16 +934,6 @@ class EditorStartup {
         this.rulers.display(true)
       } else {
         this.rulers.display(false)
-      }
-
-      $editDialog.setAttribute('showrulers', this.configObj.curConfig.showRulers ? 'true' : 'false')
-
-      if (this.configObj.curConfig.baseUnit) {
-        $editDialog.setAttribute('baseunit', this.configObj.curConfig.baseUnit)
-      }
-
-      if (this.configObj.curConfig.dynamicOutput) {
-        $editDialog.setAttribute('dynamicoutput', 'true')
       }
     })
 

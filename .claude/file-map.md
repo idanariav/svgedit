@@ -310,6 +310,7 @@
 | `customBrushes.ts` | Custom brush presets — up to 5 saved slots for the freehand brush tool's settings (thickness, angle, roundness, taper start/end, opacity, smoothness) |
 | `DebugActionStream.ts` | The debug log's *action* channel |
 | `DebugSnapshotLogger.ts` | Polls a snapshot function (svgCanvas.getDebugSnapshot()) and forwards it to a host-provided sink whenever it changes, instead of rendering it in a UI panel (see Editor.js's setDebugLogger()) |
+| `displayUnits.ts` | The unit the length fields show and read (Editor Preferences › Base unit): the drawing is in pixels, and every panel field converts here, on the way out and on the way back |
 | `documentColors.ts` | The distinct solid colours a drawing already uses, for the palette's "Recent" row |
 | `domScope.ts` | Resolve the editor container that owns a given element. svgedit's chrome uses fixed element IDs (workarea, fill_color, the se-* dialogs, …), so a global `getElementById`/`querySelector` returns the first match when… |
 | `Editor.js` | The package entry: re-exports the `Editor` class from Editor.ts (the HTML entry and the library build name this file, and `dist/editor/Editor.js` is the bundle hosts load) |

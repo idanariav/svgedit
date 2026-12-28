@@ -73,9 +73,8 @@ const showSelectionSize = (topPanel: import('./TopPanel.ts').default, elems: Ele
   const box = svgCanvas.getStrokedBBoxDefaultVisible(elems)
   if (!box) return
   topPanel.displayTool('size_panel')
-  const unit = topPanel.editor.configObj.curConfig.baseUnit !== 'px'
-  $req('size_width').value = round1(Number(unit ? svgCanvas.convertUnit(box.width) : box.width))
-  $req('size_height').value = round1(Number(unit ? svgCanvas.convertUnit(box.height) : box.height))
+  $req('size_width').value = topPanel.showLength(box.width)
+  $req('size_height').value = topPanel.showLength(box.height)
   $req('tool_ratio_lock').pressed = topPanel.ratioLocked
 }
 
@@ -92,12 +91,10 @@ const updateSelectionBar = (topPanel: import('./TopPanel.ts').default, isNode: b
   const box = !isNode && selected.length ? svgCanvas.getStrokedBBoxDefaultVisible(selected) : null
   bar.style.display = box ? '' : 'none'
   if (!box) return
-  const unit = topPanel.editor.configObj.curConfig.baseUnit !== 'px'
-  const show = (n: number) => round1(Number(unit ? svgCanvas.convertUnit(n) : n))
-  $req('sb_x').value = show(box.x)
-  $req('sb_y').value = show(box.y)
-  $req('sb_w').value = show(box.width)
-  $req('sb_h').value = show(box.height)
+  $req('sb_x').value = topPanel.showLength(box.x)
+  $req('sb_y').value = topPanel.showLength(box.y)
+  $req('sb_w').value = topPanel.showLength(box.width)
+  $req('sb_h').value = topPanel.showLength(box.height)
 }
 
 /**
@@ -112,11 +109,6 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
     elem = null
   }
   const currentMode = topPanel.editor.svgCanvas.getMode()
-  const unit =
-    topPanel.editor.configObj.curConfig.baseUnit !== 'px'
-      ? topPanel.editor.configObj.curConfig.baseUnit
-      : null
-
   const isNode = currentMode === 'pathedit'
 
   // The selection-panel dispatch below is one big step: pathedit-node mode
@@ -181,17 +173,13 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
               y = elem.getAttribute('y')
             }
 
-            if (unit) {
-              x = topPanel.editor.svgCanvas.convertUnit((x as string | number))
-              y = topPanel.editor.svgCanvas.convertUnit((y as string | number))
-            }
             /**
              * Updates the value of an input field if needed
  * @param id - The ID of the input element to be updated.
  * @param newValue - The new numeric value to set in the input field.
              */
             const updateValue = (id: string, newValue: number) => {
-              const rounded = round1(newValue)
+              const rounded = topPanel.showLength(newValue)
               const field = $id(id) as HTMLInputElement | null
               const currentValue = field?.value ?? '' // Get current value from the field
               // do nothing if nothing changed...
@@ -300,13 +288,11 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
           topPanel.displayTool(tagName + '_panel')
 
           curPanel.forEach((item: string) => {
-            let attrVal: string | number | null = elem.getAttribute(item)
+            // the animated value resolves a unit or percentage written on the attribute
             const animated = ((elem as unknown) as Record<string, { baseVal: { value: number } } | undefined>)[item]
-            if (topPanel.editor.configObj.curConfig.baseUnit !== 'px' && animated) {
-              const bv = animated.baseVal.value
-              attrVal = topPanel.editor.svgCanvas.convertUnit(bv)
-            }
-            ;(($req(`${tagName}_${item}`) as unknown) as { value: unknown }).value = attrVal ? round1(Number(attrVal)) : 0
+            const attrVal = elem.getAttribute(item)
+            const px = animated?.baseVal?.value ?? Number(attrVal)
+            ;(($req(`${tagName}_${item}`) as unknown) as { value: unknown }).value = attrVal ? topPanel.showLength(px) : 0
           })
 
           if (tagName === 'circle') {
@@ -397,16 +383,16 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
           const arc = Number(elem.getAttribute('data-arc')) || 360
           if (rx === ry) {
             topPanel.displayTool('circle_panel')
-            $req('circle_cx').value = dataNum('data-cx')
-            $req('circle_cy').value = dataNum('data-cy')
-            $req('circle_r').value = rx
+            $req('circle_cx').value = topPanel.showLength(dataNum('data-cx'))
+            $req('circle_cy').value = topPanel.showLength(dataNum('data-cy'))
+            $req('circle_r').value = topPanel.showLength(rx)
             $req('circle_arc').value = arc
           } else {
             topPanel.displayTool('ellipse_panel')
-            $req('ellipse_cx').value = dataNum('data-cx')
-            $req('ellipse_cy').value = dataNum('data-cy')
-            $req('ellipse_rx').value = rx
-            $req('ellipse_ry').value = ry
+            $req('ellipse_cx').value = topPanel.showLength(dataNum('data-cx'))
+            $req('ellipse_cy').value = topPanel.showLength(dataNum('data-cy'))
+            $req('ellipse_rx').value = topPanel.showLength(rx)
+            $req('ellipse_ry').value = topPanel.showLength(ry)
             $req('ellipse_arc').value = arc
           }
         }

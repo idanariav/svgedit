@@ -136,6 +136,9 @@ export default class ConfigObj {
       /** The Properties panel's section folds the user chose (panelSections.ts `Folds` as JSON: section key → folded); '' = the defaults */
       panel_folds: '',
       side_panel: '',
+      /** The rulers and the display unit the Preferences dialog set (mirror `curConfig.showRulers` / `baseUnit`); '' = never chosen, so the config's (a host's) holds */
+      show_rulers: '',
+      base_unit: '',
       /** Drag a numeric field's label to change its value (seSpinInput.js); a stored 'false' turns it off */
       scrub_numeric_fields: true,
       /** Enter in a text being edited adds a new row (Escape or a click outside finishes); a stored 'false' makes Enter finish it and Shift+Enter add the row */
@@ -553,6 +556,15 @@ have been read.
     this.seedHistoryConfigFromPrefs()
     this.seedPenConfigFromPrefs()
     this.seedSelectConfigFromPrefs()
+    this.seedRulerConfigFromPrefs()
+  }
+
+  /** Copy the stored ruler and unit choices into `curConfig`; one never chosen keeps the config's value. */
+  seedRulerConfigFromPrefs (): void {
+    const rulers = String(this.pref('show_rulers') ?? '')
+    if (rulers) this.curConfig.showRulers = rulers === 'true'
+    const unit = String(this.pref('base_unit') ?? '')
+    if (unit) this.curConfig.baseUnit = unit
   }
 
   /**

@@ -2,7 +2,6 @@
 /* eslint-disable max-len */
 /* globals seAlert */
 
-import SvgCanvas from '@svgedit/svgcanvas'
 import topPanelHTML from './TopPanel.html'
 import { localizePanelFragment } from '../panelI18n.ts'
 import { stepName } from '../historyLabels.ts'
@@ -13,13 +12,12 @@ import { fitToolOptions, unfoldToolOptions } from './toolOptionsBar.ts'
 import { initViewMenu, type ViewMenu } from './viewMenu.ts'
 import { runSteps } from '../runSteps.ts'
 import { runBoolOp } from '../pathfinderOps.ts'
-import { updateContextPanel, round1 } from './topPanelContext.ts'
+import { updateContextPanel } from './topPanelContext.ts'
+import { showLength, readLength } from '../displayUnits.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { selectSameAs } from '@svgedit/svgcanvas/core/select-same.ts'
 import type { DistributeMode, RelativeTo } from '@svgedit/svgcanvas/core/align.ts'
 import { selectionStrokeWidth } from './BottomPanel.ts'
-
-const { getTypeMap } = SvgCanvas
 
 export type SpinInput = HTMLElementTagNameMap['se-spin-input']
 
@@ -201,22 +199,22 @@ class TopPanel {
     const num = (v: string | null) => (parseFloat(v ?? '') || 0)
 
     if (['circle', 'ellipse'].includes(tagName)) {
-      $req(`${tagName}_cx`).value = round1(num(elem.getAttribute('cx')) + dx)
-      $req(`${tagName}_cy`).value = round1(num(elem.getAttribute('cy')) + dy)
+      $req(`${tagName}_cx`).value = this.showLength(num(elem.getAttribute('cx')) + dx)
+      $req(`${tagName}_cy`).value = this.showLength(num(elem.getAttribute('cy')) + dy)
     } else if (tagName === 'line') {
-      $req('line_x1').value = round1(num(elem.getAttribute('x1')) + dx)
-      $req('line_y1').value = round1(num(elem.getAttribute('y1')) + dy)
-      $req('line_x2').value = round1(num(elem.getAttribute('x2')) + dx)
-      $req('line_y2').value = round1(num(elem.getAttribute('y2')) + dy)
+      $req('line_x1').value = this.showLength(num(elem.getAttribute('x1')) + dx)
+      $req('line_y1').value = this.showLength(num(elem.getAttribute('y1')) + dy)
+      $req('line_x2').value = this.showLength(num(elem.getAttribute('x2')) + dx)
+      $req('line_y2').value = this.showLength(num(elem.getAttribute('y2')) + dy)
     } else if (['g', 'polyline', 'path'].includes(tagName)) {
       const bb = this.editor.svgCanvas.getStrokedBBox([elem])
       if (bb) {
-        $req('selected_x').value = round1(bb.x + dx)
-        $req('selected_y').value = round1(bb.y + dy)
+        $req('selected_x').value = this.showLength(bb.x + dx)
+        $req('selected_y').value = this.showLength(bb.y + dy)
       }
     } else if (tagName !== 'polygon') {
-      $req('selected_x').value = round1(num(elem.getAttribute('x')) + dx)
-      $req('selected_y').value = round1(num(elem.getAttribute('y')) + dy)
+      $req('selected_x').value = this.showLength(num(elem.getAttribute('x')) + dx)
+      $req('selected_y').value = this.showLength(num(elem.getAttribute('y')) + dy)
     }
   }
 
@@ -241,10 +239,10 @@ class TopPanel {
     if (tagName === 'line') {
       const p1 = scalePt(num(elem.getAttribute('x1')), num(elem.getAttribute('y1')))
       const p2 = scalePt(num(elem.getAttribute('x2')), num(elem.getAttribute('y2')))
-      $req('line_x1').value = round1(p1.x)
-      $req('line_y1').value = round1(p1.y)
-      $req('line_x2').value = round1(p2.x)
-      $req('line_y2').value = round1(p2.y)
+      $req('line_x1').value = this.showLength(p1.x)
+      $req('line_y1').value = this.showLength(p1.y)
+      $req('line_x2').value = this.showLength(p2.x)
+      $req('line_y2').value = this.showLength(p2.y)
       return
     }
 
@@ -253,22 +251,22 @@ class TopPanel {
     const { x, y } = scalePt(box.left, box.top)
 
     if (tagName === 'circle') {
-      $req('circle_cx').value = round1(x + width / 2)
-      $req('circle_cy').value = round1(y + height / 2)
-      $req('circle_r').value = round1((width + height) / 4)
+      $req('circle_cx').value = this.showLength(x + width / 2)
+      $req('circle_cy').value = this.showLength(y + height / 2)
+      $req('circle_r').value = this.showLength((width + height) / 4)
     } else if (tagName === 'ellipse') {
-      $req('ellipse_cx').value = round1(x + width / 2)
-      $req('ellipse_cy').value = round1(y + height / 2)
-      $req('ellipse_rx').value = round1(width / 2)
-      $req('ellipse_ry').value = round1(height / 2)
+      $req('ellipse_cx').value = this.showLength(x + width / 2)
+      $req('ellipse_cy').value = this.showLength(y + height / 2)
+      $req('ellipse_rx').value = this.showLength(width / 2)
+      $req('ellipse_ry').value = this.showLength(height / 2)
     } else {
       if (['rect', 'image'].includes(tagName)) {
-        $req(`${tagName}_width`).value = round1(width)
-        $req(`${tagName}_height`).value = round1(height)
+        $req(`${tagName}_width`).value = this.showLength(width)
+        $req(`${tagName}_height`).value = this.showLength(height)
       }
       if (tagName !== 'polygon') {
-        $req('selected_x').value = round1(x)
-        $req('selected_y').value = round1(y)
+        $req('selected_x').value = this.showLength(x)
+        $req('selected_y').value = this.showLength(y)
       }
     }
   }
@@ -389,7 +387,8 @@ class TopPanel {
   }
 
   changeRectRadius (e: Event): void {
-    this.editor.svgCanvas.setRectRadius(targetValue(e))
+    const value = targetValue(e)
+    this.editor.svgCanvas.setRectRadius(this.readLength(value))
   }
 
   changeCircleArc (e: Event): void {
@@ -543,6 +542,16 @@ class TopPanel {
     else svgCanvas.alignSelectedElements(pos, value, options)
   }
 
+  /** A length as the fields show it, in the preferences' unit. */
+  showLength (px: number): number {
+    return showLength(this.editor.configObj.curConfig.baseUnit, px)
+  }
+
+  /** The pixels a length typed into a field stands for. */
+  readLength (value: number | string): number {
+    return readLength(this.editor.configObj.curConfig.baseUnit, value)
+  }
+
   attrChanger (e: Event): boolean {
     const target = e.target as HTMLInputElement
     const attr = target.getAttribute('data-attr') as string
@@ -552,7 +561,7 @@ class TopPanel {
     const isArcPath = this.selectedElement?.tagName === 'path' &&
       this.selectedElement.hasAttribute('data-arc') && this.editor.svgCanvas.isArcShape(this.selectedElement)
     if (isArcPath && ['cx', 'cy', 'r', 'rx', 'ry'].includes(attr)) {
-      this.editor.svgCanvas.setCircleArcAttr(attr, Number(val))
+      this.editor.svgCanvas.setCircleArcAttr(attr, this.readLength(val))
       return true
     }
 
@@ -567,19 +576,13 @@ class TopPanel {
     if (attr !== 'id' && attr !== 'class') {
       if (Number.isNaN(Number(val))) {
         val = this.editor.svgCanvas.convertToNum(attr, val)
-      } else if (this.editor.configObj.curConfig.baseUnit !== 'px') {
-        // Convert unitless value to one with given unit
-
-        const unitData = getTypeMap()
-
-        if (
-          ((this.editor.selectedElement as unknown) as Record<string, unknown> | null)?.[attr] ||
-          this.editor.svgCanvas.getMode() === 'pathedit' ||
-          attr === 'x' ||
-          attr === 'y'
-        ) {
-          val = Number(val) * unitData[this.editor.configObj.curConfig.baseUnit]
-        }
+      } else if (
+        (this.editor.selectedElement as unknown as Record<string, unknown> | null)?.[attr] ||
+        this.editor.svgCanvas.getMode() === 'pathedit' ||
+        attr === 'x' ||
+        attr === 'y'
+      ) {
+        val = this.readLength(val)
       }
     }
 
@@ -602,11 +605,10 @@ class TopPanel {
     const selected = svgCanvas.getSelectedElements().filter(Boolean)
     const box = selected.length ? svgCanvas.getStrokedBBoxDefaultVisible(selected) : null
     if (!box?.width || !box.height) return
-    const unit = this.editor.configObj.curConfig.baseUnit
-    const toPx = unit !== 'px' ? getTypeMap()[unit] : 1
     const [wId, hId] = fields === 'sb_' ? ['sb_w', 'sb_h'] as const : ['size_width', 'size_height'] as const
-    let width = parseFloat(String($req(wId).value)) * toPx
-    let height = parseFloat(String($req(hId).value)) * toPx
+    // Only the edited side is read from its field: the other shows a rounded value, and writing that back would resize it
+    let width = changed === 'width' ? this.readLength(parseFloat(String($req(wId).value))) : box.width
+    let height = changed === 'height' ? this.readLength(parseFloat(String($req(hId).value))) : box.height
     if (this.ratioLocked) {
       if (changed === 'width') height = width * box.height / box.width
       else width = height * box.width / box.height
@@ -618,20 +620,23 @@ class TopPanel {
     svgCanvas.stretch.setSelectionSize(width, height)
   }
 
-  /** Move the selection so its box's top-left is where the top bar's X / Y fields say (one undo step). */
-  moveSelectionTo (): void {
+  /**
+   * Move the selection so its box's top-left is where the edited X or Y field of the top bar says (one undo step).
+   * @param changed the field the user edited
+   */
+  moveSelectionTo (changed: 'x' | 'y'): void {
     const { svgCanvas, $req } = this.editor
     const selected = svgCanvas.getSelectedElements().filter(Boolean)
     const box = selected.length ? svgCanvas.getStrokedBBoxDefaultVisible(selected) : null
     if (!box) return
-    const unit = this.editor.configObj.curConfig.baseUnit
-    const toPx = unit !== 'px' ? getTypeMap()[unit] : 1
-    const x = parseFloat(String($req('sb_x').value)) * toPx
-    const y = parseFloat(String($req('sb_y').value)) * toPx
-    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    const typed = this.readLength(parseFloat(String($req(changed === 'x' ? 'sb_x' : 'sb_y').value)))
+    if (!Number.isFinite(typed)) {
       this.updateContextPanel()
       return
     }
+    // the other axis stays where it is, not where its rounded field says
+    const x = changed === 'x' ? typed : box.x
+    const y = changed === 'y' ? typed : box.y
     const zoom = svgCanvas.getZoom()
     // moveSelectedElements takes screen units
     if (x !== box.x || y !== box.y) svgCanvas.moveSelectedElements((x - box.x) * zoom, (y - box.y) * zoom)
@@ -1172,8 +1177,8 @@ class TopPanel {
     // the top bar's selection box
     $req('sb_w').addEventListener('change', () => this.changeSelectionSize('width', 'sb_'))
     $req('sb_h').addEventListener('change', () => this.changeSelectionSize('height', 'sb_'))
-    $req('sb_x').addEventListener('change', () => this.moveSelectionTo())
-    $req('sb_y').addEventListener('change', () => this.moveSelectionTo())
+    $req('sb_x').addEventListener('change', () => this.moveSelectionTo('x'))
+    $req('sb_y').addEventListener('change', () => this.moveSelectionTo('y'))
   }
 }
 
