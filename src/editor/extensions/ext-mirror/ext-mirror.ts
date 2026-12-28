@@ -35,6 +35,8 @@
 
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { cloneDrawn } from '@svgedit/svgcanvas/core/preview-stand-in.ts'
+import { effectRegion } from '@svgedit/svgcanvas/core/fx-region.ts'
+import { copyFilterFor } from '@svgedit/svgcanvas/core/paper-utils.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
 
 const name = 'mirror'
@@ -95,12 +97,27 @@ export default defineFeature({
     }
 
     /**
+     * A filter is one element's (an effect's region is sized to it): `twin` wears a copy of the source's under a name
+     * of its own, `{twinId}_fx` or `{twinId}_blur`, made anew from the source's on every sync.
+     */
+    const giveOwnFilter = (src: Element, twin: Element, twinId: string): void => {
+      const url = twin.getAttribute('filter')
+      const filter = url && url !== 'none' ? svgCanvas.getRefElem(url) : null
+      if (!filter) return
+      const name = `${twinId}_${filter.id === `${src.id}_blur` ? 'blur' : 'fx'}`
+      svgCanvas.getElement(name)?.remove()
+      const copy = copyFilterFor(filter, src.id, twinId, svgCanvas, name)
+      assignAttributes(twin, { filter: `url(#${copy.id})` })
+      if (copy.hasAttribute('data-fx')) assignAttributes(copy, effectRegion(copy, twin, (twin as SVGGraphicsElement).getBBox()))
+    }
+
+    /**
      * Create the reflected twin of one element across the canvas center
      * axis. Text is position-mirrored only (no negative scale — glyphs must
      * stay readable). The reflection transform is baked via
      * recalculateDimensions where possible so the twin has clean geometry.
      */
-    const makeTwin = (src: Element, ax: 'v' | 'h'): Element | null => {
+    const makeTwin = (src: Element, ax: 'v' | 'h', keptId?: string): Element | null => {
       // A source that was replaced (Object to Path, Stroke to Path, …) can still reach
       // elementChanged after it left the document; there is nothing to mirror then.
       if (!src.parentNode) return null
@@ -132,6 +149,7 @@ export default defineFeature({
       try {
         svgCanvas.recalculateDimensions(clone)
       } catch { /* keep the transform form */ }
+      giveOwnFilter(src, clone, keptId ?? clone.id)
       return clone
     }
 
@@ -168,19 +186,17 @@ export default defineFeature({
       const ax = twin.getAttribute(AXIS_ATTR) === 'h' ? 'h' : 'v'
       busy = true
       try {
-        const fresh = makeTwin(src, ax)
+        const fresh = makeTwin(src, ax, twin.id)
         if (!fresh) return
         // Hidden / locked is per object (the Layers panel lists the twin on its own row): hiding or locking the
         // source must not reach the twin on whichever sync happens to come next (a redo, an edit).
         const keep = new Set([MIRROR_OF_ATTR, AXIS_ATTR, 'id', 'display', 'se:locked'])
-        for (const attr of Array.from(twin.attributes)) {
-          if (!keep.has(attr.name) && !fresh.hasAttribute(attr.name)) {
-            twin.removeAttribute(attr.name)
-          }
-        }
-        for (const attr of Array.from(fresh.attributes)) {
-          if (!keep.has(attr.name)) twin.setAttribute(attr.name, attr.value)
-        }
+        // what the source no longer has goes, the rest is taken over
+        const changes: Record<string, string | undefined> = {}
+        for (const { name } of Array.from(twin.attributes)) if (!fresh.hasAttribute(name)) changes[name] = undefined
+        for (const { name, value } of Array.from(fresh.attributes)) changes[name] = value
+        for (const name of keep) delete changes[name]
+        assignAttributes(twin, changes)
         if (fresh.childNodes.length || twin.childNodes.length) {
           twin.replaceChildren(...Array.from(fresh.childNodes))
         }

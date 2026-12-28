@@ -15,7 +15,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -379,5 +379,34 @@ describe('repair-drawings: null-marker-paint', () => {
     expect(checkDrawing(parse(out.source))).toEqual([])
     const good = head('fill="#000000" stroke="none"')
     expect(repairSvg(good)).toEqual({ source: good, applied: [] })
+  })
+})
+
+describe('repair-drawings: shared-effect-filter', () => {
+  const wrap = (defs, shapes) => `<svg xmlns="http://www.w3.org/2000/svg" id="svgcontent"><defs>${defs}</defs><g class="layer"><title>L</title>${shapes}</g></svg>`
+  const filter = (id) => `<filter data-fx="1" filterUnits="userSpaceOnUse" height="91" id="${id}" width="141" x="179.5" y="129.5"><feDropShadow dx="4" dy="7"/></filter>`
+  const rect = (id, worn) => `<rect id="${id}" filter="url(#${worn})" width="100" height="50"/>`
+  const codes = (source) => checkDrawing(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement).map((f) => f.code)
+
+  it('gives every wearer after the first a copy of the effect filter', () => {
+    const bad = wrap(filter('a_fx'), rect('r1', 'a_fx') + rect('r2', 'a_fx') + rect('r3', 'a_fx'))
+    expect(codes(bad)).toContain('shared-effect-filter')
+    const out = repairSvg(bad)
+    expect(out.applied).toEqual(['shared-effect-filter'])
+    expect(out.source).toBe(wrap(filter('a_fx') + filter('a_fx_2') + filter('a_fx_3'), rect('r1', 'a_fx') + rect('r2', 'a_fx_2') + rect('r3', 'a_fx_3')))
+    expect(codes(out.source)).toEqual([])
+    expect(repairSvg(out.source)).toEqual({ source: out.source, applied: [] })
+  })
+
+  it('leaves a clip made from the shape, whose filter draws nothing', () => {
+    const clipped = wrap(`${filter('a_fx')}<clipPath id="c">${rect('r0', 'a_fx')}</clipPath>`, rect('r1', 'a_fx'))
+    expect(codes(clipped)).toEqual([])
+    expect(repairSvg(clipped)).toEqual({ source: clipped, applied: [] })
+  })
+
+  it('leaves a file\'s own shared filter, which is not the editor\'s', () => {
+    const own = wrap('<filter id="soft"><feDropShadow dx="4" dy="4"/></filter>', rect('r1', 'soft') + rect('r2', 'soft'))
+    expect(codes(own)).toEqual([])
+    expect(repairSvg(own)).toEqual({ source: own, applied: [] })
   })
 })

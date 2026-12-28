@@ -243,10 +243,10 @@ export const createSvgDefs = (canvas: SvgCanvas): SvgDefsApi => {
       if (!filter.hasAttribute('data-fx') && !filter.querySelector('feDropShadow, feMorphology')) {
         return
       }
-      // Locate the element wearing this filter so the region can be based on its
-      // bbox. Each effect filter is referenced by exactly one element.
-      const ref = elem.querySelector(`[filter="url(#${filter.id})"]`)
-      if (!ref) { return }
+      // Locate the element wearing this filter so the region can be based on its bbox. A region is one element's: a filter
+      // several wear (a file's own shared shadow) is left as authored, or all but the first would not be drawn.
+      const [ref, ...others] = Array.from(elem.querySelectorAll(`[filter="url(#${filter.id})"]`)).filter((el) => !el.closest('clipPath'))
+      if (!ref || others.length) { return }
       const bb = utilsGetBBox(ref)
       if (!bb) { return }
       for (const [name, value] of Object.entries(effectRegion(filter, ref, bb))) filter.setAttribute(name, value)

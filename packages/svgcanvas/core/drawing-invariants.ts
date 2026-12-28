@@ -217,6 +217,21 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
   }
   if (svgContent.localName === 'svg') looseText(svgContent)
 
+  // shared-effect-filter: an effect's region is in user space, sized to the one element that wears it, so a second wearer is
+  // clipped or not drawn at all (Split Into Grid once gave every cell the shape's filter)
+  const wearers = new Map<string, Element[]>()
+  for (const el of all) {
+    // a filter on a clip's shape does nothing
+    const worn = el.closest('clipPath') ? null : el.getAttribute('filter')
+    if (worn) wearers.set(refOf(worn), [...wearers.get(refOf(worn)) ?? [], el])
+  }
+  for (const filter of all) {
+    if (filter.localName !== 'filter' || !filter.hasAttribute('data-fx') || filter.getAttribute('filterUnits') !== 'userSpaceOnUse') continue
+    const users = wearers.get(filter.getAttribute('id') ?? '') ?? []
+    // silhouettes that are copies of one another, all out of sight in <defs>, are clipped by nothing
+    if (users.length > 1 && users.some((el) => !el.closest('defs'))) add('shared-effect-filter', `<filter> "${filter.getAttribute('id')}" sizes its region to one element and ${users.length} wear it`, users[1])
+  }
+
   for (const el of all) {
     const tag = el.localName
 

@@ -10,7 +10,7 @@ Done: **Transform Each** (`tool_transform_each`, group Transform): scale H / V %
 - **Scale bakes like a resize, so a stroke keeps its width** (a `matrix()` used to scale it along).
 - **No Transform Each for groups' children as a unit,** and no "transform each" of a clipped / masked object's clip (the clip follows the element's transform, as for any transform).
 - **Random is per amount, not per object seed:** the preview uses one seed per dialog so it does not jump; the committed amounts are those of the last preview. Reflect-when-random is a coin flip, not a fraction.
-- **Split Into Grid takes plain shapes only** (rect, circle, ellipse, line, polyline, polygon, path; not groups, text or images) and splits the *bounding box*, not the outline: a circle becomes a grid of rects, not of clipped pieces. No explicit cell width / height (rows and columns only), no row / column sizes that differ, at most 2,500 cells.
+- **Split Into Grid takes plain shapes only** (rect, circle, ellipse, line, polyline, polygon, path; not groups, text or images) and splits the *bounding box*, not the outline: a circle becomes a grid of rects, not of clipped pieces. No explicit cell width / height (rows and columns only), no row / column sizes that differ, at most 2,500 cells. A rows / columns value that is not a whole number makes OK do nothing (VectorCraft rounds it). A bounding-box gradient restarts in each cell.
 - **A path's cells carry its fill / stroke but not its markers**, rounded corners are kept for rects only.
 - Not in the tablet shell; the dialog is modal (the canvas cannot be panned while it is open).
 

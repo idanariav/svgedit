@@ -24,6 +24,7 @@
  * @license MIT
  */
 
+import { copyFilterFor } from './paper-utils.ts'
 import { addDefinition, pathOfId, removeIds, setAttrsById, withChildren } from './model/edit.ts'
 import { element } from './model/node.ts'
 import type { Attr, ModelElement, ModelNode } from './model/node.ts'
@@ -32,6 +33,7 @@ import { warn } from '../common/logger.ts'
 import { createMaskView } from './mask-view.ts'
 import { createMaskEdit } from './mask-edit.ts'
 import { getTransformList, isIdentity, transformListToTransform } from './math.ts'
+import { assignAttributes } from './dom-utils.ts'
 
 // Stateless helpers (no per-instance state) stay at module scope and are shared.
 
@@ -88,6 +90,8 @@ const prop = (el: Element, name: string): string | null => (el as SVGElement).st
 const clipCopy = (el: Element, transform: string): Element => {
   const copy = el.cloneNode(true) as Element
   stripIds(copy)
+  // a clip is the outline alone: an effect filter would only be a second wearer of the shape's
+  copy.removeAttribute('filter')
   const own: Record<string, string> = transform ? { transform } : {}
   for (const name of SILHOUETTE_INHERITS) {
     const value = prop(el, name) ? null : el.parentElement?.closest(`[${name}]`)?.getAttribute(name)
@@ -372,6 +376,11 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     if (container.id && topElem.id) {
       svgCanvas.clearSelection()
       svgCanvas.transact(type === 'clip' ? 'Set clip' : 'Set mask', () => {
+        // a mask's silhouette is drawn with the shape's effects, through filters of its own (a filter is one element's)
+        for (const wearer of clones.flatMap((c) => [c, ...Array.from(c.querySelectorAll('[filter]'))])) {
+          const filter = type === 'mask' && wearer.getAttribute('filter') ? svgCanvas.getElement(refId(wearer.getAttribute('filter') as string)) : null
+          if (filter) assignAttributes(wearer, { filter: `url(#${copyFilterFor(filter, bottomElem.id, svgCanvas.getNextId(), svgCanvas).id})` })
+        }
         svgCanvas.insertLooseElements([{ parent: svgCanvas.findDefs(), el: container }])
         // a new mask's silhouette is not feathered: the feather of the mask it replaces goes (checkDrawing's `mask-feather-lost`)
         svgCanvas.setElementAttributes('Set reference', topElem, { [refAttr]: `url(#${id})`, ...(type === 'mask' ? { 'data-feather': null } : {}) })
@@ -402,13 +411,13 @@ export const createClipMask = (svgCanvas: Host): ClipMask => {
     const copy = def.cloneNode(true) as Element
     for (const node of [copy, ...Array.from(copy.querySelectorAll('[id]'))]) node.id = svgCanvas.getNextId()
     const added = [{ parent: svgCanvas.findDefs(), el: copy }]
-    const wrapper = invertWrapper(copy)
-    const ref = wrapper?.getAttribute('filter')
-    const filter = ref ? svgCanvas.getElement(refId(ref)) : null
-    if (wrapper && filter) {
+    // the invert filter, and a silhouette's effects
+    for (const wearer of Array.from(copy.querySelectorAll('[filter]'))) {
+      const filter = svgCanvas.getElement(refId(wearer.getAttribute('filter') as string))
+      if (!filter) continue
       const own = filter.cloneNode(true) as Element
       own.id = svgCanvas.getNextId()
-      wrapper.setAttribute('filter', `url(#${own.id})`)
+      wearer.setAttribute('filter', `url(#${own.id})`)
       added.unshift({ parent: svgCanvas.findDefs(), el: own })
     }
     svgCanvas.insertLooseElements(added)

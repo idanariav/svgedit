@@ -10,6 +10,7 @@ import paperCore from 'paper/dist/paper-core.js'
 import type SvgCanvas from '../svgcanvas.ts'
 import SvgPath from 'svgpath'
 import { getPathDFromElement } from './path-utils.ts'
+import { dropInnerIds } from './copy-elem.ts'
 import { getRotationAngle } from './dom-utils.ts'
 import { rotationFirst } from './rotation-first.ts'
 import { parseAnchors, anchorBBox } from './anchor-path.ts'
@@ -145,13 +146,23 @@ export const keepFramedRefs = (
   }
 
   const filter = out.filter ? canvas.getRefElem(out.filter) : null
-  if (filter) {
-    const copy = filter.cloneNode(true) as Element
-    copy.id = filter.id === `${source.id}_blur` ? `${attrs.id}_blur` : canvas.getNextId()
-    canvas.findDefs().append(copy)
-    out.filter = `url(#${copy.id})`
-  }
+  if (filter) out.filter = `url(#${copyFilterFor(filter, source.id, attrs.id, canvas).id})`
   return out
+}
+
+/**
+ * A copy of `filter`, in the drawing's `<defs>`, for one of the elements that take `sourceId`'s place. A filter is one
+ * element's: an effect's region is sized to it (what a shared one leaves out is not drawn) and a blur is found by its
+ * `{id}_blur` name. `name` is the copy's id, for a caller that keeps one under a known name.
+ */
+export const copyFilterFor = (
+  filter: Element, sourceId: string, newId: string, canvas: Pick<SvgCanvas, 'getNextId' | 'findDefs'>, name?: string
+): Element => {
+  const copy = filter.cloneNode(true) as Element
+  dropInnerIds(copy)
+  copy.id = name ?? (filter.id === `${sourceId}_blur` ? `${newId}_blur` : canvas.getNextId())
+  canvas.findDefs().append(copy)
+  return copy
 }
 
 // Scratch element reused to run path data through pathActions.convertPath

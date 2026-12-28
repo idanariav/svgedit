@@ -2,15 +2,26 @@
  * Split Into Grid: replace a shape with `rows × cols` rectangles that fill its bounding box, in the shape's own
  * coordinates (so a rotated rect keeps its rotation) and with its look. The cells are grouped so they move as one.
  *
+ * Each cell is painted as the shape was: what belongs to one element (an effect or blur filter) is copied per cell. The
+ * group stands for the object: it takes the shape's name and description, and a connector bound to the shape stays
+ * bound to it.
+ *
  * Inspired by VectorCraft (https://github.com/storytold/vectorcraft), `crates/pathops/src/edit.rs`
  * `split_into_grid` (MIT OR Apache-2.0); row-major, top-left first.
  * @module split-grid
  * @license MIT
  */
 
-import { NS } from './namespaces.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import { getBBox } from './bbox-utils.ts'
+import { DASH_FIT_ATTR } from './dash-fit.ts'
+import { effectRegion } from './fx-region.ts'
+import { remapRefValue } from './id-refs.ts'
+import { findById, pathOfId, withChildren } from './model/edit.ts'
+import { element } from './model/node.ts'
+import type { Attr, ModelElement } from './model/node.ts'
+import { copyFilterFor } from './paper-utils.ts'
+import { seNames } from './se-attrs.ts'
 import type { BBoxObject as Box } from './bbox-utils.ts'
 
 /** Most cells one split makes (every cell is a DOM element and the undo snapshot walks them all). */
@@ -41,10 +52,28 @@ const SKIP_ATTRS = new Set([
   'id', 'transform', 'x', 'y', 'width', 'height', 'd', 'points', 'cx', 'cy', 'r', 'rx', 'ry', 'x1', 'y1', 'x2', 'y2',
   'marker-start', 'marker-mid', 'marker-end'
 ])
+const LOOK_ATTRS = new Set(seNames((a) => a.look))
+/** What binds a connector to the objects it joins (`ext-connector`). */
+const BINDING_ATTRS = ['se:bind-start', 'se:bind-end', 'se:connector']
 const SHAPES = ['rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'path']
 
 /** Whether `elem` is a plain shape whose bounding box can be split */
 export const canSplitIntoGrid = (elem: Element | null | undefined): boolean => !!elem && SHAPES.includes(elem.localName) && !elem.hasAttribute('data-frame')
+
+/** Point the connectors bound to `from` at `to`, which stands where it did. */
+const rebindConnectors = (svgCanvas: Pick<SvgCanvas, 'getSvgContent' | 'setElementsAttributes'>, from: string, to: string): void => {
+  const bound: Array<{ el: Element, attrs: Record<string, string> }> = []
+  for (const el of Array.from(svgCanvas.getSvgContent().querySelectorAll('line, polyline, path'))) {
+    const attrs: Record<string, string> = {}
+    for (const name of BINDING_ATTRS) {
+      const value = el.getAttribute(name)
+      const next = value === null ? null : remapRefValue(name, value, { [from]: to })
+      if (next !== null && next !== value) attrs[name] = next
+    }
+    if (Object.keys(attrs).length) bound.push({ el, attrs })
+  }
+  if (bound.length) svgCanvas.setElementsAttributes('Split into grid', bound)
+}
 
 /**
  * Replace the selected shape with a group of `rows × cols` rects. One undo step.
@@ -52,7 +81,8 @@ export const canSplitIntoGrid = (elem: Element | null | undefined): boolean => !
  * @returns the new group (selected), or null when nothing was done
  */
 export const splitIntoGrid = (
-  svgCanvas: Pick<SvgCanvas, 'getSelectedElements' | 'transact' | 'getNextId' | 'selectOnly'>,
+  svgCanvas: Pick<SvgCanvas, 'getSelectedElements' | 'transact' | 'getNextId' | 'selectOnly' | 'getSvgContent' | 'getElement' | 'getRefElem' | 'findDefs' |
+  'setDashFit' | 'setElementsAttributes' | 'snapshotHistory'>,
   params: { rows: number, cols: number, gutter?: number },
   elem?: Element
 ): Element | null => {
@@ -65,33 +95,55 @@ export const splitIntoGrid = (
   const cells = box ? gridCells(box, params.rows, params.cols, params.gutter ?? 0) : null
   if (!cells) return null
 
-  const group = document.createElementNS(NS.SVG, 'g')
+  const id = svgCanvas.getNextId()
+  let group: Element | null = null
   svgCanvas.transact('Split into grid', () => {
-    group.setAttribute('id', svgCanvas.getNextId())
-    const transform = source.getAttribute('transform')
-    if (transform) group.setAttribute('transform', transform)
-    for (const cell of cells) {
-      const rect = document.createElementNS(NS.SVG, 'rect')
-      for (const attr of Array.from(source.attributes)) {
-        if (SKIP_ATTRS.has(attr.name) || attr.name.startsWith('se:') || attr.name.startsWith('data-')) continue
-        rect.setAttributeNS(attr.namespaceURI, attr.name, attr.value)
+    source.id ||= svgCanvas.getNextId()
+    const url = source.getAttribute('filter')
+    const filter = url && url !== 'none' ? svgCanvas.getRefElem(url) : null
+    // what each cell paints with
+    const skipped = (name: string): boolean =>
+      SKIP_ATTRS.has(name) || (name.startsWith('se:') && !LOOK_ATTRS.has(name)) || name.startsWith('data-')
+    const cellAttrs = cells.map((cell): Record<string, string> => {
+      const own: Record<string, string> = {
+        id: svgCanvas.getNextId(), x: String(cell.x), y: String(cell.y), width: String(cell.width), height: String(cell.height)
       }
-      if (isRect) {
-        for (const radius of ['rx', 'ry']) {
-          const value = source.getAttribute(radius)
-          if (value) rect.setAttribute(radius, value)
+      for (const radius of isRect ? ['rx', 'ry'] : []) {
+        const value = source.getAttribute(radius)
+        if (value) own[radius] = value
+      }
+      if (filter) {
+        const copy = copyFilterFor(filter, source.id, own.id, svgCanvas)
+        own.filter = `url(#${copy.id})`
+        // an effect's region is the cell's; `source` stands for it, painting with the same stroke
+        if (copy.hasAttribute('data-fx')) {
+          for (const [name, value] of Object.entries(effectRegion(copy, source, cell))) copy.setAttribute(name, value)
         }
       }
-      rect.setAttribute('id', svgCanvas.getNextId())
-      rect.setAttribute('x', String(cell.x))
-      rect.setAttribute('y', String(cell.y))
-      rect.setAttribute('width', String(cell.width))
-      rect.setAttribute('height', String(cell.height))
-      group.append(rect)
-    }
-    source.before(group)
-    source.remove()
+      return own
+    })
+    svgCanvas.snapshotHistory.edit('Split into grid', (root) => {
+      const path = pathOfId(root, source.id)
+      const shape = findById(root, source.id)
+      if (!path || !shape) return root
+      const look = shape.attrs.filter((a) => !skipped(a.name) && a.name !== 'filter')
+      const attributes = (own: Record<string, string>): Attr[] =>
+        Object.entries(own).map(([name, value]) => Object.freeze({ name, value }))
+      const transform = source.getAttribute('transform')
+      const made = element('g', attributes(transform ? { id, transform } : { id }), [
+        // the object's name and description stay with it
+        ...shape.children.filter((c): c is ModelElement => c.kind === 'element' && (c.name === 'title' || c.name === 'desc')),
+        ...cellAttrs.map((own) => element('rect', [...look, ...attributes(own)]))
+      ])
+      return withChildren(root, path.slice(0, -1), (kids) => kids.map((k) => (k === shape ? made : k)))
+    })
+    group = svgCanvas.getElement(id) ?? null
+    if (!group) return
+    // fitted dashes were fitted to the shape's corners and length: fit the chosen pattern to each cell's
+    const fitted = Array.from(group.querySelectorAll(':scope > rect')).filter((rect) => rect.hasAttribute(DASH_FIT_ATTR))
+    if (fitted.length) svgCanvas.setDashFit(true, fitted)
+    rebindConnectors(svgCanvas, source.id, id)
   })
-  svgCanvas.selectOnly([group], true)
+  if (group) svgCanvas.selectOnly([group], true)
   return group
 }

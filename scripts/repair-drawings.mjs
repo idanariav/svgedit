@@ -308,6 +308,41 @@ export const REPAIRS = [
       .replace(/\s*<script\b(?:"[^"]*"|'[^']*'|[^'">])*?(?:\/>|>(?:<!\[CDATA\[[\s\S]*?\]\]>|[\s\S])*?<\/script>)/g, '')
       .replace(/<[a-zA-Z](?:"[^"]*"|'[^']*'|[^'">])*>/g, (tag) =>
         tag.replace(/(\s[\w:.-]+)\s*=\s*("[^"]*"|'[^']*')/g, (attr, name) => /^\son/i.test(name) ? '' : attr))
+  },
+  {
+    // Split Into Grid gave every cell the shape's own effect filter, whose region is one element's: the other cells were
+    // clipped or not drawn (checkDrawing's `shared-effect-filter`). Each wearer after the first gets a copy; the next
+    // open sizes every region to its element.
+    name: 'shared-effect-filter',
+    run: (source) => {
+      const ids = new Set(Array.from(source.matchAll(/\sid="([^"]*)"/g), (m) => m[1]))
+      let out = source
+      for (const [block] of source.matchAll(/<filter\b[^>]*\sdata-fx="[^"]*"[^>]*(?<!\/)>[\s\S]*?<\/filter>/g)) {
+        const open = block.slice(0, block.indexOf('>'))
+        const id = /\sid="([^"]*)"/.exec(open)?.[1]
+        if (id === undefined || !open.includes('filterUnits="userSpaceOnUse"')) continue
+        const worn = ` filter="url(#${id})"`
+        const copies = []
+        // a clip's shape draws with no filter; silhouettes that only copy one another in <defs> are no harm
+        const within = (name) => Array.from(out.matchAll(new RegExp(`<${name}\\b[^>]*(?<!/)>[\\s\\S]*?</${name}>`, 'g')), (m) => [m.index, m.index + m[0].length])
+        const [clips, defs] = [within('clipPath'), within('defs')]
+        const inside = (ranges, at) => ranges.some(([from, to]) => at >= from && at < to)
+        const drawn = Array.from(out.matchAll(/<[a-zA-Z][^>]*>/g)).filter((m) => m[0].includes(worn) && !inside(clips, m.index))
+        if (drawn.length < 2 || drawn.every((m) => inside(defs, m.index))) continue
+        const others = new Set(drawn.slice(1).map((m) => m.index))
+        out = out.replace(/<[a-zA-Z][^>]*>/g, (tag, at) => {
+          if (!others.has(at)) return tag
+          let n = 2
+          while (ids.has(`${id}_${n}`)) n++
+          const copy = `${id}_${n}`
+          ids.add(copy)
+          copies.push(block.replace(` id="${id}"`, ` id="${copy}"`))
+          return tag.replace(worn, ` filter="url(#${copy})"`)
+        })
+        if (copies.length) out = out.replace(block, () => block + copies.join(''))
+      }
+      return out
+    }
   }
 ]
 

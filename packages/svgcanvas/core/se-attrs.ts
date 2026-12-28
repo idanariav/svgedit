@@ -20,6 +20,8 @@ export interface SeAttr {
   readonly holds?: true
   /** such a group whose children are generated from a source: one row in the Layers panel, not expandable */
   readonly leaf?: true
+  /** part of how the object looks, not of its geometry: shapes that take its place keep it */
+  readonly look?: true
 }
 
 export const SE_ATTRS: Readonly<Record<string, SeAttr>> = {
@@ -51,12 +53,12 @@ export const SE_ATTRS: Readonly<Record<string, SeAttr>> = {
   'se:comment': { owner: 'layer.ts' },
   'se:connector': { owner: 'ext-connector', ref: 'id-list' },
   'se:corner-radius': { owner: 'corner-radius.ts' },
-  'se:dash-fit': { owner: 'dash-fit.ts' },
-  'se:dash-fit-offset': { owner: 'dash-fit.ts' },
+  'se:dash-fit': { owner: 'dash-fit.ts', look: true },
+  'se:dash-fit-offset': { owner: 'dash-fit.ts', look: true },
   'se:draw-inside': { owner: 'draw-inside.ts', holds: true },
   'se:draw-inside-art': { owner: 'draw-inside.ts' },
   'se:draw-inside-stroke': { owner: 'draw-inside.ts' },
-  'se:fill-swatch': { owner: 'swatches.ts' },
+  'se:fill-swatch': { owner: 'swatches.ts', look: true },
   'se:fx': { owner: 'live-effects.ts' },
   'se:fx-d': { owner: 'live-effects.ts', source: true },
   'se:fx-style': { owner: 'live-effects.ts' },
@@ -65,7 +67,7 @@ export const SE_ATTRS: Readonly<Record<string, SeAttr>> = {
   'se:gutter': { owner: 'text-frame.ts' },
   'se:indent': { owner: 'text-frame.ts' },
   'se:inset': { owner: 'text-frame.ts' },
-  'se:fx-base': { owner: 'fx-filter.ts' },
+  'se:fx-base': { owner: 'fx-filter.ts', look: true },
   'se:head-align': { owner: 'width-heads.ts' },
   'se:head-end': { owner: 'width-heads.ts' },
   'se:head-mid': { owner: 'width-heads.ts' },
@@ -94,7 +96,7 @@ export const SE_ATTRS: Readonly<Record<string, SeAttr>> = {
   'se:soft': { owner: 'text-frame.ts' },
   'se:stroke-align': { owner: 'paint-layers.ts' },
   'se:stroke-blend': { owner: 'paint-layers.ts' },
-  'se:stroke-swatch': { owner: 'swatches.ts' },
+  'se:stroke-swatch': { owner: 'swatches.ts', look: true },
   'se:taper': { owner: 'width-profile.ts' },
   'se:taper-d': { owner: 'width-profile.ts', source: true },
   'se:taper-dash': { owner: 'width-profile.ts' },

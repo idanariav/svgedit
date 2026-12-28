@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import SvgCanvas from '../../packages/svgcanvas/svgcanvas.ts'
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
 import { gridCells, canSplitIntoGrid, MAX_CELLS, splitIntoGrid } from '../../packages/svgcanvas/core/split-grid.ts'
 
@@ -39,52 +40,59 @@ describe('gridCells', () => {
 
 describe('splitIntoGrid', () => {
   let canvas
-  let svg
-  let selection
-  let counter
 
   beforeEach(() => {
-    document.body.innerHTML = ''
-    svg = document.createElementNS(NS.SVG, 'svg')
-    document.body.append(svg)
-    counter = 0
-    selection = []
-    canvas = {
-      getSelectedElements: () => selection,
-      getNextId: () => `svg_${++counter}`,
-      transact: (label, fn) => fn(),
-      selectOnly: (els) => { selection = els }
-    }
+    document.body.textContent = ''
+    const editor = document.createElement('div')
+    editor.id = 'svg_editor'
+    const workarea = document.createElement('div')
+    workarea.id = 'workarea'
+    const container = document.createElement('div')
+    container.id = 'svgcanvas'
+    workarea.append(container)
+    editor.append(workarea)
+    document.body.append(editor)
+    canvas = new SvgCanvas(container, {
+      canvas_expansion: 3,
+      dimensions: [640, 480],
+      initFill: { color: 'FF0000', opacity: 1 },
+      initStroke: { width: 1, color: '000000', opacity: 1 },
+      initOpacity: 1,
+      imgPath: '../editor/images',
+      extensions: [],
+      initTool: 'select'
+    })
   })
 
+  const add = (element, attr) => canvas.addSVGElementsFromJson({ element, attr })
   const rect = (attrs) => {
-    const el = document.createElementNS(NS.SVG, 'rect')
-    for (const [k, v] of Object.entries({ id: 'r', x: 10, y: 20, width: 100, height: 60, ...attrs })) el.setAttribute(k, v)
-    svg.append(el)
-    selection = [el]
+    const el = add('rect', { id: 'r', x: 10, y: 20, width: 100, height: 60, ...attrs })
+    canvas.selectOnly([el])
     return el
   }
+  const cellsOf = (group) => [...group.querySelectorAll(':scope > rect')]
+  const byId = (id) => canvas.getSvgContent().querySelector(`[id="${id}"]`)
 
   it('replaces a rect with a group of cells that keep its style', () => {
     const r = rect({ fill: '#ff0000', stroke: '#000000', 'stroke-width': 3, opacity: 0.5, rx: 4 })
     const group = splitIntoGrid(canvas, { rows: 2, cols: 2, gutter: 10 })
     expect(r.isConnected).toBe(false)
     expect(group.localName).toBe('g')
-    expect(group.children).toHaveLength(4)
-    for (const cell of group.children) {
+    expect(cellsOf(group)).toHaveLength(4)
+    for (const cell of cellsOf(group)) {
       expect(cell.getAttribute('fill')).toBe('#ff0000')
       expect(cell.getAttribute('stroke-width')).toBe('3')
       expect(cell.getAttribute('opacity')).toBe('0.5')
       expect(cell.getAttribute('rx')).toBe('4')
     }
-    expect(group.children[0].getAttribute('width')).toBe('45')
-    expect(selection).toEqual([group])
+    expect(cellsOf(group)[0].getAttribute('width')).toBe('45')
+    expect(canvas.getSelectedElements().filter(Boolean)).toEqual([group])
   })
 
   it('gives every cell and the group a fresh id', () => {
     rect()
     const group = splitIntoGrid(canvas, { rows: 2, cols: 3 })
-    const ids = [group.id, ...Array.from(group.children, (c) => c.id)]
+    const ids = [group.id, ...cellsOf(group).map((c) => c.id)]
     expect(new Set(ids).size).toBe(7)
     expect(ids).not.toContain('r')
   })
@@ -93,25 +101,49 @@ describe('splitIntoGrid', () => {
     rect({ transform: 'rotate(30 60 50)' })
     const group = splitIntoGrid(canvas, { rows: 1, cols: 2 })
     expect(group.getAttribute('transform')).toBe('rotate(30 60 50)')
-    for (const cell of group.children) expect(cell.hasAttribute('transform')).toBe(false)
+    for (const cell of cellsOf(group)) expect(cell.hasAttribute('transform')).toBe(false)
   })
 
   it('does not copy live-feature state or geometry to the cells', () => {
     rect({ 'se:corner-radius': '5', 'data-name': 'x', fill: '#00f' })
     const group = splitIntoGrid(canvas, { rows: 1, cols: 1 })
-    const cell = group.children[0]
+    const cell = cellsOf(group)[0]
     expect([...cell.attributes].some((a) => a.name.startsWith('se:') || a.name.startsWith('data-'))).toBe(false)
+  })
+
+  it('gives each cell a filter of its own, a blur under the cell\'s name', () => {
+    rect({ filter: 'url(#r_blur)' })
+    const filter = canvas.findDefs().appendChild(document.createElementNS(NS.SVG, 'filter'))
+    filter.id = 'r_blur'
+    const group = splitIntoGrid(canvas, { rows: 1, cols: 2 })
+    for (const cell of cellsOf(group)) {
+      expect(cell.getAttribute('filter')).toBe(`url(#${cell.id}_blur)`)
+      expect(byId(`${cell.id}_blur`)).not.toBeNull()
+    }
+  })
+
+  it('keeps the name and the palette link, and moves a connector\'s binding to the group', () => {
+    const r = rect({ 'se:fill-swatch': '3' })
+    r.appendChild(document.createElementNS(NS.SVG, 'title')).textContent = 'Crate'
+    const line = add('line', { id: 'l', x1: 0, y1: 0, x2: 9, y2: 9 })
+    line.setAttribute('se:bind-start', 'r')
+    line.setAttribute('se:bind-end', 'other')
+    canvas.selectOnly([r])
+    const group = splitIntoGrid(canvas, { rows: 1, cols: 2 })
+    expect(group.querySelector(':scope > title').textContent).toBe('Crate')
+    expect(cellsOf(group).map((c) => c.getAttribute('se:fill-swatch'))).toEqual(['3', '3'])
+    expect(byId('l').getAttribute('se:bind-start')).toBe(group.id)
+    expect(byId('l').getAttribute('se:bind-end')).toBe('other')
   })
 
   it('does nothing for a refused grid, a non-shape or several selected elements', () => {
     const r = rect()
     expect(splitIntoGrid(canvas, { rows: 0, cols: 1 })).toBeNull()
     expect(r.isConnected).toBe(true)
-    const g = document.createElementNS(NS.SVG, 'g')
-    svg.append(g)
-    selection = [g]
+    const g = add('g', { id: 'g' })
+    canvas.selectOnly([g])
     expect(splitIntoGrid(canvas, { rows: 2, cols: 2 })).toBeNull()
-    selection = [r, g]
+    canvas.selectOnly([r, g])
     expect(splitIntoGrid(canvas, { rows: 2, cols: 2 })).toBeNull()
   })
 
