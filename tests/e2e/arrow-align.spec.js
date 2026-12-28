@@ -53,7 +53,7 @@ test.describe('Arrowhead alignment', () => {
     expect(a['se:arrow-pts']).toBe('50,100 250,100')
     expect(Number(a.x2)).toBeCloseTo(245, 3) // half a head: 2.5 stroke widths
     expect(Number(a.x1)).toBe(50)
-    expect(await refX(page, 'a', 'end')).toBe('100')
+    expect(await refX(page, 'a', 'end')).toBe('50')
     expect(await undoSize(page)).toBe(undo0 + 1)
     await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
     const back = await attrs(page, 'a')
@@ -165,7 +165,7 @@ test.describe('Arrowhead alignment', () => {
       const a = await attrs(page, 'a')
       expect(a['se:arrow-align']).toBe('tip')
       expect(Number(a.x2)).toBeLessThan(250)
-      expect(await refX(page, 'a', 'end')).toBe('100')
+      expect(await refX(page, 'a', 'end')).toBe(kind === 'doublechevron' ? '92' : '50')
     }
     expect((await attrs(page, 'a'))['marker-end']).toBeTruthy()
   })
@@ -179,7 +179,7 @@ test.describe('Arrowhead alignment', () => {
     const after = await attrs(page, 'a')
     for (const k of ['se:arrow-align', 'se:arrow-pts', 'se:arrow-trim']) expect(after[k]).toBe(before[k])
     expect(Number(after.x2)).toBeCloseTo(Number(before.x2), 2)
-    expect(await refX(page, 'a', 'end')).toBe('100')
+    expect(await refX(page, 'a', 'end')).toBe('50')
   })
 
   test('a connector keeps the tip on the bound shape\'s edge when the shape moves', async ({ page }) => {

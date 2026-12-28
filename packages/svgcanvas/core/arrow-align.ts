@@ -89,7 +89,9 @@ export const headPlacement = (kind: string, pos: 'start' | 'end', mode: 'tip' | 
   const tip = head.tip ?? outwardTip
   if (tip !== outwardTip) return { refX: tip, inset: 0 } // points into the line: tip on the end, nothing to trim
   const inset = hollow ? head.hollow : head.solid
-  return { refX: mode === 'extend' ? tip + (pos === 'end' ? -inset : inset) : tip, inset }
+  // One `refX` for both: the head's tip is one inset past the vertex, which is the real end (Extend) or the trimmed one,
+  // an inset short of it (Tip), so a Tip head's tip is on the endpoint.
+  return { refX: tip + (pos === 'end' ? -inset : inset), inset }
 }
 
 const pt = (x: number, y: number): Pt => ({ x, y })

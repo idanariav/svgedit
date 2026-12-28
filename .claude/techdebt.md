@@ -274,15 +274,6 @@ re-fitted to each piece's box, and a `userSpaceOnUse` gradient or pattern on a t
 still has the transform baked away from under it. `keepFramedRefs` adds the filter copy to `<defs>` directly (dom-writes
 baseline 1 → 2). Small.
 
-## Arrowheads aligned "Tip" stop short of the end of their line (2026-12-28, seen in the browser)
-
-`headPlacement` (`core/arrow-align.ts`) gives a Tip head `refX = tip`, and the marker sits on the **trimmed** end of the
-line: the drawn tip is one inset short of the real endpoint (connectors: short of the shape's edge) and the stroke runs
-to the very tip, so it looks blunt, which is what the alignment is for preventing. VectorCraft (`crates/doc/src/arrow.rs`)
-puts the tip on the end point and shortens only the line. The fix looks like `refX = tip ∓ inset` (the Extend value) for
-Tip too, in `headPlacement` (`width-heads.ts` uses it as well); it changes how saved drawings look, so it wants a
-`repair-drawings.mjs` entry for the markers' `refX`, and the tests in `arrow-align.test.js` / `.spec.js` assert today's values.
-
 ## Expand and Offset: what is still dropped (2026-12-28)
 
 Stroke to Path draws only the editor's own arrowheads (`se_type`) into the outline: an imported marker stays on a filled

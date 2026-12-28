@@ -131,8 +131,8 @@ test.describe('Stroke to Path and Offset keep the picture', () => {
     })
     await run(page, 'tool_stroke_to_path')
     await page.evaluate(() => window.svgEditor.svgCanvas.clearSelection())
-    // the head stays where the line drew it, at the trimmed end (x 275), with its barb beside the shaft
-    expect((await paintMap(page, [[272, 200], [280, 200], [231, 217]])).map(Boolean)).toEqual([true, false, true])
+    // the head stays where the line drew it: tip on the line's end (x 300), with its barb beside the shaft
+    expect((await paintMap(page, [[297, 200], [305, 200], [256, 217]])).map(Boolean)).toEqual([true, false, true])
     expect(await page.evaluate(() => Array.from(document.getElementById('s').attributes, (a) => a.name).filter((n) => n.startsWith('se:') || n.startsWith('marker')))).toEqual([])
   })
 

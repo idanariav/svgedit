@@ -221,7 +221,7 @@ test.describe('arrowheads on a width stroke', () => {
       // the head is 5 stroke widths, 80% of it wide, at the end of the line: far taller than the stroke
       expect(after.height).toBeGreaterThanOrEqual(23)
       expect(after.right).toBeGreaterThanOrEqual(268)
-      expect(after.right).toBeLessThanOrEqual(301)
+      expect(after.right).toBeLessThanOrEqual(305) // the tip is on the end (x 300); its own outline mitres a little past it
 
       await page.evaluate(() => window.svgEditor.svgCanvas.removeTaperStroke())
       expect(await state(page)).toMatchObject({ markerEnd: before.markerEnd, headEnd: null, align: before.align, findings: [] })

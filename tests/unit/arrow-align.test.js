@@ -6,24 +6,25 @@ import { runGeometryRemaps } from '../../packages/svgcanvas/core/geometry-remap-
 
 describe('headPlacement', () => {
   it('puts the tip of an outward head on the end and says how far the stroke may run into it', () => {
-    expect(headPlacement('rightarrow', 'end', 'tip')).toEqual({ refX: 100, inset: 50 })
-    expect(headPlacement('leftarrow', 'start', 'tip')).toEqual({ refX: 0, inset: 50 })
-    expect(headPlacement('triangle', 'end', 'tip')).toEqual({ refX: 100, inset: 50 })
-    expect(headPlacement('openarrow', 'end', 'tip')).toEqual({ refX: 100, inset: 13.5 })
+    // refX is one inset behind the tip, so on the trimmed vertex the tip lands on the real end
+    expect(headPlacement('rightarrow', 'end', 'tip')).toEqual({ refX: 50, inset: 50 })
+    expect(headPlacement('leftarrow', 'start', 'tip')).toEqual({ refX: 50, inset: 50 })
+    expect(headPlacement('triangle', 'end', 'tip')).toEqual({ refX: 50, inset: 50 })
+    expect(headPlacement('openarrow', 'end', 'tip')).toEqual({ refX: 86.5, inset: 13.5 })
   })
 
   it('the half, double, barbed and feathered heads have a tip and an inset', () => {
     for (const kind of ['halfarrowtop', 'halfarrowbottom', 'doublearrow', 'barbed']) {
-      expect(headPlacement(kind, 'end', 'tip')).toEqual({ refX: 100, inset: 50 })
+      expect(headPlacement(kind, 'end', 'tip')).toEqual({ refX: 50, inset: 50 })
       expect(headPlacement(kind, 'end', 'extend')).toEqual({ refX: 50, inset: 50 })
       expect(headPlacement(kind, 'start', 'tip')).toEqual({ refX: 100, inset: 0 }) // forward is +x, like the triangle
     }
-    expect(headPlacement('doublechevron', 'end', 'tip')).toEqual({ refX: 100, inset: 8 })
+    expect(headPlacement('doublechevron', 'end', 'tip')).toEqual({ refX: 92, inset: 8 })
   })
 
   it('a head that is the same both ways points outward at either end', () => {
-    expect(headPlacement('diamond', 'end', 'tip')).toEqual({ refX: 100, inset: 50 })
-    expect(headPlacement('diamond', 'start', 'tip')).toEqual({ refX: 0, inset: 50 })
+    expect(headPlacement('diamond', 'end', 'tip')).toEqual({ refX: 50, inset: 50 })
+    expect(headPlacement('diamond', 'start', 'tip')).toEqual({ refX: 50, inset: 50 })
   })
 
   it('hollow heads take the stroke up to their back wall (or notch)', () => {
@@ -38,7 +39,7 @@ describe('headPlacement', () => {
     expect(headPlacement('leftarrow', 'end', 'tip')).toEqual({ refX: 0, inset: 0 })
   })
 
-  it('extend keeps the stroke and moves the tip one inset past the end', () => {
+  it('extend keeps the stroke, so the same head reaches one inset past the end', () => {
     expect(headPlacement('rightarrow', 'end', 'extend').refX).toBe(50)
     expect(headPlacement('openarrow', 'end', 'extend').refX).toBe(86.5)
     expect(headPlacement('leftarrow_o', 'start', 'extend').refX).toBe(70)
@@ -160,7 +161,7 @@ describe('on the canvas', () => {
     const { el, m } = aLine()
     expect(svgCanvas.setArrowAlign(el, 'tip')).toBe(true)
     expect(el.getAttribute(ARROW_ALIGN_ATTR)).toBe('tip')
-    expect(m.getAttribute('refX')).toBe('100')
+    expect(m.getAttribute('refX')).toBe('50')
     expect(Number(el.getAttribute('x2'))).toBeCloseTo(95, 4)
     expect(Number(el.getAttribute('x1'))).toBe(0)
     expect(el.getAttribute(ARROW_PTS_ATTR)).toBe('0,0 100,0')
