@@ -145,4 +145,13 @@ describe('json', () => {
     // asked for a preview node itself (a tool hands its own to the registry), it is described
     expect(jsonCanvas.getJsonFromSvgElements(standIn).element).toBe('path')
   })
+
+  it('keeps a child\'s default that overrides what its group sets', () => {
+    const made = jsonCanvas.addSVGElementsFromJson({
+      element: 'g',
+      attr: { id: 'painted', stroke: '#ff0000' },
+      children: [{ element: 'rect', attr: { id: 'kid', stroke: 'none' } }]
+    })
+    expect(made.firstChild.getAttribute('stroke')).toBe('none')
+  })
 })

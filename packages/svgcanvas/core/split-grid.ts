@@ -33,7 +33,9 @@ export const MAX_CELLS = 2500
  * @returns `null` when the arguments cannot make cells (a gutter that swallows the box, 0 rows, …)
  */
 export const gridCells = (box: Box, rows: number, cols: number, gutter = 0): Box[] | null => {
-  if (!(Number.isInteger(rows) && Number.isInteger(cols) && rows >= 1 && cols >= 1 && rows * cols <= MAX_CELLS)) return null
+  rows = Math.round(rows) // a count typed as 2.5 is rounded, as VectorCraft does
+  cols = Math.round(cols)
+  if (!(rows >= 1 && cols >= 1 && rows * cols <= MAX_CELLS)) return null
   const gap = Math.max(0, Number(gutter) || 0)
   const width = (box.width - (cols - 1) * gap) / cols
   const height = (box.height - (rows - 1) * gap) / rows

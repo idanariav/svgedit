@@ -74,6 +74,7 @@ const bind = (canvas: SvgCanvas, handle: SVGElement): void => {
   }
 
   handle.addEventListener('pointerdown', (evt) => {
+    if (evt.button !== 0) return
     const [text] = canvas.getSelectedElements().filter(Boolean)
     const found = railOf(canvas, text)
     if (!found) return

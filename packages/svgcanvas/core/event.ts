@@ -13,6 +13,7 @@ import {
   spaceHostOf
 } from './math.ts'
 import { error as logError } from '../common/logger.ts'
+import { isMac } from '../common/browser.ts'
 import { isDrawSnapMode } from './draw-snap.ts'
 import { isCreateInCurrentGroup, toCurrentGroupLocalPoint } from './event-group-context.ts'
 import Layer from './layer.ts'
@@ -585,13 +586,14 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
   const inEditSession = (): boolean => ['path', 'pathedit', 'textedit'].includes(svgCanvas.getCurrentMode())
 
   /**
-   * The selection a right-click leaves for the context menu: the one there is, so the menu acts on what was chosen
-   * whatever lies under the pointer, else the element under the pointer.
+   * The selection a right-click leaves for the context menu: what a left click there would act on, so the menu's rows apply
+   * to the object under the pointer. A selected one keeps the whole selection, as does a press on nothing (VectorCraft's
+   * `select_at`).
    */
-  const selectForMenu = (hit: Element): void => {
-    if (svgCanvas.getSelectedElements().some(Boolean)) return
-    if (hit === svgCanvas.getSvgRoot() || hit === svgCanvas.selectorManager.selectorParentGroup || hit === svgCanvas.getCurrentGroup()) return
-    svgCanvas.addToSelection([hit])
+  const selectForMenu = (target: Element): void => {
+    if (target === svgCanvas.getSvgRoot() || target === svgCanvas.selectorManager.selectorParentGroup || target === svgCanvas.getCurrentGroup()) return
+    if (svgCanvas.getSelectedElements().includes(target)) return
+    svgCanvas.selectOnly([target], true)
     svgCanvas.pathActions.clear()
   }
 
@@ -669,7 +671,8 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
 
     if (svgCanvas.gesture.spaceKey || evt.button === 1) { return }
 
-    const rightClick = (evt.button === 2)
+    // macOS opens the context menu with Ctrl-click, which arrives as the left button
+    const rightClick = evt.button === 2 || (evt.button === 0 && evt.ctrlKey && isMac())
 
     // screen → document units, read now (core/frames.ts), and kept for the code that reads the cached one
     const screenToDoc = svgCanvas.frames.screenToDoc()
@@ -749,9 +752,9 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     }
 
     // A right-click opens the menu; it is not the tool's press. The tool, the path or text being edited and a drawing in
-    // progress stay as they are. A selection stays for the menu to act on; with none, what is under the pointer is selected.
+    // progress stay as they are; what is under the pointer is selected for the menu to act on.
     if (rightClick) {
-      if (!inEditSession()) selectForMenu(mouseTarget)
+      if (!inEditSession()) selectForMenu(pressTargetFor(evt, mouseTarget, x, y).target)
       return
     }
 

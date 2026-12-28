@@ -29,9 +29,12 @@ describe('gridCells', () => {
     expect(last.y + last.height).toBeCloseTo(80)
   })
 
+  it('rounds a count that is not whole', () => {
+    expect(gridCells(box, 2, 1.5)).toHaveLength(4)
+  })
+
   it('refuses what cannot make cells', () => {
     expect(gridCells(box, 0, 2)).toBeNull()
-    expect(gridCells(box, 2, 1.5)).toBeNull()
     expect(gridCells(box, 2, 2, 60)).toBeNull() // the gutter swallows the height
     expect(gridCells({ ...box, width: 0 }, 1, 1)).toBeNull()
     expect(gridCells(box, MAX_CELLS, 2)).toBeNull()

@@ -432,6 +432,17 @@ test.describe('text on a path: what takes the path, the handle and the name', ()
     expect(offset).toBeLessThan(53)
   })
 
+  test('a right-drag on the handle leaves the text where it is', async ({ page }) => {
+    await attach(page, { 'text-anchor': 'middle' })
+    const box = await page.locator('#selectorTextPathHandle').boundingBox()
+    const at = [box.x + box.width / 2, box.y + box.height / 2]
+    await page.mouse.move(...at)
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(at[0] + 40, at[1], { steps: 3 })
+    await page.mouse.up({ button: 'right' })
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.textPathOffset())).toBe(50)
+  })
+
   test('a named text keeps its name apart from its words, on the path and off it', async ({ page }) => {
     const state = () => page.evaluate(() => {
       const text = window.svgEditor.svgCanvas.getSvgContent().querySelector('text')

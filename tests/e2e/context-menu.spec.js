@@ -158,3 +158,31 @@ test('the Layers panel\'s menu closes on a press elsewhere and on Escape', async
   await page.keyboard.press('Escape')
   await expect(layers).toBeHidden()
 })
+
+test('a right-click selects what is under the pointer, and keeps a selection it is part of', async ({ page }) => {
+  await select(page, 'a')
+  await rightClick(page, [310, 140]) // on the other rect
+  expect((await state(page)).selected).toEqual(['b'])
+  await page.keyboard.press('Escape')
+
+  await select(page, 'a', 'b')
+  await rightClick(page, [310, 140])
+  expect((await state(page)).selected.sort()).toEqual(['a', 'b'])
+  await page.keyboard.press('Escape')
+  await rightClick(page) // empty canvas
+  expect((await state(page)).selected.sort()).toEqual(['a', 'b'])
+})
+
+test.describe('on macOS', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36' })
+
+  test('a Ctrl-click is the right-click it opens the menu as', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.commands.run('tool_rect'))
+    const [x, y] = await screen(page, [310, 140])
+    await page.keyboard.down('Control')
+    await page.mouse.click(x, y)
+    await page.keyboard.up('Control')
+    expect(await state(page)).toEqual({ mode: 'rect', leftovers: [], selected: ['b'] })
+    await expect(page.locator('#svgcontent rect')).toHaveCount(2)
+  })
+})

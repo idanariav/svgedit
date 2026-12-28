@@ -32,10 +32,7 @@ test.describe('Clipboard', () => {
   test('copy, paste, cut and delete shapes', async ({ page }) => {
     const initialIds = await contentIds(page)
 
-    // Right-click on an *unselected* element only opens the context menu for
-    // whatever is already selected (so the menu can act on a multi-selection
-    // without disturbing it) — a plain left-click is required first to select
-    // the intended target. See event.ts's `selectForMenu`.
+    // a right-click selects what is under the pointer; on empty canvas it keeps the selection
     await page.locator('#testCircle').click()
     await page.locator('#testCircle').click({ button: 'right' })
     await page.locator('#cmenu_canvas a[href="#copy"]').click()

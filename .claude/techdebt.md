@@ -316,30 +316,6 @@ edit is lossless. svgedit keeps the file's markup until something rewrites it (`
 - Resizing a `dy`-placed text scales `x` / `y` and the type, not a `dy` given in user units (`coords.ts`).
 
 
-## Join and continue: two things left as they are (2026-12-28, found in the Join sweep)
-
-- **The Pen turns a path round when it carries it on from its first point** (`joinDrawn` / `writeDraft`,
-  `core/pen-tool.ts`), so an arrowhead at its end moves. The select tool's Join and the pencil keep the direction. It is
-  asserted by `pen-continue.spec.js` ("pressing the first point carries it on from that side") and is what VectorCraft
-  does, so it needs a decision. Small: reverse the written subpath when the pressed end was the first anchor.
-- **Leaving Edit Nodes never re-centres a turned path's `rotate()`** in the editor (reproduced): `toSelectMode`'s
-  `clearSelection` runs a `selectedChanged` listener that calls `setMode`, whose `pathActions.clear()` drops the session
-  before `recalcRotatedPath` reads it. No visible symptom found (the angle panel and the rotate press restate a drifted
-  turn), and Join, the pencil and the Pen leave the same drift. Fix by restating it (`normalTransform`) in one writer of
-  `d`, and delete `recalcRotatedPath`.
-
-## Right-click: what the menu sweep left open (2026-12-28)
-
-- **A right-click on an unselected object, with another selected, keeps the selection** (`selectForMenu`, `core/event.ts`),
-  so the menu's Delete or Cut acts on the object chosen earlier, not the one under the pointer. It is deliberate today
-  (`clipboard.spec.js` relies on it). VectorCraft selects what is under the pointer unless it is already selected
-  (`crates/ui-egui/src/canvas/context_menu.rs`, `select_at`). Needs a product decision; the change is in `selectForMenu`.
-- **A macOS Ctrl-click opens the menu through a left press** (found by reading, not reproduced): `button` is 0, so it
-  takes the tool's press path, and the menu's Paste lands at the last real right press. Fix by setting the canvas's last
-  click point where the menu opens (`cmenuDialog.ts`), and test the Ctrl-click on the real platform.
-- **The text-on-path start handle takes a press of any button** (`core/text-path-handle.ts`, found by reading): a
-  right-press on it starts a drag. A `button !== 0` guard.
-
 ## Canvas layouts: what the sweep left open (2026-12-28)
 
 - **A host that owns layouts as files drops a gradient background** (found by reading): `CanvasLayout.bgGradient` holds it,
@@ -347,10 +323,6 @@ edit is lossless. svgedit keeps the file's markup until something rewrites it (`
   token exists, `SvgData.ts`). Fix in the plugin: stamp the token on save and hand `bgGradient` back.
 - **Ruler guides (`se:guides` on the root) are not part of a layout** (found by test): only layers and defs are applied.
   Whether applying a layout should add its guides is a product decision.
-- **`addSVGElementsFromJson` still cleans a child before it has its parent** (found by reading; `core/json.ts`): a child's
-  `stroke="none"` under a painted group is dropped. `buildElementFromJson` was fixed to clean the built tree. Also in both:
-  the root element has no parents yet, so a top-level override pasted in front of or behind a shape inside a painted group
-  is still dropped.
 
 ## Applying an art brush hides a path's own filter, clip and name (2026-12-28, found by reading, not reproduced)
 

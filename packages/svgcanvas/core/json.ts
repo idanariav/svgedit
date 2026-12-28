@@ -71,7 +71,11 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
     return retval
   }
 
-  const addSVGElementsFromJson = (data: JsonNode | null | undefined): Node | null => {
+  const dropDefaults = (root: Element): void => {
+    [root, ...root.querySelectorAll('*')].forEach(cleanupElement)
+  }
+
+  const addLoose = (data: JsonNode | null | undefined): Node | null => {
     if (!svgdoc_) { return null }
     if (data === null || data === undefined) return svgdoc_.createTextNode('')
     if (typeof data === 'string') return svgdoc_.createTextNode(data)
@@ -128,7 +132,6 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
       }, 100)
     }
     assignAttributes(shape, attrs, 100)
-    cleanupElement(shape)
 
     // Children
     if (data.children) {
@@ -136,7 +139,7 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
         shape.firstChild.remove()
       }
       data.children.forEach((child) => {
-        const childNode = addSVGElementsFromJson(child)
+        const childNode = addLoose(child)
         if (childNode) {
           shape.append(childNode)
         }
@@ -144,6 +147,13 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
     }
 
     return shape
+  }
+
+  const addSVGElementsFromJson = (data: JsonNode | null | undefined): Node | null => {
+    const made = addLoose(data)
+    // Only now that every element has its parents: a default that overrides what a group sets is not redundant
+    if (made?.nodeType === 1) dropDefaults(made as Element)
+    return made
   }
 
   // The canvas types promise element-only JSON (`SVGElementJSON`); text children are strings here, which no caller relies on.
@@ -182,8 +192,8 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
 
   const buildElementFromJson = (data: JsonNode | null | undefined): Node | null => {
     const built = buildLoose(data)
-    // Only now that every element has its parents: a default that overrides what a group sets is not redundant
-    if (built?.nodeType === 1) [built as Element, ...(built as Element).querySelectorAll('*')].forEach(cleanupElement)
+    // As above: cleaned once the tree is whole
+    if (built?.nodeType === 1) dropDefaults(built as Element)
     return built
   }
 
