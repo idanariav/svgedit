@@ -29,4 +29,5 @@ Every click is one undo step.
   release them first.
 - A path made of several subpaths keeps the cut pieces as subpaths of the same path.
 - To close a path again, select it (or two paths) and use **Join paths**.
-- To turn a thick line into a filled outline, use **Stroke to Path**.
+- To turn a thick line into a filled outline, use **Stroke to Path**. It keeps the look: dashes, joins and arrowheads,
+  and a filled shape stays as it is, grouped with the outline of its stroke.

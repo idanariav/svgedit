@@ -37,7 +37,6 @@
   "packages/svgcanvas/core/path-join.ts": 2,
   "packages/svgcanvas/core/path-method.ts": 19,
   "packages/svgcanvas/core/path-node-commands.ts": 4,
-  "packages/svgcanvas/core/path-offset.ts": 2,
   "packages/svgcanvas/core/path-seg-shim.js": 1,
   "packages/svgcanvas/core/path-simplify.ts": 2,
   "packages/svgcanvas/core/path-utils.ts": 8,

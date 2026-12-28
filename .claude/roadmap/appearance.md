@@ -57,8 +57,7 @@ Done: stroke alignment (inside / outside), extra fills / strokes with opacity, b
   returns the hatch line and the registry paints it as a stroke
   (`strokeOutput` + `se:fx-style`), so the element is no longer a *filled*
   shape while it is applied; "Expand" keeps the stroke paint. Outlining it
-  with `core/path-offset.js` `strokeToPath` would give a real fill, but that
-  path depends on paper/clipper (not unit-testable under jsdom). The hatch
+  with `core/path-offset.ts` `strokeToPath` would give a real fill. The hatch
   stroke-width is also not rescaled when the element is scaled.
 - **Distort effect defaults differ slightly from VectorCraft.** Zig Zag
   defaults to `points=corner` (Illustrator's default; VectorCraft's missing-key

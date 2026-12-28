@@ -49,7 +49,7 @@ import type { RemapPoint } from './geometry-remap-registry.ts'
 import { registerLiveStage, canAddStage, commitPlan, attrView } from './live-stack.ts'
 import type { AttrView } from './live-stack.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
-import { outlineWithHeads, headMoves } from './width-heads.ts'
+import { outlineWithHeads, headMoves, takeHeads } from './width-heads.ts'
 import { HEAD_ALIGN_ATTR } from './arrow-align.ts'
 import { widthOutline, outlineOptionsOf } from './width-outline.ts'
 import type { OutlineOptions } from './width-outline.ts'
@@ -189,15 +189,6 @@ const strokeOutline = (elem: AttrView, srcD: string, width: number): string | nu
 /** `strokeOutline` with the stroke's arrowheads (`width-heads.ts`). */
 const outlineOf = (elem: AttrView, srcD: string, width: number): string | null =>
   outlineWithHeads(elem, srcD, width, (d) => strokeOutline(elem, d, width))
-
-/** The attributes that hand a stroke's markers to its outline: `se:head-*` for `marker-*`, and the head alignment. */
-const takeHeads = (elem: Element): Record<string, string | null> => {
-  const align = elem.getAttribute('se:arrow-align')
-  return {
-    ...headMoves(elem, true),
-    ...(align ? { 'se:arrow-align': null, 'se:arrow-d': null, 'se:arrow-trim': null, [HEAD_ALIGN_ATTR]: align } : {})
-  }
-}
 
 /**
  * Called from `remapElement` (coords.js) when a transform is baked into a

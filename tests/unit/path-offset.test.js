@@ -4,7 +4,7 @@ import { parseAnchors } from '../../packages/svgcanvas/core/anchor-path.ts'
 
 const SCALE = 1000
 
-/** Clipper's stroke band of an open polyline, as `strokeToPath` builds it. */
+/** Clipper's band around a polyline: many-pointed polygons like the ones `offsetPath` gets. */
 const band = (pts, width, endType) => {
   const co = new ClipperLib.ClipperOffset(2, 0.25 * SCALE)
   co.AddPath(pts.map(([x, y]) => ({ X: Math.round(x * SCALE), Y: Math.round(y * SCALE) })), ClipperLib.JoinType.jtRound, endType)
@@ -14,7 +14,7 @@ const band = (pts, width, endType) => {
 }
 const nodes = (d) => parseAnchors(d).reduce((n, sp) => n + sp.anchors.length, 0)
 
-describe('outlineToD (Expand refits the stroke outline to few cubics)', () => {
+describe('outlineToD (Offset refits Clipper\'s polygons to few cubics)', () => {
   it('a straight line with butt caps is a four-node rectangle', () => {
     const d = outlineToD(band([[0, 0], [100, 0]], 20, ClipperLib.EndType.etOpenButt))
     expect(nodes(d)).toBe(4)

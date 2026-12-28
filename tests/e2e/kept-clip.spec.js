@@ -50,12 +50,21 @@ test.describe('Clip, mask and filter survive an operation that rebuilds a shape'
 
       expect(await paintedAt(page, 50, 50)).toBe(true)
       expect(await paintedAt(page, 150, 50)).toBe(false)
+      if (name === 'strokeToPath') {
+        // the rect stays as the fill: the group around it and its outline carries what covers both
+        const group = await page.evaluate(() => {
+          const g = document.getElementById('box').parentElement
+          return { id: g.id, clip: g.getAttribute('clip-path'), filter: g.getAttribute('filter') }
+        })
+        expect(group).toEqual({ id: group.id, clip: 'url(#cp)', filter: `url(#${group.id}_blur)` })
+        return
+      }
       const made = await results(page)
       expect(made.length).toBeGreaterThan(0)
       expect(made.map((p) => p.clip)).toEqual(made.map(() => 'url(#cp)'))
       // each result has a filter of its own, found by its own name
       expect(made.map((p) => p.filter)).toEqual(made.map((p) => `url(#${p.id}_blur)`))
-      if (name !== 'strokeToPath') expect(made.map((p) => p.width)).toEqual(made.map(() => '2'))
+      expect(made.map((p) => p.width)).toEqual(made.map(() => '2'))
     })
   }
 

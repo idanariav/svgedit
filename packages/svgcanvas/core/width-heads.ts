@@ -14,7 +14,7 @@
 
 import { parseAnchors, anchorsToD, segCubic, segmentCount, CLOSE_TOL } from './anchor-path.ts'
 import type { SubPath, Pt } from './anchor-path.ts'
-import { headPlacement, trimSubpath, HEAD_ALIGN_ATTR } from './arrow-align.ts'
+import { headPlacement, trimSubpath, ARROW_ALIGN_ATTR, ARROW_D_ATTR, ARROW_TRIM_ATTR, HEAD_ALIGN_ATTR } from './arrow-align.ts'
 import { getPaperScope } from './paper-utils.ts'
 import { getPathDFromElement } from './path-utils.ts'
 import { widthOutline } from './width-outline.ts'
@@ -45,6 +45,15 @@ export const headMoves = (el: Readable, toHeads: boolean): Record<string, string
     out[to] = value
   }
   return out
+}
+
+/** The attributes that hand a stroke's markers to its outline: `se:head-*` for `marker-*`, and the head alignment. */
+export const takeHeads = (elem: Readable): Record<string, string | null> => {
+  const align = elem.getAttribute(ARROW_ALIGN_ATTR)
+  return {
+    ...headMoves(elem, true),
+    ...(align ? { [ARROW_ALIGN_ATTR]: null, [ARROW_D_ATTR]: null, [ARROW_TRIM_ATTR]: null, [HEAD_ALIGN_ATTR]: align } : {})
+  }
 }
 
 const markerOf = (el: Readable, pos: HeadPosition): Element | null => {
