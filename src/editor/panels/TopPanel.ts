@@ -684,11 +684,14 @@ class TopPanel {
   }
 
   /** @returns Resolves to `undefined` */
-  makeHyperlink (): void {
+  async makeHyperlink (): Promise<void> {
     if (this.editor.selectedElement || this.multiselected) {
-      const url = prompt(
+      // not the browser's prompt(): Electron (the Obsidian host) has none
+      const url = await window.sePrompt(
         this.editor.i18next.t('notification.enterNewLinkURL'),
-        'http://'
+        'http://',
+        {},
+        this.editor.$svgEditor
       )
       if (url) {
         this.editor.svgCanvas.makeHyperlink(url)

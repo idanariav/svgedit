@@ -52,8 +52,13 @@ export const initTextStyles = (editor: EditorInstance): void => {
       group: 'Text',
       enabled: needText,
       run: async () => {
-        const name = (await window.sePrompt(`Name of the new ${label}:`, '', { title: `New ${label}` }))?.trim()
+        const name = (await window.sePrompt(`Name of the new ${label}:`, '', { title: `New ${label}` }, editor.$container))?.trim()
         if (!name) return
+        // The library is keyed by name: saving would replace that class or style (Redefine is what updates a style).
+        if (getClass(name)) {
+          window.seAlert(`A class or style named "${name}" already exists.`)
+          return
+        }
         const def = canvas.captureTextStyle(kind, name)
         saveClass({ name, scope: 'text', kind, attrs: def.attrs })
         canvas.applyTextStyle(def)

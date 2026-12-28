@@ -72,3 +72,34 @@ describe('sePrompt (window.sePrompt, defined in seTextPromptDialog.js)', () => {
     expect(solo.dialog.$dialog.hasAttribute('open')).toBe(true)
   })
 })
+
+describe('se-text-prompt-dialog keys', () => {
+  beforeEach(() => { installMockSvgEditor() })
+  afterEach(() => {
+    uninstallMockSvgEditor()
+    document.body.innerHTML = ''
+  })
+
+  const press = (dialog, key, init = {}) => dialog.$input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true, ...init }))
+
+  it('keeps Enter and Escape that answer it from the document listeners', async () => {
+    const { dialog } = makeMountedEditor()
+    const heard = []
+    const listen = (e) => heard.push(e.key)
+    document.addEventListener('keydown', listen)
+    for (const key of ['Enter', 'Escape']) {
+      const answer = dialog.prompt('Name', 'x')
+      press(dialog, key)
+      await answer
+    }
+    document.removeEventListener('keydown', listen)
+    expect(heard).toEqual([])
+  })
+
+  it('leaves the Enter that ends an IME composition to the input method', () => {
+    const { dialog } = makeMountedEditor()
+    dialog.prompt('Name', 'x')
+    press(dialog, 'Enter', { isComposing: true })
+    expect(dialog.$dialog.hasAttribute('open')).toBe(true)
+  })
+})

@@ -1,12 +1,26 @@
 // seTextPromptDialog.ts — `<se-text-prompt-dialog>` — themed replacement for the browser `prompt()`; resolves with the entered text, or `null` when cancelled
 import seTextPromptDialogHTML from './seTextPromptDialog.html'
-import { closestRoot } from '../domScope.ts'
+import { closestRoot, deepActiveElement } from '../domScope.ts'
 import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
 import { syncDialogTheme } from '../themeUtil.ts'
 import { onNativeClose } from './nativeClose.ts'
 
 const template = document.createElement('template')
 template.innerHTML = seTextPromptDialogHTML
+
+/**
+ * A modal takes the focus from a text field (the text being edited, say), and the field comes back with its caret at
+ * the start. Remember what was selected there; the returned function selects it again.
+ */
+const keepFieldSelection = (): (() => void) => {
+  const field = deepActiveElement()
+  if (!(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) || field.selectionStart === null) return () => {}
+  const { selectionStart, selectionEnd, selectionDirection } = field
+  return () => {
+    field.focus({ preventScroll: true })
+    field.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined)
+  }
+}
 
 /**
  * @class SeTextPromptDialog
@@ -27,6 +41,8 @@ export class SeTextPromptDialog extends HTMLElement {
   _resolve: ((value: string | PromiseLike<string | null> | null) => void) | null
   _okText: string
   _cancelText: string
+  /** puts the selection of the text field that had the focus back (see `keepFieldSelection`) */
+  _restoreSelection: () => void
 
   /**
     * @function constructor
@@ -47,6 +63,7 @@ export class SeTextPromptDialog extends HTMLElement {
     // default footer labels (overridable via init / prompt options)
     this._okText = 'OK'
     this._cancelText = 'Cancel'
+    this._restoreSelection = () => {}
   }
 
   /** @function init */
@@ -76,6 +93,7 @@ export class SeTextPromptDialog extends HTMLElement {
       // resolve to the right palette (the dialog lives outside the themed
       // `.svg_editor` scope).
       syncDialogTheme(this)
+      this._restoreSelection = keepFieldSelection()
       this.$dialog.showModal()
       // Focus + select after the dialog paints.
       setTimeout(() => {
@@ -87,6 +105,9 @@ export class SeTextPromptDialog extends HTMLElement {
 
   /** Resolve the pending promise once and clear it. */
   _settle (result: string | null): void {
+    // before the caller resumes: it may act on the selected characters
+    this._restoreSelection()
+    this._restoreSelection = () => {}
     if (this._resolve) {
       const resolve = this._resolve
       this._resolve = null
@@ -109,13 +130,13 @@ export class SeTextPromptDialog extends HTMLElement {
     $click(this.$cancelBtn, cancel)
     $click(this.$closeBtn, cancel)
     this.$input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        submit()
-      } else if (e.key === 'Escape') {
-        e.preventDefault()
-        cancel()
-      }
+      // Enter and Escape that end an IME composition are the input method's, not an answer.
+      if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return
+      e.preventDefault()
+      // The key is the dialog's: once it is closed, no modal would keep the editor's shortcuts from acting on it.
+      e.stopPropagation()
+      if (e.key === 'Enter') submit()
+      else cancel()
     })
     // Closing via backdrop / Esc on the dialog itself counts as cancel.
     onNativeClose(this.$dialog, () => this._settle(null))
