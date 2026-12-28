@@ -4,7 +4,9 @@
  * Ruler guides: drag from the top ruler for a horizontal guide, from the left
  * ruler for a vertical one. With the Select tool, drag a guide to move it (Alt
  * copies it), drag it back onto the ruler (out of the work area) to delete it.
- * Escape cancels a drag. Guides snap what is drawn and moved next to them.
+ * A press that does not become a drag changes nothing. A drag is a canvas
+ * gesture (core/gesture-session.ts), so Escape and every other way out of one
+ * cancel it. Guides snap what is drawn and moved next to them.
  *
  * The guides are drawing data (`se:guides` on the root, see core/guides.js),
  * drawn here in an overlay `<svg id="rulerGuides">` inside `#svgroot` (outside
@@ -17,6 +19,9 @@
  * @license MIT
  */
 
+import { createDragIntent } from '@svgedit/svgcanvas/core/pointer-intent.ts'
+import type { DragIntent } from '@svgedit/svgcanvas/core/pointer-intent.ts'
+import type { Gesture } from '@svgedit/svgcanvas/core/gesture-session.ts'
 import { clientToDoc } from '../../automation.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
@@ -50,11 +55,17 @@ export default defineFeature({
       axis: Axis
       original: { axis: Axis, pos: number } | null
       pos: number
+      /** how far the pointer is from the guide it took (the grab zone is wider than the line) */
+      grab: number
+      intent: DragIntent
       copy: boolean
       outside: boolean
     }
-    /** The drag in progress; `original` is null for a new guide. */
-    let drag: Drag | null = null
+    /** The press or drag in progress (it lives on its canvas gesture); `original` is null for a new guide. */
+    let gesture: Gesture<Drag> | null = null
+    const current = () => (gesture && !gesture.ended ? gesture.state : null)
+    /** The drag once the press has moved far enough to be one; a still press shows and writes nothing. */
+    const dragged = () => (current()?.intent.dragging ? current() : null)
 
     const interactive = () => config.showGuides && !config.lockGuides && svgCanvas.getMode() === 'select'
 
@@ -77,6 +88,7 @@ export default defineFeature({
       overlay.replaceChildren()
       if (!config.showGuides) return
       const guides = svgCanvas.getGuides()
+      const drag = dragged()
       const canGrab = interactive() && !drag
       const frag = svgdoc.createDocumentFragment()
       for (const axis of (['v', 'h'] as Axis[])) {
@@ -102,9 +114,14 @@ export default defineFeature({
 
     const workareaRect = () => svgEditor.workarea.getBoundingClientRect()
 
-    const position = (e: { clientX: number; clientY: number; }, axis: Axis) => {
+    const pointerAt = (e: { clientX: number; clientY: number; }, axis: Axis) => {
       const p = clientToDoc(svgEditor.automation.frame(), e.clientX, e.clientY)
-      const raw = axis === 'v' ? p.x : p.y
+      return axis === 'v' ? p.x : p.y
+    }
+
+    /** Where a guide goes when the pointer is that far (`grab`) from it. */
+    const position = (e: { clientX: number; clientY: number; }, axis: Axis, grab: number) => {
+      const raw = pointerAt(e, axis) - grab
       if (config.gridSnapping) return svgCanvas.snapToGrid(raw)
       return Math.round(raw) // whole units: guides are for aligning, not for sub-pixel placement
     }
@@ -115,23 +132,22 @@ export default defineFeature({
     }
 
     const onMove = (e: MouseEvent) => {
-      if (!drag) return
-      drag.pos = position(e, drag.axis)
+      const drag = current()
+      if (!drag || !drag.intent.update(e.clientX, e.clientY)) return
+      drag.pos = position(e, drag.axis, drag.grab)
       drag.outside = isOutside(e, drag.axis)
       drag.copy = Boolean(e.altKey) && drag.original !== null
       render()
     }
 
-    const endDrag = () => {
+    const stopListening = () => {
       window.removeEventListener('mousemove', onMove, true)
       window.removeEventListener('mouseup', onUp, true)
       window.removeEventListener('keydown', onKey, true)
-      drag = null
+      gesture = null
     }
 
-    const commit = () => {
-      if (!drag) return
-      const { axis, original, pos, copy, outside } = drag
+    const commit = ({ axis, original, pos, copy, outside }: Drag) => {
       const guides = svgCanvas.getGuides()
       const list = guides[axis].filter((p: number) => !(original && !copy && p === original.pos))
       if (outside) {
@@ -144,24 +160,39 @@ export default defineFeature({
     }
 
     function onUp (e: MouseEvent) {
-      if (!drag) return
+      const drag = current()
+      if (!drag || e.button !== 0) return
       onMove(e)
-      try { commit() } finally {
-        endDrag()
+      const done = gesture as Gesture<Drag>
+      stopListening()
+      try {
+        // ended before writing: the step is `setGuides`' own, and nothing below finds a gesture still on
+        done.commit()
+        if (drag.intent.dragging) commit(drag)
+      } finally {
         render()
       }
     }
 
     function onKey (e: { key: string; preventDefault: () => void; stopPropagation: () => void; }) {
-      if (e.key !== 'Escape' || !drag) return
+      if (e.key !== 'Escape' || !current()) return
       e.preventDefault()
-      e.stopPropagation()
-      endDrag()
-      render()
+      e.stopPropagation() // Escape ends the drag only: it does not also drop the selection
+      gesture?.cancel('escape')
     }
 
     const begin = (axis: Axis, original: Drag['original'], e: MouseEvent) => {
-      drag = { axis, original, pos: position(e, axis), copy: false, outside: isOutside(e, axis) }
+      const grab = original ? pointerAt(e, axis) - original.pos : 0
+      // Nothing is written until the release, so the gesture holds no transaction (`ownsUndo`): a cancel must not doom
+      // a tool session's open one. The session ends it on Escape, undo, a mode switch, lost focus and the rest.
+      gesture = svgCanvas.beginGesture<Drag>('ruler-guide', {
+        state: { axis, original, grab, pos: original?.pos ?? position(e, axis, 0), intent: createDragIntent(e.clientX, e.clientY), copy: false, outside: false },
+        ownsUndo: true,
+        onCancel: () => {
+          stopListening()
+          render()
+        }
+      })
       window.addEventListener('mousemove', onMove, true)
       window.addEventListener('mouseup', onUp, true)
       window.addEventListener('keydown', onKey, true)

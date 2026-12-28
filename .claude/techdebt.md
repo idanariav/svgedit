@@ -10,6 +10,15 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
+## The Document Properties dialog cannot be opened, and its "Fit to Content" is wrong (2026-12-28, found by reading)
+
+`se-img-prop` (`imagePropertiesDialog`) is created and set up in `EditorStartup.ts`, but nothing ever sets
+`dialog="open"`, so users cannot reach it; canvas size is set from the Canvas popover. `svgCanvas.setResolution('fit')`
+behind its Fit to Content option is reachable only by a script, and is wrong: it measures and moves only the children of
+the **first** non-empty layer (`getVisibleElements()` with no parent), so other layers end up misaligned, and ruler
+guides (`se:guides`) stay where they were. Deciding between deleting the dialog and wiring Fit to Content into the
+Canvas popover is a product call; a revived Fit must move every layer and the guides in one step.
+
 ## Text on path treats a text's `<title>` as words, and renames the text (2026-12-26, reproduced)
 
 `attachTextToPath` (`core/text-path.ts`) builds a new `<text>` from `getTextWithNewlines`, which reads the `<title>`
