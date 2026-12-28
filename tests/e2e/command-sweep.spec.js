@@ -34,7 +34,9 @@ const STRUCTURE_ONLY = ['tool_group_elements', 'tool_ungroup', 'object_group_col
 // them are exempt. A command listed here is not checked, with the reason.
 const MOVES_BYSTANDERS = new Set([
   // view only: the drawing does not change, and a text's pixel-snapped rectangle moves a fraction of a unit with the zoom
-  'zoom_fit', 'zoom_out', 'zoom_in'
+  'zoom_fit', 'zoom_out', 'zoom_in',
+  // the page takes the art: every object moves to its corner, on purpose
+  'canvas_fit_content'
 ])
 // Problems the sweep found that are real but not fixed yet (each is in techdebt.md).
 // A listed problem is tolerated; one that stops reproducing fails the run so the entry gets deleted.

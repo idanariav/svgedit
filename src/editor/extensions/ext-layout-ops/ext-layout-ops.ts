@@ -82,11 +82,12 @@ export default defineFeature({
       if (!selection().length) return
       const seed = Math.floor(Math.random() * 2 ** 31)
       const num = (id: string, value: number, extra = {}) => ({ id, type: ('number' as 'number'), value, step: 1, ...extra })
+      const unit = svgEditor.configObj?.curConfig?.baseUnit
       openForm('each', [
         num('scaleH', 100, { min: 0 }),
         num('scaleV', 100, { min: 0 }),
-        num('moveH', 0),
-        num('moveV', 0),
+        num('moveH', 0, { unit }),
+        num('moveV', 0, { unit }),
         num('rotate', 0, { min: -360, max: 360 }),
         { id: 'origin', type: 'origin', value: 'c' },
         { id: 'reflectX', type: 'checkbox', value: false },

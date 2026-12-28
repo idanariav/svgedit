@@ -77,8 +77,8 @@ describe('TopPanel: live position/dimension readout during drag', () => {
 
     topPanel.updateLiveMove(rect, 30, 20)
 
-    expect(container.querySelector('[id="selected_x"]').value).toBe(130)
-    expect(container.querySelector('[id="selected_y"]').value).toBe(120)
+    expect(container.querySelector('[id="selected_x"]').value).toBeCloseTo(130)
+    expect(container.querySelector('[id="selected_y"]').value).toBeCloseTo(120)
     // The real attribute is untouched until mouseup bakes it.
     expect(rect.getAttribute('x')).toBe('100')
   })
@@ -90,8 +90,8 @@ describe('TopPanel: live position/dimension readout during drag', () => {
 
     topPanel.updateLiveMove(circle, -10, 5)
 
-    expect(container.querySelector('[id="circle_cx"]').value).toBe(40)
-    expect(container.querySelector('[id="circle_cy"]').value).toBe(55)
+    expect(container.querySelector('[id="circle_cx"]').value).toBeCloseTo(40)
+    expect(container.querySelector('[id="circle_cy"]').value).toBeCloseTo(55)
   })
 
   it('updateLiveMove shifts all four line endpoints', () => {
@@ -101,10 +101,10 @@ describe('TopPanel: live position/dimension readout during drag', () => {
 
     topPanel.updateLiveMove(line, 5, 5)
 
-    expect(container.querySelector('[id="line_x1"]').value).toBe(5)
-    expect(container.querySelector('[id="line_y1"]').value).toBe(5)
-    expect(container.querySelector('[id="line_x2"]').value).toBe(105)
-    expect(container.querySelector('[id="line_y2"]').value).toBe(55)
+    expect(container.querySelector('[id="line_x1"]').value).toBeCloseTo(5)
+    expect(container.querySelector('[id="line_y1"]').value).toBeCloseTo(5)
+    expect(container.querySelector('[id="line_x2"]').value).toBeCloseTo(105)
+    expect(container.querySelector('[id="line_y2"]').value).toBeCloseTo(55)
   })
 
   it('updateLiveResize applies the anchor-based scale to rect x/y/width/height', () => {
@@ -115,10 +115,10 @@ describe('TopPanel: live position/dimension readout during drag', () => {
     // Dragging the SE grip: anchor stays at the NW corner (tx=ty=0).
     topPanel.updateLiveResize(rect, { left: 100, top: 100, width: 150, height: 100, tx: 0, ty: 0, sx: 1.2, sy: 1.1 })
 
-    expect(container.querySelector('[id="selected_x"]').value).toBe(100)
-    expect(container.querySelector('[id="selected_y"]').value).toBe(100)
-    expect(container.querySelector('[id="rect_width"]').value).toBe(180)
-    expect(container.querySelector('[id="rect_height"]').value).toBe(110)
+    expect(container.querySelector('[id="selected_x"]').value).toBeCloseTo(100)
+    expect(container.querySelector('[id="selected_y"]').value).toBeCloseTo(100)
+    expect(container.querySelector('[id="rect_width"]').value).toBeCloseTo(180)
+    expect(container.querySelector('[id="rect_height"]').value).toBeCloseTo(110)
   })
 
   it('updateLiveResize keeps the opposite corner fixed when dragging the NW grip', () => {
@@ -130,20 +130,20 @@ describe('TopPanel: live position/dimension readout during drag', () => {
     topPanel.updateLiveResize(rect, { left: 100, top: 100, width: 150, height: 100, tx: 150, ty: 100, sx: 0.5, sy: 0.5 })
 
     // Fixed corner (250,200) minus the new half-size.
-    expect(container.querySelector('[id="selected_x"]').value).toBe(175)
-    expect(container.querySelector('[id="selected_y"]').value).toBe(150)
-    expect(container.querySelector('[id="rect_width"]').value).toBe(75)
-    expect(container.querySelector('[id="rect_height"]').value).toBe(50)
+    expect(container.querySelector('[id="selected_x"]').value).toBeCloseTo(175)
+    expect(container.querySelector('[id="selected_y"]').value).toBeCloseTo(150)
+    expect(container.querySelector('[id="rect_width"]').value).toBeCloseTo(75)
+    expect(container.querySelector('[id="rect_height"]').value).toBeCloseTo(50)
   })
 
-  it('rounds long floating-point results to one decimal place', () => {
+  it('hands the fields the measured pixels (a length field rounds what it shows: tests/unit/components/seSpinInput.test.js)', () => {
     const container = buildContainer()
     const rect = createEl('rect', { x: 100, y: 100, width: '200.00000596046448', height: '129.99999523162842' })
     const topPanel = makeTopPanel(container, { elem: rect })
 
     topPanel.updateContextPanel()
 
-    expect(container.querySelector('[id="rect_width"]').value).toBe(200)
-    expect(container.querySelector('[id="rect_height"]').value).toBe(130)
+    expect(container.querySelector('[id="rect_width"]').value).toBeCloseTo(200)
+    expect(container.querySelector('[id="rect_height"]').value).toBeCloseTo(130)
   })
 })

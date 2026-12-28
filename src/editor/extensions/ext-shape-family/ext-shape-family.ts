@@ -22,6 +22,7 @@
  * mid-drag roll the drawing back, so none of that is hand-written here.
  */
 
+import { showLength, readLength } from '../../displayUnits.ts'
 import {
   spiralD, arcD, dragRect, arcDragEnds, rectangularGridParts, polarGridParts,
   clampDividers, clampSegments, MAX_DIVIDERS, MAX_SEGMENTS, MIN_SEGMENTS
@@ -243,8 +244,10 @@ export default defineFeature({
         if (field.type === 'checkbox') {
           input.checked = !!options[mode][field.key]
         } else {
-          input.value = String(options[mode][field.key])
-          if (field.min !== undefined) input.min = String(field.min)
+          // a size is a length of the drawing, shown and typed in the display unit
+          const shown = (n: number): string => String(field.size ? showLength(svgEditor.configObj?.curConfig?.baseUnit, n) : n)
+          input.value = shown(Number(options[mode][field.key]))
+          if (field.min !== undefined) input.min = shown(field.min)
           if (field.max !== undefined) input.max = String(field.max)
           input.step = String(field.step)
           input.required = true // a cleared field would otherwise read as 0: a 1px shape, or no dividers
@@ -270,7 +273,7 @@ export default defineFeature({
         const values: Record<string, unknown> = {}
         for (const { input, field } of Object.values(inputs)) {
           const v = readField(input, field)
-          if (v !== undefined) values[field.key] = v
+          if (v !== undefined) values[field.key] = field.size ? readLength(svgEditor.configObj?.curConfig?.baseUnit, v as number) : v
         }
         if ('segments' in values) values.segments = clampSegments(values.segments)
         for (const k of ['rows', 'columns', 'concentric', 'radial']) {

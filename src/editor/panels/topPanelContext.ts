@@ -73,8 +73,8 @@ const showSelectionSize = (topPanel: import('./TopPanel.ts').default, elems: Ele
   const box = svgCanvas.getStrokedBBoxDefaultVisible(elems)
   if (!box) return
   topPanel.displayTool('size_panel')
-  $req('size_width').value = topPanel.showLength(box.width)
-  $req('size_height').value = topPanel.showLength(box.height)
+  $req('size_width').value = box.width
+  $req('size_height').value = box.height
   $req('tool_ratio_lock').pressed = topPanel.ratioLocked
 }
 
@@ -91,10 +91,10 @@ const updateSelectionBar = (topPanel: import('./TopPanel.ts').default, isNode: b
   const box = !isNode && selected.length ? svgCanvas.getStrokedBBoxDefaultVisible(selected) : null
   bar.style.display = box ? '' : 'none'
   if (!box) return
-  $req('sb_x').value = topPanel.showLength(box.x)
-  $req('sb_y').value = topPanel.showLength(box.y)
-  $req('sb_w').value = topPanel.showLength(box.width)
-  $req('sb_h').value = topPanel.showLength(box.height)
+  $req('sb_x').value = box.x
+  $req('sb_y').value = box.y
+  $req('sb_w').value = box.width
+  $req('sb_h').value = box.height
 }
 
 /**
@@ -179,14 +179,13 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
  * @param newValue - The new numeric value to set in the input field.
              */
             const updateValue = (id: string, newValue: number) => {
-              const rounded = topPanel.showLength(newValue)
               const field = $id(id) as HTMLInputElement | null
               const currentValue = field?.value ?? '' // Get current value from the field
               // do nothing if nothing changed...
-              if (parseFloat(currentValue) === rounded) {
+              if (parseFloat(currentValue) === newValue) {
                 return
               }
-              if (field) field.value = String(rounded)
+              if (field) field.value = String(newValue)
             }
 
             updateValue('selected_x', Number(x))
@@ -292,7 +291,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
             const animated = ((elem as unknown) as Record<string, { baseVal: { value: number } } | undefined>)[item]
             const attrVal = elem.getAttribute(item)
             const px = animated?.baseVal?.value ?? Number(attrVal)
-            ;(($req(`${tagName}_${item}`) as unknown) as { value: unknown }).value = attrVal ? topPanel.showLength(px) : 0
+            ;(($req(`${tagName}_${item}`) as unknown) as { value: unknown }).value = attrVal ? px : 0
           })
 
           if (tagName === 'circle') {
@@ -383,16 +382,16 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
           const arc = Number(elem.getAttribute('data-arc')) || 360
           if (rx === ry) {
             topPanel.displayTool('circle_panel')
-            $req('circle_cx').value = topPanel.showLength(dataNum('data-cx'))
-            $req('circle_cy').value = topPanel.showLength(dataNum('data-cy'))
-            $req('circle_r').value = topPanel.showLength(rx)
+            $req('circle_cx').value = dataNum('data-cx')
+            $req('circle_cy').value = dataNum('data-cy')
+            $req('circle_r').value = rx
             $req('circle_arc').value = arc
           } else {
             topPanel.displayTool('ellipse_panel')
-            $req('ellipse_cx').value = topPanel.showLength(dataNum('data-cx'))
-            $req('ellipse_cy').value = topPanel.showLength(dataNum('data-cy'))
-            $req('ellipse_rx').value = topPanel.showLength(rx)
-            $req('ellipse_ry').value = topPanel.showLength(ry)
+            $req('ellipse_cx').value = dataNum('data-cx')
+            $req('ellipse_cy').value = dataNum('data-cy')
+            $req('ellipse_rx').value = rx
+            $req('ellipse_ry').value = ry
             $req('ellipse_arc').value = arc
           }
         }

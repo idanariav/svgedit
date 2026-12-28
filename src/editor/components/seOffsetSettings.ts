@@ -103,7 +103,7 @@ const TEMPLATE_HTML = `
     <span id="icon"></span>
   </button>
   <div id="options-container" role="dialog" aria-label="Offset path" style="display:none">
-    <se-spin-input id="offset_dist" label="Distance" min="0" step="1"></se-spin-input>
+    <se-spin-input id="offset_dist" length label="Distance" min="0" step="1"></se-spin-input>
     <div class="dir">
       <button class="dir-out" aria-pressed="true">Outset</button>
       <button class="dir-in" aria-pressed="false">Inset</button>

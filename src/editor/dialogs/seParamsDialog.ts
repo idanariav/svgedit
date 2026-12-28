@@ -1,5 +1,6 @@
 // seParamsDialog.ts — `se-params-dialog`: a small modal form from field descriptors (number / checkbox / select / 9-point `origin` locator); `open({title, fields, onChange, onOk, onCancel})`, knows nothing of the drawing…
 import { dialogSkin } from './dialogSkin.css.js'
+import { showLength, readLength } from '../displayUnits.ts'
 import { syncDialogTheme } from '../themeUtil.ts'
 import { onNativeClose } from './nativeClose.ts'
 
@@ -45,6 +46,8 @@ export interface ParamField {
   min?: number
   max?: number
   step?: number
+  /** a `number` that is a length, in pixels: shown and typed in this unit */
+  unit?: string
   /** for `select` */
   options?: { value: string, label: string }[]
 }
@@ -132,7 +135,7 @@ export class SeParamsDialog extends HTMLElement {
       }
       const input = this.$fields.querySelector(`#pd_${f.id}`) as HTMLInputElement | HTMLSelectElement
       if (f.type === 'checkbox') out[f.id] = (input as HTMLInputElement).checked
-      else if (f.type === 'number') out[f.id] = Number(input.value) || 0
+      else if (f.type === 'number') out[f.id] = readLength(f.unit, Number(input.value) || 0)
       else out[f.id] = input.value
     }
     return out
@@ -187,10 +190,10 @@ export class SeParamsDialog extends HTMLElement {
     } else {
       control = document.createElement('input')
       control.type = 'number'
-      if (f.min !== undefined) control.min = String(f.min)
-      if (f.max !== undefined) control.max = String(f.max)
+      if (f.min !== undefined) control.min = String(showLength(f.unit, f.min))
+      if (f.max !== undefined) control.max = String(showLength(f.unit, f.max))
       control.step = String(f.step ?? 1)
-      control.value = String(f.value)
+      control.value = String(f.unit ? showLength(f.unit, Number(f.value)) : f.value)
       wrap.append(text, control)
     }
     control.id = `pd_${f.id}`

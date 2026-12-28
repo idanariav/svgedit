@@ -155,6 +155,8 @@ export interface ToolOption {
   max?: number
   /** number */
   step?: number
+  /** a `number` that is a length in the drawing: the field shows it in the display unit */
+  length?: boolean
   /**
    * select, buttons; labels already translated. `buttons` is a row of presets: a click calls `setOption(id, value)`,
    * a double click `setOption(id, 'dblclick:' + value)`; `state` is drawn on the button (`active`, `modified`, `filled`, `empty`).

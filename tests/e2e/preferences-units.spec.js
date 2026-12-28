@@ -31,11 +31,12 @@ test.describe('Preferences and display units', () => {
     canvas.clearSelection()
     canvas.addToSelection(ids.map((id) => document.getElementById(id)), true)
   }, ids)
-  const field = (page, id) => page.evaluate((id) => Number(window.svgEditor.$id(id).value), id)
+  // what the field shows (its `value` is pixels), and typing into it as a user does
+  const field = (page, id) => page.evaluate((id) => Number(window.svgEditor.$id(id).$input.value), id)
   const type = (page, id, value) => page.evaluate(([id, value]) => {
-    const el = window.svgEditor.$id(id)
-    el.value = value
-    el.dispatchEvent(new Event('change'))
+    const input = window.svgEditor.$id(id).$input
+    input.value = value
+    input.dispatchEvent(new Event('change'))
   }, [id, value])
   const box = (page, id) => page.evaluate((id) => {
     const b = window.svgEditor.svgCanvas.getStrokedBBoxDefaultVisible([document.getElementById(id)])

@@ -208,9 +208,9 @@ export default defineFeature({
             <div class="sidepanel_section_grid">
               <se-spin-input id="shadow_angle"  label="Angle" min="0" max="359" step="5" value="150"
                 title="${svgEditor.i18next.t(`${name}:contextTools.angle.title`)}"></se-spin-input>
-              <se-spin-input id="shadow_length" label="Distance" min="0" max="500" step="1" value="0"
+              <se-spin-input id="shadow_length" length label="Distance" min="0" max="500" step="1" value="0"
                 title="${svgEditor.i18next.t(`${name}:contextTools.length.title`)}"></se-spin-input>
-              <se-spin-input id="shadow_blur" label="Blur" min="0" max="50" step="1" value="4"
+              <se-spin-input id="shadow_blur" length label="Blur" min="0" max="50" step="1" value="4"
                 title="${svgEditor.i18next.t(`${name}:contextTools.blur.title`)}"></se-spin-input>
               <se-spin-input id="shadow_opacity" label="Opacity" min="0" max="100" step="5" value="50"
                 title="${svgEditor.i18next.t(`${name}:contextTools.opacity.title`)}"></se-spin-input>

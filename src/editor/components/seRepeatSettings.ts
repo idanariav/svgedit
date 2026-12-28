@@ -155,8 +155,8 @@ const TEMPLATE_HTML = `
         <se-spin-input id="repeat_cols" label="Cols" min="1" max="30" step="1" value="3"></se-spin-input>
       </div>
       <div class="row2">
-        <se-spin-input id="repeat_gap_x" label="Gap X" min="-500" max="1000" step="1" value="20"></se-spin-input>
-        <se-spin-input id="repeat_gap_y" label="Gap Y" min="-500" max="1000" step="1" value="20"></se-spin-input>
+        <se-spin-input id="repeat_gap_x" length label="Gap X" min="-500" max="1000" step="1" value="20"></se-spin-input>
+        <se-spin-input id="repeat_gap_y" length label="Gap Y" min="-500" max="1000" step="1" value="20"></se-spin-input>
       </div>
     </div>
     <div class="fields fields-path" style="display:none">

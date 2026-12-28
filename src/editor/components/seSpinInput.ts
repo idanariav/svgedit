@@ -5,6 +5,7 @@ import { fetchSvgEl } from './svgIconLoader.ts'
 import { attachIdleBlur } from './fieldAutoBlur.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { ownerEditor, requireOwnerEditor } from '../domScope.ts'
+import { showLength, readLength } from '../displayUnits.ts'
 
 // Press-and-hold auto-repeat: first repeat after HOLD_DELAY_MS, then every
 // HOLD_INTERVAL_MS until the mouse is released or the limit is reached.
@@ -159,6 +160,10 @@ export class SESpinInput extends HTMLElement {
   _justScrubbed: boolean
   /** the text last shown or reported, so a key release that edited nothing (Tab, Shift) does not report it again */
   _settled = ''
+  /** the pixels the text stands for, in a `length` field: exact, where the text is rounded */
+  _px = 0
+  /** the fields on a page, to show again when the display unit changes (`reshowLengths`) */
+  static connected = new Set<SESpinInput>()
 
   _min: number | null
   _max: number | null
@@ -228,7 +233,7 @@ export class SESpinInput extends HTMLElement {
       // a blank field (a mixed value; Number('') is 0) would write it onto every shape.
       const typed = (e.target as HTMLInputElement).value
       if (typed !== this._settled && typed.trim() !== '' && !isNaN(Number(typed))) {
-        this.value = (e.target as HTMLInputElement).value
+        this._show(typed)
         this._reportTyped()
       }
     })
@@ -239,8 +244,8 @@ export class SESpinInput extends HTMLElement {
       // another one (the field is not refreshed for several shapes), and the value would land on it.
       const typed = (e.target as HTMLInputElement).value
       if (typed === this._settled) return
-      this.value = typed
-      if (this.value.trim() === '') return
+      this._show(typed)
+      if (typed.trim() === '') return
       this._reportTyped()
     })
     // Release focus after a short idle period so tool shortcuts / Delete reach
@@ -337,8 +342,9 @@ export class SESpinInput extends HTMLElement {
 
   _updateButtonState () {
     const parsed = parseFloat(this.$input.value)
-    const canGoUp = isNaN(parsed) || this._max === null || parsed < this._max
-    const canGoDown = isNaN(parsed) || this._min === null || parsed > this._min
+    const [min, max] = this._limits()
+    const canGoUp = isNaN(parsed) || max === null || parsed < max
+    const canGoDown = isNaN(parsed) || min === null || parsed > min
     this.$upBtn.disabled = !canGoUp
     this.$downBtn.disabled = !canGoDown
   }
@@ -416,9 +422,10 @@ export class SESpinInput extends HTMLElement {
    * which would move against the step (a 0.5 wide shape stepped down would grow to the minimum).
    */
   _setClamped (result: number, digits: number, from: number): void {
-    if (this._max !== null) result = Math.min(result, isNaN(from) ? this._max : Math.max(this._max, from))
-    if (this._min !== null) result = Math.max(result, isNaN(from) ? this._min : Math.min(this._min, from))
-    this.value = Number(result).toFixed(digits)
+    const [min, max] = this._limits()
+    if (max !== null) result = Math.min(result, isNaN(from) ? max : Math.max(max, from))
+    if (min !== null) result = Math.max(result, isNaN(from) ? min : Math.min(min, from))
+    this._show(Number(result).toFixed(digits))
   }
 
   // ---- scrubby labels + wheel stepping ---------------------------------------
@@ -526,7 +533,7 @@ export class SESpinInput extends HTMLElement {
       return
     }
     s.tx?.cancel()
-    this.value = s.original
+    this._show(s.original)
     // The rollback does not run the consumers' change handlers: refresh the other fields from the drawing.
     const editor = ownerEditor(this)
     editor?.topPanel?.updateContextPanel?.()
@@ -577,15 +584,58 @@ export class SESpinInput extends HTMLElement {
   }
 
   /** @function get */
+  /**
+   * What the field holds. A `length` field holds pixels, whatever unit it shows (Editor Preferences › Base unit), as
+   * VectorCraft's model does; `min` and `max` are pixels too.
+   */
   get value (): string {
-    return this.$input.value
+    const text = this.$input.value
+    if (!this.hasAttribute('length') || text.trim() === '' || isNaN(Number(text))) return text
+    return String(text === this._settled ? this._px : readLength(this._unit(), text))
   }
 
   /** @function set */
   set value (value: string | number) {
-    this.$input.value = value as string
+    const length = this.hasAttribute('length') && String(value).trim() !== '' && !isNaN(Number(value))
+    if (length) this._px = Number(value)
+    this.$input.value = length ? String(showLength(this._unit(), this._px)) : value as string
     this._settled = this.$input.value
     this._updateButtonState()
+  }
+
+  /** The unit the text is in: the preferences' for a `length` field. */
+  _unit (): string | undefined {
+    return this.hasAttribute('length') ? ownerEditor(this)?.configObj?.curConfig?.baseUnit : undefined
+  }
+
+  /** `min` and `max` in the unit shown. */
+  _limits (): Array<number | null> {
+    const per = readLength(this._unit(), 1)
+    return [this._min, this._max].map((n) => (n === null ? null : n / per))
+  }
+
+  /** Show `text`, already in the unit of the field (typed, stepped or dragged). */
+  _show (text: string): void {
+    this.$input.value = text
+    this._settled = this.$input.value
+    if (this.hasAttribute('length') && text.trim() !== '' && !isNaN(Number(text))) this._px = readLength(this._unit(), text)
+    this._updateButtonState()
+  }
+
+  /** Show the same length again, in the unit now chosen. */
+  reshow (): void {
+    if (this.hasAttribute('length') && this.$input.value.trim() !== '') this.value = this._px
+  }
+
+  /** Every `length` field reads the display unit again. */
+  static reshowLengths (): void {
+    for (const field of SESpinInput.connected) field.reshow()
+  }
+
+  /** @function connectedCallback */
+  connectedCallback (): void {
+    SESpinInput.connected.add(this)
+    this.reshow() // a value given in markup was shown before the field had an editor to ask
   }
 
   /** @function get */
@@ -610,6 +660,7 @@ export class SESpinInput extends HTMLElement {
 
   /** @function disconnectedCallback */
   disconnectedCallback (): void {
+    SESpinInput.connected.delete(this)
     this._stopHold()
     this._endBurst()
     // a field removed under a drag gets no pointerup: left open, its transaction would swallow every later edit

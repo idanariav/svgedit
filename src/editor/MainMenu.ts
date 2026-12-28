@@ -1,6 +1,7 @@
 // MainMenu.ts — Export, Preferences, Tablet / Mobile mode toggles (`clickTabletMode`, `clickMobileMode`), Hotkey Manager launcher (`tool_hotkeys` → opens `se-hotkey-dialog`), Favorites launcher (`tool_favorites` → opens `se-favorites-dialog`)
 import { applyUiMode, toUiMode, type UiMode } from './uiMode.ts'
 import { applyTheme } from './themeUtil.ts'
+import { SESpinInput } from './components/seSpinInput.ts'
 import { frameRegion } from '@svgedit/svgcanvas/core/page-frame.ts'
 
 export type PrefsDialog = import('./dialogs/editorPreferencesDialog.ts').SeEditPrefsDialog
@@ -115,6 +116,7 @@ class MainMenu {
     this.editor.svgCanvas.setConfig(this.editor.configObj.curConfig)
     this.editor.updateCanvas()
     // the length fields show the unit: read them again, or the next edit reads an old number in the new one
+    SESpinInput.reshowLengths()
     this.editor.topPanel.updateContextPanel()
     this.hidePreferences()
   }

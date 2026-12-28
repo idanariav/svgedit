@@ -120,7 +120,7 @@ A horizontal flex bar of rounded **trays** (shared `.quick_tray` style) that say
 
 ### Length fields and the base unit (`displayUnits.ts`)
 
-The drawing is in pixels; Editor Preferences › Base unit only says how lengths read. Every geometry field (selection box, Size, X / Y, the shape slot including arc centre and radius and the corner radius, the live readout of a drag) is written with `TopPanel.showLength(px)` (1 decimal in px, 3 in a larger unit) and read with `TopPanel.readLength(value)`: a new length field uses both. Saving Preferences re-reads the panels. The saved file is always in user units.
+The drawing is in pixels; Editor Preferences › Base unit only says how lengths read. A field that holds a length in the drawing has the `length` attribute (`<se-spin-input length>`, or `length: true` on a tool option, `unit` on a `se-params-dialog` field): its `value`, `min` and `max` are pixels, and it shows and reads the display unit itself (1 decimal in px, 3 in a larger unit). Code around it never converts. Stroke width, type sizes and spacing, and brush / smoothing radii (screen px) are not marked (VectorCraft keeps separate stroke and type units). Saving Preferences reshows the fields. The saved file is always in user units.
 
 ### Always-visible
 

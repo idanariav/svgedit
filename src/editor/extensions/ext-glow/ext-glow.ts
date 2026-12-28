@@ -202,7 +202,7 @@ export default defineFeature({
                 value="${Math.round(DEFAULTS[kind].opacity * 100)}"
                 title="${t('contextTools.opacity.title')}"></se-spin-input>
               ${kind === 'outer'
-? `<se-spin-input id="glow_outer_spread" label="Spread" min="0" max="100" step="1" value="0"
+? `<se-spin-input id="glow_outer_spread" length label="Spread" min="0" max="100" step="1" value="0"
                 title="${t('contextTools.spread.title')}"></se-spin-input>`
 : ''}
             </div>
@@ -227,7 +227,7 @@ export default defineFeature({
             <div class="glow_group fx_section" data-glow="feather" data-off>
               <button type="button" class="glow_group_label fx_disclosure" aria-expanded="false">${t('feather')}</button>
               <div class="sidepanel_section_grid">
-                <se-spin-input id="glow_feather_radius" label="Radius" min="0" max="100" step="1" value="0"
+                <se-spin-input id="glow_feather_radius" length label="Radius" min="0" max="100" step="1" value="0"
                   title="${t('contextTools.feather.title')}"></se-spin-input>
               </div>
             </div>

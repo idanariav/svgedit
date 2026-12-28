@@ -286,6 +286,7 @@ const buildControl = (editor: EditorInstance, o: ToolOption): HTMLElement => {
   }
   const spin = document.createElement('se-spin-input')
   spin.dataset.option = o.id
+  if (o.length) spin.setAttribute('length', '')
   spin.setAttribute('label', o.label)
   if (o.title) spin.setAttribute('title', o.title)
   for (const [attr, v] of ([['min', o.min], ['max', o.max], ['step', o.step], ['value', o.value]] as Array<[string, unknown]>)) {

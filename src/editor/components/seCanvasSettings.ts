@@ -454,8 +454,8 @@ const TEMPLATE_HTML = `
   </button>
   <div id="options-container" role="dialog" aria-label="Canvas settings" style="display:none">
     <div class="dims">
-      <se-spin-input id="canvas_w" label="W" min="1" step="1"></se-spin-input>
-      <se-spin-input id="canvas_h" label="H" min="1" step="1"></se-spin-input>
+      <se-spin-input id="canvas_w" length label="W" min="1" step="1"></se-spin-input>
+      <se-spin-input id="canvas_h" length label="H" min="1" step="1"></se-spin-input>
     </div>
     <div class="output-size" hidden></div>
     <button class="fit-content" type="button">Fit to content</button>

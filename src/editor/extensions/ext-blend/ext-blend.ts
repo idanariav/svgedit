@@ -177,7 +177,7 @@ export default defineFeature({
         return [
           { id: 'mode', type: 'select', label: tr('spacing'), value: cur.mode, choices: modeChoices() },
           { id: 'steps', type: 'number', label: tr('steps'), value: cur.steps, min: 1, max: 200, step: 1, hidden: cur.mode !== 'steps' },
-          { id: 'distance', type: 'number', label: tr('distance'), value: cur.distance, min: 1, max: 10000, step: 5, hidden: cur.mode !== 'distance' },
+          { id: 'distance', type: 'number', length: true, label: tr('distance'), value: cur.distance, min: 1, max: 10000, step: 5, hidden: cur.mode !== 'distance' },
           { id: 'ease', type: 'select', label: tr('ease'), value: cur.ease, choices: easeChoices(), detail: true },
           { id: 'ramp', type: 'number', label: tr('ramp'), value: cur.ramp, min: 0, max: 100, step: 5, detail: true },
           { id: 'colorShift', type: 'number', label: tr('colorShift'), value: cur.colorShift, min: -100, max: 100, step: 5, detail: true }
@@ -262,7 +262,7 @@ export default defineFeature({
             <div id="${P}-blended" style="display:none">
               <div class="sidepanel_btn_row"><se-select id="${P}-mode" label="${tr('spacing')}"></se-select></div>
               <div class="sidepanel_btn_row" id="${P}-row-steps"><se-spin-input id="${P}-steps" label="${tr('steps')}" min="1" max="200" step="1" value="5"></se-spin-input></div>
-              <div class="sidepanel_btn_row" id="${P}-row-distance"><se-spin-input id="${P}-distance" label="${tr('distance')}" min="1" max="10000" step="5" value="20"></se-spin-input></div>
+              <div class="sidepanel_btn_row" id="${P}-row-distance"><se-spin-input id="${P}-distance" length label="${tr('distance')}" min="1" max="10000" step="5" value="20"></se-spin-input></div>
               <div class="sidepanel_btn_row"><se-select id="${P}-ease" label="${tr('ease')}"></se-select></div>
               <div class="sidepanel_btn_row" title="${tr('rampTitle')}"><se-spin-input id="${P}-ramp" label="${tr('ramp')}" min="0" max="100" step="5" value="0"></se-spin-input></div>
               <div class="sidepanel_btn_row" title="${tr('colorShiftTitle')}"><se-spin-input id="${P}-color-shift" label="${tr('colorShift')}" min="-100" max="100" step="5" value="0"></se-spin-input></div>

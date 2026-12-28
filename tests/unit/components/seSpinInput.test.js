@@ -648,3 +648,49 @@ describe('se-spin-input steps in a row are one undo step', () => {
     expect(el.value).toBe('5')
   })
 })
+
+describe('se-spin-input holding a length', () => {
+  let editor
+  beforeEach(() => {
+    editor = installMockSvgEditor()
+    window.svgEditor.configObj.curConfig.baseUnit = 'in'
+  })
+  afterEach(() => uninstallMockSvgEditor(editor))
+
+  const field = (attrs = {}) => mountElement('se-spin-input', { length: '', ...attrs })
+
+  it('holds pixels and shows them in the display unit', () => {
+    const el = field()
+    el.value = 100
+    expect(el.$input.value).toBe('1.042')
+    expect(el.value).toBe('100') // exact, not the rounded text read back
+  })
+
+  it('reads typed text in the unit, and shows the same length in a new one', () => {
+    const el = field()
+    el.$input.value = '2'
+    el.$input.dispatchEvent(new Event('change'))
+    expect(el.value).toBe('192')
+    window.svgEditor.configObj.curConfig.baseUnit = 'px'
+    el.reshow()
+    expect(el.$input.value).toBe('192')
+  })
+
+  it('keeps min and max in pixels', () => {
+    const el = field({ min: '1', max: '960' })
+    el.value = 96
+    el._step(1) // 1 in + 1
+    expect(el.$input.value).toBe('2')
+    el.value = 960
+    el._step(1)
+    expect(el.value).toBe('960')
+  })
+
+  it('leaves a blank (mixed) field blank', () => {
+    const el = field()
+    el.value = ''
+    expect(el.value).toBe('')
+    el.reshow()
+    expect(el.$input.value).toBe('')
+  })
+})
