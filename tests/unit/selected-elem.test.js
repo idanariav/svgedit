@@ -342,22 +342,21 @@ describe('selected-elem', () => {
 
     svgCanvas.ungroupSelectedElement()
 
-    // The unwrap actually happened: the wrapper <g> inside the nested <svg>
-    // is gone, so the <rect> is now a direct child of it...
+    // The unwrap happened: the nested <svg> is gone and what it held (its <g>, with the <rect>) is in the wrapper group
     expect(svgCanvas.getDataStorage().has(group, 'gsvg')).toBe(false)
     expect(group.getAttribute('transform')).toBe('matrix(1 0 0 1 10 20)')
-    expect(nestedSvg.firstElementChild.tagName).toBe('rect')
+    expect(group.querySelector('svg')).toBe(null)
+    expect(group.querySelector(':scope > g > #gsvg-rect')).toBeTruthy()
     // ...and it was recorded so it can be undone.
     expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(undoSize + 1)
 
     svgCanvas.undoMgr.undo()
 
-    // The DOM structure and transform revert (the in-memory 'gsvg' data-storage
-    // flag is not part of the undo stack, same as every other data-storage tag
-    // in this codebase, e.g. 'symbol').
-    expect(group.getAttribute('transform')).toBeFalsy()
-    expect(nestedSvg.firstElementChild.tagName).toBe('g')
-    expect(nestedSvg.firstElementChild.firstElementChild.id).toBe('gsvg-rect')
+    // The structure and transform come back, and the wrapper is known as one again
+    const restored = svgCanvas.getElement(group.id)
+    expect(restored.getAttribute('transform')).toBeFalsy()
+    expect(restored.querySelector(':scope > svg > g > #gsvg-rect')).toBeTruthy()
+    expect(svgCanvas.getDataStorage().has(restored, 'gsvg')).toBe(true)
   })
 
   it('duplicating an element inside a group produces an independent, ungrouped copy in the same visual spot', () => {

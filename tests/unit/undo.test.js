@@ -22,7 +22,7 @@ const makeCanvas = ({ mode, trackedPath, logDebugEvent, build }) => {
     clearSelection () {},
     identifyLayers () {},
     leaveContextIfGone () {},
-    setUseData () {},
+    restoreNodeData () {},
     call () {},
     logDebugEvent,
     pathActions: {

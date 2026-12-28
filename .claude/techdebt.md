@@ -262,3 +262,10 @@ A stroke-output effect (`hatchPaint`, `core/live-effects.ts`) paints the fill's 
 param edit, and removing the effect restores the saved fill over it. Small; needs a decision on what the fill picker means
 there, and a `stroke-opacity` slot in `se:fx-style`.
 
+
+## Converting an imported `<svg>` to a group (2026-12-28)
+
+"Ungroup" on a nested `<svg>`'s wrapper (`convertToGroupInDom`) keeps position, scale and paint, but the viewport no longer
+clips: content the `<svg>` cut off (outside its size, or by `slice`) shows afterwards. Keeping it would take a clip path.
+Duplicating a `<use>` also copies its `<symbol>` (one per copy), and converting one of them leaves the symbol in `<defs>`
+while any other `<use>` exists. Small.

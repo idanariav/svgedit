@@ -76,6 +76,8 @@ export interface SnapshotTarget {
   content: () => Element
   /** called before the DOM is patched (drop the selection: its grips point at nodes that are about to change) */
   before: () => void
+  /** called with the elements the renderer created or changed, every time it patches the DOM */
+  rendered?: (touched: Element[]) => void
   /** called with the elements the step changed, after the DOM shows the snapshot */
   patched: (touched: Element[]) => void
   /** the ids of what is selected (a step remembers the selection it began with) */
@@ -377,6 +379,7 @@ export class SnapshotHistory {
     for (const { el, parent, next } of parked) parent.insertBefore(el, next && next.parentNode === parent ? next : null)
     this.take()
     this.dirty = false
+    this.target.rendered?.([...touched])
     return [...touched]
   }
 

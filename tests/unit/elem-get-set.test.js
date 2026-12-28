@@ -278,6 +278,7 @@ describe('elem-get-set', () => {
       pathActions: { clear () {} },
       identifyLayers () {},
       leaveContextIfGone () {},
+      restoreNodeData () {},
       inTransaction: () => false,
       destroyAbort: new AbortController(),
       call () {}
@@ -371,6 +372,7 @@ describe('elem-get-set', () => {
       clearSelection () {},
       pathActions: { clear () {} },
       leaveContextIfGone () {},
+      restoreNodeData () {},
       call () {},
       setCurShape () {},
       setCurProperties () {},

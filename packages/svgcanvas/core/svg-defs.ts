@@ -23,6 +23,7 @@ import { NS } from './namespaces.ts'
 export interface SvgDefsApi {
   uniquifyElems(g: Element): void
   setUseData(parent: Element): void
+  restoreNodeData(el: Element): void
   convertGradients(elem: Element): void
   convertDropShadowFilters(elem: Element): void
 }
@@ -75,8 +76,7 @@ export const createSvgDefs = (canvas: SvgCanvas): SvgDefsApi => {
 
   /** Assigns reference data for each use element. */
   const setUseDataMethod = (parent: Element): void => {
-    // (A `<use>` passed directly was never processed: the old code iterated the element itself, which has no length.)
-    const elems: Element[] = parent.tagName === 'use' ? [] : Array.from(parent.querySelectorAll('use'))
+    const elems: Element[] = parent.tagName === 'use' ? [parent] : Array.from(parent.querySelectorAll('use'))
 
     elems.forEach((el) => {
       const dataStorage = svgCanvas.getDataStorage()
@@ -95,6 +95,21 @@ export const createSvgDefs = (canvas: SvgCanvas): SvgDefsApi => {
         dataStorage.put(el, 'ref', refElem)
       }
     })
+  }
+
+  /**
+   * Give the nodes under (and including) `el` what the editor remembers about them beside the DOM: a `<use>` its target,
+   * the wrapper of a nested `<svg>` its `<svg>`. The model renderer builds new nodes (a duplicate, a paste, an undo), which
+   * start without it.
+   */
+  const restoreNodeDataMethod = (el: Element): void => {
+    svgCanvas.setUseData(el)
+    for (const svg of [el, ...Array.from(el.querySelectorAll('svg'))]) {
+      const wrapper = svg.parentElement
+      if (svg.localName === 'svg' && svg.id !== 'svgcontent' && wrapper?.localName === 'g' && wrapper.childNodes.length === 1 && !svg.closest('defs')) {
+        svgCanvas.getDataStorage().put(wrapper, 'gsvg', svg)
+      }
+    }
   }
 
   /** Converts gradients from userSpaceOnUse to objectBoundingBox. */
@@ -246,6 +261,7 @@ export const createSvgDefs = (canvas: SvgCanvas): SvgDefsApi => {
   return {
     uniquifyElems: uniquifyElemsMethod,
     setUseData: setUseDataMethod,
+    restoreNodeData: restoreNodeDataMethod,
     convertGradients: convertGradientsMethod,
     convertDropShadowFilters: convertDropShadowFiltersMethod
   }

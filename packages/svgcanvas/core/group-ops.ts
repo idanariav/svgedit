@@ -13,7 +13,7 @@ import { hoistResources } from './hoist-resources.ts'
 import { inheritFromGroup, paintHandedDown, UNPAINTED } from './inherited-paint.ts'
 import { nestingIssue } from './group-depth.ts'
 import { element } from './model/node.ts'
-import { wrapIds, unwrapId } from './model/edit.ts'
+import { wrapIds, unwrapId, pathOfId, withChildren } from './model/edit.ts'
 import { warn, error } from '../common/logger.ts'
 import { getHref, getRotationAngle, walkTreePost, getFeGaussianBlur } from './dom-utils.ts'
 import { splitRotation } from './rotation-first.ts'
@@ -312,6 +312,32 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     })
   }
 
+  /** The matrix from a nested `<svg>`'s user space to its parent's: its `x`/`y` and its `viewBox` fitted to its size. */
+  const viewportMatrix = (svg: Element): DOMMatrix => {
+    const length = (name: string, otherwise: string): number =>
+      Number(svgCanvas.convertToNum(name, svg.getAttribute(name) || otherwise)) || 0
+    const matrix = svgCanvas.getSvgRoot().createSVGMatrix()
+    matrix.e = length('x', '0')
+    matrix.f = length('y', '0')
+    const [vbx, vby, vbw, vbh] = (svg.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number)
+    if (!(vbw > 0 && vbh > 0)) return matrix
+    const width = length('width', '100%') || vbw
+    const height = length('height', '100%') || vbh
+    matrix.a = width / vbw
+    matrix.d = height / vbh
+    const [align = 'xMidYMid', fit] = (svg.getAttribute('preserveAspectRatio') || 'xMidYMid').trim().split(/\s+/)
+    if (align !== 'none') {
+      const scale = (fit === 'slice' ? Math.max : Math.min)(matrix.a, matrix.d)
+      const share = (at: string): number => at === 'Min' ? 0 : at === 'Max' ? 1 : 0.5
+      matrix.e += (width - vbw * scale) * share(align.slice(1, 4))
+      matrix.f += (height - vbh * scale) * share(align.slice(5, 8))
+      matrix.a = matrix.d = scale
+    }
+    matrix.e -= vbx * matrix.a
+    matrix.f -= vby * matrix.d
+    return matrix
+  }
+
   /** The DOM half of `convertToGroup`; returns the group a `<use>` became. */
   const convertToGroupInDom = (elem: Element): Element | null => {
     const selectedElements = svgCanvas.getSelectedElements()
@@ -320,34 +346,31 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     }
     const $elem = elem
     let ts: string
-    let changed = false
     const dataStorage = svgCanvas.getDataStorage()
     if (dataStorage.has($elem, 'gsvg')) {
-    // Use the gsvg as the new group
+    // The wrapper is the new group: it takes what the <svg> draws, where and how the <svg> drew it
       const svg = elem.firstChild as Element
-      const pt = {
-        x: Number(svg.getAttribute('x')),
-        y: Number(svg.getAttribute('y'))
+      const viewport = viewportMatrix(svg)
+      if (!isIdentity(viewport)) {
+        const xform = svgCanvas.getSvgRoot().createSVGTransform()
+        xform.setMatrix(viewport)
+        ;(getTransformList(elem) as SVGTransformList).appendItem(xform)
       }
 
-      // $(elem.firstChild.firstChild).unwrap();
-      const firstChild = (elem.firstChild as ChildNode).firstChild as Element | null
-      if (firstChild) {
-        firstChild.outerHTML = firstChild.innerHTML
-        changed = true
-      }
+      svgCanvas.assignAttributes(elem, paintHandedDown(svg))
+      const opacity = Number(svg.getAttribute('opacity') || 1) * Number(elem.getAttribute('opacity') || 1)
+      if (opacity < 1) svgCanvas.assignAttributes(elem, { opacity: String(Math.round(opacity * 100) / 100) })
+      svgCanvas.assignAttributes(elem, Object.fromEntries(['class', 'clip-path', 'mask', 'filter']
+        .flatMap((name) => svg.hasAttribute(name) && !elem.hasAttribute(name) ? [[name, svg.getAttribute(name) as string]] : [])))
       dataStorage.remove(elem, 'gsvg')
+      // the <svg> goes, its children stay where it was
+      svgCanvas.snapshotHistory.edit('Convert to Group', (root) => {
+        const at = pathOfId(root, elem.id)
+        return at ? withChildren(root, at, (kids) => kids.flatMap((k) => k.kind === 'element' && k.name === 'svg' ? k.children : [k])) : root
+      })
 
-      const oldTransform = elem.getAttribute('transform') || ''
-      const tlist = getTransformList(elem) as SVGTransformList
-      const xform = svgCanvas.getSvgRoot().createSVGTransform()
-      xform.setTranslate(pt.x, pt.y)
-      tlist.appendItem(xform)
-      const newTransform = elem.getAttribute('transform') || ''
-      if (newTransform !== oldTransform) changed = true
       svgCanvas.recalculateDimensions(elem)
       svgCanvas.call('selected', [elem])
-      if (changed) svgCanvas.undoMgr.record('Convert to Group')
     } else if (dataStorage.has($elem, 'symbol')) {
       elem = dataStorage.get($elem, 'symbol')
       if (!elem) {

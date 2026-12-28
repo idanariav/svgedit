@@ -535,7 +535,7 @@ describe('undo transactions', () => {
       canvas.undoMgr.resetUndoStack()
       canvas.transact('delete use', () => use.remove())
       canvas.undoMgr.undo()
-      expect(seen).toEqual([use])
+      expect(seen).toContain(use)
     })
   })
 

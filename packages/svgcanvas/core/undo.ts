@@ -271,6 +271,7 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
         svgCanvas.clearSelection()
         layersBefore = layerSignature(svgCanvas.getSvgContent()).join('\n')
       },
+      rendered: (touched) => { for (const el of touched) svgCanvas.restoreNodeData(el) },
       patched: (touched) => {
         const content = svgCanvas.getSvgContent()
         svgCanvas.leaveContextIfGone()
@@ -293,7 +294,6 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
         }
         // The layer list follows the layers themselves: one added, removed, moved or renamed
         if (layerSignature(content).join('\n') !== layersBefore) svgCanvas.identifyLayers()
-        for (const el of touched) if (el.tagName === 'use') svgCanvas.setUseData(el)
         svgCanvas.logDebugEvent?.('history-apply', { direction: 'snapshot', elemIds: touched.map((el) => el.id || null), mode: svgCanvas.getCurrentMode() })
         // the panels drop what they showed (a cancelled transaction is not announced: nothing changed since the last one)
         if (touched.length) svgCanvas.call('changed', touched)
