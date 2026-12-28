@@ -652,6 +652,7 @@ export default {
       '3d_rotate': '3D rotate',
       add_text_decoration: 'Add text decoration',
       apply_brush: 'Apply brush',
+      apply_canvas_layout: 'Apply canvas layout',
       apply_class: 'Apply class',
       apply_paragraph_style: 'Apply paragraph style',
       area_text: 'Area text',

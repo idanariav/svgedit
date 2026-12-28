@@ -9,7 +9,8 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| Layout operations (Split Into Grid and Transform Each; what replaces a shape keeps its filters, name and bindings) | 2026-12-28 | split-grid.ts, transform-each.ts, ext-layout-ops.ts | (this commit) |
+| Canvas layouts (saving the canvas as a template and applying one: undo, layers, background; the canvas page commands) | 2026-12-28 | canvasLayouts.ts, canvasCommands.ts, seCanvasSettings.ts | (this commit) |
+| Layout operations (Split Into Grid and Transform Each; what replaces a shape keeps its filters, name and bindings) | 2026-12-28 | split-grid.ts, transform-each.ts, ext-layout-ops.ts | c9f77142 |
 | Palette links (a palette colour that stays linked: what moves or copies a paint, and the Recent row) | 2026-12-28 | swatches.ts, sePalette.ts | ee862974 |
 | Right-click menus (the canvas quick-action menu and the right press itself; the Layers menu's dismissal) | 2026-12-28 | cmenuDialog.ts, positionContextMenu.ts, cmenuLayersDialog.ts, event.ts (right press) | 3fc9a9de |
 | Path Offset and Stroke to Path (Expand) | 2026-12-28 | path-offset.ts, seOffsetSettings.ts | ab12c172 |

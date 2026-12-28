@@ -149,7 +149,8 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
   // The canvas types promise element-only JSON (`SVGElementJSON`); text children are strings here, which no caller relies on.
   // (declared as Element; a string or null argument yields a text node / null, which no caller relies on)
 
-  const buildElementFromJson = (data: JsonNode | null | undefined): Node | null => {
+  /** The element tree `data` describes, defaults still written out. */
+  const buildLoose = (data: JsonNode | null | undefined): Node | null => {
     if (!svgdoc_) return null
     if (data === null || data === undefined) return svgdoc_.createTextNode('')
     if (typeof data === 'string') return svgdoc_.createTextNode(data)
@@ -172,12 +173,18 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
       }, 100)
     }
     assignAttributes(shape, data.attr || {}, 100)
-    cleanupElement(shape)
     for (const child of data.children ?? []) {
-      const node = buildElementFromJson(child)
+      const node = buildLoose(child)
       if (node) shape.append(node)
     }
     return shape
+  }
+
+  const buildElementFromJson = (data: JsonNode | null | undefined): Node | null => {
+    const built = buildLoose(data)
+    // Only now that every element has its parents: a default that overrides what a group sets is not redundant
+    if (built?.nodeType === 1) [built as Element, ...(built as Element).querySelectorAll('*')].forEach(cleanupElement)
+    return built
   }
 
   return {

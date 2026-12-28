@@ -20,6 +20,8 @@ export interface EntryCommand {
   elements?(): Element[]
   /** A command that changes no element (the canvas background is a preference) runs itself instead of a snapshot step. */
   domless?: boolean
+  /** The `domless` parts of a step that also changed the drawing (a transaction's): they run with its snapshot. */
+  beside?: EntryCommand[]
   apply?(handler: unknown, applyFunction?: () => void): void
   unapply?(handler: unknown, unapplyFunction?: () => void): void
 }
@@ -89,10 +91,13 @@ export const planTrim = (entries: readonly HistoryEntry[], pointer: number, limi
   return Math.min(drop, pointer)
 }
 
+/** A step that is its snapshot alone: merging drops a command object, so one that runs anything itself stays whole. */
+export const isMergeable = (cmd: EntryCommand): boolean => !cmd.domless && !cmd.beside
+
 /** `next` (a step that just landed) folds into `prev` (the one before it): same key, within the window, nothing to redo. */
 export const canCoalesce = (prev: HistoryEntry | undefined, next: HistoryEntry, windowMs: number, hasRedo: boolean): boolean =>
   Boolean(prev && !hasRedo && next.coalesceKey !== null && prev.coalesceKey === next.coalesceKey &&
-    !prev.cmd.domless && !next.cmd.domless && next.time - prev.time <= windowMs)
+    isMergeable(prev.cmd) && isMergeable(next.cmd) && next.time - prev.time <= windowMs)
 
 /** `lower` and `top` become one step: from the drawing before `lower` to the drawing after `top`. */
 export const mergeEntries = (lower: HistoryEntry, top: HistoryEntry): HistoryEntry => {

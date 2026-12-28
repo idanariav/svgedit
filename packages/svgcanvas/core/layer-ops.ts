@@ -89,6 +89,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
 
   const createLayer = (name: string): void => {
     const drawing = svgCanvas.getCurrentDrawing()
+    svgCanvas.leaveContext() // what is drawn next goes to the new layer, not into the group that was entered
     const newLayer = adoptLayer(drawing.createLayer(name), 'Create Layer')
     svgCanvas.clearSelection()
     svgCanvas.call('changed', [newLayer])
@@ -143,6 +144,7 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
   const setCurrentLayer = (name: LayerRef): boolean => {
     const result = svgCanvas.getCurrentDrawing().setCurrentLayer(name)
     if (result) {
+      svgCanvas.leaveContext() // an entered group belongs to the layer being left
       svgCanvas.clearSelection()
     }
     return result

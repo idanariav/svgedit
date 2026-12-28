@@ -1,78 +1,26 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { applyLayout } from '../../src/editor/canvasLayouts.ts'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { applyLayout, captureCurrentLayout, loadLayouts, saveLayouts } from '../../src/editor/canvasLayouts.ts'
 
-// Regression test: applyLayout() overwrites both the canvas resolution and
-// the background color, but only ever recorded the resolution change to
-// undo history. Editor.setBackground()'s `recordUndo` parameter defaults to
-// false, and applyLayout was calling it with a single argument — so the
-// background change from applying a layout could never be undone, even
-// though the resolution change right next to it could. The fix passes
-// `true` explicitly.
-describe('canvasLayouts applyLayout', () => {
-  let svgCanvas
-  let svgEditor
+// What applying a layout does to a drawing (one undo step, layers, comment layers, groups) needs the real canvas and is in
+// tests/e2e/canvas-layouts.spec.js.
+describe('canvasLayouts', () => {
+  afterEach(() => localStorage.clear())
 
-  beforeEach(() => {
-    svgCanvas = {
-      getCurrentDrawing: vi.fn(() => ({ getCurrentLayer: () => null })),
-      setResolution: vi.fn()
-    }
-    svgEditor = {
-      svgCanvas,
-      updateCanvas: vi.fn(),
-      setBackground: vi.fn()
-    }
-    global.svgEditor = svgEditor
+  it('changes nothing for a layout that cannot be read', () => {
+    const svgCanvas = { setResolution: vi.fn(), transact: vi.fn(), leaveContext: vi.fn() }
+    const editor = { svgCanvas, setBackground: vi.fn() }
+    applyLayout(editor, { name: 'Broken', w: 200, h: 150, bg: '#ff0000', svg: '<svg><g></svg>' })
+    expect(svgCanvas.transact).not.toHaveBeenCalled()
+    expect(editor.setBackground).not.toHaveBeenCalled()
   })
 
-  afterEach(() => {
-    delete global.svgEditor
-  })
-
-  it('applies the background with recordUndo=true so it can be undone', () => {
-    const layout = {
-      name: 'Test Layout',
-      w: 200,
-      h: 150,
-      bg: '#ff0000',
-      // Empty canvas: no g.layer/defs content, so applyLayout returns right
-      // after step 1 (resolution + background) without needing layer/JSON
-      // insertion mocks.
-      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+  it('keeps a gradient background with the layout it captures and stores', () => {
+    const prefs = { bkgd_color: 'gradient', bkgd_gradient: '<linearGradient/>' }
+    const editor = {
+      svgCanvas: { getResolution: () => ({ w: 10, h: 20 }), getSvgString: () => '<svg/>' },
+      configObj: { pref: (key) => prefs[key] }
     }
-
-    applyLayout(svgEditor, layout)
-
-    expect(svgCanvas.setResolution).toHaveBeenCalledWith(200, 150)
-    expect(svgEditor.setBackground).toHaveBeenCalledWith('#ff0000', undefined, undefined, true)
-  })
-
-  it('stamps the layout vaultLink on every applied top-level object', () => {
-    const added = []
-    let layerName = 'Layer 1'
-    Object.assign(svgCanvas, {
-      getCurrentDrawing: () => ({ getCurrentLayer: () => layerName, hasLayer: () => false }),
-      getJsonFromSvgElements: (n) => ({ element: n.localName, attr: { id: n.getAttribute('id') }, children: [] }),
-      getNextId: (() => { let i = 0; return () => `svg_${++i}` })(),
-      createLayer: (name) => { layerName = name },
-      setCurrentLayer: (name) => { layerName = name },
-      findDefs: () => document.createElementNS('http://www.w3.org/2000/svg', 'defs'),
-      addSVGElementsFromJson: (j) => {
-        const el = document.createElementNS('http://www.w3.org/2000/svg', j.element)
-        added.push(el)
-        return el
-      }
-    })
-    svgEditor.rightPanel = { populateLayers: vi.fn() }
-    applyLayout(svgEditor, {
-      name: 'Iceberg',
-      w: 1080,
-      h: 1350,
-      bg: '#FFFFFF',
-      vaultLink: 'Iceberg (framework)',
-      svg: '<svg xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>L</title><rect id="a"/><text id="b"/></g></svg>'
-    })
-    expect(added.map((el) => el.getAttribute('data-vault-link'))).toEqual(['Iceberg (framework)', 'Iceberg (framework)'])
-    expect(layerName).toBe('Layer 1')
+    saveLayouts([captureCurrentLayout(editor, 'G')])
+    expect(loadLayouts()[0].bgGradient).toBe('<linearGradient/>')
   })
 })

@@ -322,3 +322,15 @@ edit is lossless. svgedit keeps the file's markup until something rewrites it (`
   click point where the menu opens (`cmenuDialog.ts`), and test the Ctrl-click on the real platform.
 - **The text-on-path start handle takes a press of any button** (`core/text-path-handle.ts`, found by reading): a
   right-press on it starts a drag. A `button !== 0` guard.
+
+## Canvas layouts: what the sweep left open (2026-12-28)
+
+- **A host that owns layouts as files drops a gradient background** (found by reading): `CanvasLayout.bgGradient` holds it,
+  but the Obsidian plugin's `LayoutLibrary.save` / `layoutFromStoredSvg` keep a hex colour only (its own `gradient:<base64>`
+  token exists, `SvgData.ts`). Fix in the plugin: stamp the token on save and hand `bgGradient` back.
+- **Ruler guides (`se:guides` on the root) are not part of a layout** (found by test): only layers and defs are applied.
+  Whether applying a layout should add its guides is a product decision.
+- **`addSVGElementsFromJson` still cleans a child before it has its parent** (found by reading; `core/json.ts`): a child's
+  `stroke="none"` under a painted group is dropped. `buildElementFromJson` was fixed to clean the built tree. Also in both:
+  the root element has no parents yet, so a top-level override pasted in front of or behind a shape inside a painted group
+  is still dropped.

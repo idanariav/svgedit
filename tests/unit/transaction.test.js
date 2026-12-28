@@ -51,6 +51,57 @@ describe('undo transactions', () => {
     document.body.textContent = ''
   })
 
+  describe('a domless command (the canvas background: no snapshot holds it)', () => {
+    let value
+    const set = (next) => {
+      const prev = value
+      value = next
+      canvas.undoMgr.addCommandToHistory({
+        getText: () => 'background',
+        type: () => 'ChangeBackgroundCommand',
+        elements: () => [],
+        domless: true,
+        apply: () => { value = next },
+        unapply: () => { value = prev }
+      })
+    }
+    beforeEach(() => { value = 'white' })
+
+    it('is part of the one step, and undo, redo and jumpTo run it', () => {
+      canvas.transact('Both', () => { set('red'); rect.setAttribute('x', '99') })
+      expect(undoSize()).toBe(1)
+      canvas.undoMgr.undo()
+      expect([value, canvas.getElement('r1').getAttribute('x')]).toEqual(['white', '10'])
+      canvas.undoMgr.redo()
+      expect([value, canvas.getElement('r1').getAttribute('x')]).toEqual(['red', '99'])
+      canvas.undoMgr.jumpTo(0)
+      expect(value).toBe('white')
+      canvas.undoMgr.jumpTo(1)
+      expect(value).toBe('red')
+    })
+
+    it('is a step of its own when the drawing did not change, run in order', () => {
+      canvas.transact('Twice', () => { set('red'); set('blue') })
+      expect(undoSize()).toBe(1)
+      canvas.undoMgr.undo()
+      expect(value).toBe('white')
+      canvas.undoMgr.redo()
+      expect(value).toBe('blue')
+    })
+
+    it('is taken back by a cancel', () => {
+      expect(() => canvas.transact('Fails', () => { set('red'); throw new Error('no') })).toThrow('no')
+      expect(value).toBe('white')
+      expect(undoSize()).toBe(0)
+    })
+
+    it('keeps its step from being folded into another', () => {
+      canvas.transact('Both', () => { set('red'); rect.setAttribute('x', '99') })
+      canvas.transact('Move', () => rect.setAttribute('x', '12'))
+      expect(canvas.undoMgr.mergeTop()).toBe(false)
+    })
+  })
+
   describe('a preview waiting to be confirmed', () => {
     it('is on the DOM and left out of a save until it is committed', () => {
       const saved = canvas.getSvgString()

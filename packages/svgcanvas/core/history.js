@@ -17,7 +17,7 @@
  * @property {string} label - What the step is called
  * @property {Array<{ elem: Element, oldValues: Record<string, string | null> }>} changes - The elements that changed, and the values they had
  */
-import { DEFAULT_LIMITS, canCoalesce, historyBytes, mergeEntries, nextSerial, planTrim } from './history-entry.ts'
+import { DEFAULT_LIMITS, canCoalesce, historyBytes, isMergeable, mergeEntries, nextSerial, planTrim } from './history-entry.ts'
 import { getTextWithNewlines } from './text-rows.ts'
 
 /**
@@ -278,12 +278,12 @@ export class UndoManager {
   /**
   * The top command takes in the one below it: they become one step, from the drawing before both to the drawing after
   * both (the steps of a field taken in a row, `se-spin-input`). Not when there is something to redo, or a command that
-  * runs itself (`domless`).
+  * runs itself (`domless`) or has such a part (`beside`).
   * @returns {boolean} whether they were merged
   */
   mergeTop () {
     const n = this.undoStackPointer
-    if (n < 2 || n < this.undoStack.length || this.undoStack[n - 1].cmd.domless || this.undoStack[n - 2].cmd.domless) return false
+    if (n < 2 || n < this.undoStack.length || !isMergeable(this.undoStack[n - 1].cmd) || !isMergeable(this.undoStack[n - 2].cmd)) return false
     const [top] = this.undoStack.splice(n - 1, 1)
     mergeEntries(this.undoStack[n - 2], top)
     this.undoStackPointer--
@@ -329,7 +329,10 @@ export class UndoManager {
       const entry = this.undoStack[--this.undoStackPointer]
       // a command that changes no element (the canvas background is a preference) is not in a snapshot: it runs itself
       if (entry.cmd.domless) entry.cmd.unapply?.(null)
-      else this.snapshots?.step(this.undoStackPointer)
+      else {
+        this.snapshots?.step(this.undoStackPointer)
+        for (const part of [...entry.cmd.beside ?? []].reverse()) part.unapply?.(null)
+      }
       this._moved('undo', entry.selectionBefore, !entry.cmd.domless)
     }
   }
@@ -342,7 +345,10 @@ export class UndoManager {
     if (this.undoStackPointer < this.undoStack.length && this.undoStack.length > 0) {
       const entry = this.undoStack[this.undoStackPointer++]
       if (entry.cmd.domless) entry.cmd.apply?.(null)
-      else this.snapshots?.step(this.undoStackPointer)
+      else {
+        this.snapshots?.step(this.undoStackPointer)
+        for (const part of entry.cmd.beside ?? []) part.apply?.(null)
+      }
       this._moved('redo', entry.selectionAfter, !entry.cmd.domless)
     }
   }
@@ -362,13 +368,19 @@ export class UndoManager {
       for (let i = from - 1; i >= target; i--) {
         const { cmd } = this.undoStack[i]
         if (cmd.domless) cmd.unapply?.(null)
-        else changed = true
+        else {
+          changed = true
+          for (const part of [...cmd.beside ?? []].reverse()) part.unapply?.(null)
+        }
       }
     } else {
       for (let i = from; i < target; i++) {
         const { cmd } = this.undoStack[i]
         if (cmd.domless) cmd.apply?.(null)
-        else changed = true
+        else {
+          changed = true
+          for (const part of cmd.beside ?? []) part.apply?.(null)
+        }
       }
     }
     this.undoStackPointer = target

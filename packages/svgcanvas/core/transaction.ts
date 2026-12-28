@@ -22,6 +22,8 @@
  *    transaction.
  *  - While one is open `undoMgr.addCommandToHistory()` swallows incoming commands (the snapshot already covers their
  *    mutations), so existing canvas methods can be called inside a transaction unchanged.
+ *  - A `domless` command (the canvas background, a preference no snapshot holds) is not swallowed: it becomes part of the
+ *    transaction's step (`beside`), so undo, redo and cancel run it with the drawing.
  *  - `undo()`/`redo()` while one is open cancel it first.
  *  - Nodes that are not document content but live inside `#svgcontent` must carry `data-se-ephemeral`; they (and their
  *    subtrees) are never part of a snapshot.
@@ -29,7 +31,7 @@
  * @license MIT
  */
 
-import { StepCommand } from './history.js'
+import { Command, StepCommand } from './history.js'
 import { debug, error, warn } from '../common/logger.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { HistoryCommand } from '../svgcanvas.ts'
@@ -79,7 +81,17 @@ interface Session {
   /** the drawing as it was before a preview that is waiting to be confirmed (`preview`), while one is */
   unconfirmed: ModelElement | null
   onAbort: (() => void) | undefined
+  /** the `domless` commands that landed while it was open, oldest first: no snapshot holds what they changed */
+  beside: HistoryCommand[]
 }
+
+/** A step that changed only what no snapshot holds: it runs its parts itself. */
+const domlessStep = (label: string, parts: HistoryCommand[]): HistoryCommand => Object.assign(new Command(), {
+  text: label,
+  domless: true,
+  apply: () => { for (const part of parts) part.apply?.(null) },
+  unapply: () => { for (const part of [...parts].reverse()) part.unapply?.(null) }
+}) as unknown as HistoryCommand
 
 /** The members `transaction.ts` gives its canvas. */
 export interface TransactionApi {
@@ -144,11 +156,17 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
     const after = history().current()
     end()
     // The two are the same object when nothing net-changed (snapshots share what an edit did not touch)
-    if (after === s.before) return null
+    if (after === s.before) {
+      if (!s.beside.length) return null
+      const only = domlessStep(s.label, s.beside)
+      rawAddCommand(only)
+      return only as unknown as StepCommand
+    }
     history().stage(after)
     // the step's elements for the debug log: what differs between the two snapshots (asked for only while the log is on)
     const before = s.before
     const step = new StepCommand(s.label, () => history().changedSince(before, after))
+    if (s.beside.length) Object.assign(step, { beside: s.beside })
     rawAddCommand(step)
     debug(`committed "${s.label}"`, undefined, LOG)
     return step
@@ -159,6 +177,7 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
     const shown = history().current()
     end()
     if (shown !== s.before) history().show(shown, s.before)
+    for (const part of [...s.beside].reverse()) part.unapply?.(null)
     restoreSelection(s.selection, s.grips)
     debug(`cancelled "${s.label}"`, undefined, LOG)
   }
@@ -178,7 +197,8 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
         selection: options.selection === false ? [] : svgCanvas.getSelectedElements().filter(Boolean),
         grips: svgCanvas.selectorManager?.selectorGripsGroup?.getAttribute('display') !== 'none',
         before: history().current(),
-        unconfirmed: null
+        unconfirmed: null,
+        beside: []
       }
     }
     const owner = session
@@ -234,6 +254,7 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
   // are dropped because the observer already holds the same mutations.
   undoMgr.addCommandToHistory = (cmd) => {
     if (session) {
+      if ((cmd as HistoryCommand | undefined)?.domless) { session.beside.push(cmd as HistoryCommand); return }
       debug(`dropped "${cmd?.getText?.()}" (recorded by open transaction)`, undefined, LOG)
       return
     }
