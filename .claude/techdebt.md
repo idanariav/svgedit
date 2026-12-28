@@ -283,3 +283,15 @@ edit is lossless. svgedit keeps the file's markup until something rewrites it (`
 - The caret of such a text assumes rows one line height apart, so it sits off for `dy` steps of another size.
 - Resizing a `dy`-placed text scales `x` / `y` and the type, not a `dy` given in user units (`coords.ts`).
 
+
+## Join and continue: two things left as they are (2026-12-28, found in the Join sweep)
+
+- **The Pen turns a path round when it carries it on from its first point** (`joinDrawn` / `writeDraft`,
+  `core/pen-tool.ts`), so an arrowhead at its end moves. The select tool's Join and the pencil keep the direction. It is
+  asserted by `pen-continue.spec.js` ("pressing the first point carries it on from that side") and is what VectorCraft
+  does, so it needs a decision. Small: reverse the written subpath when the pressed end was the first anchor.
+- **Leaving Edit Nodes never re-centres a turned path's `rotate()`** in the editor (reproduced): `toSelectMode`'s
+  `clearSelection` runs a `selectedChanged` listener that calls `setMode`, whose `pathActions.clear()` drops the session
+  before `recalcRotatedPath` reads it. No visible symptom found (the angle panel and the rotate press restate a drifted
+  turn), and Join, the pencil and the Pen leave the same drift. Fix by restating it (`normalTransform`) in one writer of
+  `d`, and delete `recalcRotatedPath`.

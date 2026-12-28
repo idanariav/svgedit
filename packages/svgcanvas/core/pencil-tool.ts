@@ -224,7 +224,10 @@ export const createPencilTool = (canvas: SvgCanvas, settings: () => PencilSettin
         const first = result.anchors[0].p
         const last = result.anchors[result.anchors.length - 1].p
         const freeAtEnd = Math.hypot(last.x - free.x, last.y - free.y) <= Math.hypot(first.x - free.x, first.y - free.y)
-        result = joinEnds(result, freeAtEnd, other.subpath, other.atEnd, tol)
+        // the carried-on path keeps the way it runs: the other one goes before it when the stroke's end is its start
+        result = freeAtEnd
+          ? joinEnds(result, true, other.subpath, other.atEnd, tol)
+          : joinEnds(other.subpath, other.atEnd, result, false, tol)
         absorbed = other.elem
         label = 'Join paths'
       }

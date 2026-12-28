@@ -197,6 +197,14 @@ describe('path-edit', function () {
       assert.deepEqual(out[1].anchors[0].hOut, { x: 10, y: 20 })
     })
 
+    it('the first subpath keeps the way it runs when its start is the joined end', function () {
+      const one = joinSubpaths(parseAnchors('M10,0 L0,0 M10,0 L20,0'), 0.1)
+      assert.equal(anchorsToD(one), 'M20,0 L10,0 L0,0')
+      // joined at its start, then at its end
+      const two = joinSubpaths(parseAnchors('M10,0 L20,0 M5,0 L10,0 M25,0 L22,0'), 0)
+      assert.equal(anchorsToD(two), 'M5,0 L10,0 L20,0 L22,0 L25,0')
+    })
+
     it('three pieces chain up', function () {
       const out = joinSubpaths(parseAnchors('M0,0 L10,0 M20,0 L30,0 M10,0 L20,0'), 0.1)
       assert.equal(out.length, 1)

@@ -196,7 +196,8 @@ const endAnchor = (sp: SubPath, last: boolean): Anchor => sp.anchors[last ? sp.a
  * Join. Open subpaths are joined nearest-endpoint-first into one open path
  * (endpoints closer than `tolerance` merge into a single anchor, otherwise a
  * straight segment connects them). A single open subpath is closed instead.
- * Closed subpaths pass through unchanged.
+ * Closed subpaths pass through unchanged. The first open subpath keeps the way it
+ * runs (the others turn to fit it), so its arrowheads, dashes and text stay put.
  * @returns A new array; the input is untouched.
  */
 export const joinSubpaths = (subpaths: SubPath[], tolerance = 0): SubPath[] => {
@@ -224,6 +225,7 @@ export const joinSubpaths = (subpaths: SubPath[], tolerance = 0): SubPath[] => {
     sp.closed = true
     return [...closed, sp]
   }
+  let turned = false // whether the first subpath's piece runs against the way it did
   while (open.length > 1) {
     // The closest pair of endpoints on different subpaths.
     let best = { d: Infinity, i: 0, j: 0, ei: false, ej: false }
@@ -241,8 +243,10 @@ export const joinSubpaths = (subpaths: SubPath[], tolerance = 0): SubPath[] => {
     }
     const { d, i, j, ei, ej } = best
     const b = open.splice(j, 1)[0]
+    if (i === 0 && !ei) turned = !turned // `attach` turns `a` round to join at its first anchor
     attach(open[i], ei, b, ej, d <= tolerance)
   }
+  if (turned) reverseSub(open[0])
   return [...closed, ...open]
 }
 

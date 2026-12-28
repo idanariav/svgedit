@@ -122,6 +122,18 @@ test.describe('Pencil continues the selected open path', () => {
     expect(Math.hypot(first[0] - 40, first[1] - 330)).toBeLessThan(3)
   })
 
+  test('continued from its first point and joined to another path, it still runs the way it did', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('a'), document.getElementById('other')], true))
+    await pencil(page)
+    // from a's first point down to the other path's first point
+    await draw(page, settle(strokeOf([{ x: 100, y: 200 }, { x: 60, y: 300 }, { x: 100, y: 400 }])))
+    await expect(paths(page)).toHaveCount(1)
+    const pts = await pairs(page, 'a')
+    // a still ends where it ended (its arrowhead stays there); the other path now leads into it
+    expect(pts[0]).toEqual([300, 400])
+    expect(pts.slice(-3)).toEqual([[100, 200], [200, 200], [300, 200]])
+  })
+
   test('ending the stroke on the other end closes the path', async ({ page }) => {
     await select(page, 'a')
     await pencil(page)

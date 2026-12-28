@@ -65,6 +65,30 @@ describe('path-join on the canvas', () => {
     assert.equal(a.getAttribute('d'), 'M0,0 L10,0 L20,0 L30,0')
   })
 
+  it('the kept path runs the way it did, so its arrowhead stays on its end', () => {
+    const a = add('M100,0 L0,0', { 'marker-end': 'url(#head)' }) // the head is at x = 0
+    const b = add('M100,0 L200,0')
+    select(a, b)
+    svgCanvas.joinSelectedPaths()
+    assert.equal(a.getAttribute('d'), 'M200,0 L100,0 L0,0')
+  })
+
+  it('is not offered when one of the two has no open end: the other would be closed back over itself', () => {
+    const closed = add('M0,0 L10,0 L10,10 Z')
+    const line = add('M20,0 L30,0')
+    const click = add('M50,50')
+    for (const other of [closed, click]) {
+      assert.equal(svgCanvas.canJoinPaths([other, line]), false)
+      assert.equal(svgCanvas.canJoinPaths([line, other]), false)
+      select(other, line)
+      assert.equal(svgCanvas.joinSelectedPaths(), null)
+      assert.equal(line.getAttribute('d'), 'M20,0 L30,0')
+      assert.ok(line.isConnected)
+    }
+    // a compound path with one open subpath still has an end to join
+    assert.ok(svgCanvas.canJoinPaths([add('M0,0 L10,0 L10,10 Z M40,0 L50,0'), line]))
+  })
+
   it('a single open path is closed', () => {
     const a = add('M0,0 L10,0 L10,10')
     select(a)

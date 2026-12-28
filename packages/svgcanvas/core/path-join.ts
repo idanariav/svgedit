@@ -1,7 +1,7 @@
 /**
  * Join for the select tool: two selected open paths become one (the upper one is
  * merged into the lower one, which keeps its id and style), or one open path is
- * closed. The geometry is `path-edit.js`'s `joinSubpaths`; this module is the
+ * closed; the kept path runs the way it did. The geometry is `path-edit.js`'s `joinSubpaths`; this module is the
  * DOM side — eligibility, coordinate-space alignment and one undo step.
  *
  * @module path-join
@@ -39,7 +39,8 @@ export const createPathJoin = (canvas: SvgCanvas): PathJoinApi => {
 
   /**
    * Whether the elements can be joined: one plain path with an open subpath
-   * (it will be closed), or two plain paths in the same parent. A lone straight
+   * (it will be closed), or two plain paths in the same parent, each with an open
+   * one (a closed path has no end to join: the other would be closed back over itself). A lone straight
    * two-anchor line is not closed: it would run out and back over itself
    * (checkDrawing's `retraced-path`).
    */
@@ -47,13 +48,15 @@ export const createPathJoin = (canvas: SvgCanvas): PathJoinApi => {
     const list = (elems || []).filter(Boolean)
     if (list.length < 1 || list.length > 2 || !list.every(isPlainPath)) return false
     if (list.length === 2 && list[0].parentNode !== list[1].parentNode) return false
-    const open = list.flatMap((el) => parseAnchors(el.getAttribute('d') || '').filter((sp) => !sp.closed))
+    const perPath = list.map((el) => parseAnchors(el.getAttribute('d') || '').filter((sp) => !sp.closed && sp.anchors.length > 1))
+    if (perPath.some((subs) => !subs.length)) return false
+    const open = perPath.flat()
     if (list.length === 1 && open.length === 1) {
       const [{ anchors }] = open
       const straight = anchors.every((a) => a.hIn.x === a.p.x && a.hIn.y === a.p.y && a.hOut.x === a.p.x && a.hOut.y === a.p.y)
       if (anchors.length < 3 && straight) return false
     }
-    return open.length > 0
+    return true
   }
 
   /**

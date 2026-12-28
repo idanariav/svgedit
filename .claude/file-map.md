@@ -140,7 +140,7 @@
 | `path-cut.ts` | Scissors: cut a path open at a point, or take one segment out of it |
 | `path-edit.ts` | Path-editing operations on the anchor model (`anchor-path.js`): Remove Anchor (keeps the shape by refitting the neighbours' handles), Add Anchor Points, Average and Join |
 | `path-fit.ts` | Corner-keeping path simplification, on the anchor model (`anchor-path.js`) |
-| `path-join.ts` | Join for the select tool: two selected open paths become one (the upper one is merged into the lower one, which keeps its id and style), or one open path is closed |
+| `path-join.ts` | Join for the select tool: two selected open paths become one (the upper one is merged into the lower one, which keeps its id and style), or one open path is closed; the kept path runs the way it did |
 | `path-method.ts` | The path node editor's model: the `Segment` and `Path` wrappers over a path's segment list, and the grip helpers they use |
 | `path-node-commands.ts` | The node-edit commands of the path being edited: read a node, clone, open / close, delete, average, align, add anchors and move one |
 | `path-node-guides.ts` | Path-node alignment guides — node-to-node alignment math for pathedit mode |
