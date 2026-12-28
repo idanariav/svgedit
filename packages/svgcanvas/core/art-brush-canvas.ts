@@ -30,6 +30,7 @@ import { getTransformList, transformListToTransform, matrixMultiply } from './ma
 import { parseAnchors, anchorsToD, sameAnchorGeometry, sameInk, CLOSE_TOL } from './anchor-path.ts'
 import { registerAttrValidator } from './drawing-invariants.ts'
 import { effectRegion } from './fx-region.ts'
+import { assignAttributes } from './dom-utils.ts'
 import { getBBox } from './bbox-utils.ts'
 import { LIVE_ATTRS } from './path-join.ts'
 import { ART_DEFAULTS, PATTERN_DEFAULTS, CORNER_SOURCES, artAlongPath, patternAlongPath } from './art-brush.ts'
@@ -67,11 +68,13 @@ const objectAttrs = (el: Element): string[] => [
   ...(el.getAttribute('style')?.includes('mix-blend-mode') ? ['style'] : [])
 ].filter((name) => el.hasAttribute(name))
 
+const lookOf = (el: Element, names = objectAttrs(el)): Record<string, string> =>
+  Object.fromEntries(names.map((name) => [name, el.getAttribute(name) as string]))
+
 const moveObjectLook = (from: Element, to: Element): void => {
-  for (const name of objectAttrs(from)) {
-    to.setAttribute(name, from.getAttribute(name) as string)
-    from.removeAttribute(name)
-  }
+  const names = objectAttrs(from)
+  assignAttributes(to, lookOf(from, names))
+  assignAttributes(from, Object.fromEntries(names.map((name) => [name, undefined])))
   const title = Array.from(from.children).find((c) => c.tagName === 'title')
   if (title) to.prepend(title)
 }
@@ -387,7 +390,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     const filter = id ? svgCanvas.getElement(id) : null
     if (!filter?.hasAttribute('data-fx')) return
     const box = getBBox(group)
-    if (box) for (const [name, value] of Object.entries(effectRegion(filter, group, box))) filter.setAttribute(name, value)
+    if (box) assignAttributes(filter, effectRegion(filter, group, box))
   }
 
   const regenerate = (group: Element, force = false): boolean => {
@@ -519,9 +522,8 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     const g = svgNS(doc, 'g')
     g.setAttribute('id', elem.id)
     if (elem.hasAttribute('transform')) g.setAttribute('transform', elem.getAttribute('transform') as string)
-    for (const name of objectAttrs(elem)) g.setAttribute(name, elem.getAttribute(name) as string)
+    assignAttributes(g, lookOf(elem))
     const title = Array.from(elem.children).find((c) => c.tagName === 'title')
-    if (title) g.append(title.cloneNode(true))
     g.setAttribute(BRUSH_ATTR, formatBrush(type))
     g.setAttribute(LINK_ATTR, def.id)
     const src = svgNS(doc, 'g')
@@ -530,7 +532,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     copyArt(doc, def, src)
     const out = svgNS(doc, 'g')
     out.setAttribute(OUT_ATTR, '1')
-    g.append(src, out, makeSpine(elem, doc))
+    g.append(...(title ? [title.cloneNode(true)] : []), src, out, makeSpine(elem, doc))
     return g
   }
 
