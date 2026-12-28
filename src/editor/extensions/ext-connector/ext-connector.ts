@@ -29,6 +29,14 @@ const name = 'connector'
 
 type BBox = { x: number, y: number, width: number, height: number }
 type Pt = { x: number, y: number }
+type Matrix = Pick<DOMMatrix, 'a' | 'b' | 'c' | 'd' | 'e' | 'f'>
+/** A bound shape as a connector sees it: its box (in its parent's space) and the maps to and from that space. */
+type Target = { bb: BBox, into: Matrix, back: Matrix }
+
+const mapPt = (m: Matrix, p: Pt): Pt => ({ x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f })
+/** An identity matrix read off the screen carries float noise: make it exact, so an untransformed drawing is written as before. */
+const snapIdentity = (m: Matrix): Matrix =>
+  [m.a - 1, m.b, m.c, m.d - 1, m.e, m.f].every((v) => Math.abs(v) < 1e-4) ? { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 } : m
 
 export default defineFeature({
   name,
@@ -40,12 +48,9 @@ export default defineFeature({
     const seNs = svgCanvas.getEditorNS()
     addFeatureLocale(svgEditor, name, import.meta.glob('./locale/*.js', { eager: true }) as Record<string, { default: object }>)
 
-    let startX: number
-    let startY: number
     let startElem: Element | null // shape under the cursor when a line draw began (pending start binding)
 
     let started = false
-    let connections: { elem: Element, connector: Element, is_start: boolean, start_x: number, start_y: number }[] = []
 
     // ── Hover-highlight state ────────────────────────────────────────────────
     let highlightRect: SVGRectElement | null = null
@@ -95,11 +100,44 @@ export default defineFeature({
       })
     }
 
+    // ── Bound shapes ─────────────────────────────────────────────────────────
+    // A bound end is derived, so it is read from the drawing every time it is routed: nothing about the shape is cached
+    // (a cached box outlived a deleted shape and ignored the groups the shape was put in).
+
+    /** The shape a binding means: a text's line (`<tspan>`) is the text, whose lines are replaced by every edit. */
+    const bindable = (el: Element): Element => el.closest('text') ?? el
+    const targetOf = (id: string | null): Element | null => {
+      const el = id ? getElement(id) : null
+      return el ? bindable(el) : null
+    }
+    /** A hidden shape has no box (getBBox is all zeros): the connector stays where it is until it is shown. */
+    const isHidden = (el: Element): boolean => el.closest('[display="none"]') !== null
+
+    /** The shape bound under `id`, seen from the connector `line`; null when there is nothing to route to. */
+    const readTarget = (id: string | null, line: Element): Target | null => {
+      const el = targetOf(id)
+      const parent = el?.parentElement
+      if (!el || !parent || isHidden(el)) return null
+      const bb = svgCanvas.getStrokedBBox([el])
+      // the box is in the parent's space; the connector is written in its own (its transform included)
+      const into = svgCanvas.frames.between(line, parent)
+      const back = svgCanvas.frames.between(parent, line)
+      return bb && into && back ? { bb, into: snapIdentity(into), back: snapIdentity(back) } : null
+    }
+
+    /** The box around a bound shape's box, in the connector's space. */
+    const boxIn = ({ bb, back }: Target): BBox => {
+      const pts = [0, 1].flatMap((i) => [0, 1].map((j) => mapPt(back, { x: bb.x + i * bb.width, y: bb.y + j * bb.height })))
+      const xs = pts.map((p) => p.x)
+      const ys = pts.map((p) => p.y)
+      return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }
+    }
+    const centreOf = (bb: BBox): Pt => ({ x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 })
+
     // Save the original groupSelectedElements method
     const originalGroupSelectedElements = svgCanvas.groupSelectedElements
 
-    // Override the original groupSelectedElements to exclude bound connectors —
-    // grouping a bound line with its target would double-transform it.
+    // Override the original groupSelectedElements to leave bound connectors out of a new group (they follow their shapes).
     svgCanvas.groupSelectedElements = function (...args) {
       svgCanvas.removeFromSelection(getBoundConnectors())
       return originalGroupSelectedElements.apply(this, args)
@@ -173,7 +211,7 @@ export default defineFeature({
 
       for (const [dx, dy] of SNAP_RING_OFFSETS) {
         for (const el of document.elementsFromPoint(clientX + dx, clientY + dy)) {
-          if (isConnectable(el)) return el
+          if (isConnectable(el)) return bindable(el)
         }
       }
       return null
@@ -472,11 +510,10 @@ export default defineFeature({
      * endpoints are left untouched.
      */
     const routeLineBinding = (line: Element): void => {
-      const dataStorage = svgCanvas.getDataStorage()
       const { start: sId, end: eId } = getBindIds(line)
-      const startBB = sId ? dataStorage.get(line, 'start_bb') : null
-      const endBB = eId ? dataStorage.get(line, 'end_bb') : null
-      if (!startBB && !endBB) return
+      const start = readTarget(sId, line)
+      const end = readTarget(eId, line)
+      if (!start && !end) return
 
       // An aligned head is drawn on a trimmed line: the ends to move are the real ones.
       const width = line.tagName === 'path'
@@ -487,23 +524,24 @@ export default defineFeature({
       let y2 = real ? real[1].y : Number(line.getAttribute('y2'))
 
       // Aim each bound endpoint toward the opposite end.
-      const startAim = endBB
-        ? { x: endBB.x + endBB.width / 2, y: endBB.y + endBB.height / 2 }
-        : { x: x2, y: y2 }
-      const endAim = startBB
-        ? { x: startBB.x + startBB.width / 2, y: startBB.y + startBB.height / 2 }
-        : { x: x1, y: y1 }
+      const startAim = end ? mapPt(end.back, centreOf(end.bb)) : { x: x2, y: y2 }
+      const endAim = start ? mapPt(start.back, centreOf(start.bb)) : { x: x1, y: y1 }
+      // The edge is found in the shape's own frame, where its box is the right way up.
+      const onEdge = (target: Target, aim: Pt, side: 'start' | 'end'): Pt => {
+        const from = mapPt(target.into, aim)
+        return mapPt(target.back, getBBintersect(from.x, from.y, target.bb, getOffset(side, line)))
+      }
 
-      if (startBB) {
-        const p = getBBintersect(startAim.x, startAim.y, startBB, getOffset('start', line))
+      if (start) {
+        const p = onEdge(start, startAim, 'start')
         x1 = p.x; y1 = p.y
         if (!real) {
           line.setAttribute('x1', String(x1))
           line.setAttribute('y1', String(y1))
         }
       }
-      if (endBB) {
-        const p = getBBintersect(endAim.x, endAim.y, endBB, getOffset('end', line))
+      if (end) {
+        const p = onEdge(end, endAim, 'end')
         x2 = p.x; y2 = p.y
         if (!real) {
           line.setAttribute('x2', String(x2))
@@ -514,193 +552,51 @@ export default defineFeature({
       else if (real) svgCanvas.setArrowSourcePoints(line, [{ x: x1, y: y1 }, { x: x2, y: y2 }])
     }
 
-    /** Re-routes any connector (new line or legacy polyline) from cached bboxes. */
+    /** Re-routes any connector (new line or legacy polyline) to its shapes as they are now. */
     const routeAny = (line: Element) => {
       if (line.tagName !== 'polyline') {
         routeLineBinding(line)
-      } else {
-        const dataStorage = svgCanvas.getDataStorage()
-        routeConnector(line, dataStorage.get(line, 'start_bb'), dataStorage.get(line, 'end_bb'))
+        return
       }
+      const { start: sId, end: eId } = getBindIds(line)
+      const start = readTarget(sId, line)
+      const end = readTarget(eId, line)
+      if (start && end) routeConnector(line, boxIn(start), boxIn(end))
     }
 
-    /**
-     * updateLine — live-drag update (select mode). Shifts each tracked endpoint's
-     * cached bbox by the drag delta and re-routes.
-     */
-    const updateLine = (diffX: number, diffY: number): void => {
-      const dataStorage = svgCanvas.getDataStorage()
-      for (const conn of connections) {
-        const { connector: line, is_start: isStart, start_x: sx, start_y: sy } = conn
-        const pre = isStart ? 'start' : 'end'
-        const bb = { ...dataStorage.get(line, `${pre}_bb`) }
-        bb.x = sx + diffX
-        bb.y = sy + diffY
-        dataStorage.put(line, `${pre}_bb`, bb)
-        if (line.tagName !== 'polyline') {
-          routeLineBinding(line)
-        } else {
-          const altPre = isStart ? 'end' : 'start'
-          const altBB = dataStorage.get(line, `${altPre}_bb`)
-          routeConnector(line, isStart ? bb : altBB, isStart ? altBB : bb)
-        }
+    /** updateConnectors — re-route every connector bound to one of `elems`, to a child of one or to a parent of one. */
+    const updateConnectors = (elems: (Element | null)[] = []): void => {
+      for (const line of getBoundConnectors()) {
+        const { start, end } = getBindIds(line)
+        const touched = [targetOf(start), targetOf(end)].some((target) =>
+          target !== null && elems.some((el) => el !== null && (el.contains(target) || target.contains(el))))
+        if (touched) routeAny(line)
       }
     }
-
-    /**
-     * findConnectors — collects { connector, bound element, is_start } records
-     * for every connector whose bound element is in (or a descendant of) `elems`.
-     * Free endpoints are skipped. Caches c_start/c_end + bboxes in dataStorage.
-     */
-    const findConnectors = (elems: Element[] = []): void => {
-      const dataStorage = svgCanvas.getDataStorage()
-      const connectors = getBoundConnectors()
-      connections = []
-
-      for (const connector of connectors) {
-        const ids = getBindIds(connector)
-        const idArr = [ids.start, ids.end]
-        const parts = []
-
-        for (const [i, pos] of ['start', 'end'].entries()) {
-          const boundId = idArr[i]
-          if (!boundId) { parts.push(null); continue } // free end
-
-          let part = dataStorage.get(connector, `c_${pos}`)
-          if (!part) {
-            part = svgCanvas.$id(boundId)
-            if (part) {
-              dataStorage.put(connector, `c_${pos}`, part.id)
-              dataStorage.put(connector, `${pos}_bb`, svgCanvas.getStrokedBBox([part]))
-            }
-          } else {
-            part = svgCanvas.$id(part)
-          }
-          parts.push(part)
-        }
-
-        for (let i = 0; i < 2; i++) {
-          const cElem = parts[i]
-          if (!cElem || !cElem.parentNode) continue // free or removed end
-          // A hidden shape has no box (getBBox is all zeros): the connector stays where it is until it is shown.
-          if (cElem.getAttribute('display') === 'none') continue
-
-          let addThis = false
-          const parents = svgCanvas.getParents(cElem.parentNode)
-          for (const el of parents ?? []) {
-            if (elems.includes(el)) { addThis = true; break }
-          }
-
-          if (elems.includes(cElem) || addThis) {
-            const bb = svgCanvas.getStrokedBBox([cElem])
-            if (!bb) continue
-            connections.push({
-              elem: cElem,
-              connector,
-              is_start: i === 0,
-              start_x: bb.x,
-              start_y: bb.y
-            })
-          }
-        }
-      }
-    }
-
-    /** updateConnectors — re-route every connector bound to one of `elems`. */
-    const updateConnectors = (elems?: Element[]): void => {
-      const dataStorage = svgCanvas.getDataStorage()
-      findConnectors(elems)
-      if (!connections.length) return
-
-      for (const conn of connections) {
-        const { elem, connector: line, is_start: isStart, start_x: sx, start_y: sy } = conn
-        const pre = isStart ? 'start' : 'end'
-        const bb = svgCanvas.getStrokedBBox([elem])
-        if (!bb) continue
-        bb.x = sx
-        bb.y = sy
-        dataStorage.put(line, `${pre}_bb`, bb)
-
-        if (line.tagName !== 'polyline') {
-          routeLineBinding(line)
-        } else {
-          const altPre = isStart ? 'end' : 'start'
-          const bb2 = dataStorage.get(line, `${altPre}_bb`)
-          routeConnector(line, isStart ? bb : bb2, isStart ? bb2 : bb)
-        }
-      }
-    }
-
-    /**
-     * reset — populate dataStorage for every bound connector after a load/reset
-     * so tracking works immediately on a reopened document.
-     */
-    const reset = (): void => {
-      const dataStorage = svgCanvas.getDataStorage()
-      for (const connector of getBoundConnectors()) {
-        const { start, end } = getBindIds(connector)
-        if (start) {
-          const el = getElement(start)
-          if (el) {
-            dataStorage.put(connector, 'c_start', start)
-            dataStorage.put(connector, 'start_bb', svgCanvas.getStrokedBBox([el]))
-          }
-        }
-        if (end) {
-          const el = getElement(end)
-          if (el) {
-            dataStorage.put(connector, 'c_end', end)
-            dataStorage.put(connector, 'end_bb', svgCanvas.getStrokedBBox([el]))
-          }
-        }
-      }
-    }
-
-    reset()
 
     const handleOneChangedElement = (elem: Element) => {
-      const dataStorage = svgCanvas.getDataStorage()
-
       // If the changed element is itself a connector, re-route it (e.g. a new
       // marker changed its endpoint offset). Otherwise re-route lines bound to it.
       const ids = getBindIds(elem)
-      if (ids.start || ids.end) {
-        // Ensure bboxes are cached, then route.
-        if (ids.start && !dataStorage.get(elem, 'start_bb')) {
-          const el = getElement(ids.start)
-          if (el) dataStorage.put(elem, 'start_bb', svgCanvas.getStrokedBBox([el]))
-        }
-        if (ids.end && !dataStorage.get(elem, 'end_bb')) {
-          const el = getElement(ids.end)
-          if (el) dataStorage.put(elem, 'end_bb', svgCanvas.getStrokedBBox([el]))
-        }
-        routeAny(elem)
-      } else {
-        updateConnectors([elem])
-      }
+      if (ids.start || ids.end) routeAny(elem)
+      else updateConnectors([elem])
     }
 
     svgCanvas.bind('selectedChanged', (_win: Window, opts: { elems: (Element | null)[] }) => {
       hideHoverHighlight()
       if (!getBoundConnectors().length) return
 
-      const dataStorage = svgCanvas.getDataStorage()
       const { elems: selElems } = opts
 
       // Legacy polyline connectors keep their endpoint grips hidden (their
       // shape is driven by binding). New <line>s behave like normal lines.
       for (const elem of selElems) {
-        if (elem?.id?.startsWith('conn_') && dataStorage.has(elem, 'c_start')) {
+        if (elem?.id?.startsWith('conn_') && getBindIds(elem).start) {
           selectorManager.requestSelector(elem).showGrips(false)
         }
       }
 
       updateConnectors((selElems.filter(Boolean) as Element[]))
-    })
-
-    // Reinitialize on document (re)load (a load is the new reference, not a documentChanged).
-    svgCanvas.bind('elementChanged', (_win: Window, opts: { elems?: (Element | null)[] }) => {
-      if (opts.elems?.some((elem) => elem?.tagName === 'svg' && elem.id === 'svgcontent')) reset()
     })
 
     // Every element that differs is re-checked (a step can change several: a multi-element drag, a multi-delete), whatever
@@ -717,10 +613,8 @@ export default defineFeature({
       if (shapes.length) updateConnectors(shapes)
     })
 
-    // Fires on every mousemove while elements are being dragged/resized.
-    // Primary hook for keeping bound lines in sync during interactive drag,
-    // because svgCanvas moves elements via SVG transforms (not attribute
-    // changes) and does NOT fire 'changed' on mouseUp for move operations.
+    // Fires on every mousemove while elements are being dragged/resized, so bound lines follow during the drag. A bound
+    // line dragged along with its shape needs no special case: it is routed in its own space, its drag transform included.
     svgCanvas.bind('elementTransition', (_win: Window, opts: ElementsPayload) => {
       if (started) return // don't interfere during line drawing
       const elems = opts.elems?.filter(Boolean) || []
@@ -728,64 +622,35 @@ export default defineFeature({
     })
 
     svgCanvas.bind('gestureStarted', (_win: Window, opts: GestureStartedPayload) => {
-      const { event: e } = opts
-      const mode = svgCanvas.getMode()
+      if (svgCanvas.getMode() !== 'line') return
+      // Core creates the <line>; we only record which shape (if any) the
+      // start point landed on, for binding when the line is released.
+      started = true
+      startElem = findConnectableAt(opts.event.clientX, opts.event.clientY)
+      hideHoverHighlight()
+    })
 
-      if (mode === 'line') {
-        // Core creates the <line>; we only record which shape (if any) the
-        // start point landed on, for binding when the line is released.
-        started = true
-        startElem = findConnectableAt(e.clientX, e.clientY)
-        hideHoverHighlight()
-        return
-      }
-
-      if (mode === 'select') {
-        // Record drag-start so the select-mode move computes the right delta.
-        startX = opts.start_x
-        startY = opts.start_y
-        findConnectors(opts.selectedElements)
-      }
+    // A cancelled draw (Escape, a mode switch) is never "released": every pointer release ends it here.
+    svgCanvas.bind('gestureEnded', () => {
+      started = false
+      startElem = null
+      hideHoverHighlight()
     })
 
     svgCanvas.bind('gestureMoved', (_win: Window, opts: GestureMovedPayload) => {
+      if (svgCanvas.getMode() !== 'line' || !started) return
       const zoom = svgCanvas.getZoom()
-      const x = opts.mouse_x / zoom
-      const y = opts.mouse_y / zoom
-      const mode = svgCanvas.getMode()
-
-      if (mode === 'line') {
-        if (started) {
-          // Highlight the shape the end point would bind to.
-          const screenPt = svgContentToScreen(x, y)
-          const candidate = findConnectableAt(screenPt.x, screenPt.y)
-          const hovered = (candidate && candidate !== startElem) ? candidate : null
-          if (hovered !== currentHoverElem) {
-            currentHoverElem = hovered
-            if (hovered) showHoverHighlight(hovered, screenPt.x, screenPt.y)
-            else hideHoverHighlight()
-          } else if (hovered) {
-            updateSnapHighlight(screenPt.x, screenPt.y, hovered)
-          }
-        }
-        return
+      // Highlight the shape the end point would bind to.
+      const screenPt = svgContentToScreen(opts.mouse_x / zoom, opts.mouse_y / zoom)
+      const candidate = findConnectableAt(screenPt.x, screenPt.y)
+      const hovered = (candidate && candidate !== startElem) ? candidate : null
+      if (hovered !== currentHoverElem) {
+        currentHoverElem = hovered
+        if (hovered) showHoverHighlight(hovered, screenPt.x, screenPt.y)
+        else hideHoverHighlight()
+      } else if (hovered) {
+        updateSnapHighlight(screenPt.x, screenPt.y, hovered)
       }
-
-      // SELECT mode: update bound lines while their shapes are dragged.
-      if (!connections.length) return
-      if (!startX || !startY) return
-
-      const dataStorage = svgCanvas.getDataStorage()
-      const diffX = x - startX
-      const diffY = y - startY
-
-      for (const elem of svgCanvas.getSelectedElements()) {
-        if (elem && dataStorage.has(elem, 'c_start')) {
-          svgCanvas.removeFromSelection([elem])
-          ;(elem as SVGGraphicsElement).transform.baseVal.clear()
-        }
-      }
-      if (connections.length) updateLine(diffX, diffY)
     })
 
     svgCanvas.bind('gestureReleased', (_win: Window, opts: GestureReleasedPayload) => {
@@ -800,26 +665,14 @@ export default defineFeature({
       // Alt held → keep both endpoints free regardless of nearby shapes.
       if (e.altKey) { startElem = null; return }
 
-      const dataStorage = svgCanvas.getDataStorage()
       const endElem = findConnectableAt(e.clientX, e.clientY)
       const startBind = (startElem && startElem.parentNode) ? startElem : null
       const endBind = (endElem && endElem.parentNode && endElem !== startBind) ? endElem : null
       startElem = null
 
-      let bound = false
-      if (startBind) {
-        line.setAttributeNS(seNs, 'se:bind-start', startBind.id)
-        dataStorage.put(line, 'c_start', startBind.id)
-        dataStorage.put(line, 'start_bb', svgCanvas.getStrokedBBox([startBind]))
-        bound = true
-      }
-      if (endBind) {
-        line.setAttributeNS(seNs, 'se:bind-end', endBind.id)
-        dataStorage.put(line, 'c_end', endBind.id)
-        dataStorage.put(line, 'end_bb', svgCanvas.getStrokedBBox([endBind]))
-        bound = true
-      }
-      if (bound) routeLineBinding(line)
+      if (startBind) line.setAttributeNS(seNs, 'se:bind-start', startBind.id)
+      if (endBind) line.setAttributeNS(seNs, 'se:bind-end', endBind.id)
+      if (startBind || endBind) routeLineBinding(line)
 
       // Leave keep/element to core (a non-zero line is already kept).
     })

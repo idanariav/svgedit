@@ -29,6 +29,7 @@ describe('ext-connector', () => {
       groupSelectedElements: vi.fn(),
       moveSelectedElements: vi.fn(),
       getArrowOffset: () => null,
+      frames: { between: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) },
       getArrowSourcePoints: () => null,
       setArrowSourcePoints: () => false,
       getMode: () => 'select'
@@ -110,7 +111,7 @@ describe('ext-connector', () => {
     })
 
     await extConnector.init(svgEditor)
-    svgCanvas.call('elementChanged', { elems: [boxA] })
+    svgCanvas.call('documentChanged', { cause: 'step', elems: [boxA] })
 
     expect(lineA.hasAttribute('x1')).toBe(false)
   })

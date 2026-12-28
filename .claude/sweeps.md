@@ -9,7 +9,8 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| Object lock and hide (what still reaches a locked or hidden object) | 2026-12-28 | object-state.ts | |
+| Connector (line binding and following) | 2026-12-28 | ext-connector.ts | |
+| Object lock and hide (what still reaches a locked or hidden object) | 2026-12-28 | object-state.ts | d82a3d12 |
 | Shaper tool (recognition, scribble delete) | 2026-12-28 | ext-shaper.ts, shape-recognize.ts | 5f4dca20 |
 | Tool options bar (kept controls, focused field, "⋯" popover) | 2026-12-28 | toolOptionsBar.ts | a46c48af |
 | CSS transforms on load (transform-origin, style transform, text perspective round trip) | 2026-12-28 | transform-origin.ts, sanitize.ts (style transform) | f27840f9 |
