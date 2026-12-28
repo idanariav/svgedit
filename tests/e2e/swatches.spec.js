@@ -64,6 +64,25 @@ test.describe('Palette links', () => {
     expect(link).toBe(false)
   })
 
+  test('a swatch picked with nothing selected links what is drawn next, and follows its slot', async ({ page }) => {
+    const out = await page.evaluate(() => {
+      const ed = window.svgEditor
+      const c = ed.svgCanvas
+      const palette = ed.$id('palette')
+      const draw = (id) => c.addSVGElementsFromJson({ element: 'rect', curStyles: true, attr: { id, x: 10, y: 10, width: 9, height: 9 } })
+      c.clearSelection()
+      palette.shadowRoot.querySelector('.palette_item[data-index="6"]').click()
+      const link = draw('n1').getAttribute('se:fill-swatch')
+      c.clearSelection()
+      palette._changeColors(() => { palette._overrides[6] = '#0000ff' })
+      const next = draw('n2')
+      const followed = [document.getElementById('n1').getAttribute('fill'), next.getAttribute('fill'), next.getAttribute('se:fill-swatch')]
+      c.setColor('fill', '#123456') // a colour of its own is linked to nothing
+      return { link, followed, own: draw('n3').hasAttribute('se:fill-swatch') }
+    })
+    expect(out).toEqual({ link: 'p6', followed: ['#0000ff', '#0000ff', 'p6'], own: false })
+  })
+
   // A link names a paint, and goes where that paint goes (VectorCraft keeps it inside the paint value).
   test.describe('a paint that moves takes its link', () => {
     test.beforeEach(async ({ page }) => {

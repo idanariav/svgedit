@@ -9,6 +9,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import type { SVGElementJSON } from '../svgcanvas.ts'
 import type { StyleProps } from './canvas-state.ts'
 import { assignAttributes, cleanupElement } from './dom-utils.ts'
+import { normalizeOpaque } from './color.ts'
 import { NS } from './namespaces.ts'
 import { EPHEMERAL_ATTR } from './history.js'
 
@@ -71,6 +72,14 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
     return retval
   }
 
+  /** A shape drawn with a paint picked from the palette is linked to its slot, while the current colour is still the slot's. */
+  const linkCurrentPaint = (shape: Element, cur: Partial<StyleProps>): void => {
+    for (const prop of ['fill', 'stroke'] as const) {
+      const held = cur[`${prop}_swatch`]
+      if (held && normalizeOpaque(cur[prop]) === held.color) shape.setAttributeNS(NS.SE, `se:${prop}-swatch`, held.id)
+    }
+  }
+
   const dropDefaults = (root: Element): void => {
     [root, ...root.querySelectorAll('*')].forEach(cleanupElement)
   }
@@ -130,6 +139,7 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
         'paint-order': 'stroke',
         opacity
       }, 100)
+      linkCurrentPaint(shape, curShape)
     }
     assignAttributes(shape, attrs, 100)
 
@@ -181,6 +191,7 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
         'paint-order': 'stroke',
         opacity
       }, 100)
+      linkCurrentPaint(shape, curShape)
     }
     assignAttributes(shape, data.attr || {}, 100)
     for (const child of data.children ?? []) {

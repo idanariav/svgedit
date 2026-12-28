@@ -74,3 +74,14 @@ describe('a paint that moves', () => {
       .toEqual({ 'se:stroke-swatch': null, 'se:fill-swatch': null })
   })
 })
+
+describe('a paint an effect holds aside', () => {
+  const held = (style) => element('svg', a({ id: 'svgcontent' }), [shape('r1', { fill: 'none', 'se:fx-style': style })])
+
+  it('follows its slot, and lets go when it is another colour', () => {
+    const of = (style) => getAttr(findById(recolorSwatch(held(style), 'p6', '#ff0000', '#0000ff'), 'r1'), 'se:fx-style')
+    expect(of('#ff0000|#000000|2|||p6|')).toBe('#0000ff|#000000|2|||p6|')
+    expect(of('#ff0000|#ff0000|2||||p6')).toBe('#ff0000|#0000ff|2||||p6')
+    expect(of('#00ff00|#000000|2|||p6|')).toBe('#00ff00|#000000|2||||')
+  })
+})

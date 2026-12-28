@@ -35,6 +35,9 @@ export interface StyleProps {
   opacity: number | string
   font_size?: number | string
   font_family?: string
+  /** The palette slot the current paint was picked from, and its colour then (core/swatches.ts). */
+  fill_swatch?: { id: string, color: string }
+  stroke_swatch?: { id: string, color: string }
 }
 
 /** Active brush-tool settings (session state, not persisted). */

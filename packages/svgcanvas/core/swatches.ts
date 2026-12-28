@@ -37,6 +37,24 @@ const isEl = (n: ModelNode): n is ModelElement => n.kind === 'element'
 /** `#rrggbb` of a plain opaque colour in any CSS syntax, else null */
 export const normalizeHex = normalizeOpaque
 
+/**
+ * The same change for a paint an effect holds aside while it repaints the shape: `se:fx-style`, read by position
+ * (`STYLE_ATTRS`, core/live-effects.ts): fill, stroke, …, fill link, stroke link.
+ */
+const recolorHeld = (el: ModelElement, id: string, old: string, next: string): ModelElement => {
+  const held = getAttr(el, 'se:fx-style')
+  if (!held) return el
+  const vals = held.split('|')
+  let changed = false
+  for (const [paint, link] of [[0, 5], [1, 6]]) {
+    if (vals[link] !== id) continue
+    if (normalizeHex(vals[paint]) === old) vals[paint] = next
+    else vals[link] = ''
+    changed = true
+  }
+  return changed ? setAttr(el, 'se:fx-style', vals.join('|')) : el
+}
+
 /** Rewrite the elements of `root` with `fn`; the nodes it leaves alone are shared. */
 const mapElements = (root: ModelElement, fn: (el: ModelElement) => ModelElement): ModelElement => {
   const go = (n: ModelElement): ModelElement => {
@@ -65,7 +83,7 @@ export const recolorSwatch = (root: ModelElement, id: string, from: string, to: 
   const next = normalizeHex(to)
   if (!old || !next || old === next) return root
   return mapElements(root, (el) => {
-    let out = el
+    let out = recolorHeld(el, id, old, next)
     for (const prop of ['fill', 'stroke'] as const) {
       if (getAttr(out, linkAttr(prop)) !== id) continue
       out = normalizeHex(getAttr(out, prop)) === old ? setAttr(out, prop, next) : setAttr(out, linkAttr(prop), null)
@@ -76,13 +94,16 @@ export const recolorSwatch = (root: ModelElement, id: string, from: string, to: 
 
 // ---------------------------------------------------------------- the canvas service
 
-type Host = Pick<SvgCanvas, 'snapshotHistory' | 'getSelectedElements'>
+type Host = Pick<SvgCanvas, 'snapshotHistory' | 'getSelectedElements' | 'getCurShape' | 'setCurShape'>
 
 /** The palette-link operations of one canvas (`svgCanvas.swatches`). */
 export interface SwatchesApi {
-  /** Link the selection's `prop` to the palette slot `id` (its paint already is the slot's colour). In a transaction with the paint, one undo step. */
+  /**
+   * Link the selection's `prop` to the palette slot `id` (its paint already is the slot's colour). In a transaction with the paint, one
+   * undo step. The current paint remembers the slot too, so what is drawn next is linked (VectorCraft links its default paints).
+   */
   link (id: string, prop: PaintProp): boolean
-  /** A palette slot changed colour: the objects linked to it follow (one undo step). */
+  /** A palette slot changed colour: the current paint and the objects linked to it follow (one undo step). */
   recolor (changes: readonly { id: string, from: string, to: string }[]): boolean
 }
 
@@ -100,9 +121,22 @@ export const createSwatches = (canvas: Host): SwatchesApi => {
   }
   return {
     link (id, prop) {
+      const color = normalizeHex(canvas.getCurShape()[prop])
+      if (color) canvas.setCurShape(`${prop}_swatch`, { id, color })
       const ids = targets()
       return ids.length > 0 && canvas.snapshotHistory.edit('Link palette color', (r) => linkSwatch(r, ids, prop, id))
     },
-    recolor: (changes) => canvas.snapshotHistory.edit('Edit palette color', (r) => changes.reduce((acc, c) => recolorSwatch(acc, c.id, c.from, c.to), r))
+    recolor (changes) {
+      for (const { id, from, to } of changes) {
+        const next = normalizeHex(to)
+        for (const prop of ['fill', 'stroke'] as const) {
+          const held = canvas.getCurShape()[`${prop}_swatch`]
+          if (!next || held?.id !== id || held.color !== normalizeHex(from) || normalizeHex(canvas.getCurShape()[prop]) !== held.color) continue
+          canvas.setCurShape(prop, next)
+          canvas.setCurShape(`${prop}_swatch`, { id, color: next })
+        }
+      }
+      return canvas.snapshotHistory.edit('Edit palette color', (r) => changes.reduce((acc, c) => recolorSwatch(acc, c.id, c.from, c.to), r))
+    }
   }
 }

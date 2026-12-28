@@ -149,7 +149,14 @@ class BottomPanel {
   initSwatches () {
     const { $req, svgCanvas } = this.editor
     $req('palette').addEventListener('slots-change', (e: Event) => {
+      const before = [svgCanvas.getCurShape().fill, svgCanvas.getCurShape().stroke]
       svgCanvas.swatches.recolor((e as CustomEvent).detail.changes)
+      // with nothing selected the paint boxes show the current paint, which followed its slot
+      if (svgCanvas.getSelectedElements().some(Boolean)) return
+      for (const [i, prop] of (['fill', 'stroke'] as const).entries()) {
+        const color = svgCanvas.getCurShape()[prop]
+        if (color !== before[i]) $req(`${prop}_color`).setPaint(new Paint({ alpha: 100, solidColor: color.slice(1) }))
+      }
     })
   }
 
