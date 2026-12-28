@@ -175,4 +175,21 @@ test.describe('Stroke to Path and Offset keep the picture', () => {
     await select(page, 's')
     expect(await page.evaluate(() => window.svgEditor.commands.isEnabled('tool_stroke_to_path'))).not.toBe(true)
   })
+
+  test('Offset outlines an open path on both sides of it', async ({ page }) => {
+    await load(page, '<path id="s" d="M100,200 L300,200 L300,300" fill="none" stroke="#000000" stroke-width="1"/>')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([document.getElementById('s')], true)
+      c.offsetPath(10)
+    })
+    const made = await page.evaluate(() => {
+      const path = window.svgEditor.svgCanvas.getSelectedElements()[0]
+      const b = path.getBBox()
+      // the inside of the elbow stays empty: it was not taken for a triangle
+      const at = (x, y) => path.isPointInFill(new DOMPoint(x, y))
+      return { box: [b.x, b.y, b.width, b.height].map(Math.round), band: [at(200, 195), at(200, 205), at(295, 250)], inside: at(250, 250) }
+    })
+    expect(made).toEqual({ box: [90, 190, 220, 120], band: [true, true, true], inside: false })
+  })
 })

@@ -274,12 +274,6 @@ re-fitted to each piece's box, and a `userSpaceOnUse` gradient or pattern on a t
 still has the transform baked away from under it. `keepFramedRefs` adds the filter copy to `<defs>` directly (dom-writes
 baseline 1 → 2). Small.
 
-## Expand and Offset: what is still dropped (2026-12-28)
-
-Stroke to Path draws only the editor's own arrowheads (`se_type`) into the outline: an imported marker stays on a filled
-shape and is lost from an unfilled one. Offset Path drops arrowheads, and treats an open unfilled path as closed
-(Illustrator outlines both sides of the curve): a product choice. Both replace `class` and `se:` data of an unfilled shape.
-
 ## Scribble and the fill it repaints (2026-12-27, seen in the editor)
 
 A stroke-output effect (`hatchPaint`, `core/live-effects.ts`) paints the fill's colour as the stroke and drops its

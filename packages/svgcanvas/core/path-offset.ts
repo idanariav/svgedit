@@ -179,6 +179,14 @@ export const createPathOffset = (canvas: SvgCanvas): PathOffsetApi => {
     const polys = itemToPolys(item)
     if (!polys.length) return
 
+    // An open path has no inside to grow or shrink: it is outlined on both sides, |delta| away (VectorCraft and
+    // Illustrator). One whose ends meet is the closed shape.
+    const apart = (poly: Array<{ X: number, Y: number }>): boolean => {
+      const [a, b] = [poly[0], poly[poly.length - 1]]
+      return Math.hypot(a.X - b.X, a.Y - b.Y) > CLOSE_TOL * SCALE
+    }
+    const open = polys.every(p => !p.closed && apart(p.poly))
+
     // Clipper takes the holes of a compound path from the winding of its loops, so restate them by the fill rule first.
     const loops = polys.length > 1 && polys.every(p => p.closed)
       ? ClipperLib.Clipper.SimplifyPolygons(
@@ -190,15 +198,16 @@ export const createPathOffset = (canvas: SvgCanvas): PathOffsetApi => {
     for (const poly of loops) co.AddPath(poly, ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon)
 
     const solution = new ClipperLib.Paths()
-    co.Execute(solution, delta * SCALE)
-
-    if (!solution.length) {
+    if (!open) co.Execute(solution, delta * SCALE)
+    const round = outlineOptionsOf(name => name === 'stroke-linecap' || name === 'stroke-linejoin' ? 'round' : null, null)
+    const band = open ? widthOutline(item.pathData, Math.abs(delta) * 2, [[0, 1, 1], [1, 1, 1]], { ...round, tol: 0.1 }) : null
+    const d = band
+      ? anchorsToD(simplifyWith(parseAnchors(band), { tolerance: FIT_TOLERANCE, cornerAngleDeg: 30 }))
+      : solution.length ? outlineToD(solution) : ''
+    if (!d) {
       warn('Offset produced an empty result (inset too large?)', null, 'path-offset')
       return
     }
-
-    const d = outlineToD(solution)
-    if (!d) return
 
     // elem's own transform is baked into `item`'s geometry above with no
     // compensating transform on the result, so stroke-width needs the same
