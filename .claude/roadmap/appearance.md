@@ -45,7 +45,7 @@ Done: stroke alignment (inside / outside), extra fills / strokes with opacity, b
 - **A graphic style stamps its paint stack on one object at a time** (several selected: the plain attributes still apply). It is a stamp, not a live link: editing the style later does not update the objects (palette links are the linked kind).
 - **Palette links are solid colours and follow in the open drawing only**: a gradient slot cannot be linked; a drawing opened after the palette changed keeps the colours it was saved with (its links no longer match, nothing is rewritten on open), and there are no tints, names, groups or library import / export. Undo of an edit reverts the drawing, not the palette.
 - **A link names a paint, so every command that moves one between `fill` and `stroke` moves the link** (`movedSwatchLink`): width strokes, Stroke to Path, Scribble, Copy style. A new paint mover must do the same (VectorCraft keeps the link inside the paint value, so it cannot forget; an SVG attribute pair cannot).
-- **The current paint carries its slot** (`fill_swatch` / `stroke_swatch` in the canvas style), so shapes drawn with `curStyles` are linked; new text is not, nor are characters styled inside a text.
+- **The current paint carries its slot** (`fill_swatch` / `stroke_swatch` in the canvas style), so shapes drawn with `curStyles` are linked; new text is not.
 - **Pattern paint**: four motifs (stripes, dots, grid, checker) in two colours; an imported pattern of another program is kept and painted but opens on the default settings (no editing of arbitrary tiles). No pattern brush link (art brushes have their own tiles).
 - **Tablet shell**: the Appearance section is desktop only (its palette popover does link).
 

@@ -281,13 +281,3 @@ edit is lossless. svgedit keeps the file's markup until something rewrites it (`
   positions (`x` / `dx` of a span), mid-line vertical shifts and span properties outside `RUN_ATTRS` (opacity,
   `fill-opacity`, `rotate`, `<a>` links) are dropped. Every character and the run styles stay.
 - The caret of such a text assumes rows one line height apart, so it sits off for `dy` steps of another size.
-- Resizing a `dy`-placed text scales `x` / `y` and the type, not a `dy` given in user units (`coords.ts`).
-
-
-## Canvas layouts: what the sweep left open (2026-12-28)
-
-- **A host that owns layouts as files drops a gradient background** (found by reading): `CanvasLayout.bgGradient` holds it,
-  but the Obsidian plugin's `LayoutLibrary.save` / `layoutFromStoredSvg` keep a hex colour only (its own `gradient:<base64>`
-  token exists, `SvgData.ts`). Fix in the plugin: stamp the token on save and hand `bgGradient` back.
-- **Ruler guides (`se:guides` on the root) are not part of a layout** (found by test): only layers and defs are applied.
-  Whether applying a layout should add its guides is a product decision.
