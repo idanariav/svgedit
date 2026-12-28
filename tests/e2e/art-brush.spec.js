@@ -283,4 +283,28 @@ test.describe('Art and pattern brushes', () => {
     expect((await outDs()).map((d) => d.replace(/\s/g, '').length)).toEqual(before.map((d) => d.replace(/\s/g, '').length))
     expect(await undoSize(page)).toBe(steps) // selecting it rewrote nothing
   })
+
+  // What is set on a brushed path is set on its group: release hands it to the path it gives back.
+  test('release keeps a move and an opacity set on the brushed path', async ({ page }) => {
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await apply(page, brush, 'line')
+    await select(page, 'line')
+    await page.evaluate(() => {
+      window.svgEditor.svgCanvas.moveSelectedElements(30, 40)
+      window.svgEditor.svgCanvas.setOpacity(0.5)
+    })
+    const at = () => page.evaluate(() => {
+      const r = document.getElementById('line').getBoundingClientRect()
+      return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]
+    })
+    const before = await at()
+    const undo0 = await undoSize(page)
+    await run(page, 'brush_release')
+    expect(await undoSize(page)).toBe(undo0 + 1)
+    expect(await at()).toEqual(before)
+    expect(await page.evaluate(() => {
+      const el = document.getElementById('line')
+      return [el.tagName, el.getAttribute('opacity'), window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean)[0] === el]
+    })).toEqual(['path', '0.5', true])
+  })
 })

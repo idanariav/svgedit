@@ -40,6 +40,8 @@
  */
 
 import { NS } from './namespaces.ts'
+import { keepingPlace } from './object-state.ts'
+import { removeIds, setAttrsById } from './model/edit.ts'
 import { getPathDFromElement } from './path-utils.ts'
 import { parseAnchors, anchorsToD, anchorBBox, sameAnchorGeometry, CLOSE_TOL } from './anchor-path.ts'
 import { registerAttrValidator } from './drawing-invariants.ts'
@@ -566,11 +568,36 @@ export const createBlend = (canvas: SvgCanvas): BlendApi => {
         g.setAttribute(BLEND_ATTR, formatBlend({ ...defaults, ...options }))
         p.shapes[0].before(g)
       }
-      g.removeAttribute(PINS_ATTR) // a key more than the pins were made for: the spine spreads them evenly again
-      for (const key of p.shapes) {
-        key.setAttribute(KEY_ATTR, '1')
-        if (g.children.length) g.append(newSteps(doc))
-        g.append(key)
+      // A blend taking more keys may have a spine: read where its keys hold it while their number still matches it,
+      // and turn aligned keys back, to be turned again for the longer spine.
+      const spine = p.blend ? parseSpine(g.getAttribute(SPINE_ATTR)) : null
+      const had = spine ? (blendParts(g) as BlendParts).keys.length : 0
+      const pins = spine ? layoutOf(g, spine, had).pins : null
+      const aligned = !!spine && isAligned(g)
+      if (spine && aligned) {
+        turnKeys(g, spine, -1)
+        g.removeAttribute(ALIGN_ATTR)
+      }
+      g.removeAttribute(PINS_ATTR)
+      // A blend that was moved or turned carries that on its group: a shape joining it stays where it is drawn.
+      keepingPlace(g.hasAttribute('transform') ? p.shapes.map((el) => ({ el, to: g })) : [], () => {
+        for (const key of p.shapes) {
+          key.setAttribute(KEY_ATTR, '1')
+          if (g.children.length) g.append(newSteps(doc))
+          g.append(key)
+        }
+      })
+      if (spine?.sub.closed) {
+        // A closed spine has no end to reach on from: it gives way to the straight lines between the keys, which stay
+        // where they are (VectorCraft's `extend_spine`).
+        g.removeAttribute(SPINE_ATTR)
+      } else if (spine) {
+        const longer = extendSpine(spine, pins, had, p.shapes)
+        reseat(g, longer?.spine ?? spine, longer?.pins)
+        if (aligned) {
+          g.setAttribute(ALIGN_ATTR, '1')
+          turnKeys(g, parseSpine(g.getAttribute(SPINE_ATTR)) as Spine, 1)
+        }
       }
       regenerate(g)
       return g
@@ -733,6 +760,30 @@ export const createBlend = (canvas: SvgCanvas): BlendApi => {
   }
 
   /**
+   * The spine reaching on to keys that joined the end of the blend: a straight segment to the centre of each, pinned under
+   * it, so nothing already there moves (VectorCraft's `extend_spine`).
+   * @param spine an open spine
+   * @param pins the anchors the `had` earlier keys held, null when they were spread evenly
+   * @returns null when it cannot be pinned
+   */
+  const extendSpine = (spine: Spine, pins: number[] | null, had: number, keys: Element[]): { spine: Spine, pins: number[] } | null => {
+    const made = pins ? { sp: spine.sub, pins } : pinSpine(spine.sub, had, spine.track.length)
+    if (!made.pins) return null
+    const anchors = made.sp.anchors.map((a) => ({ ...a }))
+    const held = [...made.pins]
+    for (const key of keys) {
+      const box = anchorBBox(keyGeometry(key))
+      const p = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      const last = anchors[anchors.length - 1]
+      last.hOut = { ...last.p }
+      held.push(anchors.length)
+      anchors.push({ ...last, p, hIn: { ...p }, hOut: { ...p } })
+    }
+    const next = parseSpine(anchorsToD([{ closed: false, anchors }]))
+    return next && next.sub.anchors.length === anchors.length ? { spine: next, pins: held } : null
+  }
+
+  /**
    * Make the path selected with a blend its spine (one undo step): the keys move onto it, spread evenly along its length,
    * the steps follow, and the path is used up.
    * @returns the blend, or null when the elements are not a blend and a path
@@ -852,22 +903,26 @@ export const createBlend = (canvas: SvgCanvas): BlendApi => {
   }
 
   /**
-   * Take the selected blends apart (one undo step): the steps go, the keys stay where they were.
+   * Take the selected blends apart (one undo step): the steps go, the keys stay where they are drawn, with what was set on
+   * the blend as a whole (a move, a turn, an opacity) handed down to them, as Ungroup does.
    * @returns the keys
    */
   const releaseBlend = (): Element[] => {
     const groups = [...new Set(getSelected().map(blendGroupOf).filter(Boolean))] as Element[]
     if (!groups.length) return []
     const released: Element[] = []
+    // the groups leave the selection before they leave the drawing
+    svgCanvas.clearSelection()
     svgCanvas.transact('Release blend', () => {
       for (const g of groups) {
         const p = blendParts(g) as BlendParts
-        for (const key of p.keys) {
-          key.removeAttribute(KEY_ATTR)
-          g.before(key)
-          released.push(key)
-        }
-        g.remove()
+        // the model addresses elements by id: a loaded drawing's may have none
+        for (const el of [g, ...p.keys, ...p.gaps]) if (!el.id) el.id = newId()
+        svgCanvas.snapshotHistory.edit('Release blend', (root) => p.keys.reduce(
+          (out, key) => setAttrsById(out, key.id, { [KEY_ATTR]: null }),
+          setAttrsById(removeIds(root, p.gaps.map((gap) => gap.id)), g.id, { [BLEND_ATTR]: null, [SPINE_ATTR]: null, [ALIGN_ATTR]: null, [PINS_ATTR]: null })
+        ))
+        released.push(...svgCanvas.releaseGroup(g))
       }
     })
     svgCanvas.selectOnly(released, true)

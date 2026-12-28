@@ -35,6 +35,12 @@ import type SvgCanvas from '../svgcanvas.ts'
 export interface GroupOpsApi {
   groupSelectedElements(type?: string, urlArg?: string): void
   /**
+   * Take one group apart as one undo step: its transform, paint, opacity and filter go down to its children, which take its
+   * place. Does not touch the selection. Also how a live object (a blend) gives its shapes back.
+   * @returns the children, in order
+   */
+  releaseGroup(group: Element): Element[]
+  /**
    * Wrap `els` (any order) in a new group, as one undo step, where the front-most of them stood; the members keep their stacking
    * order inside it. Does not touch the selection.
    * @returns the group, or null when there was nothing to group or the groups would nest too deep (`groupingIssue`)
@@ -594,6 +600,7 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     groupElements, // Wraps the given elements in a group where the front-most stood
     groupingIssue, // Why they cannot be grouped, or null
     pushGroupProperties: pushGroupProperty, // Pushes all appropriate parent group properties down to its children
+    releaseGroup, // Takes one group apart, its properties going to its children
     ungroupSelectedElement // Unwraps all the elements in a selected group (`g`) element
   }
 }

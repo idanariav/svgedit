@@ -9,7 +9,8 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| Ruler guides (dragging out, moving, copying and deleting a guide; every way out of the drag) | 2026-12-28 | ext-ruler-guides.ts, guides.ts | (this commit) |
+| Blends (making, adding keys, the Blend tool, releasing; a blend that was moved, turned or has a spine; art brush release) | 2026-12-28 | blend-canvas.ts, blend.ts, ext-blend.ts | (this commit) |
+| Ruler guides (dragging out, moving, copying and deleting a guide; every way out of the drag) | 2026-12-28 | ext-ruler-guides.ts, guides.ts | 57b59e8c |
 | Canvas layouts (saving the canvas as a template and applying one: undo, layers, background; the canvas page commands) | 2026-12-28 | canvasLayouts.ts, canvasCommands.ts, seCanvasSettings.ts | a628d52f |
 | Layout operations (Split Into Grid and Transform Each; what replaces a shape keeps its filters, name and bindings) | 2026-12-28 | split-grid.ts, transform-each.ts, ext-layout-ops.ts | c9f77142 |
 | Palette links (a palette colour that stays linked: what moves or copies a paint, and the Recent row) | 2026-12-28 | swatches.ts, sePalette.ts | ee862974 |

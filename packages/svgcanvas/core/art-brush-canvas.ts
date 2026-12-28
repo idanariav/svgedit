@@ -596,9 +596,11 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     const groups = selectedBrushGroups()
     if (!groups.length) return []
     const paths: Element[] = []
+    // the groups leave the selection before they leave the drawing
+    svgCanvas.clearSelection()
     svgCanvas.transact('Release brush', () => {
       for (const g of groups) {
-        const { spine } = brushParts(g) as BrushParts
+        const { spine, src, out } = brushParts(g) as BrushParts
         spine.removeAttribute(SPINE_ATTR)
         if (spine.hasAttribute(SPINE_OPACITY_ATTR)) {
           spine.setAttribute('opacity', spine.getAttribute(SPINE_OPACITY_ATTR) as string)
@@ -606,11 +608,16 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
         } else {
           spine.removeAttribute('opacity')
         }
-        spine.setAttribute('id', g.id)
-        if (g.hasAttribute('transform')) spine.setAttribute('transform', g.getAttribute('transform') as string)
-        g.before(spine)
-        g.remove()
-        paths.push(spine)
+        const id = g.id
+        if (!spine.id) spine.id = newId()
+        src.remove()
+        out.remove()
+        g.removeAttribute(BRUSH_ATTR)
+        g.removeAttribute(LINK_ATTR)
+        // what was set on the brushed group (a move, a turn, an opacity, a filter) goes to the path, as Ungroup does
+        const [path] = svgCanvas.releaseGroup(g)
+        path.id = id
+        paths.push(path)
       }
     })
     svgCanvas.selectOnly(paths, true)

@@ -480,4 +480,133 @@ test.describe('Blend', () => {
     expect(found.at(-1)).toBe('normal')
     expect(await healthy(page)).toEqual([])
   })
+
+  // A blend that was moved, turned or flipped carries that on its group: what leaves or joins the group keeps its place.
+  test.describe('a blend whose group has been transformed', () => {
+    const boxes = (page, ids) => page.evaluate((list) => list.map((id) => {
+      const r = document.getElementById(id).getBoundingClientRect()
+      return [r.x, r.y, r.width, r.height].map(Math.round)
+    }), ids)
+    // every element with its attributes, in any order (an undo may set an attribute back in another place)
+    const html = (page) => page.evaluate(() => [...window.svgEditor.svgCanvas.getSvgContent().querySelectorAll('*')]
+      .map((el) => `${el.tagName} ${[...el.attributes].map((a) => `${a.name}=${a.value}`).sort().join(' ')} <${el.parentNode.id}`))
+    const make = async (page, change) => {
+      await select(page, ['ra', 'cb'])
+      await run(page, 'blend_make')
+      await page.evaluate((what) => {
+        const c = window.svgEditor.svgCanvas
+        if (what === 'move') c.moveSelectedElements(30, 40)
+        if (what === 'turn') c.setRotationAngle(30)
+        if (what === 'flip') c.flipSelectedElements(-1, 1)
+        if (what === 'fade') c.setOpacity(0.5)
+      }, change)
+      return page.evaluate(() => document.querySelector('[se\\:blend]').id)
+    }
+
+    for (const change of ['move', 'turn', 'flip', 'fade']) {
+      test(`Release after "${change}" leaves the shapes as they looked, one undo step`, async ({ page }) => {
+        await make(page, change)
+        const before = await boxes(page, ['ra', 'cb'])
+        const drawn = await html(page)
+        const undo0 = await undoSize(page)
+        await run(page, 'blend_release')
+        expect(await undoSize(page)).toBe(undo0 + 1)
+        expect(await boxes(page, ['ra', 'cb'])).toEqual(before)
+        expect(await page.evaluate(() => !!document.querySelector('[se\\:blend], [se\\:blend-key], [se\\:blend-steps]'))).toBe(false)
+        if (change === 'fade') expect(await page.evaluate(() => [document.getElementById('ra').getAttribute('opacity'), document.getElementById('cb').getAttribute('opacity')])).toEqual(['0.5', '0.5'])
+        expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean).map((e) => e.id).sort())).toEqual(['cb', 'ra'])
+        await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+        expect(await html(page)).toEqual(drawn)
+        await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.redo())
+        expect(await boxes(page, ['ra', 'cb'])).toEqual(before)
+        expect(await healthy(page)).toEqual([])
+      })
+    }
+
+    for (const change of ['move', 'turn', 'flip']) {
+      test(`a shape added after "${change}" stays where it is, one undo step`, async ({ page }) => {
+        const group = await make(page, change)
+        const before = await boxes(page, ['rc'])
+        const drawn = await html(page)
+        await select(page, [group, 'rc'])
+        const undo0 = await undoSize(page)
+        await run(page, 'blend_make')
+        expect(await undoSize(page)).toBe(undo0 + 1)
+        expect((await blend(page)).keys).toEqual(['ra', 'cb', 'rc'])
+        expect(await boxes(page, ['rc'])).toEqual(before)
+        expect(await healthy(page)).toEqual([])
+        await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+        expect(await html(page)).toEqual(drawn)
+      })
+    }
+
+    // A key added to a blend that rides a spine: the spine reaches on to it (VectorCraft's `extend_spine`).
+    for (const align of [false, true]) {
+      test(`a shape added to a blend with a spine${align ? ' (aligned)' : ''} stays put and the spine reaches it`, async ({ page }) => {
+        await select(page, ['ra', 'cb'])
+        await run(page, 'blend_make')
+        const group = await page.evaluate(() => document.querySelector('[se\\:blend]').id)
+        await page.evaluate(() => window.svgEditor.svgCanvas.addSVGElementsFromJson({ element: 'path', attr: { id: 'spine', d: 'M80,400 L80,100 L540,100', fill: 'none', stroke: '#000' } }))
+        await select(page, [group, 'spine'])
+        await run(page, 'blend_replace_spine')
+        await select(page, [group])
+        if (align) await run(page, 'blend_align_path')
+        const before = await boxes(page, ['ra', 'cb', 'rc'])
+        const stepsOf = () => page.evaluate(() => [...document.querySelector('[se\\:blend-steps]').children].map((p) => p.getBBox()).map((b) => [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)]))
+        const firstGap = await stepsOf()
+        await select(page, [group, 'rc'])
+        await run(page, 'blend_make')
+        // unaligned, nothing that was there moves; aligned, the keys are turned to the new direction about their centres
+        const after = await boxes(page, ['ra', 'cb', 'rc'])
+        if (align) {
+          const centres = (list) => list.map(([x, y, w, h]) => [Math.round((x + w / 2) / 4), Math.round((y + h / 2) / 4)])
+          expect(centres(after)).toEqual(centres(before))
+        } else {
+          expect(after).toEqual(before)
+          expect(await stepsOf()).toEqual(firstGap)
+        }
+        const spine = await page.evaluate(() => {
+          const g = document.querySelector('[se\\:blend]')
+          return { d: g.getAttribute('se:blend-spine'), pins: g.getAttribute('se:blend-pins') }
+        })
+        expect(spine.d).toMatch(/545[ ,]315$/)
+        expect(spine.pins.split(',')).toHaveLength(3)
+        expect(await healthy(page)).toEqual([])
+      })
+    }
+
+    test('a spine from before pins is pinned as it is extended: nothing that was there moves', async ({ page }) => {
+      await setSvgSource(page, fs.readFileSync(path.join(process.cwd(), 'tests/e2e/fixtures/roundtrip/blend-spine.svg'), 'utf8'))
+      const group = await page.evaluate(() => {
+        window.svgEditor.svgCanvas.addSVGElementsFromJson({ element: 'rect', attr: { id: 'extra', x: 300, y: 300, width: 20, height: 20, fill: '#000' } })
+        return document.getElementById('ra').parentNode.id
+      })
+      const before = await boxes(page, ['ra', 'cb', 'rc', 'extra'])
+      await select(page, [group, 'extra'])
+      await run(page, 'blend_make')
+      expect(await boxes(page, ['ra', 'cb', 'rc', 'extra'])).toEqual(before)
+      expect(await page.evaluate((id) => document.getElementById(id).getAttribute('se:blend-pins').split(',').length, group)).toBe(4)
+      expect(await healthy(page)).toEqual([])
+    })
+
+    // a closed spine has no end to reach on from: it gives way to the straight lines, and no key moves
+    for (const align of [false, true]) {
+      test(`a key added to a blend on a closed spine${align ? ' (aligned)' : ''} drops the spine and moves nothing`, async ({ page }) => {
+        await select(page, ['ra', 'cb'])
+        await run(page, 'blend_make')
+        const group = await page.evaluate(() => document.querySelector('[se\\:blend]').id)
+        await page.evaluate(() => window.svgEditor.svgCanvas.addSVGElementsFromJson({ element: 'path', attr: { id: 'spine', d: 'M100,100 L400,100 L400,400 L100,400 Z', fill: 'none', stroke: '#000' } }))
+        await select(page, [group, 'spine'])
+        await run(page, 'blend_replace_spine')
+        await select(page, [group])
+        if (align) await run(page, 'blend_align_path')
+        const before = await boxes(page, ['rc'])
+        await select(page, [group, 'rc'])
+        await run(page, 'blend_make')
+        expect(await boxes(page, ['rc'])).toEqual(before)
+        expect(await page.evaluate((id) => ['se:blend-spine', 'se:blend-pins', 'se:blend-align'].filter((n) => document.getElementById(id).hasAttribute(n)), group)).toEqual([])
+        expect(await healthy(page)).toEqual([])
+      })
+    }
+  })
 })

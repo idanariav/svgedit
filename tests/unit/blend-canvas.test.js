@@ -523,15 +523,16 @@ describe('blends on the canvas', () => {
         expect(svgCanvas.checkDrawing().filter((f) => /blend|se-/.test(f.code))).toEqual([])
       })
 
-      it('detach and expand drop the pins; another key makes them unfit and they go', () => {
+      it('detach and expand drop the pins; another key extends the spine to itself and is pinned too', () => {
         svgCanvas.detachBlendSpine()
         expect(four.hasAttribute('se:blend-pins')).toBe(false)
         svgCanvas.selectOnly([four], true)
         svgCanvas.replaceBlendSpine([four, spinePath()])
         expect(pinsOf(four)).toBe('0,1,3,4')
         svgCanvas.makeBlend([four, square(450)])
-        expect(four.hasAttribute('se:blend-pins')).toBe(false)
-        expect(svgCanvas.getBlendSpine(four)).not.toBeNull() // still on its spine, evenly spread again
+        expect(pinsOf(four)).toBe('0,1,3,4,5')
+        const added = centre(keysOf(four)[4])
+        near(anchorsOf(four)[5].p, added.x, added.y) // the spine reaches on to it; it stayed where it was
         expect(svgCanvas.checkDrawing().filter((f) => /blend|se-/.test(f.code))).toEqual([])
         svgCanvas.replaceBlendSpine([four, spinePath()])
         expect(pinsOf(four).split(',')).toHaveLength(5) // pinned again, now for five keys
