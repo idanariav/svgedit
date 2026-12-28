@@ -115,6 +115,27 @@ export default defineFeature({
       // no attribute names one: a class in the file's own stylesheet may
       return getComputedStyle(elem).getPropertyValue(prop) || 'none'
     }
+    /** How see-through that paint is (`1`: not at all): SVG does not hand an element's stroke opacity to its markers. */
+    const opacityOf = (elem: Element): string => {
+      const prop = elem.hasAttribute('se:taper-d') ? 'fill-opacity' : 'stroke-opacity'
+      for (let node: Element | null = elem; node && node !== svgCanvas.getSvgContent(); node = node.parentElement) {
+        const value = (node as SVGElement).style?.getPropertyValue(prop) || node.getAttribute(prop)
+        if (value && value !== 'inherit') return value
+      }
+      return '1'
+    }
+    /** The paint attributes of a head of kind `seType` on `elem` (null: not written). */
+    const headPaint = (elem: Element, seType: string): Record<string, string | null> => {
+      const color = paintOf(elem)
+      const opacity = Number(opacityOf(elem)) < 1 ? opacityOf(elem) : null
+      return { fill: isOpen(seType) ? 'none' : color, stroke: color, 'fill-opacity': opacity, 'stroke-opacity': opacity }
+    }
+    const paintHead = (head: Element, paint: Record<string, string | null>): void => {
+      for (const [attr, value] of Object.entries(paint)) {
+        if (value === null) head.removeAttribute(attr)
+        else head.setAttribute(attr, value)
+      }
+    }
     const isOpen = (seType: string): boolean => seType.endsWith('_o') || strokeOnly.includes(seType)
     /** Where `elem` names its head: `marker-*`, or `se:head-*` on a width stroke, whose outline draws it. */
     const refAttr = (elem: Element, attr: 'marker-start' | 'marker-mid' | 'marker-end'): string =>
@@ -158,7 +179,6 @@ export default defineFeature({
       let marker: Element | null | undefined = svgCanvas.getElement(id)
       if (marker) { return undefined }
       if (seType === '' || seType === 'nomarker') { return undefined }
-      const color = paintOf(el)
       const strokeWidth = 10
       const refX = 50
       const refY = 50
@@ -190,8 +210,7 @@ export default defineFeature({
       if (!marker) return undefined
 
       const mel = addElem(markerTypes[seType] as import('@svgedit/svgcanvas').SVGElementJSON)
-      mel.setAttribute('fill', isOpen(seType) ? 'none' : color)
-      mel.setAttribute('stroke', color)
+      paintHead(mel, headPaint(el, seType))
       mel.setAttribute('stroke-width', String(strokeWidth))
       marker.append(mel)
 
@@ -301,17 +320,23 @@ export default defineFeature({
      *   the associated markers to be the same color.
      */
     const colorChanged = (elem: Element): void => {
-      const color = paintOf(elem)
-
       mtypes.forEach((pos) => {
-        const marker = getLinked(elem, `marker-${pos}`)
+        let marker = getLinked(elem, `marker-${pos}`)
         if (!marker) { return }
         if (!marker.hasAttribute('se_type')) { return } // not created by this extension
-        const ch = marker.lastElementChild
+        let ch = marker.lastElementChild
         if (!ch) { return }
         // from the kind, not from what the head shows now: a line that had no stroke gets its heads back
-        ch.setAttribute('fill', isOpen(marker.getAttribute('se_type') as string) ? 'none' : color)
-        ch.setAttribute('stroke', color)
+        const paint = headPaint(elem, marker.getAttribute('se_type') as string)
+        const head = ch
+        if (Object.entries(paint).every(([attr, value]) => head.getAttribute(attr) === value)) { return }
+        // each object owns its heads: one that others draw with too is copied before it is repainted
+        if (markerUsedElsewhere(svgCanvas, marker, elem, '*')) {
+          elem.setAttribute(refAttr(elem, `marker-${pos}`), copyMarker(svgCanvas, marker, elem, pos))
+          marker = getLinked(elem, `marker-${pos}`) as Element
+          ch = marker.lastElementChild as Element
+        }
+        paintHead(ch, paint)
       })
     }
 

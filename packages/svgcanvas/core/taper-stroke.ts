@@ -289,6 +289,8 @@ export interface TaperStrokeApi {
   drawWidthProfile(elem: Element, points: Array<[number, number, number]>, keepTips?: boolean): boolean
   /** Draw a width stroke again after its arrowheads changed, writing `attrs` with it; no history. */
   redrawWidthStroke(elem: Element, attrs?: Record<string, string | null>): boolean
+  /** Draw a width stroke at a new stroke width; false for any other element. No history. */
+  resizeWidthStroke(elem: Element, width: number): boolean
   /** Give the selected strokes a width profile as one undo step; returns the elements that took it. */
   applyWidthProfile(points: WidthPoint[]): Element[]
   applyTaperStroke(opts?: { start?: number, end?: number }): void
@@ -557,10 +559,21 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
   const redrawWidthStroke = (elem: Element, attrs: Record<string, string | null> = {}): boolean => {
     const view = attrView(elem, attrs)
     const srcD = view.getAttribute(TAPER_SOURCE_ATTR)
-    const style = taperStyleOf(elem)
+    const style = taperStyleOf(view)
     const outline = srcD && style ? outlineOf(view, srcD, style.width) : null
     if (outline) commitPlan(elem, { attrs, d: outline })
     return !!outline
+  }
+
+  /** Draw a width stroke (profile, taper or brush) at a new stroke width, which its points are factors of; no history. */
+  const resizeWidthStroke = (elem: Element, width: number): boolean => {
+    const style = taperStyleOf(elem)
+    if (!style || !(width > 0)) return false
+    const brush = parseBrushSpec(elem.getAttribute(BRUSH_ATTR))
+    return redrawWidthStroke(elem, {
+      [TAPER_STYLE_ATTR]: `${width}|${style.paint}`,
+      ...(brush ? { [BRUSH_ATTR]: formatBrushSpec({ ...brush, size: width }) } : {})
+    })
   }
 
   const getBrushSpec = (elem: Element | undefined = svgCanvas.getSelectedElements().filter(Boolean)[0]): BrushSpec | null =>
@@ -600,6 +613,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     getWidthProfile,
     widthStrokeAsPath: asPath,
     redrawWidthStroke,
+    resizeWidthStroke,
     drawWidthProfile,
     applyWidthProfile,
     applyTaperStroke,

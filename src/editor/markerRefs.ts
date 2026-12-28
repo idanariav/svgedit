@@ -11,14 +11,14 @@ import type SvgCanvas from '@svgedit/svgcanvas'
 const REF_ATTRS = ['marker-start', 'marker-mid', 'marker-end', 'se:head-start', 'se:head-mid', 'se:head-end', 'style']
 
 /**
- * Whether anything but `el`'s attribute `own` draws with `marker`. Mirror twins of `el` do not count: they are re-synced
+ * Whether anything but `el`'s attribute `own` (`'*'`: any of its attributes) draws with `marker`. Mirror twins of `el` do not count: they are re-synced
  * from `el`, so they follow whatever it does.
  */
 export const markerUsedElsewhere = (svgCanvas: SvgCanvas, marker: Element, el: Element, own = ''): boolean => {
   const ref = new RegExp(`#${marker.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["')]`)
   return [...svgCanvas.getSvgContent().querySelectorAll('*')].some((other) =>
     other.getAttribute('se:mirror-of') !== el.id &&
-    REF_ATTRS.some((attr) => !(other === el && attr === own) && ref.test(other.getAttribute(attr) ?? '')))
+    REF_ATTRS.some((attr) => !(other === el && (own === '*' || attr === own)) && ref.test(other.getAttribute(attr) ?? '')))
 }
 
 /**

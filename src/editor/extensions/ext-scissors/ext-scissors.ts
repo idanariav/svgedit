@@ -14,7 +14,7 @@
  * @license MIT
  */
 
-import { isCuttable } from '@svgedit/svgcanvas/core/path-cut.ts'
+import { canCutPath } from '@svgedit/svgcanvas/core/path-cut.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { toolSpace, overlayElement } from '../../toolSpace.ts'
 
@@ -43,10 +43,10 @@ export default defineFeature({
 
     /** The paths a click works on: the cuttable ones among the selection, else the one under the pointer. */
     const pickTargets = (ev: import('@svgedit/svgcanvas').ToolEvent): Element[] => {
-      const selected = svgCanvas.getSelectedElements().filter(isCuttable)
+      const selected = svgCanvas.getSelectedElements().filter(canCutPath)
       if (selected.length) return selected
       const under = svgCanvas.getMouseTarget(ev.event)
-      return isCuttable(under) ? [under] : []
+      return canCutPath(under) ? [under] : []
     }
 
     /** The element's screen → local mapping, and the click radius in its own units. */

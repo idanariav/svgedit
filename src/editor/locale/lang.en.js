@@ -625,6 +625,7 @@ export default {
     // A step name is looked up by its slug (`stepSlug`, src/editor/historyLabels.ts); one that is not here is shown as written.
     steps: {
       change_text: 'Edit text',
+      change_stroke_width: 'Change stroke-width',
       delete_point: 'Delete point',
       radius: 'Radius',
       arc: 'Arc',

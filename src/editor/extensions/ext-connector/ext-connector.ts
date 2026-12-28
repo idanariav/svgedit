@@ -134,15 +134,6 @@ export default defineFeature({
     }
     const centreOf = (bb: BBox): Pt => ({ x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 })
 
-    // Save the original groupSelectedElements method
-    const originalGroupSelectedElements = svgCanvas.groupSelectedElements
-
-    // Override the original groupSelectedElements to leave bound connectors out of a new group (they follow their shapes).
-    svgCanvas.groupSelectedElements = function (...args) {
-      svgCanvas.removeFromSelection(getBoundConnectors())
-      return originalGroupSelectedElements.apply(this, args)
-    }
-
     // Save the original moveSelectedElements method
     const originalMoveSelectedElements = svgCanvas.moveSelectedElements
 
@@ -564,12 +555,16 @@ export default defineFeature({
       if (start && end) routeConnector(line, boxIn(start), boxIn(end))
     }
 
-    /** updateConnectors — re-route every connector bound to one of `elems`, to a child of one or to a parent of one. */
+    /**
+     * updateConnectors — re-route every connector bound to one of `elems`, to a child of one or to a parent of one, and
+     * every connector inside one of them (a group holding a connector moves it away from its shapes).
+     */
     const updateConnectors = (elems: (Element | null)[] = []): void => {
       for (const line of getBoundConnectors()) {
         const { start, end } = getBindIds(line)
-        const touched = [targetOf(start), targetOf(end)].some((target) =>
-          target !== null && elems.some((el) => el !== null && (el.contains(target) || target.contains(el))))
+        const touched = elems.some((el) => el !== null && el !== line && el.contains(line)) ||
+          [targetOf(start), targetOf(end)].some((target) =>
+            target !== null && elems.some((el) => el !== null && (el.contains(target) || target.contains(el))))
         if (touched) routeAny(line)
       }
     }

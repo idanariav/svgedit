@@ -21,6 +21,7 @@ import { insertAnchor } from './path-edit.ts'
 import { removeIds } from './model/edit.ts'
 import { LIVE_ATTRS } from './path-join.ts'
 import { remapReferences } from './dom-utils.ts'
+import { ARROW_D_ATTR, ARROW_TRIM_ATTR } from './arrow-align.ts'
 
 /** A parameter this close to a node's end of a segment is the node itself. */
 const NODE_EPS = 1e-3
@@ -119,7 +120,17 @@ export const cutSubpath = (sp: SubPath, seg: number, t: number, remove: boolean)
   return [open(head), open(tail)]
 }
 
-/** Whether the scissors can work on this element: a path whose `d` is its own (no live source behind it). */
+/** The path data a cut works on: the untrimmed centre line of a path with its head on the end, else its own `d`. */
+const cutSource = (elem: Element): string => elem.getAttribute(ARROW_D_ATTR) || elem.getAttribute('d') || ''
+
+/**
+ * Whether the scissors can cut this element. Besides `isCuttable` paths: one whose only live source is its aligned
+ * arrowheads' centre line, which is cut and trimmed again (VectorCraft's heads are stroke options, never geometry).
+ */
+export const canCutPath = (elem: Element | null | undefined): boolean =>
+  !!elem && elem.tagName === 'path' && !LIVE_ATTRS.some((a) => a !== ARROW_D_ATTR && elem.hasAttribute(a))
+
+/** Whether the path's `d` is its own (no live source behind it), so that it can be edited in place. */
 export const isCuttable = (elem: Element | null | undefined): boolean =>
   !!elem && elem.tagName === 'path' && !LIVE_ATTRS.some((a) => elem.hasAttribute(a))
 
@@ -138,11 +149,12 @@ export const createPathCut = (canvas: SvgCanvas): PathCutApi => {
   const svgCanvas = canvas
 
   const findCutSpot = (elem: Element, point: Pt, tolerance: number): CutSpot | null =>
-    isCuttable(elem) ? nearestOnPath(parseAnchors(elem.getAttribute('d') || '', CLOSE_TOL), point, tolerance) : null
+    canCutPath(elem) ? nearestOnPath(parseAnchors(cutSource(elem), CLOSE_TOL), point, tolerance) : null
 
   const cutPathAt = (elem: Element, point: Pt, { tolerance, remove = false }: { tolerance: number, remove?: boolean }): Element[] | null => {
-    if (!isCuttable(elem)) return null
-    const subpaths = parseAnchors(elem.getAttribute('d') || '', CLOSE_TOL)
+    if (!canCutPath(elem)) return null
+    const aligned = elem.hasAttribute(ARROW_D_ATTR)
+    const subpaths = parseAnchors(cutSource(elem), CLOSE_TOL)
     const spot = nearestOnPath(subpaths, point, tolerance)
     if (!spot) return null
     const pieces = cutSubpath(subpaths[spot.sub], spot.seg, spot.t, remove)
@@ -163,13 +175,13 @@ export const createPathCut = (canvas: SvgCanvas): PathCutApi => {
         result.length = 0
         return
       }
-      svgCanvas.setElementAttributes(label, elem, { d: anchorsToD(next) })
+      svgCanvas.setElementAttributes(label, elem, { d: anchorsToD(next), ...(aligned ? { [ARROW_D_ATTR]: null, [ARROW_TRIM_ATTR]: null } : {}) })
       if (alone && elem.parentNode) {
-        // The new piece gets arrowheads of its own, as a clone does: shared, one piece's colour or head changes the other's.
-        const heads = svgCanvas.getReferencedDefElements([elem])
-          .filter((def) => def.tagName === 'marker')
+        // The new piece gets arrowheads and effects of its own, as a clone does: shared, one piece's change is the other's.
+        const own = svgCanvas.getReferencedDefElements([elem])
+          .filter((def) => def.tagName === 'marker' || def.tagName === 'filter')
           .map((def) => def.cloneNode(true) as Element)
-        const idMap = svgCanvas.remapElementIdsAndRefs(heads, () => svgCanvas.getNextId())
+        const idMap = svgCanvas.remapElementIdsAndRefs(own, () => svgCanvas.getNextId())
         const attr: Record<string, string> = {}
         for (const name of elem.getAttributeNames()) attr[name] = elem.getAttribute(name) as string
         attr.id = svgCanvas.getNextId()
@@ -178,10 +190,11 @@ export const createPathCut = (canvas: SvgCanvas): PathCutApi => {
         if (twin) remapReferences([twin], idMap)
         const defs = svgCanvas.findDefs()
         const [placed] = twin
-          ? svgCanvas.insertLooseElements([{ parent: elem.parentNode as Element, el: twin, before: elem.nextSibling as Element | null }, ...heads.map((el) => ({ parent: defs, el }))], label)
+          ? svgCanvas.insertLooseElements([{ parent: elem.parentNode as Element, el: twin, before: elem.nextSibling as Element | null }, ...own.map((el) => ({ parent: defs, el }))], label)
           : []
         if (placed) result.push(placed)
       }
+      if (aligned) for (const piece of result) svgCanvas.syncArrowAlign(piece)
     })
     return result
   }

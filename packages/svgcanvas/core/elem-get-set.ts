@@ -520,6 +520,21 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     return elems
   }
 
+  /**
+   * Run `write`, which sets `stroke-width`. A width stroke (profile, taper, brush) is an outline its width is a factor of,
+   * so with one among `elems` each is drawn again at its new width, in the same undo step.
+   */
+  const withWidthStrokes = (elems: Element[], widths: Array<[Element, number]>, write: () => void): void => {
+    if (!elems.some((el) => el.hasAttribute('se:taper-d'))) {
+      write()
+      return
+    }
+    svgCanvas.transact('Change stroke-width', () => {
+      write()
+      for (const [el, width] of widths) svgCanvas.resizeWidthStroke(el, width)
+    })
+  }
+
   const setStrokeWidthMethod = (val: number): void => {
     if (val === 0 && ['line', 'path'].includes(svgCanvas.getMode())) {
       svgCanvas.setStrokeWidth(1)
@@ -529,10 +544,12 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 
     const elems = strokeTargets()
     if (elems.length > 0) {
-      svgCanvas.changeSelectedAttribute('stroke-width', val, elems)
-      // Paint the stroke beneath the fill so it grows outward rather than
-      // shrinking the visible fill (matters most for outlined text).
-      svgCanvas.changeSelectedAttribute('paint-order', 'stroke', elems)
+      withWidthStrokes(elems, Number.isFinite(Number(val)) ? elems.map((el) => [el, Number(val)]) : [], () => {
+        svgCanvas.changeSelectedAttribute('stroke-width', val, elems)
+        // Paint the stroke beneath the fill so it grows outward rather than
+        // shrinking the visible fill (matters most for outlined text).
+        svgCanvas.changeSelectedAttribute('paint-order', 'stroke', elems)
+      })
     }
   }
 
@@ -547,7 +564,11 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       if (next === own) return []
       return [{ el, attrs: { 'stroke-width': String(next), 'paint-order': 'stroke' } as Record<string, string | null> }]
     })
-    return svgCanvas.setElementsAttributes('Change stroke-width', entries)
+    let changed = false
+    withWidthStrokes(entries.map(({ el }) => el), entries.map(({ el, attrs }) => [el, Number(attrs['stroke-width'])]), () => {
+      changed = svgCanvas.setElementsAttributes('Change stroke-width', entries)
+    })
+    return changed
   }
 
   /**

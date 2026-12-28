@@ -146,8 +146,10 @@ transform-origin: <px>"` on the `<text>`. A save and reopen keep it now, but the
   `transform-box: fill-box` does not cure it (tried);
 - the model, the selection maths and other SVG viewers know nothing of it.
 
-The proper fix is a perspective that is geometry: the `perspective` live effect on the text's outlines, or retiring the
-spins. A design decision, not made here.
+The proper fix is VectorCraft's: the type stays editable and its outlines are made and projected when it is drawn
+(`crates/effects/src/reshape.rs`, `reshape` with `n.projection()` over `symbol_art` outlines). svgedit's live effects
+rewrite a path's `d` and have no drawn-from-text stage, so this needs a text source behind outlined geometry (or the
+spins are retired). A feature-sized piece of work, not started.
 
 ## A duplicated repeat source keeps the original's repeat key (2026-12-23, not reproduced)
 
