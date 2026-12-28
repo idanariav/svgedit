@@ -59,7 +59,6 @@ export interface PressContext {
   shift: boolean
   /** Alt / Option held */
   alt: boolean
-  rightClick: boolean
   probes: PressProbes
 }
 
@@ -147,7 +146,7 @@ export const PRESS_RULES: readonly Rule[] = Object.freeze([
 /** The target of a press: the native hit, as the rules rank it. */
 export const resolvePressTarget = (ctx: PressContext): PressTarget => {
   let cur: PressTarget = { target: ctx.hit, clickSelect: null, rule: 'hit' }
-  if (ctx.mode !== 'select' || ctx.rightClick) return cur
+  if (ctx.mode !== 'select') return cur
   for (const rule of PRESS_RULES) {
     const out = rule.apply(ctx, cur)
     if (out) cur = { ...cur, ...out, rule: rule.name }

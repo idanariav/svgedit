@@ -581,13 +581,27 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     return inZone ? rotate : null
   }
 
+  /** The Pen's draft, node editing or text editing is open: its object is the session's, and selecting another ends it. */
+  const inEditSession = (): boolean => ['path', 'pathedit', 'textedit'].includes(svgCanvas.getCurrentMode())
+
+  /**
+   * The selection a right-click leaves for the context menu: the one there is, so the menu acts on what was chosen
+   * whatever lies under the pointer, else the element under the pointer.
+   */
+  const selectForMenu = (hit: Element): void => {
+    if (svgCanvas.getSelectedElements().some(Boolean)) return
+    if (hit === svgCanvas.getSvgRoot() || hit === svgCanvas.selectorManager.selectorParentGroup || hit === svgCanvas.getCurrentGroup()) return
+    svgCanvas.addToSelection([hit])
+    svgCanvas.pathActions.clear()
+  }
+
   /**
    * What a select-mode press at `evt` is on: the native hit `hit`, ranked by the press rules (core/press-target.ts: prefer a
    * selected element under it, a stroke within reach, an area text's empty box, the selection's box, Alt's select-behind).
    * `x` / `y` are the press in the space the drawing is edited in (the entered group's). The press and the hover share it, so
    * what the hover outlines is what a click would select.
    */
-  const pressTargetFor = (evt: MouseEvent, hit: Element, x: number, y: number, rightClick: boolean): PressTarget => {
+  const pressTargetFor = (evt: MouseEvent, hit: Element, x: number, y: number): PressTarget => {
     const svgRoot = svgCanvas.getSvgRoot()
     const selectedElements = svgCanvas.getSelectedElements()
     return resolvePressTarget({
@@ -598,7 +612,6 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       selected: selectedElements.filter(Boolean),
       shift: evt.shiftKey,
       alt: evt.altKey,
-      rightClick,
       probes: {
         elementsAt: () => document.elementsFromPoint(evt.clientX, evt.clientY).map((n) => svgCanvas.clipMask.sourceOf(n) ?? n),
         stackAt: () => {
@@ -640,7 +653,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     let hit = svgCanvas.getMouseTargetFromNode(document.elementFromPoint(evt.clientX, evt.clientY))
     if (!hit) return null
     if (hit.tagName === 'a' && hit.childNodes.length === 1) hit = hit.firstChild as Element
-    const { target } = pressTargetFor(evt, hit, x, y, false)
+    const { target } = pressTargetFor(evt, hit, x, y)
     return target === svgCanvas.getSvgRoot() || target === svgCanvas.selectorManager.selectorParentGroup ? null : target
   }
 
@@ -669,13 +682,8 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
 
     evt.preventDefault()
 
-    if (rightClick) {
-      if (svgCanvas.getCurrentMode() === 'path') {
-        return
-      }
-      svgCanvas.setCurrentMode('select')
-      svgCanvas.setLastClickPoint(pt)
-    }
+    // where the context menu's Paste lands
+    if (rightClick) svgCanvas.setLastClickPoint(pt)
 
     let x = mouseX / zoom
     let y = mouseY / zoom
@@ -740,10 +748,17 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       mouseTarget = svgCanvas.getMouseTarget(evt)
     }
 
+    // A right-click opens the menu; it is not the tool's press. The tool, the path or text being edited and a drawing in
+    // progress stay as they are. A selection stays for the menu to act on; with none, what is under the pointer is selected.
+    if (rightClick) {
+      if (!inEditSession()) selectForMenu(mouseTarget)
+      return
+    }
+
     // What the press is on: the native hit, ranked by the press rules (core/press-target.ts: prefer a selected element under
     // it, a stroke within reach, an area text's empty box, the selection's box). `clickSelect` is what the release selects
     // when the press never became a drag (event-select.ts `up`).
-    const press = pressTargetFor(evt, mouseTarget, x, y, rightClick)
+    const press = pressTargetFor(evt, mouseTarget, x, y)
     mouseTarget = press.target
     const clickSelect = press.clickSelect
     pressRule = press.rule
@@ -802,11 +817,11 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     // (a press writes nothing on what it lands on: the DOM paths of a drag and a resize fold a shape's transform list into one
     // matrix where they begin, `consolidateTransformList`; roadmap R12)
     // A registered tool (core/tool-registry.js) may take the press; it can still decline.
-    if (!rightClick && svgCanvas.toolPointerDown?.(evt)) return
+    if (svgCanvas.toolPointerDown?.(evt)) return
 
     switch (svgCanvas.getCurrentMode()) {
       case 'select':
-        eventSelect.down(evt, { mouseTarget, svgRoot, rightClick, selectedElements, zoom, clickSelect })
+        eventSelect.down(evt, { mouseTarget, svgRoot, selectedElements, zoom, clickSelect })
         break
       case 'zoom':
         eventZoom.down(evt, { realX, realY, zoom })
@@ -818,7 +833,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       case 'text':
         // A press on an existing text edits it (caret at the press), as the Text tool does in other editors; on
         // touch it is the only way in, there is no double-click from Select.
-        if (!rightClick && mouseTarget.tagName === 'text') {
+        if (mouseTarget.tagName === 'text') {
           svgCanvas.setTextFreshCreate(false)
           svgCanvas.selectOnly([mouseTarget], true)
           svgCanvas.textActions.select(mouseTarget as SVGTextElement, pt.x, pt.y)
@@ -826,7 +841,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
           break
         }
         // A press on an open or unfilled path puts the text on it, starting where the press is.
-        if (!rightClick && mouseTarget.tagName === 'path' && mouseTarget.getAttribute('fill') === 'none' && !mouseTarget.closest('defs')) {
+        if (mouseTarget.tagName === 'path' && mouseTarget.getAttribute('fill') === 'none' && !mouseTarget.closest('defs')) {
           const ctm = (mouseTarget as SVGGraphicsElement).getScreenCTM()
           const local = ctm && new DOMPoint(evt.clientX, evt.clientY).matrixTransform(ctm.inverse())
           const created = local && svgCanvas.createTextOnPath(mouseTarget, local.x, local.y)

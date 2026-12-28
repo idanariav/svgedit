@@ -34,7 +34,6 @@ const makeCtx = (overrides) => ({
   selected: true,
   mouseTarget: null,
   svgRoot: null,
-  rightClick: false,
   x: 0,
   y: 0,
   zoom: 1,
@@ -358,10 +357,5 @@ describe('event-select the shape a press has just selected', () => {
     expect(svgCanvas.activeGesture().state.justSelected).toBe(shape)
     svgCanvas.cancelGesture('focus lost')
     expect(svgCanvas.activeGesture()).toBeNull()
-  })
-
-  it('is kept nowhere by a right-click, which has no gesture', () => {
-    // the mock has no setJustSelected: writing it anywhere else would throw
-    expect(press({ mouseTarget: {}, rightClick: true }).activeGesture()).toBeNull()
   })
 })

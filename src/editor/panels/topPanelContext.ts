@@ -118,7 +118,6 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
       : null
 
   const isNode = currentMode === 'pathedit'
-  const menuItems = $id('se-cmenu_canvas')
 
   // The selection-panel dispatch below is one big step: pathedit-node mode
   // exits it early (skipTail), preserving that original short-circuit
@@ -412,16 +411,6 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
           }
         }
 
-        menuItems?.setAttribute(
-          (tagName === 'g' ? 'en' : 'dis') + 'ablemenuitems',
-          '#ungroup'
-        )
-        menuItems?.setAttribute(
-          (tagName === 'g' || !topPanel.multiselected ? 'dis' : 'en') +
-            'ablemenuitems',
-          '#group'
-        )
-
         // if (elem)
       } else if (topPanel.multiselected) {
         // Check if all selected elements are 'text' nodes, if yes enable text panel
@@ -441,18 +430,12 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
         // Switch Layers only applies to exactly two selected elements
         $req('arrange_switch').style.display =
           selElems.filter(Boolean).length === 2 ? '' : 'none'
-        menuItems?.setAttribute('enablemenuitems', '#group,#add_to_shape_library')
-        menuItems?.setAttribute('disablemenuitems', '#ungroup')
       } else {
         // Nothing selected: the Properties panel shows the document (its size; the defaults for new shapes follow)
         topPanel.setSidepanelVisible('sidepanel_document', true)
         const res = topPanel.editor.svgCanvas.getResolution()
         $req('doc_width').value = res.w
         $req('doc_height').value = res.h
-        menuItems?.setAttribute(
-          'disablemenuitems',
-          '#delete,#cut,#copy,#group,#ungroup,#move_front,#move_up,#move_down,#move_back,#add_to_shape_library'
-        )
       }
     }]
   ])
@@ -480,20 +463,13 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
     }],
     // The current tool's options may depend on the selection (the Blend tool shows the selected blend's).
     ['toolOptions', () => refreshToolOptions(topPanel.editor)],
-    ['layerAndMenuState', () => {
+    ['layerState', () => {
       if ((elem && !isNode) || topPanel.multiselected) {
         // update the selected elements' layer
         $req('selLayerNames').removeAttribute('disabled')
         const layerId = topPanel.editor.svgCanvas.getCurrentDrawing().getCurrentLayer()?.id ?? ''
         $req('selLayerNames').value = layerId
         $req('selLayerNames').setAttribute('value', layerId)
-
-        // Enable regular menu options
-        const canCMenu = $id('se-cmenu_canvas')
-        canCMenu?.setAttribute(
-          'enablemenuitems',
-          '#delete,#cut,#copy,#move_front,#move_up,#move_down,#move_back,#add_to_shape_library'
-        )
       } else {
         $req('selLayerNames').setAttribute('disabled', 'disabled')
       }

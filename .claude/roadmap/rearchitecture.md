@@ -281,7 +281,7 @@ What made the first 3,000 cheap, and is what new code should use:
   with `;`.
 - The `Editor` / `EditorStartup` split: `EditorStartup` is the base class that builds the editor in `init()`, and that code calls members only the
   subclass `Editor` defines. `init()` and `extAndLocaleFunc()` are annotated `@this {EditorInstance}` (the subclass) rather than the base calling through
-  casts, the members both classes set late are declared as typed class fields (`workarea`, `$svgEditor`, `canvMenu`, …), and the strict config turns
+  casts, the members both classes set late are declared as typed class fields (`workarea`, `$svgEditor`, …), and the strict config turns
   `strictPropertyInitialization` off for that reason (a constructor, then an async `init()`). Merging the two classes would be cleaner still.
 - `svgCanvas.bind(event, handler)` is generic in the payload (`bind<Arg>`): the handler states the type of the argument it expects; there is no
   per-event payload table (the extension hooks have one, `extension-hooks.ts`).

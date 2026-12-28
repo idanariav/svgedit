@@ -152,6 +152,14 @@ class PaintBox {
     return PaintBox.getPaint(svgcanvas, color, opacity * 100, type)
   }
 
+  /** The paint every one of `elems` shows for `type`, or null when they differ or one has none of its own to show. */
+  static shared (svgcanvas: import('@svgedit/svgcanvas').default, elems: Element[], type: string): Paint | null {
+    const paints = elems.map((el) => PaintBox.read(svgcanvas, el, type))
+    const key = (p: Paint | null) => p && [p.type, p.alpha, p.solidColor, (p.linearGradient ?? p.radialGradient ?? p.pattern)?.outerHTML].join()
+    const first = paints[0]
+    return first && paints.every((p) => key(p) === key(first)) ? first : null
+  }
+
   update (svgcanvas: import('@svgedit/svgcanvas').default, selectedElement: Element | null | undefined): Paint | null {
     const paint = PaintBox.read(svgcanvas, selectedElement, this.type)
     // update the rect inside #fill_color/#stroke_color

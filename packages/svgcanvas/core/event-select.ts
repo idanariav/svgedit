@@ -85,7 +85,6 @@ export interface DragBake {
 interface DownContext {
   mouseTarget: Element
   svgRoot: SVGSVGElement
-  rightClick: boolean
   selectedElements: Element[]
   zoom: number
   /** what the release selects if the press does not become a drag (event.ts) */
@@ -206,14 +205,12 @@ export const init = (canvas: SvgCanvas): {
   }
 
   const down = (evt: MouseEvent, ctx: DownContext): void => {
-    const { mouseTarget, svgRoot, rightClick, selectedElements, zoom, clickSelect } = ctx
+    const { mouseTarget, svgRoot, selectedElements, zoom, clickSelect } = ctx
     svgCanvas.setStarted(true)
     svgCanvas.setCurrentResizeMode('none')
-    if (rightClick) { svgCanvas.setStarted(false) }
 
-    // The gesture begins before the press changes the selection, so a roll-back puts the selection back too. A right-click
-    // is not a gesture: it keeps the selection for the context menu.
-    if (!rightClick && mouseTarget !== svgRoot) {
+    // The gesture begins before the press changes the selection, so a roll-back puts the selection back too.
+    if (mouseTarget !== svgRoot) {
       const state: MoveState = {
         // Alt-drag duplicates: only armed here, the clone happens in move() once the drag passes the threshold
         clone: evt.altKey,
@@ -238,7 +235,7 @@ export const init = (canvas: SvgCanvas): {
           svgCanvas.updateGroupSelector()
         }
       })
-    } else if (!rightClick) {
+    } else {
       svgCanvas.beginGesture<MarqueeState>('marquee', {
         state: {
           moved: false,
@@ -258,13 +255,8 @@ export const init = (canvas: SvgCanvas): {
     }
 
     if (mouseTarget !== svgRoot) {
-      // On right-click with an existing selection, keep that selection so the
-      // context menu acts on the already-selected element(s) instead of
-      // grabbing whatever unselected element happens to be under the cursor.
-      const keepSelectionForRightClick =
-        rightClick && selectedElements.filter(Boolean).length > 0
       // if this element is not yet selected, clear selection and select it
-      if (!selectedElements.includes(mouseTarget) && !keepSelectionForRightClick) {
+      if (!selectedElements.includes(mouseTarget)) {
         // only clear selection if shift is not pressed (otherwise, add
         // element to selection)
         if (!evt.shiftKey) {
@@ -272,8 +264,7 @@ export const init = (canvas: SvgCanvas): {
           svgCanvas.clearSelection(true)
         }
         svgCanvas.addToSelection([mouseTarget])
-        // for this press's own release (a Shift-click deselects only what was selected before it). A right-click has no
-        // gesture and no release of its own, so nothing of it is left for the next press to read.
+        // for this press's own release (a Shift-click deselects only what was selected before it)
         const move = currentMove()
         if (move) move.state.justSelected = mouseTarget
         svgCanvas.pathActions.clear()
@@ -283,7 +274,7 @@ export const init = (canvas: SvgCanvas): {
       // Note: Dummy transform insertion moved to mouseMove to avoid triggering
       // recalculateDimensions on simple clicks. The dummy transform is only needed
       // when actually starting a drag operation.
-    } else if (!rightClick) {
+    } else {
       // A Shift marquee keeps the selection it started from (it flips what it takes against it)
       if (!evt.shiftKey) svgCanvas.clearSelection()
       // Clicking empty canvas deselects, same as clicking a different element

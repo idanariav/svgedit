@@ -310,3 +310,15 @@ edit is lossless. svgedit keeps the file's markup until something rewrites it (`
   before `recalcRotatedPath` reads it. No visible symptom found (the angle panel and the rotate press restate a drifted
   turn), and Join, the pencil and the Pen leave the same drift. Fix by restating it (`normalTransform`) in one writer of
   `d`, and delete `recalcRotatedPath`.
+
+## Right-click: what the menu sweep left open (2026-12-28)
+
+- **A right-click on an unselected object, with another selected, keeps the selection** (`selectForMenu`, `core/event.ts`),
+  so the menu's Delete or Cut acts on the object chosen earlier, not the one under the pointer. It is deliberate today
+  (`clipboard.spec.js` relies on it). VectorCraft selects what is under the pointer unless it is already selected
+  (`crates/ui-egui/src/canvas/context_menu.rs`, `select_at`). Needs a product decision; the change is in `selectForMenu`.
+- **A macOS Ctrl-click opens the menu through a left press** (found by reading, not reproduced): `button` is 0, so it
+  takes the tool's press path, and the menu's Paste lands at the last real right press. Fix by setting the canvas's last
+  click point where the menu opens (`cmenuDialog.ts`), and test the Ctrl-click on the real platform.
+- **The text-on-path start handle takes a press of any button** (`core/text-path-handle.ts`, found by reading): a
+  right-press on it starts a drag. A `button !== 0` guard.

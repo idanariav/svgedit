@@ -16,7 +16,9 @@
  */
 import { t } from './locale.ts'
 import { GROUP_ORDER } from './Hotkeys.ts'
-import { selectionStrokeWidth } from './panels/BottomPanel.ts'
+import { sharedStrokeWidth } from './panels/BottomPanel.ts'
+import { selectedOf } from './commandGates.ts'
+import PaintBox from './components/PaintBox.ts'
 
 /**
  * Icons for actions that have no toolbar button of their own (keyboard-only
@@ -67,9 +69,12 @@ const makeColorControl = (type: ('fill' | 'stroke'), labelKey: string, src: stri
     return el
   },
   seed: (el: HTMLElement, editor: EditorInstance) => {
-    const picker = el as HTMLElement & { init(i18next: unknown): void, update(canvas: unknown, selected: unknown): void }
+    const picker = el as import('./components/seColorPicker.ts').SeColorPicker
     picker.init(editor.i18next)
-    picker.update(editor.svgCanvas, editor.selectedElement)
+    // the paint the selection shares; where it has none (mixed, an image), what the panel's own picker shows
+    const paint = PaintBox.shared(editor.svgCanvas, selectedOf(editor), type) ??
+      (editor.$req(`${type}_color`) as import('./components/seColorPicker.ts').SeColorPicker).requirePaintBox().paint
+    if (paint) picker.setPaint(paint)
   },
   onChange: (editor: EditorInstance) => (evt) => editor.bottomPanel.handleColorPicker(type, evt)
 })
@@ -97,7 +102,7 @@ export const VALUE_CONTROLS: Record<string, ValueControl> = {
       return el
     },
     seed: (el: HTMLElement, editor: EditorInstance) => {
-      ;(el as HTMLInputElement).value = selectionStrokeWidth(editor.selectedElement)
+      ;(el as HTMLInputElement).value = sharedStrokeWidth(selectedOf(editor))
     },
     onChange: (editor: EditorInstance) => (e) => editor.bottomPanel.changeStrokeWidth(e)
   },

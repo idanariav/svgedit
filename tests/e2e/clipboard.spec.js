@@ -35,7 +35,7 @@ test.describe('Clipboard', () => {
     // Right-click on an *unselected* element only opens the context menu for
     // whatever is already selected (so the menu can act on a multi-selection
     // without disturbing it) — a plain left-click is required first to select
-    // the intended target. See event.js's `keepSelectionForRightClick`.
+    // the intended target. See event.ts's `selectForMenu`.
     await page.locator('#testCircle').click()
     await page.locator('#testCircle').click({ button: 'right' })
     await page.locator('#cmenu_canvas a[href="#copy"]').click()

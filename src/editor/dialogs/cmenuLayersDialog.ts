@@ -1,7 +1,7 @@
 // cmenuLayersDialog.ts — `<se-cmenu-layers>` — right-click menu of the Layers panel
 import cMenuLayersDialog from './cmenuLayersDialog.html'
 import { contextMenuCss } from './contextMenu.css.js'
-import { positionContextMenu } from './positionContextMenu.ts'
+import { dismissContextMenu, positionContextMenu } from './positionContextMenu.ts'
 import { closestRoot } from '../domScope.ts'
 import { syncDialogTheme } from '../themeUtil.ts'
 import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
@@ -19,7 +19,7 @@ export class SeCMenuLayerDialog extends HTMLElement {
   _shadowRoot: ShadowRoot
   source: string
   _workarea: HTMLElement | null | undefined
-  $sidePanels: HTMLElement | null
+  _listeners: AbortController | undefined
   $dialog: HTMLUListElement
   $renameLink: HTMLAnchorElement
   $duplicateLink: HTMLAnchorElement
@@ -39,7 +39,6 @@ export class SeCMenuLayerDialog extends HTMLElement {
     // Resolved in connectedCallback once attached (see domScope.js); the
     // element isn't in the DOM yet at construction time.
     this._workarea = undefined
-    this.$sidePanels = null
     this.$dialog = (this._shadowRoot.querySelector('#cmenu_layers') as HTMLUListElement)
     this.$renameLink = (this._shadowRoot.querySelector('#se-layer-rename') as HTMLAnchorElement)
     this.$duplicateLink = (this._shadowRoot.querySelector('#se-dupe') as HTMLAnchorElement)
@@ -126,6 +125,10 @@ export class SeCMenuLayerDialog extends HTMLElement {
     this.setAttribute('leftclick', String(value))
   }
 
+  disconnectedCallback (): void {
+    this._listeners?.abort()
+  }
+
   /** @function connectedCallback */
   connectedCallback (): void {
     const current = this
@@ -133,17 +136,13 @@ export class SeCMenuLayerDialog extends HTMLElement {
     if (this.source) {
       this._workarea = (closestRoot(this).querySelector(`[id="${CSS.escape(this.source)}"]`) as HTMLElement | null)
     }
-    this.$sidePanels = closestRoot(this).querySelector('[id="sidepanels"]')
     const onMenuOpenHandler = (e: MouseEvent) => {
       e.preventDefault()
       syncDialogTheme(current)
       positionContextMenu(current.$dialog, e.clientX, e.clientY, -126)
     }
-    const onMenuCloseHandler = (e: MouseEvent) => {
-      if (e.button !== 2) {
-        current.$dialog.style.display = 'none'
-      }
-    }
+    this._listeners = new AbortController()
+    dismissContextMenu(this, this.$dialog, this._listeners.signal)
     const onMenuClickHandler = (e: Event, action: string, id: string) => {
       const triggerEvent = new CustomEvent('change', {
         detail: {
@@ -159,8 +158,6 @@ export class SeCMenuLayerDialog extends HTMLElement {
       if (this.getAttribute('leftclick') === 'true') {
         if (this._workarea) $click(this._workarea, (onMenuOpenHandler as EventListener))
       }
-      this._workarea?.addEventListener('mousedown', onMenuCloseHandler)
-      this.$sidePanels?.addEventListener('mousedown', onMenuCloseHandler)
     }
     $click(this.$renameLink, (evt) => onMenuClickHandler(evt, 'rename', this.source))
     $click(this.$duplicateLink, (evt) => onMenuClickHandler(evt, 'dupe', this.source))

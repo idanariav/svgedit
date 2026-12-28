@@ -1051,19 +1051,6 @@ contents to paste, bypassing the sessionStorage snapshot (see
   }
 
   enableOrDisableClipboard (): void {
-    let svgeditClipboard
-    try {
-      // sessionStorage is shared directly with other same-window editor
-      // instances (no propagation needed); localStorage is the flash-write
-      // used for the cross-tab `storage` event case.
-      svgeditClipboard = sessionStorage.getItem('svgedit_clipboard') || localStorage.getItem('svgedit_clipboard')
-    } catch (err) {
-      /* empty fn */
-    }
-    this.canvMenu.setAttribute(
-      (svgeditClipboard ? 'en' : 'dis') + 'ablemenuitems',
-      '#paste,#paste_in_place'
-    )
     // Paste follows the clipboard: refresh every `command=` control (paste commands are gated on it).
     this.commands?.refreshEnablement()
   }

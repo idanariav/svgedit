@@ -1,3 +1,5 @@
+// positionContextMenu.ts — Where a right-click menu opens and what closes it.
+
 /**
  * Position a `position: fixed` context menu at the given viewport coordinates,
  * keeping it inside the viewport.
@@ -31,4 +33,29 @@ export const positionContextMenu = (dialog: HTMLElement, clientX: number, client
   // Convert the viewport target back into the containing block's coordinates.
   dialog.style.left = (vx - blockLeft) + 'px'
   dialog.style.top = (vy - blockTop) + 'px'
+}
+
+/**
+ * Close an open context menu the way it is expected to go: a press anywhere else (a panel, the toolbar, the canvas, where
+ * a right-click then opens it anew), Escape, or a key meant for the drawing, which would leave its rows and values stale.
+ * (VectorCraft's canvas menu is closed by the same, crates/ui-egui/src/canvas/context_menu.rs.)
+ * @param host the element that holds the menu
+ * @param menu the menu itself; it is open while displayed
+ * @param signal removes the listeners
+ */
+export const dismissContextMenu = (host: Element, menu: HTMLElement, signal: AbortSignal): void => {
+  // the colour dialog a swatch in the menu opened is part of it
+  const inside = (e: Event) => e.composedPath().some((n) => n === host || (n as Element).localName === 'se-color-dialog')
+  const close = () => { menu.style.display = 'none' }
+  document.addEventListener('mousedown', (e) => { if (!inside(e)) close() }, { capture: true, signal })
+  // capture, so Escape closes the menu before it leaves a group or a tool
+  document.addEventListener('keydown', (e) => {
+    if (menu.style.display !== 'block') return
+    if (e.key === 'Escape') {
+      close()
+      e.stopPropagation()
+    } else if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key) && !inside(e)) {
+      close()
+    }
+  }, { capture: true, signal })
 }

@@ -21,6 +21,15 @@ export const selectionStrokeWidth = (elem: Element | null | undefined): string =
   return common ?? ''
 }
 
+/**
+ * The Width field's value for a selection: the width its objects share, blank when they differ (a step then moves each from
+ * its own); 1 with nothing selected.
+ */
+export const sharedStrokeWidth = (elems: Element[]): string => {
+  const [first = '1', ...rest] = elems.map(selectionStrokeWidth)
+  return rest.every((width) => width === first) ? first : ''
+}
+
 /*
  * register actions for left panel
  */

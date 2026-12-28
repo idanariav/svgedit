@@ -32,8 +32,8 @@ const viewCentre = (page) => page.evaluate(() => {
   }
 })
 
-/** A right-click at a document point (the context menu's paste point), then the menu closed again. */
-const rightClickAt = async (page, x, y) => {
+/** A right-click at a document point (the context menu's paste point). */
+const openMenuAt = async (page, x, y) => {
   const at = await page.evaluate(([px, py]) => {
     const root = document.querySelector('#svgroot').getBoundingClientRect()
     const content = document.querySelector('#svgcontent')
@@ -41,6 +41,11 @@ const rightClickAt = async (page, x, y) => {
     return { x: root.left + Number(content.getAttribute('x')) + px * zoom, y: root.top + Number(content.getAttribute('y')) + py * zoom }
   }, [x, y])
   await page.mouse.click(at.x, at.y, { button: 'right' })
+}
+
+/** The same, then the menu closed again. */
+const rightClickAt = async (page, x, y) => {
+  await openMenuAt(page, x, y)
   await page.keyboard.press('Escape')
 }
 
@@ -79,9 +84,9 @@ test.describe('one entry point per intent (R10)', () => {
 
     test('the context menu\'s Paste pastes where it was opened', async ({ page }) => {
       await copySrc(page)
-      await rightClickAt(page, 400, 300)
+      await openMenuAt(page, 400, 300)
       const before = await undoSize(page)
-      await page.evaluate(() => document.getElementById('se-cmenu_canvas').dispatchEvent(new CustomEvent('change', { detail: { trigger: 'paste' } })))
+      await page.locator('#cmenu_canvas a[href="#paste"]').click()
       const at = await centreOf(page, await pasted(page))
       expect(Math.abs(at.x - 400)).toBeLessThan(2)
       expect(Math.abs(at.y - 300)).toBeLessThan(2)
@@ -123,19 +128,19 @@ test.describe('one entry point per intent (R10)', () => {
 
     test('every paste goes through the paste command (the debug log names it)', async ({ page }) => {
       await copySrc(page)
-      const actions = await page.evaluate(() => {
+      await page.evaluate(() => {
         const e = window.svgEditor
-        const seen = []
+        const seen = window.seen = []
         const run = e.commands.run.bind(e.commands)
         e.commands.run = (id, ...rest) => { seen.push(id); return run(id, ...rest) }
         e.$container.focus()
         const clipboardData = new DataTransfer()
         clipboardData.setData('text/plain', sessionStorage.getItem(e.svgCanvas.getClipboardID()))
         e.$container.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
-        document.getElementById('se-cmenu_canvas').dispatchEvent(new CustomEvent('change', { detail: { trigger: 'paste' } }))
-        return seen
       })
-      expect(actions).toEqual(['paste', 'paste'])
+      await openMenuAt(page, 400, 300)
+      await page.locator('#cmenu_canvas a[href="#paste"]').click()
+      expect(await page.evaluate(() => window.seen)).toEqual(['paste', 'paste'])
     })
   })
 

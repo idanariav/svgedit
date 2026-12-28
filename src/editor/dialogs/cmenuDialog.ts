@@ -1,7 +1,7 @@
 // cmenuDialog.ts — Canvas quick-action menu (`se-cmenu_canvas-dialog`) — replaces the old static right-click menu
 import cMenuDialogHTML from './cmenuDialog.html'
 import { contextMenuCss } from './contextMenu.css.js'
-import { positionContextMenu } from './positionContextMenu.ts'
+import { dismissContextMenu, positionContextMenu } from './positionContextMenu.ts'
 import { closestRoot, requireOwnerEditor } from '../domScope.ts'
 import { syncDialogTheme } from '../themeUtil.ts'
 import { fetchSvgEl } from '../components/svgIconLoader.ts'
@@ -10,8 +10,7 @@ import { formatCanonicalShortcut } from '../Hotkeys.ts'
 import {
   getFavoriteMeta,
   isValueControl,
-  VALUE_CONTROLS,
-  runFavoriteTrigger
+  VALUE_CONTROLS
 } from '../favoriteActions.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
@@ -20,11 +19,8 @@ import type { i18n } from 'i18next'
 const template = document.createElement('template')
 template.innerHTML = `<style>${contextMenuCss}</style>${cMenuDialogHTML}`
 
-// Actions that stay available with no selection; everything else is disabled
-// when nothing is selected (mirrors the original context menu's behaviour).
-const ALWAYS_ENABLED = new Set([
-  'paste', 'paste_in_place', 'select_all', 'zoom_in', 'zoom_out', 'zoom_fit'
-])
+// What the menu adds to a command it runs: Paste lands where the menu was opened (the Edit menu's lands in the centre).
+const MENU_PARAMS: Record<string, Record<string, unknown>> = { paste: { at: 'pointer' } }
 
 /**
  * Canvas quick-action menu. On right-click it rebuilds itself from the user's
@@ -40,8 +36,7 @@ export class SeCMenuDialog extends HTMLElement {
   $dialog: HTMLUListElement
   i18next: i18n | null
 
-  _workarea: HTMLElement | null
-  _onKeydown: ((e: KeyboardEvent) => void) | undefined
+  _listeners: AbortController | undefined
 
   /**
     * @function constructor
@@ -51,9 +46,6 @@ export class SeCMenuDialog extends HTMLElement {
     // create the shadowDom and insert the template
     this._shadowRoot = this.attachShadow({ mode: 'open' })
     this._shadowRoot.append(template.content.cloneNode(true))
-    // Resolved in connectedCallback (the element isn't attached yet here, so
-    // its owning editor container can't be found at construction time).
-    this._workarea = null
     this.$dialog = (this._shadowRoot.querySelector('#cmenu_canvas') as HTMLUListElement)
     this.i18next = null
   }
@@ -67,31 +59,19 @@ export class SeCMenuDialog extends HTMLElement {
     const current = this
     // Now attached: bind to this editor's own workarea (see domScope.js).
     const workarea = closestRoot(this).querySelector('[id="workarea"]') as HTMLElement
-    this._workarea = workarea
-    const onMenuOpenHandler = (e: MouseEvent) => {
+    this._listeners = new AbortController()
+    const { signal } = this._listeners
+    workarea.addEventListener('contextmenu', (e: MouseEvent) => {
       e.preventDefault()
       syncDialogTheme(current)
       current._build()
       positionContextMenu(current.$dialog, e.clientX, e.clientY)
-    }
-    const onMenuCloseHandler = (e: MouseEvent) => {
-      // Right-clicks (button 2) reposition rather than close.
-      if (e.button !== 2) current._hide()
-    }
-    workarea.addEventListener('contextmenu', onMenuOpenHandler)
-    workarea.addEventListener('mousedown', onMenuCloseHandler)
-    // Escape dismisses an open menu (capture, so it wins over other Escape handlers).
-    this._onKeydown = (e) => {
-      if (e.key === 'Escape' && current.$dialog.style.display === 'block') {
-        current._hide()
-        e.stopPropagation()
-      }
-    }
-    document.addEventListener('keydown', this._onKeydown, true)
+    }, { signal })
+    dismissContextMenu(this, this.$dialog, signal)
   }
 
   disconnectedCallback (): void {
-    if (this._onKeydown) document.removeEventListener('keydown', this._onKeydown, true)
+    this._listeners?.abort()
   }
 
   _hide (): void {
@@ -102,15 +82,15 @@ export class SeCMenuDialog extends HTMLElement {
   _build () {
     const editor = requireOwnerEditor(this)
     this.$dialog.replaceChildren()
-    const hasSelection = !!(editor.selectedElement || editor.multiselected)
+    // a value control sets the selection's look, so it needs one; a command says itself whether it can run
+    const hasSelection = editor.svgCanvas.getSelectedElements().some(Boolean)
     let rendered = 0
     loadFavorites().forEach((id) => {
       const meta = getFavoriteMeta(editor, id)
       if (!meta) return
-      const disabled = !hasSelection && !ALWAYS_ENABLED.has(id)
       const li = isValueControl(id)
-        ? this._valueRow(editor, id, meta, disabled)
-        : this._triggerRow(editor, id, meta, disabled)
+        ? this._valueRow(editor, id, meta, !hasSelection)
+        : this._triggerRow(editor, id, meta)
       this.$dialog.append(li)
       rendered++
     })
@@ -123,9 +103,15 @@ export class SeCMenuDialog extends HTMLElement {
   }
 
   /** A one-shot trigger row (icon + label). */
-  _triggerRow (editor: EditorInstance, id: string, meta: NonNullable<ReturnType<typeof getFavoriteMeta>>, disabled: boolean): HTMLLIElement {
+  _triggerRow (editor: EditorInstance, id: string, meta: NonNullable<ReturnType<typeof getFavoriteMeta>>): HTMLLIElement {
     const li = document.createElement('li')
-    if (disabled) li.classList.add('disabled')
+    const params = MENU_PARAMS[id] ?? {}
+    const state = editor.commands.isEnabled(id, params)
+    if (state !== true) {
+      li.classList.add('disabled')
+      // why, where the command says (a wrapped button's bare 'disabled' says nothing)
+      if (state !== 'disabled' && state !== 'unavailable') li.title = state
+    }
     const a = document.createElement('a')
     a.href = `#${id}`
     const icon = document.createElement('span')
@@ -147,7 +133,7 @@ export class SeCMenuDialog extends HTMLElement {
     $click(a, (e) => {
       e.preventDefault()
       this._hide()
-      runFavoriteTrigger(editor, id)
+      editor.commands.tryRun(id, params, 'context-menu')
     })
     return li
   }

@@ -17,7 +17,7 @@ const text = el('text') // an area text
 const rotateGrip = el('rotateGrip') // the selection's rotate handle
 
 /** A press: what the native hit test found, what is selected, and what the probes would answer. */
-const press = ({ hit = root, selected = [], shift = false, alt = false, stack = [], rightClick = false, mode = 'select', under = [], near = null, areaText = null, inBox = false, openPath = [], inRotateZone = false } = {}) =>
+const press = ({ hit = root, selected = [], shift = false, alt = false, stack = [], mode = 'select', under = [], near = null, areaText = null, inBox = false, openPath = [], inRotateZone = false } = {}) =>
   resolvePressTarget({
     mode,
     hit,
@@ -26,7 +26,6 @@ const press = ({ hit = root, selected = [], shift = false, alt = false, stack = 
     selected,
     shift,
     alt,
-    rightClick,
     probes: {
       stackAt: () => stack,
       elementsAt: () => under,
@@ -74,8 +73,6 @@ describe('press target rules', () => {
       { hit: root, selected: [line, blue], inBox: true, openPath: [line] }, {}, { target: 'line', clickSelect: null, rule: 'selection-box' }],
     ['Shift on empty canvas inside the box starts a marquee', { hit: root, selected: [blue], inBox: true, shift: true }, {}, { target: 'root', clickSelect: null, rule: 'hit' }],
     ['a grip is a grip, whatever is near it', { hit: grips, selected: [blue], near: line, under: [blue] }, {}, { target: 'grips', clickSelect: null, rule: 'hit' }],
-    ['a right-click keeps what was hit (the context menu acts on the selection)',
-      { hit: red, selected: [blue], under: [red, blue], near: line, rightClick: true }, {}, { target: 'red', clickSelect: null, rule: 'hit' }],
     ['an Alt-click with nothing selected there selects the topmost',
       { hit: red, alt: true, stack: [red, blue] }, {}, { target: 'red', clickSelect: 'red', rule: 'select-behind' }],
     ['an Alt-click on the selected top shape selects the one under it',

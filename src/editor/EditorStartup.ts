@@ -110,7 +110,6 @@ class EditorStartup {
   /** The scrolling area around the canvas. */ workarea: HTMLDivElement
   /** The `.svg_editor` root the template adds to the container. */ $svgEditor: HTMLElement
   /** The element the editor is mounted in. */ $container: HTMLElement
-  /** The canvas right-click menu. */ canvMenu: HTMLElement
   /** The window an export opens. */ exportWindow: Window | null
   /** The one selected element, `null` for none or several. */ selectedElement: Element | null
   /** Several elements are selected. */ multiselected: boolean
@@ -366,7 +365,6 @@ class EditorStartup {
     initPanel('mobileShell', () => this.mobileShell.init())
 
     const { undoMgr } = this.svgCanvas
-    this.canvMenu = $req('se-cmenu_canvas')
     this.exportWindow = null
     this.defaultImageURL = `${this.configObj.curConfig.imgPath}/logo.svg`
     const zoomInIcon = 'crosshair'
@@ -914,51 +912,6 @@ class EditorStartup {
         this.saveSourceEditor(e)
       }
     })
-    $req('se-cmenu_canvas').addEventListener('change', (e) => {
-      const action = (e as CustomEvent)?.detail?.trigger
-      switch (action) {
-        // the clipboard and delete run their commands, as the keys and the menus do (roadmap R10); Paste lands where the menu
-        // was opened
-        case 'delete':
-          this.commands.tryRun('delete_selected', {}, 'context-menu')
-          break
-        case 'cut':
-          this.commands.tryRun('cut', {}, 'context-menu')
-          break
-        case 'copy':
-          this.commands.tryRun('copy', {}, 'context-menu')
-          break
-        case 'paste':
-          this.commands.tryRun('paste', { at: 'pointer' }, 'context-menu')
-          break
-        case 'paste_in_place':
-          this.commands.tryRun('paste_in_place', {}, 'context-menu')
-          break
-        case 'group':
-        case 'group_elements':
-          this.svgCanvas.groupSelectedElements()
-          break
-        case 'ungroup':
-          this.svgCanvas.ungroupSelectedElement()
-          break
-        case 'move_front':
-          this.svgCanvas.moveToTopSelectedElement()
-          break
-        case 'move_up':
-          this.moveUpDownSelected('Up')
-          break
-        case 'move_down':
-          this.moveUpDownSelected('Down')
-          break
-        case 'move_back':
-          this.svgCanvas.moveToBottomSelectedElement()
-          break
-        case 'add_to_shape_library':
-          this._addSelectedToShapeLibrary()
-          break
-      }
-    })
-
     // Select given tool
     this.ready(() => {
       const preTool = $id(`tool_${this.configObj.curConfig.initTool}`)
@@ -994,9 +947,6 @@ class EditorStartup {
         $editDialog.setAttribute('dynamicoutput', 'true')
       }
     })
-
-    this.canvMenu.setAttribute('disableallmenu', 'true')
-    this.canvMenu.setAttribute('enablemenuitems', '#delete,#cut,#copy')
 
     this.enableOrDisableClipboard()
 
