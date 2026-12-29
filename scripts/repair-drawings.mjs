@@ -36,6 +36,21 @@ for (const init of [liveEffectsDistortInit, warpInit, distortInit, rotate3dInit]
  */
 export const REPAIRS = [
   {
+    // Deleting, expanding or moving away the shape of a Draw Inside group left its art marked as Draw Inside art in what is now
+    // a plain group (checkDrawing's `draw-inside`): Set Clip passes over it and copies stay inside it. Takes the mark off; the
+    // art keeps its clip. Art in its group, and copies inside a clip, mask or other definition, are left alone.
+    name: 'stray-draw-inside-art',
+    run: (source) => {
+      const above = []
+      return source.replace(/<(\/?)([a-zA-Z][\w:-]*)((?:[^<>"']|"[^"]*"|'[^']*')*?)(\/?)>/g, (tag, end, name, attrs, selfClosing) => {
+        if (end) { above.pop(); return tag }
+        const stray = /\sse:draw-inside-art="/.test(attrs) && !above.at(-1)?.wrap && !above.some((a) => a.definition)
+        if (!selfClosing) above.push({ wrap: /\sse:draw-inside="/.test(attrs), definition: /^(defs|clipPath|mask|symbol|pattern|marker)$/.test(name) })
+        return stray ? tag.replace(/\sse:draw-inside-art="[^"]*"/, '') : tag
+      })
+    }
+  },
+  {
     // Crop Image drew its dashed box and eight handles beside the image, inside the drawing, and a save while cropping (or
     // any way out but Apply / Cancel) kept them (checkDrawing's `crop-box-leak`). Removes that group, with its line.
     name: 'crop-box-leak',

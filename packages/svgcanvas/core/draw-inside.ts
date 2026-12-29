@@ -30,6 +30,7 @@
 import { seNames } from './se-attrs.ts'
 import { element, getAt, getAttr, setAttr, updateAt, walk } from './model/node.ts'
 import type { Attr, ModelElement, ModelNode, NodePath } from './model/node.ts'
+import { invert, isIdentityMatrix, parseMatrix } from './model/matrix.ts'
 import { addDefinition, pathOfId, removeIds, setAttrsById, withChildren } from './model/edit.ts'
 import { declarations, ownProperty } from './model/style.ts'
 import { share } from './snapshot-history.ts'
@@ -96,6 +97,19 @@ export const clipShape = (base: ModelElement): ModelElement => {
   return rule === 'evenodd' ? setAttr(shape, 'clip-rule', 'evenodd') : shape
 }
 
+/**
+ * The clip shape of `base` for the art group `art`. A clip is read in the art's own space, transform included, so an art moved,
+ * turned or resized by itself would take its clip along: the shape undoes that transform, and the clip stays on the base.
+ */
+const clipShapeFor = (base: ModelElement, art: ModelElement): ModelElement => {
+  const shape = clipShape(base)
+  const matrix = parseMatrix(getAttr(art, 'transform'))
+  const back = matrix && !isIdentityMatrix(matrix) ? invert(matrix) : null
+  if (!back) return shape
+  const own = getAttr(shape, 'transform')
+  return setAttr(shape, 'transform', [`matrix(${back.map((v) => Number(v.toFixed(8))).join(' ')})`, own].filter(Boolean).join(' '))
+}
+
 const isEl = (c: ModelNode): c is ModelElement => c.kind === 'element'
 
 /** The base of a draw-inside group: its shape (not the outline copy), wherever a z-order command put it. */
@@ -149,9 +163,10 @@ export const refreshDrawInside = (root: ModelElement, wrapId: string, newId: () 
   const base = baseIn(wrap)
   const arts = wrap.children.filter((c): c is ModelElement => isEl(c) && getAttr(c, ART_ATTR) !== undefined)
   const old = wrap.children.find((c): c is ModelElement => isEl(c) && getAttr(c, STROKE_ATTR) !== undefined)
-  // the art or the base deleted, grouped or ungrouped: what is left is a plain group (the art keeps its clip)
+  // the art or the base deleted, moved away, grouped or ungrouped: what is left is a plain group, its art a plain clipped one
   if (!base || !arts.length) {
-    return updateAt(root, path, (n) => (isEl(n) ? setAttr(element(n.name, n.attrs, n.children.filter((c) => c !== old)), WRAP_ATTR, null) : n))
+    const left = wrap.children.filter((c) => c !== old).map((c) => (isEl(c) ? setAttr(c, ART_ATTR, null) : c))
+    return updateAt(root, path, (n) => (isEl(n) ? setAttr(element(n.name, n.attrs, left), WRAP_ATTR, null) : n))
   }
   // a copy of the art made beside it (Mirror Copy, a duplicate) is a plain clipped group: the first one is the art
   const art = arts[0]
@@ -170,11 +185,11 @@ export const refreshDrawInside = (root: ModelElement, wrapId: string, newId: () 
   const artPath = [...path, kids.indexOf(art)]
 
   // the clip: its own (a copy that did not clone it, a mirror twin, gets a new one; the first in document order keeps it), the
-  // base's geometry
+  // base's geometry where the base is
   const clipId = refId(getAttr(art, 'clip-path'))
   const clipPath = clipId ? pathOfId(next, clipId) : undefined
   const clip = clipPath ? getAt(next, clipPath) : undefined
-  const shape = clipShape(base)
+  const shape = clipShapeFor(base, art)
   if (!clipId || !clipPath || clip?.kind !== 'element' || clip.name !== 'clipPath' || !samePath(firstArtUsing(next, clipId), artPath)) {
     const id = newId()
     next = updateAt(next, artPath, (n) => (isEl(n) ? setAttr(n, 'clip-path', `url(#${id})`) : n))
@@ -269,10 +284,13 @@ export const createDrawInside = (canvas: Host): DrawInside => {
     if (session && canvas.getCurrentGroup() === session.art) canvas.leaveContext()
   }
 
-  /** Left with nothing drawn: the wrapping made for this visit comes off the undo stack, as if it never happened. */
+  /**
+   * Left with nothing drawn: the wrapping made for this visit comes off the undo stack, as if it never happened. Not when
+   * steps wait to be redone (art drawn, then undone): they need the wrapping, and dropping it would lose them.
+   */
   const discardIfEmpty = (left: { art: Element, made: unknown }): void => {
     const { undoMgr } = canvas
-    if (!left.made || undoMgr.topCommand() !== left.made || !left.art.isConnected || left.art.children.length) return
+    if (!left.made || undoMgr.topCommand() !== left.made || undoMgr.getRedoStackSize() || !left.art.isConnected || left.art.children.length) return
     const base = baseOfArt(left.art)
     undoMgr.undo()
     undoMgr.discardRedo()

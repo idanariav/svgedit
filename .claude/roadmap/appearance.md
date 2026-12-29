@@ -222,12 +222,14 @@ commands run before.
 
 Done (2026-12-12): `draw_inside` (⇧D, the Clip & Mask panel) wraps one shape or text so new art lands inside it, clipped,
 under its outline (a generated stroke-only copy, since a `<use>` of the base would repaint its fill over the art); the mode is the
-art group being the editing context; the outline copy and the clip follow the base through `snapshotHistory.derive`; an empty
-visit leaves no step; ungroup releases it. See `tools.md` › `#clipmask_panel`. Open:
+art group being the editing context; the outline copy and the clip follow the base through `snapshotHistory.derive` (the clip undoes the art group's own
+transform, so moving the art slides it inside the shape); an empty visit leaves no step; ungroup releases it. See `tools.md` › `#clipmask_panel`. Open:
 
 - **Not in the tablet or mobile shells** (the button is in the Effects tab, the key needs a keyboard).
-- **An art group given a transform of its own** (moved by itself, from the Layers panel or a double-click into the group) takes
-  its clip along, so the art no longer lines up with the base. The refresh could write the inverse transform onto the clip shape.
+- **While the art group is dragged by itself the clip moves with it**, and snaps back onto the base on release (the refresh
+  runs on commit). A live preview needs the gesture to restate the clip shape.
+- **Expand or outlining the base** turns it into a group, so the Draw Inside group dissolves and the art then covers the
+  inner half of the old stroke. Keeping the structure needs a base that can be a group.
 - **A semi-transparent outline paints twice** where there is no art (the base's own stroke, then the copy over it), so an
   outline at 50 % opacity reads at 75 %. Giving the base `stroke-opacity` 0 under the copy would change the base's own paint.
 - **The Layers panel shows the group as a plain group** (base and art rows); no Draw Inside icon, and no "release" command

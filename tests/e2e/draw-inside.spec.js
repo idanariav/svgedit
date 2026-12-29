@@ -407,3 +407,82 @@ test.describe('Grayscale', () => {
     expect(state.off).toEqual({ a: 0, b: 0, filter: null })
   })
 })
+
+// What leaves a Draw Inside group, or moves inside it, afterwards.
+test.describe('Draw Inside: afterwards', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate(base)
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.drawInside.enter(document.getElementById('base'))
+      c.addSVGElementsFromJson({ element: 'rect', curStyles: false, attr: { id: 'shade', x: 140, y: 0, width: 300, height: 300, fill: '#0000ff', stroke: 'none' } })
+      c.leaveContext()
+      window.svgEditor.commands.run('tool_select')
+    })
+  })
+
+  test('the art dragged by itself slides inside the shape, which goes on clipping it', async ({ page }) => {
+    const steps = await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())
+    await page.evaluate(() => { window.before = document.querySelector('#svgcontent').cloneNode(true) })
+    await page.evaluate(async () => {
+      // into the group, then the art dragged
+      await window.svgEditor.automation.pointer([{ kind: 'dblclick', x: 200, y: 100 }])
+      await window.svgEditor.automation.pointer([{ kind: 'drag', x: 200, y: 100, to: { x: 140, y: 130 } }])
+    })
+    // blue from x = 80 now, still nothing past the shape's edges
+    const [slid, outsideLeft, outsideBelow] = await page.evaluate(pixelsAt, [[100, 100], [20, 100], [200, 240]])
+    expect(slid).toEqual([0, 0, 255, 255])
+    expect(outsideLeft[3]).toBe(0)
+    expect(outsideBelow[3]).toBe(0)
+    const [past] = await page.evaluate(pixelsAt, [[300, 150]])
+    expect(past[3]).toBe(0)
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())).toBe(steps + 1)
+    // released, the picture is the same
+    const points = [[100, 100], [300, 150], [200, 240]]
+    const shown = await page.evaluate(pixelsAt, points)
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.leaveContext()
+      c.selectOnly([document.getElementById('base').parentElement], true)
+      window.svgEditor.commands.run('tool_ungroup')
+    })
+    expect((await page.evaluate(pixelsAt, points)).map((p) => p[2])).toEqual(shown.map((p) => p[2]))
+    await page.evaluate(() => { const u = window.svgEditor.svgCanvas.undoMgr; u.undo(); u.undo() })
+    // attribute order aside (an attribute taken off and put back lands last)
+    expect(await page.evaluate(() => document.querySelector('#svgcontent').isEqualNode(window.before))).toBe(true)
+  })
+
+  for (const [what, run] of [
+    ['deleted', () => window.svgEditor.commands.run('tool_delete')],
+    ['sent to another layer', () => { const c = window.svgEditor.svgCanvas; c.createLayer('two'); c.setCurrentLayer('Layer 1'); c.selectOnly([document.getElementById('base')], true); c.moveSelectedToLayer('two') }]
+  ]) {
+    test(`the base ${what}: what is left is a plain clipped group`, async ({ page }) => {
+      await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('base')], true))
+      await page.evaluate(run)
+      const left = await page.evaluate(() => ({
+        parts: document.querySelector('#svgcontent').innerHTML.match(/se:draw-inside(-art)?=/g),
+        clipped: document.getElementById('shade').parentElement.hasAttribute('clip-path')
+      }))
+      expect(left).toEqual({ parts: null, clipped: true })
+    })
+  }
+})
+
+test.describe('Draw Inside: an undone visit', () => {
+  test('art drawn, undone, then Escape: redo still brings the art back', async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate(base)
+    await page.keyboard.press('Shift+D')
+    await page.evaluate(async () => {
+      window.svgEditor.commands.run('tool_rect')
+      await window.svgEditor.automation.pointer([{ kind: 'drag', x: 100, y: 80, to: { x: 160, y: 130 } }])
+      window.svgEditor.svgCanvas.undoMgr.undo()
+    })
+    await page.evaluate(() => window.svgEditor.svgCanvas.drawInside.exit())
+    await page.waitForTimeout(50)
+    expect((await page.evaluate(state)).redo).toBe(1)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.redo())
+    expect(await page.evaluate(() => document.querySelectorAll('[clip-path] > rect').length)).toBe(1)
+  })
+})

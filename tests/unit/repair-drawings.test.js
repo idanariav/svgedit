@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import LZString from 'lz-string'
 import { REPAIRS, repairSvg, repairMarkdown } from '../../scripts/repair-drawings.mjs'
 import { checkDrawing } from '../../packages/svgcanvas/core/drawing-invariants.ts'
+import '../../packages/svgcanvas/core/draw-inside.ts' // registers checkDrawing's draw-inside rule
 import { computeFxD, parseFxStack } from '../../packages/svgcanvas/core/live-effects.ts'
 // registers the `paint-layers` check
 import '../../packages/svgcanvas/core/paint-layers.ts'
@@ -15,7 +16,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -480,5 +481,25 @@ describe('repair-drawings: shape-in-shape', () => {
     expect(repairSvg(mask('<rect><rect x="1"><circle/></rect></rect>')).source).toContain('<rect></rect><rect x="1"></rect><circle/>')
     const clean = mask('<g><rect><title>t</title><animate/></rect><text><tspan>a</tspan></text></g>')
     expect(repairSvg(clean)).toEqual({ source: clean, applied: [] })
+  })
+})
+
+describe('repair-drawings: stray-draw-inside-art', () => {
+  const art = '<g id="art" se:draw-inside-art="1" clip-path="url(#c)"><rect width="5"/></g>'
+  const file = (body) => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com"><defs><clipPath id="c"><rect width="9"/></clipPath></defs><g class="layer">${body}</g></svg>`
+  const codes = (source) => checkDrawing(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement).map((p) => p.code)
+
+  it('takes the mark off art whose shape is gone, and keeps the clip', () => {
+    const bad = file(`<g id="w">${art}</g>`)
+    expect(codes(bad)).toContain('draw-inside')
+    const out = repairSvg(bad)
+    expect(out.applied).toEqual(['stray-draw-inside-art'])
+    expect(out.source).toBe(file('<g id="w"><g id="art" clip-path="url(#c)"><rect width="5"/></g></g>'))
+    expect(codes(out.source)).not.toContain('draw-inside')
+  })
+
+  it('leaves art in its group, and a copy inside a definition, as they are', () => {
+    const fine = file(`<g se:draw-inside="1"><rect id="b" width="9"/>${art}</g><defs><g>${art.replace('id="art"', 'id="art2"')}</g></defs>`)
+    expect(repairSvg(fine)).toEqual({ source: fine, applied: [] })
   })
 })

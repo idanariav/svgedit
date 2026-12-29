@@ -117,12 +117,26 @@ describe('draw-inside: repairs in the model', () => {
     const noBase = refreshDrawInside(removeIds(wrapped, ['b']), 'w', () => 'n')
     expect(getAttr(findById(noBase, 'w'), WRAP_ATTR)).toBeUndefined()
     expect(kids(noBase, 'w')).toEqual(['art'])
+    expect(getAttr(findById(noBase, 'art'), ART_ATTR)).toBeUndefined()
+    expect(getAttr(findById(noBase, 'art'), 'clip-path')).toBe('url(#c)')
     const art = findById(wrapped, 'art')
     const twin = element('g', [...art.attrs.filter((x) => x.name !== 'id'), { name: 'id', value: 'art2' }])
     const two = refreshDrawInside(withChildren(wrapped, pathOfId(wrapped, 'w'), (k) => [...k, twin]), 'w', () => 'n')
     expect(getAttr(findById(two, 'art'), ART_ATTR)).toBe('1')
     expect(getAttr(findById(two, 'art2'), ART_ATTR)).toBeUndefined()
     expect(getAttr(findById(two, 'art2'), 'clip-path')).toBe('url(#c)')
+  })
+
+  it('an art moved by itself leaves the clip on the base: the clip shape undoes its transform', () => {
+    const wrapped = wrapForDrawInside(drawing(), 'b', IDS)
+    const moveArt = (root, transform) => withChildren(root, pathOfId(root, 'w'), (k) => [k[0], element('g', [...k[1].attrs.filter((x) => x.name !== 'transform'), { name: 'transform', value: transform }], k[1].children), k[2]])
+    const clip = (root) => getAttr(findById(root, 'c').children[0], 'transform')
+    const moved = refreshDrawInside(moveArt(wrapped, 'translate(30 -10)'), 'w', () => 'n')
+    expect(clip(moved)).toBe('matrix(1 0 0 1 -30 10)')
+    expect(refreshDrawInside(moved, 'w', () => 'n')).toBe(moved)
+    expect(clip(refreshDrawInside(moveArt(moved, 'matrix(1 0 0 1 0 0)'), 'w', () => 'n'))).toBeUndefined()
+    // an art flattened to nothing has no inverse: the clip stays the base's own shape
+    expect(clip(refreshDrawInside(moveArt(wrapped, 'scale(0)'), 'w', () => 'n'))).toBeUndefined()
   })
 
   it('an art whose clip is missing gets one', () => {

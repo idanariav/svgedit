@@ -86,6 +86,13 @@ export const parseMatrix = (transform: string | null | undefined): Matrix6 | nul
   return out
 }
 
+/** The inverse of `m`, or null when it flattens (no inverse). */
+export const invert = ([a, b, c, d, e, f]: Readonly<Matrix6>): Matrix6 | null => {
+  const det = a * d - b * c
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return null
+  return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det]
+}
+
 export const isIdentityMatrix = (m: Readonly<Matrix6>): boolean => m.every((v, i) => v === IDENTITY_MATRIX[i])
 
 export const applyToPoint = (m: Readonly<Matrix6>, p: readonly [number, number]): [number, number] =>
