@@ -32,6 +32,7 @@ import type { GestureStartedPayload, GestureMovedPayload } from './extension-hoo
 import { HIT_PX, ROTATE_ZONE_PX } from './pointer-intent.ts'
 import { isOpenShape } from './select-ops.ts'
 import { resolvePressTarget, type PressTarget } from './press-target.ts'
+import { screenMatrix } from './frames.ts'
 
 /**
  * The detail of the canvas event `gestureEnded`: a pointer gesture on the canvas has finished and its result (a move baked into the
@@ -845,7 +846,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         }
         // A press on an open or unfilled path puts the text on it, starting where the press is.
         if (mouseTarget.tagName === 'path' && mouseTarget.getAttribute('fill') === 'none' && !mouseTarget.closest('defs')) {
-          const ctm = (mouseTarget as SVGGraphicsElement).getScreenCTM()
+          const ctm = screenMatrix(mouseTarget)
           const local = ctm && new DOMPoint(evt.clientX, evt.clientY).matrixTransform(ctm.inverse())
           const created = local && svgCanvas.createTextOnPath(mouseTarget, local.x, local.y)
           if (created) {

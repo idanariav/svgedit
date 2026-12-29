@@ -4,8 +4,9 @@
  * layer's) and an element's own space (its `transform` and every group above it). Each conversion reads the matrices now:
  * a cached one goes stale on the next scroll or zoom.
  *
- * Document units are reached through the first layer's screen matrix, never `#svgcontent`'s own: an inner `<svg>`'s
- * `getScreenCTM` differs across browsers (its `x` / `y` and `viewBox`), its first child's does not.
+ * Document units are reached through the first layer's screen matrix (less the layer's own `transform`), never
+ * `#svgcontent`'s own: an inner `<svg>`'s `getScreenCTM` differs across browsers (its `x` / `y` and `viewBox`), its
+ * child's does not. The layer is a **direct** child: `<defs>` holds groups too, each with a matrix of its own.
  * @module frames
  * @license MIT
  */
@@ -47,24 +48,42 @@ const invertible = (m: DOMMatrix | null): DOMMatrix | null => {
 const at = (m: DOMMatrix | null, x: number, y: number): { x: number, y: number } | null =>
   m ? { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f } : null
 
+const toDOMMatrix = (m: DOMMatrixReadOnly | SVGMatrix): DOMMatrix => new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f])
+
+/**
+ * `el`'s own space → screen: its `getScreenCTM`, except inside a mask being edited, where the browser's ignores the masked
+ * element whose space the mask borrows (math.ts `lendSpace`). Read this, never `getScreenCTM`, for anything a tool can
+ * reach while a mask is edited.
+ */
+export const screenMatrix = (el: Element): DOMMatrix | null => {
+  const lent = borrowedSpaceAbove(el)
+  if (!lent) return ctm(el)
+  const host = screenMatrix(lent.host)
+  let within = new DOMMatrix()
+  for (let n: Element | null = el; n && n !== lent.container; n = n.parentElement) {
+    within = toDOMMatrix(transformListToTransform(getTransformList(n)).matrix).multiply(within)
+  }
+  return host ? toDOMMatrix(host).multiply(within) : null
+}
+
 export const createFrames = (canvas: FramesHost): Frames => {
-  const docToScreen = (): DOMMatrix | null => invertible(ctm(canvas.getSvgContent()?.querySelector('g')))
+  const docToScreen = (): DOMMatrix | null => {
+    const layer = canvas.getSvgContent()?.querySelector(':scope > g')
+    const m = invertible(ctm(layer))
+    if (!layer || !m) return null
+    // an imported drawing's layer can carry a transform, which is no part of the document's own frame
+    if (!layer.hasAttribute('transform')) return m
+    // (getScreenCTM and a transform list both give SVGMatrix, which multiplies only its own kind)
+    const own = transformListToTransform(getTransformList(layer)).matrix
+    return invertible(m.multiply(own.inverse() as DOMMatrix))
+  }
   const screenToDoc = (): DOMMatrix | null => docToScreen()?.inverse() ?? null
   const localToDoc = (el: Element): DOMMatrix | null => {
-    // inside a mask being edited the browser's CTM ignores the masked element: go through it (math.ts `lendSpace`)
-    const lent = borrowedSpaceAbove(el)
-    if (lent) {
-      const host = localToDoc(lent.host)
-      let within = new DOMMatrix()
-      for (let n: Element | null = el; n && n !== lent.container; n = n.parentElement) {
-        const t = transformListToTransform(getTransformList(n)).matrix
-        within = new DOMMatrix([t.a, t.b, t.c, t.d, t.e, t.f]).multiply(within)
-      }
-      return host ? new DOMMatrix([host.a, host.b, host.c, host.d, host.e, host.f]).multiply(within) : null
-    }
     const root = docToScreen()
-    const own = invertible(ctm(el))
-    return root && own ? root.inverse().multiply(own) : null
+    const own = invertible(screenMatrix(el))
+    if (!root || !own) return null
+    // (a lent space answers with a DOMMatrix, which an SVGMatrix cannot multiply)
+    return borrowedSpaceAbove(el) ? toDOMMatrix(root.inverse()).multiply(own) : root.inverse().multiply(own)
   }
   const between = (from: Element, to: Element): DOMMatrix | null => {
     const a = invertible(localToDoc(from))
@@ -82,7 +101,7 @@ export const createFrames = (canvas: FramesHost): Frames => {
     drawingSpace,
     drawingPoint: (x, y) => {
       const space = drawingSpace()
-      return at(invertible(ctm(space))?.inverse() ?? null, x, y)
+      return at((space && invertible(screenMatrix(space))?.inverse()) ?? null, x, y)
     }
   }
 }

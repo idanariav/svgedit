@@ -22,6 +22,7 @@
  * @license MIT
  */
 
+import { screenMatrix } from './frames.ts'
 import { NS } from './namespaces.ts'
 import { wrapRows, rowStarts } from './text-wrap.ts'
 import type { WrappedRow } from './text-wrap.ts'
@@ -515,7 +516,7 @@ export const areaTextAtPoint = (root: ParentNode, clientX: number, clientY: numb
   for (let i = texts.length - 1; i >= 0; i--) {
     const text = texts[i]
     if (text.checkVisibility?.() === false) continue // display:none on it or an ancestor (hidden layer)
-    const ctm = text.getScreenCTM?.()
+    const ctm = screenMatrix(text)
     if (!ctm) continue
     const local = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse())
     const box = getAreaBox(text)

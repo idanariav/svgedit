@@ -11,6 +11,7 @@
 import { parseAnchors, segmentCount } from '@svgedit/svgcanvas/core/anchor-path.ts'
 import type { SubPath } from '@svgedit/svgcanvas/core/anchor-path.ts'
 import { curvatureComb, combToD } from '@svgedit/svgcanvas/core/curvature-comb.ts'
+import { screenMatrix } from '@svgedit/svgcanvas/core/frames.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
 const name = 'curvature-comb'
@@ -42,7 +43,7 @@ export default defineFeature({
     /** The path's subpaths in the root's pixels (the transform chain and the zoom are in the screen matrices). */
     const toRoot = (el: SVGGraphicsElement): SubPath[] | null => {
       const root = svgCanvas.getSvgRoot() as unknown as SVGGraphicsElement
-      const m = el.getScreenCTM?.()
+      const m = screenMatrix(el)
       const r = root.getScreenCTM?.()
       if (!m || !r) return null
       const to = r.inverse().multiply(m)

@@ -21,6 +21,7 @@
  */
 
 import { recognize } from '@svgedit/svgcanvas/core/shape-recognize.ts'
+import { screenMatrix } from '@svgedit/svgcanvas/core/frames.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { toolSpace } from '../../toolSpace.ts'
 import { createToolHint } from '../../toolHint.ts'
@@ -102,7 +103,7 @@ export const strokeTouches = (el: Element, samples: { x: number, y: number }[], 
   }
   if (style.visibility === 'hidden' || style.visibility === 'collapse') return false
   const geom = el as SVGGeometryElement
-  const ctm = geom.getScreenCTM?.()
+  const ctm = screenMatrix(geom)
   if (!ctm || !Number.isFinite(ctm.a * ctm.d - ctm.b * ctm.c) || ctm.a * ctm.d - ctm.b * ctm.c === 0) return false
   const toLocal = multiply(invert(ctm), base)
   const local = samples.map((p) => apply(toLocal, p))
@@ -185,7 +186,7 @@ export default defineFeature({
     /** The elements a scribble covers: children of the current group / layer it touches. */
     const covered = (points: { x: number; y: number; }[]) => {
       const parent = svgCanvas.getCurrentGroup() || svgCanvas.getCurrentDrawing().getCurrentLayer()
-      const base = (parent as SVGGraphicsElement | null)?.getScreenCTM?.()
+      const base = parent && screenMatrix(parent)
       if (!parent || !base) return []
       // a hidden layer (or entered group) shows nothing to scribble over
       for (let p: Element | null = parent; p && p !== svgCanvas.getSvgContent(); p = p.parentElement) {

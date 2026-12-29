@@ -15,6 +15,7 @@ import { parseAnchors, anchorsToD, sameAnchorGeometry, CLOSE_TOL } from './ancho
 import type { SubPath } from './anchor-path.ts'
 import { markAnchorsNear, smoothRegion, BRUSH_CORNER_ANGLE } from './path-fit.ts'
 import { LIVE_ATTRS } from './path-join.ts'
+import { screenMatrix } from './frames.ts'
 
 /** Can the brush rewrite this element's geometry? A plain path: nothing live behind its `d`. */
 export const isSmoothable = (el: Element | null | undefined): el is Element =>
@@ -52,7 +53,7 @@ export const createSmoothBrush = (radius: () => number, tolerance: () => number,
   let targets: Target[] = []
 
   const prepare = (el: Element): Target | null => {
-    const ctm = (el as SVGGraphicsElement).getScreenCTM?.()
+    const ctm = screenMatrix(el)
     const det = ctm ? ctm.a * ctm.d - ctm.b * ctm.c : 0
     if (!ctm || !Number.isFinite(det) || det === 0) return null
     const d = el.getAttribute('d') || ''

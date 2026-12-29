@@ -42,6 +42,13 @@ describe('frames', () => {
     close(frames.docPoint(120, 70), { x: 10, y: 10 })
   })
 
+  it('never reads the document off a group in <defs>', () => {
+    const defs = el('defs')
+    defs.append(el('g', [1, 1, -1, 1, 7, 7]))
+    content.prepend(defs)
+    close(frames.docPoint(120, 70), { x: 10, y: 10 })
+  })
+
   it('round-trips a known point: document → screen → document, local → document → local', () => {
     const doc = { x: 37.5, y: -12.25 }
     const s = apply(frames.docToScreen(), doc.x, doc.y)

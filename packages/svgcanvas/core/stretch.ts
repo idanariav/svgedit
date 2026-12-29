@@ -70,7 +70,7 @@ export const clampAxisDelta = (spanWidths: number[], axis: StretchAxis): number 
 /** What the stretch service reads from its canvas. */
 type Host = Pick<SvgCanvas, 'getSelectedElements' | 'getSvgRoot' | 'getSvgContent' | 'transact' | 'snapshotHistory' |
 'recalculateDimensions' | 'selectorManager' | 'call' | 'getNextId' | 'setElementsAttributes' |
-'getStrokedBBoxDefaultVisible' | 'updateGroupSelector'>
+'getStrokedBBoxDefaultVisible' | 'updateGroupSelector' | 'frames'>
 
 /** The stretch service of one canvas (`svgCanvas.stretch`). */
 export interface Stretch {
@@ -148,7 +148,11 @@ export const createStretch = (svgCanvas: Host): Stretch => {
     y: StretchAxis | null
   } | null = null
 
-  const layer = (): Element => svgCanvas.getSvgContent().querySelector('g') ?? svgCanvas.getSvgContent()
+  /** `el`'s own space → document units (the identity when it cannot be read). */
+  const toDocument = (el: Element): Affine => {
+    const m = svgCanvas.frames.localToDoc(el)
+    return m ? toAffine(m) : [1, 0, 0, 1, 0, 0]
+  }
 
   /** Slice `els` (in `parent`'s coordinates) at the middle lines, opening every group that crosses one. */
   const collect = (els: Element[], frame: Element, mids: { x: number | null, y: number | null }, out: Part[]): void => {
@@ -200,7 +204,7 @@ export const createStretch = (svgCanvas: Host): Stretch => {
       const y = ySide ? { mid: (y0 + y1) / 2, side: ySide, d: 0 } as StretchAxis : null
       const parts: Part[] = []
       collect(units, frame, { x: x?.mid ?? null, y: y?.mid ?? null }, parts)
-      const toFrame = between(layer(), frame)
+      const toFrame = invert(toDocument(frame))
       session = {
         selected: els,
         parts,
@@ -263,10 +267,9 @@ export const createStretch = (svgCanvas: Host): Stretch => {
       const sy = height / box.height
       if (Math.abs(sx - 1) < 1e-9 && Math.abs(sy - 1) < 1e-9) return
       const scale: Affine = [sx, 0, 0, sy, box.x - sx * box.x, box.y - sy * box.y]
-      const doc = layer()
       svgCanvas.transact('Resize', () => {
         applyAffines(svgCanvas, 'Resize', selected.map((el) => {
-          const toDoc = between(el.parentNode as Element, doc)
+          const toDoc = toDocument(el.parentNode as Element)
           return { el, m: multiply(invert(toDoc), multiply(scale, toDoc)) }
         }))
       })

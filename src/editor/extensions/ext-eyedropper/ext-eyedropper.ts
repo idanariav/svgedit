@@ -16,6 +16,7 @@
  *
  */
 
+import { screenMatrix } from '@svgedit/svgcanvas/core/frames.ts'
 import '../../components/eyedropper/EyedropperActionMenu.ts'
 import '../../components/palette/PaletteDialog.ts'
 import { closestRoot, ownsInput } from '../../domScope.ts'
@@ -34,7 +35,7 @@ export default defineFeature({
     /** The click in the target's own coordinates, and its geometry box (what a gradient is laid out against). */
     const sampleAt = (e: MouseEvent, target: Element) => {
       const g = target as SVGGraphicsElement
-      const ctm = g.getScreenCTM?.()
+      const ctm = screenMatrix(g)
       const p = ctm ? new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse()) : null
       let box = null
       try { box = g.getBBox?.() ?? null } catch { /* not rendered */ }

@@ -15,6 +15,7 @@
  */
 
 import { canCutPath } from '@svgedit/svgcanvas/core/path-cut.ts'
+import { screenMatrix } from '@svgedit/svgcanvas/core/frames.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { toolSpace, overlayElement } from '../../toolSpace.ts'
 
@@ -51,7 +52,7 @@ export default defineFeature({
 
     /** The element's screen → local mapping, and the click radius in its own units. */
     const frameOf = (el: Element) => {
-      const ctm = (el as SVGGraphicsElement).getScreenCTM?.()
+      const ctm = screenMatrix(el)
       const det = ctm ? ctm.a * ctm.d - ctm.b * ctm.c : 0
       if (!ctm || !Number.isFinite(det) || det === 0) return null
       return { inverse: ctm.inverse(), scale: Math.sqrt(Math.abs(det)) }
