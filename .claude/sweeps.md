@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Blob Brush merge (what painting over a shape keeps, moves or removes: effects, clip, stacking order, text on it, names, twins, selection) | 2026-12-29 | blob-merge.ts, ext-brush.ts (Blob Brush) | 90350a4f |
 | On-canvas text editing (what typing reaches when a command moves the selection, leaving an edit) | 2026-12-29 | text-actions.ts, event-text-edit.ts, text-select.ts | 7a7b7996 |
 | Image crop (the crop box itself, every way out of a crop, Apply on a letterboxed picture, images in groups) | 2026-12-29 | image-crop.ts, crop-box-view.ts | c094b557 |
 | Pen and Curvature drawing in progress (undo, redo and Delete mid-draft; carrying on and joining open paths) | 2026-12-29 | pen-tool.ts, pen-draft.ts, pen-continue.ts, curvature-tool.ts | 9bd32c5b |
