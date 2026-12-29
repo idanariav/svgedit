@@ -281,3 +281,13 @@ edit is lossless. svgedit keeps the file's markup until something rewrites it (`
   positions (`x` / `dx` of a span), mid-line vertical shifts and span properties outside `RUN_ATTRS` (opacity,
   `fill-opacity`, `rotate`, `<a>` links) are dropped. Every character and the run styles stay.
 - The caret of such a text assumes rows one line height apart, so it sits off for `dy` steps of another size.
+
+## Mirror mode makes no twin for drawn shapes (2026-12-29, seen in the editor)
+
+`ext-mirror` wraps `svgCanvas.recordInserted`, which only new text still calls (`event.ts` `finishNewText`): every
+registered drawing tool (shapes, Pencil, Brush, Pen) records its element through the gesture's transaction, so with
+`setMirrorAxis` set nothing is mirrored. API-only mode (no button; the Obsidian plugin does not call it), so nobody
+draws with it today. The proper fix is to make the twin on the registry's `elementInserted`, inside the gesture's step
+(check the Pen's and Curvature's calls are inside theirs), then fix the `addCommandToHistory` wording in `tools.md` and
+`extensions.md`. A shape grown by the Blob Brush would not be a new element: decide then whether it gets a twin. Small.
+

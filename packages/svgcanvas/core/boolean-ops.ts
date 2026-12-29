@@ -84,6 +84,20 @@ const performPathfinder = (op: PathfinderOp, canvas: SvgCanvas): PathfinderOutco
   return { ok: true }
 }
 
+/**
+ * The path data of everything `elems` cover (back to front, siblings without transforms of their own), in their parent's
+ * space; null when one is not a shape or the map cannot be trusted. Writes nothing.
+ */
+export const unitedOutline = (canvas: SvgCanvas, elems: Element[]): string | null => {
+  const scope = getPaperScope()
+  const shapes = elems.map((elem) => elementToShape(elem, scope, 'all'))
+  if (!shapes.every((shape): shape is MapShape => shape !== null)) return null
+  const built = buildPlanarMap(shapes, scope)
+  if ('error' in built) return null
+  const pieces = pathfinderPieces('unite', built.map, elems.length, () => '')
+  return pieces.length ? toAbsolutePathData(pieces.map((piece) => piece.d).join(' '), canvas) : null
+}
+
 /** The Pathfinder operations of one canvas (`svgCanvas.booleanOps`); each acts on the two or more selected shapes. */
 export interface BooleanOps {
   /** everything the shapes cover, in the look of the front-most */

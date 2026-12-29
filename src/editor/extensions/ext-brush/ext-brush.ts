@@ -271,7 +271,14 @@ export default defineFeature({
         if (!d) return 'cancel'
         const el = svgCanvas.insertElementFromJson({ element: 'path', attr: { d, fill: paint(), stroke: 'none', 'fill-rule': 'nonzero' } })
         if (!el) return 'cancel'
-        return { created: mergeBlob(svgCanvas, el, blob.onlySelected) }
+        const held = mergeBlob(svgCanvas, el, blob.onlySelected)
+        if (held === el) return { created: el }
+        // a shape that grew is not a new one (no default style, no fresh opacity): only hand it over as a new shape is
+        if (svgCanvas.getCurConfig().selectNew && !svgCanvas.getToolLocked()) {
+          if (!ev.mods.alt) svgCanvas.setMode('select')
+          svgCanvas.selectOnly([held], true)
+        }
+        svgCanvas.call('changed', [held])
       },
       cancel () {
         dropAltSmooth()

@@ -198,7 +198,8 @@ Done: Pencil and Brush are registered tools; live fit preview, options bar, Shif
 - **Alt at release now closes the stroke** (it used to keep the tool armed): tool lock (double-click) is the way to stay armed; **Alt at press** smooths selected paths instead of starting a new path (option *Alt→Smooth*).
 - **Redraw / connect** work on the selected paths of the current layer only (same limits as the Pen's continue).
 - **Brush strokes under node editing**: editing a stroke's nodes edits the outline, not the centerline; use `brush_stroke_release` first or re-draw. A node-edit of the centerline (`se:taper-d`) is not offered.
-- **Blob Brush** merges only plain filled paths with the same fill / opacity and no transform; it has no eraser counterpart.
+- **Blob Brush** merges only plain filled paths with the same fill / opacity and no transform, clip, mask or marker; it has no eraser counterpart.
+  (A shape under art that covers the stroke is not grown: VectorCraft grows it under that art, hiding the new paint.)
 - **Pen pressure velocity simulation** for mouse input is not provided (a mouse draws at full width).
 - **Puppet Warp follow-ups** (2026-12-25, rig freshness fix). A multi-shape session still persists no rig. A non-similar
   *bake* (stretch, skew) restarts the pins instead of following. Pins dropped without a drag are discarded on exit.
