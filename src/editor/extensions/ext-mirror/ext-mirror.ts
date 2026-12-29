@@ -12,7 +12,8 @@
  * `elementTransition`), whether or not the mode is still on. Syncs are
  * deliberately non-undoable (ext-connector's re-routing precedent): undoing
  * a source edit re-fires `elementChanged`, which re-syncs the twin to match.
- * Dragging a twin directly breaks the link so the manual edit sticks;
+ * Dragging a twin directly breaks the link so the manual edit sticks, and so does
+ * cutting one with the Scissors (a cut source gives its new piece a twin of its own);
  * dragging source and twin together also unlinks (both then move normally).
  * Deleting a still-linked source or twin takes its partner with it (wraps
  * `svgCanvas.deleteSelectedElements`, pre-populating the selection with any
@@ -273,6 +274,37 @@ export default defineFeature({
       }
       if (extra.length) svgCanvas.addToSelection(extra, false)
       origDeleteSelected()
+    }
+
+    // A Scissors cut keeps the link true: the new piece of a source gets a twin of its own (the old twin follows only
+    // the piece that kept the id), a source cut away entirely takes its twin, and a cut twin is a manual edit, so it
+    // unlinks as a dragged twin does (its source is never touched).
+    const origCutPathAt = svgCanvas.cutPathAt.bind(svgCanvas)
+    svgCanvas.cutPathAt = (elem, point, options) => {
+      const twin = twinsBySource().get(elem.id)
+      const isTwin = elem.hasAttribute(MIRROR_OF_ATTR)
+      let result: Element[] | null = null
+      svgCanvas.transact(options.remove ? 'Remove segment' : 'Cut path', () => {
+        result = origCutPathAt(elem, point, options)
+        if (!result) return
+        if (isTwin) {
+          for (const piece of result) {
+            svgCanvas.setElementAttributes('Cut path', piece, { [MIRROR_OF_ATTR]: null, [AXIS_ATTR]: null })
+          }
+        }
+        if (!twin) return
+        if (!result.length) {
+          svgCanvas.removeElements('Remove segment', [twin])
+        } else if (result[1]) {
+          busy = true
+          try {
+            makeTwin(result[1], twin.getAttribute(AXIS_ATTR) === 'h' ? 'h' : 'v')
+          } finally {
+            busy = false
+          }
+        }
+      })
+      return result
     }
 
     const setAxis = (ax: 'v' | 'h' | null) => {

@@ -21,6 +21,7 @@ import { insertAnchor } from './path-edit.ts'
 import { removeIds } from './model/edit.ts'
 import { LIVE_ATTRS } from './path-join.ts'
 import { remapReferences } from './dom-utils.ts'
+import { copyElem } from './copy-elem.ts'
 import { ARROW_D_ATTR, ARROW_TRIM_ATTR } from './arrow-align.ts'
 
 /** A parameter this close to a node's end of a segment is the node itself. */
@@ -182,17 +183,15 @@ export const createPathCut = (canvas: SvgCanvas): PathCutApi => {
           .filter((def) => def.tagName === 'marker' || def.tagName === 'filter')
           .map((def) => def.cloneNode(true) as Element)
         const idMap = svgCanvas.remapElementIdsAndRefs(own, () => svgCanvas.getNextId())
-        const attr: Record<string, string> = {}
-        for (const name of elem.getAttributeNames()) attr[name] = elem.getAttribute(name) as string
-        attr.id = svgCanvas.getNextId()
-        attr.d = anchorsToD([pieces[1]])
-        const twin = svgCanvas.buildElementFromJson({ element: 'path', attr })
-        if (twin) remapReferences([twin], idMap)
+        // copied whole, as Duplicate does: its name and description are children
+        const twin = copyElem(elem, () => svgCanvas.getNextId())
+        remapReferences([twin], idMap)
         const defs = svgCanvas.findDefs()
-        const [placed] = twin
-          ? svgCanvas.insertLooseElements([{ parent: elem.parentNode as Element, el: twin, before: elem.nextSibling as Element | null }, ...own.map((el) => ({ parent: defs, el }))], label)
-          : []
-        if (placed) result.push(placed)
+        const [placed] = svgCanvas.insertLooseElements([{ parent: elem.parentNode as Element, el: twin, before: elem.nextSibling as Element | null }, ...own.map((el) => ({ parent: defs, el }))], label)
+        if (placed) {
+          svgCanvas.setElementAttributes(label, placed, { d: anchorsToD([pieces[1]]) })
+          result.push(placed)
+        }
       }
       if (aligned) for (const piece of result) svgCanvas.syncArrowAlign(piece)
     })
