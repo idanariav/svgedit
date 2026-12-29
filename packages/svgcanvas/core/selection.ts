@@ -105,6 +105,7 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
     if (!noCall) {
       svgCanvas.call('selected', svgCanvas.getSelectedElements())
     }
+    svgCanvas.textActions?.selectionChanged?.()
   }
 
   /**
@@ -164,6 +165,7 @@ export const createSelection = (canvas: SvgCanvas): SelectionApi => {
       return
     }
     svgCanvas.call('selected', selectedElements)
+    svgCanvas.textActions?.selectionChanged?.()
 
     if (selectedElements.length === 1) {
       svgCanvas.selectorManager

@@ -44,6 +44,11 @@ describe('checkDrawing', () => {
     expect(codes(wrap('<rect id="a"/>', '<defs>\n  </defs>'))).toEqual([])
   })
 
+  it('text-in-shape (words typed into a shape)', () => {
+    expect(codes(wrap('<rect id="a">hello</rect><path id="b" d="M0 0"><tspan>x</tspan></path>'))).toEqual(['text-in-shape', 'text-in-shape'])
+    expect(codes(wrap('<rect id="a"><title>n</title>\n </rect><text id="t">a <tspan>b</tspan></text>'))).toEqual([])
+  })
+
   it('text-whitespace (the save layout indented the rows of a text)', () => {
     expect(codes(wrap('<text id="t" xml:space="preserve">\n <tspan>a</tspan>\n <tspan>b</tspan>\n</text>'))).toEqual(['text-whitespace'])
     expect(codes(wrap('<text id="t"><tspan>a</tspan><tspan>b</tspan></text>'))).toEqual([])

@@ -43,6 +43,8 @@ export interface TextActionsApi {
   recordTyping(change: () => void): void
   /** The drawing is about to move through its history: end the editing session, whose buffer would be stale after it. */
   endForHistory(): void
+  /** The selection changed: an edit whose text is no longer the selection ends (once the change is complete). */
+  selectionChanged(): void
   setInputElem(elem: HTMLTextAreaElement): void
   clear(): void
   init(inputElem?: Element): void
@@ -72,6 +74,7 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
     #lastDownAt = 0
     #dragLocked = false // a multi-press chose the selection: the drag and release that follow must not undo it
     #typingStep: number | null = null // the serial of the undo step holding this editing session's typing
+    #settling = false // a check of the session against the selection is queued
 
     constructor () {
       // The text being edited shows a text cursor: a mark on the interaction sheet (roadmap R11), never an inline style on
@@ -439,7 +442,23 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       this.init()
     }
 
+    selectionChanged (): void {
+      if (this.#settling || svgCanvas.getCurrentMode() !== 'textedit') return
+      this.#settling = true
+      // later, not now: entering the group a text is in empties the selection and selects the text again
+      queueMicrotask(() => {
+        this.#settling = false
+        if (svgCanvas.getCurrentMode() !== 'textedit') return
+        const [first, ...more] = svgCanvas.getSelectedElements().filter(Boolean)
+        // (Gecko swaps a turned text for a clone, which keeps the id)
+        const same = first && (first === this.#curtext || (!this.#curtext?.isConnected && first.id === this.#curtext?.id))
+        if (!same || more.length) this.toSelectMode()
+      })
+    }
+
     setCursor (index?: number): void {
+      // (the text setters ask after any change: outside an edit the buffer must not take the keyboard)
+      if (svgCanvas.getCurrentMode() !== 'textedit') return
       this.#setCursor(index)
     }
 
@@ -509,6 +528,10 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
     // dropping back to select, so the user can place several texts in a row.
     // Use setCurrentMode (not setMode) to avoid re-entering textActions.clear().
       const relock = svgCanvas.getToolLocked() && svgCanvas.getTextFreshCreate()
+      const text = this.#curtext
+      // what was selected in the edited text's place (a command moved the selection while it was being edited)
+      const others = () => svgCanvas.getSelectedElements().filter((el) => el && el !== text && el.isConnected)
+      const movedOn = !selectElem && others().length > 0
       svgCanvas.setCurrentMode(relock ? 'text' : 'select')
 
       // Text-editing a text element inside a group is entered implicitly (the
@@ -520,7 +543,8 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       // inside that stale group instead of the current layer. Mirrors the
       // identical fix in path-actions.js's toSelectMode(). Drawing inside a shape is a context the user entered on purpose,
       // and it stays (core/draw-inside.ts).
-      if (!relock && svgCanvas.getCurrentGroup() && !svgCanvas.drawInside?.active()) {
+      // (leaving would drop a selection that has moved on)
+      if (!relock && !movedOn && svgCanvas.getCurrentGroup() && !svgCanvas.drawInside?.active()) {
         svgCanvas.leaveContext()
       }
 
@@ -541,11 +565,15 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
         svgCanvas.call('selected', [curtext])
         svgCanvas.addToSelection([curtext], true)
       }
-      if (this.#curtext && !keepEmpty && !getTextWithNewlines(this.#curtext).length) {
-      // No content (not even blank rows), so delete
+      if (text?.isConnected && !keepEmpty && !getTextWithNewlines(text).length) {
+      // No content (not even blank rows), so delete the text: it, whatever is selected by now
+        const keep = others()
+        const selected = svgCanvas.getSelectedElements().filter(Boolean)
+        if (selected.length !== 1 || selected[0] !== text) svgCanvas.selectOnly([text])
         svgCanvas.deleteSelectedElements()
         // erasing a text's content and so the text is one step: an undo brings both back
         this.#foldIntoTypingStep()
+        if (keep.length) svgCanvas.addToSelection(keep, true)
       }
       this.#typingStep = null
 

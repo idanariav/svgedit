@@ -343,7 +343,8 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
             if (topPanel.editor.svgCanvas.gesture.addedNew) {
               // Timeout needed for IE9. A new text is empty, so there is nothing to select: a select-all here
               // used to land after the first letters were typed (or after a test placed its caret) and the next key replaced them.
-              setTimeout(() => $req('text').focus(), 100)
+              // only while it is still edited: focused after, the buffer would take the shortcut keys
+              setTimeout(() => { if (topPanel.editor.svgCanvas.getMode() === 'textedit') $req('text').focus() }, 100)
             }
             // text
           } else if (

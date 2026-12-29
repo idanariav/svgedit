@@ -349,6 +349,20 @@ export const REPAIRS = [
       }
       return out
     }
+  },
+  {
+    // Typing while a command had moved the selection off the edited text wrote the words into the selected shapes (checkDrawing's
+    // `text-in-shape`): nothing draws them. Takes the words and rows out of the shape, keeping its other children. A group
+    // written to this way lost its contents (`stray-text`): take it back from File Recovery or the note's saved versions.
+    name: 'text-in-shape',
+    run: (source) => source.replace(/<(rect|circle|ellipse|line|polyline|polygon|path|image|use)\b((?:"[^"]*"|'[^']*'|[^'"<>/]|\/(?!>))*)>([\s\S]*?)<\/\1>/g, (whole, tag, attrs, content) => {
+      const kept = content.replace(/<tspan\b[^>]*?(?:\/>|>[\s\S]*?<\/tspan>)/g, '')
+      // the comments and child elements (a <title>, an <animate>) stay; what is left between them is the loose text
+      const child = /<!--[\s\S]*?-->|<([\w:-]+)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1>)/g
+      if (kept === content && !kept.replace(child, '').trim()) return whole
+      const children = kept.match(child)
+      return children ? `<${tag}${attrs}>${children.join('')}</${tag}>` : `<${tag}${attrs}/>`
+    })
   }
 ]
 

@@ -70,6 +70,7 @@ describe('TextActions', () => {
       setCurrentMode: vi.fn(),
       clearSelection: vi.fn(),
       addToSelection: vi.fn(),
+      selectOnly: vi.fn(),
       deleteSelectedElements: vi.fn(),
       call: vi.fn(),
       getSelectedElements: () => [textElement],

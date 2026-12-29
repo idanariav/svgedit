@@ -178,6 +178,9 @@ const isLeftCropBox = (g: Element): boolean => {
     handles.every((h) => h.localName === 'circle' && h.getAttribute('fill') === '#3b82f6' && h.getAttribute('stroke') === '#fff')
 }
 
+/** The elements that draw geometry or a picture, and so hold no words. */
+const SHAPE_TAGS = new Set(['rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'path', 'image', 'use'])
+
 const URL_RE = /url\(\s*['"]?#([^'")\s]+)/g
 const STACKED_TRANSLATE_RE = /translate\([^)]*\)[\s,]*translate\(/
 const BAD_NUMBER_RE = /(?:^|[^A-Za-z])(NaN|undefined|Infinity)(?![A-Za-z])/
@@ -296,6 +299,13 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
     // stray-text: text loose in a group or the root is drawn by nothing and saved for ever (the text of a `<script>` or a
     // `<flowRoot>` the load removed was left there, core/sanitize.ts)
     if (tag === 'g' && !el.closest('foreignObject, metadata, text')) looseText(el)
+
+    // text-in-shape: a shape holding words or rows, which nothing draws (typing reached whatever was selected while a text
+    // was being edited, until 2026-12)
+    if (SHAPE_TAGS.has(tag) && !el.closest('foreignObject, metadata, text') &&
+        Array.from(el.childNodes).some((n) => n.nodeName === 'tspan' || ((n.nodeType === 3 || n.nodeType === 4) && /\S/.test(n.nodeValue ?? '')))) {
+      add('text-in-shape', `<${tag}> holds text`, el)
+    }
 
     // active-content: a script or an event handler in the drawing runs wherever the file is shown; another file's markup
     // gets in through `svgCanvas.sanitizeIncoming` only

@@ -15,7 +15,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'text-in-shape'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -420,5 +420,16 @@ describe('repair-drawings: shared-effect-filter', () => {
     // a group with blue dots of its own is not the box
     const own = '\n  <g><rect fill="transparent" stroke="#3b82f6"/><circle fill="#3b82f6" stroke="#fff"/></g>'
     expect(crop.run(clean(own))).toBe(clean(own))
+  })
+
+  it('takes the words typed into shapes out of them, and nothing else', () => {
+    const clean = (inner) => `<svg xmlns="http://www.w3.org/2000/svg">\n <g class="layer">\n  <title>Layer 1</title>\n  ${inner}\n </g>\n</svg>`
+    const broken = clean('<rect id="a" width="5">helloZ</rect><path id="b" d="M0 0"><title>name</title>one<tspan x="1">two</tspan></path><image id="c" href="a.png"><tspan>x</tspan></image>')
+    const out = repairSvg(broken)
+    expect(out.applied).toEqual(['text-in-shape'])
+    expect(out.source).toBe(clean('<rect id="a" width="5"/><path id="b" d="M0 0"><title>name</title></path><image id="c" href="a.png"/>'))
+    expect(codes(out.source)).toEqual([])
+    const fine = clean('<rect id="a"/><rect id="b"><title>n</title>\n  </rect><text id="t"><tspan>a</tspan></text><ellipse id="e"><animate attributeName="rx"/></ellipse>')
+    expect(repairSvg(fine)).toEqual({ source: fine, applied: [] })
   })
 })

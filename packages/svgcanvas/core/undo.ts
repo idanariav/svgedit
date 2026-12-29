@@ -104,6 +104,9 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
         continue
       }
 
+      // only a <text> holds text: written into a shape or a group it replaces what they are made of
+      if (attr === '#text' && elem.localName !== 'text') continue
+
       let oldval = attr === '#text' ? svgCanvas.getTextWithNewlines(elem) : elem.getAttribute(attr)
       if (!oldval) { oldval = '' }
       if (oldval !== String(newValue)) {
