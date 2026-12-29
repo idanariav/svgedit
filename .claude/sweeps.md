@@ -9,7 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
-| Draw Inside (what leaves or moves inside the group afterwards: the art dragged by itself, the base deleted or moved away, an undone visit) | 2026-12-29 | draw-inside.ts | |
+| Draw Inside (what leaves or moves inside the group afterwards: the art dragged by itself, the base deleted or moved away, an undone visit) | 2026-12-29 | draw-inside.ts | 4cd9931a |
 | Scissors (cutting a path open or removing a segment: names, mirror links, text on the path) | 2026-12-29 | path-cut.ts, ext-scissors.ts | f10851d6 |
 | Mask editing in place (double-click, text and node edits, copy / paste and Collect in New Layer across the mask's edge) | 2026-12-29 | mask-edit.ts, mask-view.ts | 322f0d77 |
 | Coordinate frames (screen ↔ document with groups in `<defs>`; tools inside a mask of a turned object) | 2026-12-29 | frames.ts, stretch.ts | 4e122292 |
