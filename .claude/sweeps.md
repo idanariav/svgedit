@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Coordinate frames (screen ↔ document with groups in `<defs>`; tools inside a mask of a turned object) | 2026-12-29 | frames.ts, stretch.ts | 4e122292 |
 | Pattern paint (a pattern another program drew, patterns left behind by a new choice, colour-dialog tabs an opener ignores) | 2026-12-29 | pattern-paint.ts, PatternPanel.ts | 5b7acf8a |
 | Art and pattern brushes (what takes a brushed path apart: Ungroup, Knife, Pathfinder; a brush on a path that carries text) | 2026-12-29 | art-brush-canvas.ts, ext-art-brush.ts | f97c5efc |
 | Blob Brush merge (what painting over a shape keeps, moves or removes: effects, clip, stacking order, text on it, names, twins, selection) | 2026-12-29 | blob-merge.ts, ext-brush.ts (Blob Brush) | 90350a4f |
