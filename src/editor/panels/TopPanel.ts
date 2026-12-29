@@ -370,6 +370,8 @@ class TopPanel {
   }
 
   clickUndo (): void {
+    // a path still being drawn steps back through its own points first
+    if (this.editor.svgCanvas.stepToolDraft(false)) return
     const { undoMgr } = this.editor.svgCanvas
     if (undoMgr.getUndoStackSize() > 0) {
       undoMgr.undo()
@@ -378,6 +380,8 @@ class TopPanel {
   }
 
   clickRedo (): void {
+    // a path still being drawn steps back through its own points first
+    if (this.editor.svgCanvas.stepToolDraft(true)) return
     const { undoMgr } = this.editor.svgCanvas
     if (undoMgr.getRedoStackSize() > 0) {
       undoMgr.redo()

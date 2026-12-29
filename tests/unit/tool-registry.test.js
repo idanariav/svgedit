@@ -53,6 +53,21 @@ describe('tool registry (registerTool)', () => {
 
   afterEach(() => { document.body.textContent = '' })
 
+  it('hands undo and redo to the current tool only while it holds a draft', () => {
+    let held = false
+    const stepDraft = vi.fn()
+    canvas.registerTool(makeTool({ holdsDraft: () => held, stepDraft }).tool)
+    canvas.setMode('dragrect')
+    expect(canvas.toolHoldsDraft()).toBe(false)
+    expect(canvas.stepToolDraft(false)).toBe(false)
+    held = true
+    expect(canvas.toolHoldsDraft()).toBe(true)
+    expect(canvas.stepToolDraft(true)).toBe(true)
+    expect(stepDraft).toHaveBeenCalledWith(expect.anything(), true)
+    canvas.setMode('select')
+    expect(canvas.stepToolDraft(false)).toBe(false)
+  })
+
   it('tells the current tool when the window loses focus, so no key stays held', () => {
     const blur = vi.fn()
     canvas.registerTool(makeTool({ blur }).tool)

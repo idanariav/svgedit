@@ -217,4 +217,81 @@ test.describe('Pen continues and joins open paths', () => {
     await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'move', x: 250, y: 250 }]))
     await expect(page.locator('#pen_end_hint')).toHaveCount(0)
   })
+
+  const key = (page, combo) => page.evaluate((c) => window.svgEditor.automation.key(c), combo)
+  const redoSize = (page) => page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getRedoStackSize())
+
+  test('undo while drawing takes back the last point, not an earlier step; redo puts it back', async ({ page }) => {
+    await pen(page)
+    await click(page, 100, 200)
+    await click(page, 200, 200)
+    await key(page, 'enter') // one earlier step
+    const steps = await undoSize(page)
+    await pen(page)
+    await click(page, 100, 250)
+    await click(page, 200, 250)
+    await click(page, 300, 250)
+    await key(page, 'mod+z')
+    await expect(paths(page)).toHaveCount(4)
+    await key(page, 'mod+y')
+    await key(page, 'mod+z')
+    await page.evaluate(() => window.svgEditor.commands.run('tool_undo')) // the toolbar button's way
+    await click(page, 250, 280)
+    await key(page, 'enter')
+    await expect(paths(page)).toHaveCount(5)
+    await expect(paths(page).last()).toHaveAttribute('d', 'M100,250 L250,280')
+    expect(await undoSize(page)).toBe(steps + 1)
+    expect(await redoSize(page)).toBe(0)
+  })
+
+  test('undo while carrying a path on takes back the new points and leaves the path', async ({ page }) => {
+    const steps = await undoSize(page)
+    await pen(page)
+    await click(page, 200, 100, { shift: true })
+    await click(page, 250, 160)
+    await key(page, 'mod+z') // the new point
+    await key(page, 'mod+z') // nothing added any more: the path is let go
+    await expect(page.locator('#svgcontent #a')).not.toHaveCSS('display', 'none')
+    expect(await points(page, 'a')).toEqual([[100, 100], [200, 100]])
+    await expect(page.locator('#pen_preview')).toHaveCount(0)
+    expect(await undoSize(page)).toBe(steps)
+  })
+
+  test('Delete while carrying a selected path on takes back a point, not the path', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.querySelector('#a')]))
+    await pen(page)
+    await click(page, 200, 100, { shift: true })
+    await click(page, 250, 160)
+    await click(page, 300, 200)
+    await key(page, 'delete')
+    await key(page, 'enter')
+    await expect(paths(page)).toHaveCount(3)
+    expect(await points(page, 'a')).toEqual([[100, 100], [200, 100], [250, 160]])
+  })
+
+  test('a path removed while it is carried on does not take the drawing with it', async ({ page }) => {
+    await pen(page)
+    await click(page, 200, 100, { shift: true })
+    await click(page, 250, 160)
+    await page.evaluate(() => {
+      window.svgEditor.svgCanvas.selectOnly([document.querySelector('#a')])
+      window.svgEditor.commands.run('tool_delete')
+    })
+    await click(page, 300, 200)
+    await key(page, 'enter')
+    await expect(paths(page)).toHaveCount(3)
+    await expect(paths(page).last()).toHaveAttribute('d', 'M100,100 L200,100 L250,160 L300,200')
+  })
+
+  test('a path rewritten from outside while it is carried on is left as it now is', async ({ page }) => {
+    await pen(page)
+    await click(page, 200, 100, { shift: true })
+    await click(page, 250, 160)
+    await page.evaluate(() => window.svgEditor.svgCanvas.transact('Rewrite', () => {
+      window.svgEditor.svgCanvas.setElementAttributes('Rewrite', document.querySelector('#a'), { d: 'M100,100 L200,120' })
+    }))
+    await key(page, 'enter')
+    await expect(paths(page)).toHaveCount(4)
+    expect(await points(page, 'a')).toEqual([[100, 100], [200, 120]])
+  })
 })

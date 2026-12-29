@@ -228,6 +228,9 @@ and the e2e spec only checks the wiring. The rules a session tool follows:
   survivor and calls `ctx.relabel('Join paths')` once it knows what it did), Enter (`keyDown`) and leaving the tool (`deactivate`)
   write in `svgCanvas.transact(label, fn)` outside any gesture. A finish that switches mode (a drawing tool goes back to Select)
   happens in `pointerUp`, which the registry runs detached, never in `pointerDown`: a mode switch cancels the gesture in progress.
+- **Undo and redo are the draft's** (`holdsDraft` + `stepDraft`): take back one point, and let the session go when nothing is
+  left, so the drawing's history never moves under a draft. Delete / Backspace (`keyDown`) take a point too, never the selection.
+  An element the session refers to (the Pen's carried-on path) is looked up again when it is used: it may be gone.
 - **Escape** is the registry's: it cancels the press in progress (`cancel` puts the draft back as it was before it) and the editor then
   leaves the tool, whose `deactivate` finishes the path open. Leaving a tool must keep what the user drew, not throw it away.
 - **Held keys.** `keyDown` may claim a key (Space moves the anchor being placed while a press is down; with none it returns `false`

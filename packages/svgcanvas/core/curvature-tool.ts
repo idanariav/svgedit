@@ -9,7 +9,8 @@
  * - click: a smooth point; **Alt**-click: a corner point; **Shift**-click: a smooth stop (a hollow dot), which later points
  *   don't re-curve the segment into. Click the first point (three or more placed): closes the path.
  * - drag a placed point: moves it. **Alt**-click a point (a tap on touch): flips it smooth ⇄ corner.
- * - **Backspace** / **Delete**: takes the last touched point out again. **Enter** or a **double-click**: ends the path open.
+ * - **Backspace** / **Delete**: takes the last touched point out again. **Undo** takes back the last point and redo puts it
+ *   back (the drawing's history is not touched until the path is finished). **Enter** or a **double-click**: ends the path open.
  *
  * **Editing.** With one plain path selected (and nothing being drawn) the tool edits it, whatever tool drew it, keeping its
  * shape except where it is edited. Its points show.
@@ -111,6 +112,8 @@ export const registerCurvatureTool = (canvas: SvgCanvas, host: CurvatureHost): v
   let draft: CurvatureDraft | null = null
   /** The draft as it was before the press in progress: Escape mid-press takes that press back. */
   let draftBefore: CurvatureDraft | null = null
+  /** The points undo took off the draft, for redo to put back (a new press forgets them). */
+  let undone: CurvatureDraft['points'] = []
   let drawnPress: DrawnPress | null = null
   let editPress: EditPress | null = null
   let onRelease: OnRelease = 'none'
@@ -254,6 +257,7 @@ export const registerCurvatureTool = (canvas: SvgCanvas, host: CurvatureHost): v
   const clearSession = (ctx?: ToolContext): void => {
     draft = null
     draftBefore = null
+    undone = []
     drawnPress = null
     editPress = null
     onRelease = 'none'
@@ -370,6 +374,7 @@ export const registerCurvatureTool = (canvas: SvgCanvas, host: CurvatureHost): v
     editPress = null
     drawnPress = null
     draftBefore = draft
+    undone = []
 
     if (!draft) {
       if (pressSelected(ctx, ev)) return
@@ -394,6 +399,30 @@ export const registerCurvatureTool = (canvas: SvgCanvas, host: CurvatureHost): v
       return
     }
     draft = addPoint(draft, p, ev.mods.alt, ev.mods.shift)
+  }
+
+  // ---- taking points back --------------------------------------------------------------------------------------------------
+
+  /**
+   * Undo takes the last point off the draft and redo puts it back; the undo of a one-point draft lets it go, so the next one
+   * is the drawing's. A press under way keeps its point.
+   */
+  const stepDraft = (ctx: ToolContext, redo: boolean): void => {
+    if (!draft || drawnPress || onRelease !== 'none') return
+    if (redo) {
+      const back = undone.pop()
+      if (!back) return
+      draft = { ...draft, points: [...draft.points, back], current: null }
+    } else if (draft.points.length > 1) {
+      undone.push(draft.points[draft.points.length - 1])
+      draft = removeCurrent({ ...draft, current: null })
+    } else {
+      clearSession(ctx)
+      return
+    }
+    draftBefore = draft
+    toggledIndex = -1
+    render(ctx)
   }
 
   // ---- hints ---------------------------------------------------------------------------------------------------------------------
@@ -549,6 +578,9 @@ export const registerCurvatureTool = (canvas: SvgCanvas, host: CurvatureHost): v
       // the registry makes the new path's `created` its own (selection, mode, announce)
       return elem ? { created: elem } : undefined
     },
+
+    holdsDraft: () => Boolean(draft),
+    stepDraft,
 
     keyDown (ctx, ev) {
       if (ev.key === 'Enter' && draft) {

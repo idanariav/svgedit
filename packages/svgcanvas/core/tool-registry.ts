@@ -245,6 +245,14 @@ export interface ToolDef {
    * a held key (Space moves the anchor the Pen is placing) never misses its release.
    */
   keyUp?: (ctx: ToolContext, ev: KeyboardEvent) => void
+  /**
+   * the tool holds a drawing it has not written yet (a path being clicked out point by point). While it does, undo and redo
+   * are the draft's (`stepDraft`): an undo of the drawing would take back an earlier step, and finishing the draft would then
+   * throw that step's redo away.
+   */
+  holdsDraft?: () => boolean
+  /** undo (`redo` false) or redo one point of the draft; required with `holdsDraft` */
+  stepDraft?: (ctx: ToolContext, redo: boolean) => void
   /** The window lost focus: forget any key held down, whose release may never arrive. */
   blur?: (ctx: ToolContext) => void
   /** the gesture was rolled back (Escape, mode switch, `'cancel'`, an error): reset the tool's own state */
@@ -309,6 +317,10 @@ export interface ToolRegistryApi {
   activeToolSnaps(): boolean
   /** Offer a key to the active registered tool; true when it was handled (the caller should preventDefault). */
   toolKeyDown(evt: KeyboardEvent): boolean
+  /** The active tool holds an unfinished drawing, which undo and redo step through (`ToolDef.holdsDraft`). */
+  toolHoldsDraft(): boolean
+  /** Give an undo or redo to the active tool's draft; false when it holds none and the drawing's history should move. */
+  stepToolDraft(redo: boolean): boolean
   /** Tell the active registered tool a key went up. */
   toolKeyUp(evt: KeyboardEvent): void
   toolModeChanged(prev: string, next: string): void
@@ -663,6 +675,15 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     }
   }
 
+  const toolHoldsDraft = (): boolean => Boolean(tools.get(svgCanvas.getCurrentMode())?.holdsDraft?.())
+
+  const stepToolDraft = (redo: boolean): boolean => {
+    const tool = tools.get(svgCanvas.getCurrentMode())
+    if (!tool?.holdsDraft?.()) return false
+    tool.stepDraft?.(ctx, redo)
+    return true
+  }
+
   /** @returns nothing: a release is never "handled", the tool only hears of it */
   const toolKeyUp = (evt: KeyboardEvent): void => {
     const tool = tools.get(svgCanvas.getCurrentMode())
@@ -768,6 +789,8 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     toolHover,
     activeToolSnaps: () => Boolean(tools.get(svgCanvas.getCurrentMode())?.snap),
     toolKeyDown,
+    toolHoldsDraft,
+    stepToolDraft,
     toolKeyUp,
     toolModeChanged,
     toolDocumentLeaving,

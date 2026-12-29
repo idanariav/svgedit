@@ -18,6 +18,8 @@ every point.
 1. Click the Path tool, or press **P**.
 2. Click on the canvas to drop points one at a time.
 3. Click back on your first point (or close the path) to finish.
+
+While you are still drawing, **Undo** (or Delete / Backspace) takes back the last point and **Redo** puts it back.
 4. Double-click the path to edit it — drag points, or drag their handles to curve.
 5. Select a point and switch its **segment type** between straight and curve.
 6. Toggle **Link control points** off, then drag one handle of a curve point —

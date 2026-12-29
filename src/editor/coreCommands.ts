@@ -208,7 +208,7 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
     label: 'tools.undo',
     group: 'Edit',
     ownsKey: true,
-    enabled: (editor) => editor.svgCanvas.undoMgr.getUndoStackSize() > 0 ? true : 'Nothing to undo',
+    enabled: (editor) => editor.svgCanvas.toolHoldsDraft() || editor.svgCanvas.undoMgr.getUndoStackSize() > 0 ? true : 'Nothing to undo',
     run: (editor) => editor.topPanel.clickUndo()
   })
   commands.register({
@@ -216,7 +216,7 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
     label: 'tools.redo',
     group: 'Edit',
     ownsKey: true,
-    enabled: (editor) => editor.svgCanvas.undoMgr.getRedoStackSize() > 0 ? true : 'Nothing to redo',
+    enabled: (editor) => editor.svgCanvas.toolHoldsDraft() || editor.svgCanvas.undoMgr.getRedoStackSize() > 0 ? true : 'Nothing to redo',
     run: (editor) => editor.topPanel.clickRedo()
   })
   commands.register({

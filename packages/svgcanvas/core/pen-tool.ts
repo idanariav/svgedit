@@ -16,6 +16,8 @@
  * - **Alt** over a handle end / an anchor / a segment: the Anchor Point tool's gestures (move a handle alone, pull
  *   symmetric handles out, click a smooth anchor to make it a corner, drag a segment to bend it), on the path being drawn
  *   and on the selected path (one undo step each; the path is edited live inside the gesture).
+ * - **Undo** (or Delete) while drawing takes back the last point, redo puts it back; the drawing's history is not touched
+ *   until the path is finished.
  * - a drag that pulls a handle shows its length and angle beside it.
  * - **Shift**-press on the end of another open path: carries that path on, or (while drawing) joins the two.
  * - with a path selected and nothing being drawn, a click on one of its anchors deletes it and a click on a segment adds
@@ -41,7 +43,7 @@ import {
 } from './pen-draft.ts'
 import type { PenPress, PenMods } from './pen-draft.ts'
 import type { PenEnd, Mat } from './pen-continue.ts'
-import type { Pt, SubPath } from './anchor-path.ts'
+import type { Anchor, Pt, SubPath } from './anchor-path.ts'
 import type { ToolContext, ToolDef, ToolEvent } from './tool-registry.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 
@@ -80,6 +82,10 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
   let joinEnd: PenEnd | null = null
   /** The existing path the draft carries on: hidden while the draft stands in for it. */
   let continued: PenEnd | null = null
+  /** The carried-on path's data as the Pen found it. */
+  let continuedD: string | null = null
+  /** The points undo took off the draft, for redo to put back (a new press forgets them). */
+  let undone: Anchor[] = []
   let space = false
   let hover: Pt | null = null
   /** The press in progress has become a drag (its handle readout shows). */
@@ -112,8 +118,20 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
 
   // ---- the open ends of other paths ------------------------------------------------------------------------------------
 
-  const endAt = (p: Pt): PenEnd | null =>
-    findPenEnd(container(), p.x, p.y, reach(), continued ? [continued.elem] : [])
+  const endAt = (p: Pt): PenEnd | null => {
+    const carried = carriedElem()
+    return findPenEnd(container(), p.x, p.y, reach(), carried ? [carried] : [])
+  }
+
+  /**
+   * The carried-on path as the drawing holds it now. Null when there is none, or when a step from outside the Pen (Delete
+   * from a menu, a History jump, a flip) removed or rewrote it: the drawing then leaves it alone and becomes its own path.
+   * Looked up by id, and by its data too: a deleted path's id can be handed to the next new object.
+   */
+  const carriedElem = (): Element | null => {
+    const el = continued ? svgCanvas.getElement(continued.elem.id) : null
+    return el && el.getAttribute('d') === continuedD ? el : null
+  }
 
   // ---- drawing the draft -------------------------------------------------------------------------------------------------
 
@@ -223,6 +241,7 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
     hover = null
     dragged = false
     editing = null
+    undone = []
     if (continued) {
       continued = null
       svgCanvas.interactionStyle.refresh()
@@ -248,10 +267,11 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
       svgCanvas.setElementAttributes('Add subpath', target, { d: `${target.getAttribute('d') ?? ''} ${d}`.trim() })
       return { elem: target, created: false }
     }
-    if (continued) {
-      // carried on and left with nothing added: the path is as it was
-      if (sp.anchors.length <= continued.subpath.anchors.length) return { elem: null, created: false }
-      const survivor = continued.elem
+    // carried on and left with nothing added: the path is as it was
+    if (continued && sp.anchors.length <= continued.subpath.anchors.length) return { elem: null, created: false }
+    // a path deleted while it was carried on does not take the drawing with it: the whole drawing becomes a path of its own
+    const survivor = carriedElem()
+    if (survivor) {
       const d = localD(survivor, sp) ?? draftD(sp)
       ctx.relabel('Continue path')
       svgCanvas.setElementAttributes('Continue path', survivor, { d })
@@ -269,11 +289,12 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
   const writeJoin = (ctx: ToolContext, end: PenEnd): Result => {
     const drawn = draft && drawnSubpath(draftD(draft))
     if (!drawn) return { elem: null, created: false }
-    const { subpath, keepsDrawing } = joinDrawn(drawn, end, Boolean(continued))
-    const survivor = keepsDrawing && continued ? continued.elem : end.elem
+    const carried = carriedElem()
+    const { subpath, keepsDrawing } = joinDrawn(drawn, end, Boolean(carried))
+    const survivor = keepsDrawing && carried ? carried : end.elem
     const absorbed = keepsDrawing ? [end.elem] : []
     const d = localD(survivor, subpath) ?? anchorsToD([subpath])
-    const label = absorbed.length || (continued && survivor !== continued.elem) ? 'Join paths' : 'Continue path'
+    const label = absorbed.length || (carried && survivor !== carried) ? 'Join paths' : 'Continue path'
     ctx.relabel(label)
     svgCanvas.setElementAttributes(label, survivor, { d })
     if (absorbed.length) svgCanvas.snapshotHistory.edit(label, (root) => removeIds(root, absorbed.map((el) => el.id)))
@@ -420,6 +441,7 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
     dragged = false
     editing = null
     draftBefore = draft
+    undone = []
 
     if (!draft) {
       const adding = Boolean(svgCanvas.pathActions.subpathTarget())
@@ -427,9 +449,13 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
       const end = ev.mods.shift && !adding ? endAt(raw) : null
       if (end) {
         continued = end
+        continuedD = end.elem.getAttribute('d')
         const sp = drawnSubpath(continuationD(end))
         draft = sp
-        svgCanvas.interactionStyle.mark('pen-continued', () => (continued?.elem.isConnected ? [continued.elem] : []), 'display: none')
+        svgCanvas.interactionStyle.mark('pen-continued', () => {
+          const carried = carriedElem()
+          return carried ? [carried] : []
+        }, 'display: none')
         press = null
         return
       }
@@ -496,6 +522,29 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
     draft = placed.draft
     press = placed.press
     lastPointer = at
+  }
+
+  // ---- taking points back --------------------------------------------------------------------------------------------------
+
+  /**
+   * Undo takes the last point off the draft and redo puts it back. With nothing of its own left (one anchor, or a carried-on
+   * path as it was) the draft is let go, so the next undo is the drawing's. A press under way keeps its point.
+   */
+  const stepDraft = (ctx: ToolContext, redo: boolean): void => {
+    if (!draft || press || onRelease !== 'none') return
+    if (redo) {
+      const back = undone.pop()
+      if (!back) return
+      draft = { ...draft, anchors: [...draft.anchors, back] }
+    } else if (draft.anchors.length > (continued ? continued.subpath.anchors.length : 1)) {
+      undone.push(draft.anchors[draft.anchors.length - 1])
+      draft = { ...draft, anchors: draft.anchors.slice(0, -1) }
+    } else {
+      clearSession(ctx)
+      return
+    }
+    draftBefore = draft
+    render(ctx)
   }
 
   // ---- hints ---------------------------------------------------------------------------------------------------------------------
@@ -664,7 +713,15 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
       return undefined
     },
 
+    holdsDraft: () => Boolean(draft),
+    stepDraft,
+
     keyDown (ctx, ev) {
+      // as in the Curvature tool: while drawing, Delete takes back a point, never the selected object
+      if ((ev.key === 'Delete' || ev.key === 'Backspace') && draft) {
+        stepDraft(ctx, false)
+        return true
+      }
       if (ev.code === 'Space') {
         // Space moves the anchor being placed; with no press under way it stays the pan key
         if (!press) return false
