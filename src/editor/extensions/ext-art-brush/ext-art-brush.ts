@@ -231,7 +231,10 @@ export default defineFeature({
         // Choosing a brush puts it on the selected path(s); with nothing to put it on it only becomes the choice.
         $req(`${P}-pick`).addEventListener('change', (e) => {
           const id = (e.target as HTMLInputElement).value
-          if (id && selected().some(svgCanvas.canApplyArtBrush)) {
+          if (!id) return
+          // said before the brush goes on the rest of the selection
+          if (selected().some(svgCanvas.carriesText)) svgEditor.toolHints?.notice(tr('textRail'), 8000)
+          if (selected().some(svgCanvas.canApplyArtBrush)) {
             svgCanvas.applyArtBrush(id)
             refresh()
           }

@@ -71,5 +71,6 @@ export default {
   needArt: 'Select the artwork first',
   needBrushed: 'Select a brushed path',
   needBrush: 'Choose a brush first',
-  needLinked: 'No stroke uses this brush'
+  needLinked: 'No stroke uses this brush',
+  textRail: 'Release the text from this path to put a brush on it'
 }

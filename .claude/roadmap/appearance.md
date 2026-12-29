@@ -109,6 +109,8 @@ Done: art brush (one copy of the art stretched along the path: stretch / proport
 - **Select inside the group** and the generated paths can be edited or deleted by hand; the next regeneration overwrites them, and a group that lost its spine / art simply stops being a brush (`getArtBrushGroup` returns null).
 - **Stroke width of the original path is not used**: the art is as big as it was drawn (× width %); a brushed path's own stroke paint is kept on the hidden spine only. One brush per path; no brush on top of live effects, corners or a width stroke.
 - **Only plain shapes** (path, line, polyline, polygon, rect, ellipse, circle) are artwork or spines; text, images and groups' non-shape members are skipped.
+- **What takes a brushed path apart takes its art** (done): Ungroup and the Knife expand it first (`expandArtBrushGroup`; the Knife only the strokes it crosses), and Pathfinder / Shape Builder never count the invisible spine as area. A path that carries text takes no brush (`carriesText`). The Knife does not keep the brush on the two halves (Illustrator cuts the path and re-applies it): that would cut the spine and clone the group.
+- **A brushed closed path loses its fill** (the spine is invisible and only the art is drawn), and artwork painted by its group (an imported `<g fill>`) is copied without that paint.
 
 ## Blend (`core/blend.js`, `core/blend-canvas.js`, `ext-blend`): follow-ups from T2.13
 

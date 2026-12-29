@@ -36,6 +36,7 @@ import { getMatrixScale, getOwnTransformScale, getPaperScope, getStyleAttrs, kee
 import { getMatrixToContent, isIdentity } from './math.ts'
 import { warn } from '../common/logger.ts'
 import { isObjectHidden, isObjectLocked } from './object-state.ts'
+import { brushParts } from './art-brush-canvas.ts'
 import { element, type ModelElement } from './model/node.ts'
 import { findById, moveNextTo, pathOfId, withChildren, appendIdsTo } from './model/edit.ts'
 
@@ -94,11 +95,20 @@ type ChordEdge = { type: 'chord', segs: paper.Segment[] }
  * is left alone at any depth: its pieces would carry neither mark. (As
  * VectorCraft's knife takes only editable targets, `crates/engine/src/cmd/draw2/common.rs`,
  * `target_paths`, MIT OR Apache-2.0.)
+ *
+ * Of a brushed path (or its spine) the knife cuts what is drawn, the generated art; `brushed` collects the groups met.
  */
-const collectCuttableElements = (elems: Element[]): Element[] => {
+const collectCuttableElements = (svgCanvas: SvgCanvas, elems: Element[], brushed: Set<Element>): Element[] => {
   const result: Element[] = []
   const visit = (el: Element): void => {
     if (el.tagName === 'title' || isObjectHidden(el) || isObjectLocked(el)) return
+    const brush = svgCanvas.getArtBrushGroup(el)
+    if (brush) {
+      if (brushed.has(brush)) return
+      brushed.add(brush)
+      Array.from(brushParts(brush)!.out.children).forEach(visit)
+      return
+    }
     if (CONTAINER_TAGS.has(el.tagName)) {
       Array.from(el.children).forEach(visit)
       return
@@ -491,7 +501,8 @@ const cutShapes = (svgCanvas: SvgCanvas, points: CutPoint[]): void => {
     const layer = svgCanvas.getCurrentDrawing().getCurrentLayer() as SVGGElement
     targets = Array.from(layer.children)
   }
-  const elems = collectCuttableElements(targets)
+  const brushed = new Set<Element>()
+  const elems = collectCuttableElements(svgCanvas, targets, brushed)
   if (elems.length === 0) return
 
   const scope = getPaperScope()
@@ -518,6 +529,11 @@ const cutShapes = (svgCanvas: SvgCanvas, points: CutPoint[]): void => {
   }
 
   if (resultElems.length === 0) return
+
+  // A brushed path the knife went through is plain art from here: its spine would draw it whole again.
+  for (const group of brushed) {
+    if (resultElems.some((piece) => group.contains(piece))) svgCanvas.expandArtBrushGroup(group)
+  }
 
   // The groups the cut went through split in two along it.
   const sidesOf = (el: Element): Set<number> => {

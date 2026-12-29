@@ -329,4 +329,73 @@ test.describe('Art and pattern brushes', () => {
     expect(await worn()).toEqual(before)
     expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
   })
+
+  // the group's hidden artwork copy and invisible spine are its own machinery, not objects of the drawing
+  const leftovers = (page) => page.evaluate(() => document.querySelectorAll('#svgcontent [se\\:art-src], #svgcontent [se\\:art-spine], #svgcontent [se\\:art-out]').length)
+
+  test('Ungroup on a brushed path leaves its art and none of the hidden parts', async ({ page }) => {
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await apply(page, brush, 'wave')
+    const d = await outD(page, 'wave')
+    const undo0 = await undoSize(page)
+    await run(page, 'tool_ungroup')
+    expect(await leftovers(page)).toBe(0)
+    expect(await undoSize(page)).toBe(undo0 + 1)
+    expect(await page.evaluate((d) => [...document.querySelectorAll('#svgcontent path')].filter((p) => p.getAttribute('d') === d).length, d)).toBe(1)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getArtBrush(document.getElementById('wave'))?.type)).toBe('art')
+  })
+
+  test('the knife cuts the art of a brushed path in two; a stroke it misses keeps its brush', async ({ page }) => {
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await apply(page, brush, 'wave')
+    await apply(page, brush, 'line')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.clearSelection()
+      c.cutShapes([{ x: 200, y: 20 }, { x: 200, y: 180 }])
+    })
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getArtBrush(document.getElementById('line'))?.type)).toBe('art')
+    const groups = await page.evaluate(() => [...document.querySelectorAll('#svgcontent .layer > g')].filter((g) => g.id !== 'line').map((g) => ({
+      brushed: g.hasAttribute('se:art-brush'), box: (({ x, width }) => [Math.round(x), Math.round(x + width)])(g.getBBox())
+    })))
+    // two halves, one on each side of the cut, neither holding a hidden part
+    expect(groups).toEqual([{ brushed: false, box: [60, 200] }, { brushed: false, box: [200, 360] }])
+    expect(await leftovers(page)).toBe(3) // the untouched stroke's own three
+  })
+
+  test('Pathfinder sees a brushed shape as it is drawn: the invisible path inside adds no area', async ({ page }) => {
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const box = c.addSVGElementsFromJson({ element: 'path', attr: { id: 'box', d: 'M400,200 L500,200 L500,300 L400,300 Z', fill: '#ff0', stroke: '#000' } })
+      c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'sq', x: 520, y: 320, width: 20, height: 20, fill: '#f00' } })
+      c.selectOnly([box], true)
+    })
+    await apply(page, brush, 'box')
+    expect(await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.selectOnly([document.getElementById('box'), document.getElementById('sq')], true)
+      c.booleanOps.union()
+      const out = c.getSelectedElements()[0]
+      return out.isPointInFill(new DOMPoint(450, 250))
+    })).toBe(false)
+  })
+
+  test('a path that carries text takes no brush, and says why', async ({ page }) => {
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const text = c.addSVGElementsFromJson({ element: 'text', attr: { id: 'words', x: 60, y: 60, 'font-size': 24 } })
+      text.textContent = 'along the wave'
+      c.selectOnly([text, document.getElementById('wave')], true)
+      c.attachTextToPath()
+    })
+    const undo0 = await undoSize(page)
+    await apply(page, brush, 'wave')
+    expect(await page.evaluate(() => document.getElementById('wave').tagName)).toBe('path')
+    expect(await page.evaluate(() => document.querySelectorAll('#svgcontent textPath').length)).toBe(1)
+    expect(await undoSize(page)).toBe(undo0)
+    await expect(page.getByText('Release the text from this path')).toBeVisible()
+  })
 })

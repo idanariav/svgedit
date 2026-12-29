@@ -300,6 +300,11 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
     // `<flowRoot>` the load removed was left there, core/sanitize.ts)
     if (tag === 'g' && !el.closest('foreignObject, metadata, text')) looseText(el)
 
+    // brush-leftover: the hidden artwork copy, the generated art or the invisible spine of a brushed path outside its
+    // brushed group (Ungroup once set all three free, until 2026-12): objects nobody can see, left in the drawing
+    const part = ['se:art-src', 'se:art-out', 'se:art-spine'].find((name) => el.hasAttribute(name))
+    if (part && !el.parentElement?.hasAttribute('se:art-brush')) add('brush-leftover', `<${tag}> has ${part} outside a brushed group`, el)
+
     // text-in-shape: a shape holding words or rows, which nothing draws (typing reached whatever was selected while a text
     // was being edited, until 2026-12)
     if (SHAPE_TAGS.has(tag) && !el.closest('foreignObject, metadata, text') &&

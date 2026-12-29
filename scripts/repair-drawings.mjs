@@ -351,6 +351,48 @@ export const REPAIRS = [
     }
   },
   {
+    // Ungroup on a brushed path set the brush's own machinery free beside its art: a hidden copy of the artwork and the
+    // invisible spine (checkDrawing's `brush-leftover`). Both go, and the art's group loses its mark. One that was since
+    // shown, or that something else points at, stays and only loses the mark.
+    name: 'brush-leftover',
+    run: (source) => {
+      const open = [] // per open element: whether it is a brushed group
+      let out = ''
+      let kept = 0
+      let dropping = 0 // depth inside an element being removed
+      for (const m of source.matchAll(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<(\/?)([a-zA-Z][\w:.-]*)((?:\s+[^\s=/>]+="[^"]*")*)\s*(\/?)>/g)) {
+        const [tag, end, name, attrs, selfClosing] = m
+        if (!name) continue // a comment or CDATA
+        const after = m.index + tag.length
+        if (dropping) {
+          if (end) dropping--
+          else if (!selfClosing) dropping++
+          if (!dropping) kept = after
+          continue
+        }
+        if (end) {
+          open.pop()
+          continue
+        }
+        const part = /\sse:art-(src|out|spine)="/.exec(attrs)?.[1]
+        if (part && !open.at(-1)) {
+          const id = /\sid="([^"]*)"/.exec(attrs)?.[1]
+          const unseen = part === 'src' ? /\sdisplay="none"/.test(attrs) : part === 'spine' && /\sopacity="0"/.test(attrs)
+          if (unseen && !(id && source.includes(`#${id}"`))) {
+            out += source.slice(kept, m.index).replace(/\n[ \t]*$/, '')
+            kept = after
+            if (!selfClosing) dropping = 1
+            continue
+          }
+          out += source.slice(kept, m.index) + tag.replace(/\sse:art-(?:src|out|spine)="[^"]*"/, '')
+          kept = after
+        }
+        if (!selfClosing) open.push(/\sse:art-brush="/.test(attrs))
+      }
+      return out + source.slice(kept)
+    }
+  },
+  {
     // Typing while a command had moved the selection off the edited text wrote the words into the selected shapes (checkDrawing's
     // `text-in-shape`): nothing draws them. Takes the words and rows out of the shape, keeping its other children. A group
     // written to this way lost its contents (`stray-text`): take it back from File Recovery or the note's saved versions.

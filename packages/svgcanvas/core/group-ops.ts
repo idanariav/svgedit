@@ -590,7 +590,11 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       }
     }
     svgCanvas.transact('Ungroup Elements', () => {
-      for (const group of outermost) children.push(...releaseGroup(group))
+      for (const group of outermost) {
+        // a brushed path's hidden artwork and spine are the brush's, not objects to set free: its art is what comes apart
+        svgCanvas.expandArtBrushGroup(group)
+        children.push(...releaseGroup(group))
+      }
     })
     svgCanvas.addToSelection([...kept, ...children])
   }

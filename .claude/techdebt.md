@@ -291,3 +291,10 @@ draws with it today. The proper fix is to make the twin on the registry's `eleme
 (check the Pen's and Curvature's calls are inside theirs), then fix the `addCommandToHistory` wording in `tools.md` and
 `extensions.md`. A shape grown by the Blob Brush would not be a new element: decide then whether it gets a twin. Small.
 
+
+## Ungroup and the Knife on other generated groups are not checked (2026-12-29, art brush sweep)
+
+A brushed path's hidden parts scattered on Ungroup and its spine was torn off by the Knife. Blend, repeat, paint-layer,
+segment and Draw Inside groups (`holds` in `se-attrs.ts`) go through the same two commands with no handling of their own.
+Not checked: each needs a decision on what the command should leave. The shared fix would be one "drop the generator, keep
+what is drawn" hook per `holds` attribute that both commands call. Small to medium.

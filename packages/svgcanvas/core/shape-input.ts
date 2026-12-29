@@ -46,7 +46,8 @@ const inherited = (elem: Element, name: string): string | null => {
 const shownLeaves = (container: Element): Element[] => {
   const leaves: Element[] = []
   for (const child of container.children) {
-    if (UNPAINTED.has(child.tagName) || own(child, 'display') === 'none') continue
+    // (a brushed group's spine is there to be edited: it is never drawn, the art is)
+    if (UNPAINTED.has(child.tagName) || own(child, 'display') === 'none' || child.hasAttribute('se:art-spine')) continue
     if (CONTAINER_TAGS.has(child.tagName)) {
       leaves.push(...shownLeaves(child))
     } else if (!['hidden', 'collapse'].includes(inherited(child, 'visibility') ?? '')) {

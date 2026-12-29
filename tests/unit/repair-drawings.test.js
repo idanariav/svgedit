@@ -15,7 +15,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'text-in-shape'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'text-in-shape'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -431,5 +431,33 @@ describe('repair-drawings: shared-effect-filter', () => {
     expect(codes(out.source)).toEqual([])
     const fine = clean('<rect id="a"/><rect id="b"><title>n</title>\n  </rect><text id="t"><tspan>a</tspan></text><ellipse id="e"><animate attributeName="rx"/></ellipse>')
     expect(repairSvg(fine)).toEqual({ source: fine, applied: [] })
+  })
+})
+
+describe('repair-drawings: brush-leftover', () => {
+  const run = (inner) => repairSvg(doc(inner), REPAIRS.filter((r) => r.name === 'brush-leftover'))
+  const src = '<g display="none" se:art-src="1">\n <path d="M0,0 L1,1"/>\n </g>'
+  const out = '<g se:art-out="1"><path d="M0,0 L2,2" id="a"/></g>'
+  const spine = '<path d="M0,0 L9,9" id="s" opacity="0" se:art-spine="1"/>'
+  const codes = (svg) => checkDrawing(new DOMParser().parseFromString(svg.replace('<svg ', '<svg xmlns:se="http://svg-edit.googlecode.com" '), 'image/svg+xml').documentElement).map((f) => f.code)
+
+  it('removes what Ungroup set free and leaves the art', () => {
+    const bad = `${src}${out}${spine}<rect/>`
+    expect(codes(doc(bad))).toContain('brush-leftover')
+    const { source, applied } = run(bad)
+    expect(applied).toEqual(['brush-leftover'])
+    expect(source).toBe(doc('<g><path d="M0,0 L2,2" id="a"/></g><rect/>'))
+    expect(codes(source)).not.toContain('brush-leftover')
+  })
+
+  it('leaves a brushed group alone', () => {
+    const fine = `<g se:art-brush="art()">${src}${out}${spine}</g>`
+    expect(codes(doc(fine))).not.toContain('brush-leftover')
+    expect(run(fine).applied).toEqual([])
+  })
+
+  it('keeps a spine that text runs along, without its mark', () => {
+    const { source } = run(`${spine}<text><textPath href="#s">a</textPath></text>`)
+    expect(source).toContain('<path d="M0,0 L9,9" id="s" opacity="0"/>')
   })
 })

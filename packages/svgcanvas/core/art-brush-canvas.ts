@@ -356,6 +356,10 @@ export interface ArtBrushApi {
   makeArtBrush(type: 'art' | 'pattern', name?: string): string | null
   deleteArtBrush(id: string): boolean
   canApplyArtBrush(elem: Element | null): boolean
+  /** Whether a text runs along `elem`, which a brush therefore cannot take (the brushed group is not a path to follow). */
+  carriesText(elem: Element | null): boolean
+  /** Drop the brush of a brushed group, leaving its art as plain paths in it (as Expand, with no history of its own). */
+  expandArtBrushGroup(group: Element): void
   applyArtBrush(brushId: string): Element[]
   getArtBrush(elem?: Element): { type: 'art' | 'pattern', opts: Record<string, unknown> } | null
   setArtBrushOptions(changes: Record<string, unknown>): Element[]
@@ -492,6 +496,9 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
 
   // --- applying -----------------------------------------------------------
 
+  const carriesText = (elem: Element | null): boolean => !!elem?.id &&
+    [...svgCanvas.getSvgContent().querySelectorAll('textPath')].some((t) => svgCanvas.getHref(t) === `#${elem.id}`)
+
   /**
    * Whether a brush can be put on this element: a path or a basic shape without live geometry, or a brushed group
    * (which takes another brush).
@@ -500,7 +507,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     if (!elem) return false
     if (brushGroupOf(elem)) return true
     return SHAPES.has(elem.tagName) && !LIVE_ATTRS.some((a) => elem.hasAttribute(a)) && !elem.hasAttribute(SPINE_ATTR) &&
-      !!getPathDFromElement(elem)
+      !!getPathDFromElement(elem) && !carriesText(elem)
   }
 
   /**
@@ -602,6 +609,21 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
   }
 
   /**
+   * The art stays in the group, the hidden artwork copy and the invisible spine go. What takes a brushed group apart
+   * (Expand, Ungroup, the Knife) does this first: left to itself it would scatter the two into the drawing.
+   */
+  const expandArtBrushGroup = (group: Element): void => {
+    const p = brushParts(group)
+    if (!p) return
+    group.append(...p.out.children)
+    p.spine.remove()
+    p.src.remove()
+    p.out.remove()
+    group.removeAttribute(BRUSH_ATTR)
+    group.removeAttribute(LINK_ATTR)
+  }
+
+  /**
    * Turn the selected brushed groups into plain groups of paths (one undo step): the art stays, the brush goes.
    */
   const expandArtBrush = (): Element[] => {
@@ -609,14 +631,8 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     if (!groups.length) return []
     svgCanvas.transact('Expand brush', () => {
       for (const g of groups) {
-        const p = brushParts(g) as BrushParts
         regenerate(g)
-        g.append(...p.out.children)
-        p.spine.remove()
-        p.src.remove()
-        p.out.remove()
-        g.removeAttribute(BRUSH_ATTR)
-        g.removeAttribute(LINK_ATTR)
+        expandArtBrushGroup(g)
       }
     })
     svgCanvas.selectOnly(groups, true)
@@ -731,6 +747,8 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     makeArtBrush,
     deleteArtBrush,
     canApplyArtBrush,
+    carriesText,
+    expandArtBrushGroup,
     applyArtBrush,
     getArtBrush,
     setArtBrushOptions,
