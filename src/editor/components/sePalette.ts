@@ -712,6 +712,7 @@ export class SEPalette extends HTMLElement {
     // tab (solid / linear / radial) and gradients stay editable.
     dialog.paint = paintFromOverride(this.getColor(i))
     dialog.type = 'fill'
+    dialog.tabs = ['solid', 'linear', 'radial']
     dialog.i18next = requireOwnerEditor(this).i18next
     ;((root as Document).body ?? root).appendChild(dialog)
     dialog.addEventListener('change', ((((evt: CustomEvent) => {

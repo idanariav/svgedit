@@ -6,7 +6,7 @@
 
 import { createSlider } from './shared/Slider.ts'
 import { paintToState } from '../PaintModel.ts'
-import { PATTERN_KINDS, DEFAULT_PATTERN, clampPattern, buildPattern, type PatternParams } from '@svgedit/svgcanvas/core/pattern-paint.ts'
+import { PATTERN_KINDS, DEFAULT_PATTERN, clampPattern, buildPattern, readPattern, type PatternParams } from '@svgedit/svgcanvas/core/pattern-paint.ts'
 import { t } from '../../../locale.ts'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -16,6 +16,9 @@ export function createPatternPanel (paint: import('@svgedit/svgcanvas/core/paint
   const start = paintToState(paint)
   let params: PatternParams = clampPattern(start.tab === 'pattern' ? start.pattern : DEFAULT_PATTERN)
   let alpha = start.tab === 'pattern' ? (start.alpha ?? 100) : 100
+  // A pattern another program drew has no settings: it stays the paint until a motif control replaces it with one of ours.
+  const foreignOf = (p: typeof paint): SVGPatternElement | null => (p?.type === 'pattern' && !readPattern(p.pattern) ? p.pattern : null)
+  let foreign = foreignOf(paint)
 
   const panel = document.createElement('div') as import('../PaintModel.ts').PaintPanel
   panel.className = 'cp-body cp-body-pattern'
@@ -40,11 +43,17 @@ export function createPatternPanel (paint: import('@svgedit/svgcanvas/core/paint
     b.className = 'cp-pattern-kind'
     b.dataset.kind = kind
     b.textContent = t(`config.pattern_${kind}`) || KIND_LABEL[kind]
-    b.addEventListener('click', () => { params = clampPattern({ ...params, kind }); update() })
+    b.addEventListener('click', () => { edit({ kind }); update() })
     kinds.append(b)
     return b
   })
   panel.append(kinds)
+
+  /** A motif control was used: from here the paint is a pattern of the editor's own. */
+  function edit (change: Partial<PatternParams>) {
+    foreign = null
+    params = clampPattern({ ...params, ...change })
+  }
 
   const colorRow = (label: string, key: 'fg' | 'bg'): { input: HTMLInputElement, none?: HTMLInputElement } => {
     const row = document.createElement('label')
@@ -53,14 +62,14 @@ export function createPatternPanel (paint: import('@svgedit/svgcanvas/core/paint
     span.textContent = label
     const input = document.createElement('input')
     input.type = 'color'
-    input.addEventListener('input', () => { params = clampPattern({ ...params, [key]: input.value }); update() })
+    input.addEventListener('input', () => { edit({ [key]: input.value }); update() })
     row.append(span, input)
     let none: HTMLInputElement | undefined
     if (key === 'bg') {
       none = document.createElement('input')
       none.type = 'checkbox'
       none.title = 'No ground'
-      none.addEventListener('change', () => { params = clampPattern({ ...params, bg: none?.checked ? 'none' : (input.value || DEFAULT_PATTERN.bg) }); update() })
+      none.addEventListener('change', () => { edit({ bg: none?.checked ? 'none' : (input.value || DEFAULT_PATTERN.bg) }); update() })
       const nl = document.createElement('span')
       nl.className = 'cp-pattern-none'
       nl.textContent = 'none'
@@ -74,7 +83,7 @@ export function createPatternPanel (paint: import('@svgedit/svgcanvas/core/paint
 
   const slider = (label: string, min: number, max: number, unit: string, key: 'size' | 'thickness' | 'angle', step = 1) => {
     const s = createSlider({ label, min, max, value: params[key], unit, step })
-    s.addEventListener('change', (e) => { params = clampPattern({ ...params, [key]: (e as CustomEvent).detail.value }); update(false) })
+    s.addEventListener('change', (e) => { edit({ [key]: (e as CustomEvent).detail.value }); update(false) })
     panel.append(s)
     return s
   }
@@ -87,11 +96,12 @@ export function createPatternPanel (paint: import('@svgedit/svgcanvas/core/paint
 
   /** Redraw the preview and tell the dialog; `sync` also moves the controls (a change of motif or a colour). */
   function update (sync = true) {
-    const el = buildPattern(document, params, 'cp-pattern-sample')
+    const el = foreign ? foreign.cloneNode(true) as SVGPatternElement : buildPattern(document, params)
+    el.id = 'cp-pattern-sample'
     defs.replaceChildren(el)
     sample.setAttribute('fill', 'url(#cp-pattern-sample)')
     sample.setAttribute('opacity', String(alpha / 100))
-    kindButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.kind === params.kind))
+    kindButtons.forEach((b) => b.classList.toggle('is-active', !foreign && b.dataset.kind === params.kind))
     if (sync) {
       fg.input.value = params.fg
       bg.input.value = params.bg === 'none' ? DEFAULT_PATTERN.bg : params.bg
@@ -106,11 +116,11 @@ export function createPatternPanel (paint: import('@svgedit/svgcanvas/core/paint
   }
   update()
 
-  panel.getPaintState = () => ({ tab: 'pattern', pattern: params, alpha })
+  panel.getPaintState = () => ({ tab: 'pattern', pattern: params, alpha, foreignPattern: foreign ?? undefined })
   panel.setFromPaint = (p) => {
     const s = paintToState(p)
-    if (s.tab === 'pattern' && s.pattern) { params = clampPattern(s.pattern); alpha = s.alpha ?? 100; opacity.setValue(alpha); update() }
+    if (s.tab === 'pattern' && s.pattern) { foreign = foreignOf(p); params = clampPattern(s.pattern); alpha = s.alpha ?? 100; opacity.setValue(alpha); update() }
   }
-  panel.setFromHex = (hex: string) => { params = clampPattern({ ...params, fg: '#' + hex.replace('#', '') }); update() }
+  panel.setFromHex = (hex: string) => { edit({ fg: '#' + hex.replace('#', '') }); update() }
   return panel
 }

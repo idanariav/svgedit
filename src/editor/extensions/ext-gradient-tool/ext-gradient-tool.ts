@@ -429,6 +429,7 @@ export default defineFeature({
       const color = readColor(stop.color)
       dialog.paint = new Paint({ alpha: Math.round(stop.opacity * color.alpha * 100), solidColor: color.hex.slice(1) })
       dialog.type = 'fill'
+      dialog.tabs = ['solid']
       dialog.i18next = svgEditor.i18next
       dialog.addEventListener('change', (evt) => {
         const paint = (evt as CustomEvent).detail.paint

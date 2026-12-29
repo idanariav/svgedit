@@ -105,4 +105,13 @@ describe('pattern-paint: the Paint and the dialog state', () => {
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'pattern')
     expect(paintToState(new Paint({ pattern: el })).pattern).toEqual(DEFAULT_PATTERN)
   })
+
+  it('a pattern from elsewhere, handed back in the state, stays the paint', () => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'pattern')
+    el.setAttribute('id', 'foreign')
+    const paint = stateToPaint({ tab: 'pattern', pattern: DEFAULT_PATTERN, alpha: 50, foreignPattern: el })
+    expect(paint.pattern.id).toBe('foreign')
+    expect(paint.pattern.getAttribute(PATTERN_ATTR)).toBe(null)
+    expect(paint.alpha).toBe(50)
+  })
 })

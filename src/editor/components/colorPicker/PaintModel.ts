@@ -45,6 +45,8 @@ export interface PaintState {
   matchCenter?: boolean
   /** gradient: the loaded element the controls edit; what no control changed is kept as it has it */
   source?: SVGGradientElement
+  /** pattern: another program's `<pattern>`, which the settings cannot describe; it is the paint until they are used */
+  foreignPattern?: SVGPatternElement
 }
 /** What the colour dialog edits: one shape for its three tabs, with the fields of the tab in use set. */
 
@@ -330,7 +332,8 @@ export function stateToPaint (state: PaintState) {
   }
 
   if (state.tab === 'pattern') {
-    return new Paint({ pattern: buildPattern(document, state.pattern ?? DEFAULT_PATTERN), alpha: state.alpha ?? 100 })
+    const pattern = state.foreignPattern ?? buildPattern(document, state.pattern ?? DEFAULT_PATTERN)
+    return new Paint({ pattern, alpha: state.alpha ?? 100 })
   }
 
   const isLinear = state.tab === 'linear'

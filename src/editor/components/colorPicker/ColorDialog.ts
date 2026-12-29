@@ -29,6 +29,7 @@ export class SeColorDialog extends HTMLElement {
   _i18next: import('i18next').i18n | null
   /** the open tab */ _currentPanel: import('./PaintModel.ts').PaintPanel | null
   _activeTab: string
+  /** what the opener can take, or null for the default */ _tabs: readonly string[] | null
   _anchor: Element | null | undefined
   /** opens as a popover next to the anchor */ _popover: boolean
   /** a colour was changed since opening */ _dirty: boolean
@@ -47,6 +48,7 @@ export class SeColorDialog extends HTMLElement {
     this._i18next = null
     this._currentPanel = null
     this._activeTab = 'solid'
+    this._tabs = null
     this._themeObserver = null
     this._keyHandler = null
   }
@@ -58,6 +60,15 @@ export class SeColorDialog extends HTMLElement {
   set i18next (i) { this._i18next = i }
   get i18next () { return this._i18next }
   /**
+   * The paint kinds the opener can take (`solid`, `linear`, `radial`, `pattern`): only their tabs are offered, so
+   * nothing picked is silently dropped. Set before attaching; all of them by default, no pattern for the background.
+   */
+  set tabs (t) { this._tabs = t }
+  get tabs (): readonly string[] {
+    return this._tabs ?? (this._type === 'background' ? ['solid', 'linear', 'radial'] : ['solid', 'linear', 'radial', 'pattern'])
+  }
+
+  /**
    * Swatch this dialog belongs to. When set before the dialog is attached it opens as
    * a popover next to that element (no backdrop; Apply, Enter, the close button and an
    * outside click apply, Cancel and Escape revert) instead of a centred modal.
@@ -67,7 +78,8 @@ export class SeColorDialog extends HTMLElement {
   get anchor () { return this._anchor ?? null }
 
   connectedCallback () {
-    this._activeTab = this._inferTab()
+    const tab = this._inferTab()
+    this._activeTab = this.tabs.includes(tab) ? tab : 'solid'
     this._popover = !!this._anchor
     this.classList.toggle('popover', this._popover)
     this._render()
@@ -219,6 +231,12 @@ export class SeColorDialog extends HTMLElement {
         </div>
       </div>
     `
+
+    for (const btn of this._shadowRoot.querySelectorAll('.cp-tab') as NodeListOf<HTMLElement>) {
+      if (!this.tabs.includes(String(btn.dataset.tab))) btn.remove()
+    }
+    // a choice of one is no choice
+    if (this.tabs.length < 2) (this._shadowRoot.querySelector('.cp-tabs') as HTMLElement).style.visibility = 'hidden'
 
     // Wire tab buttons
     ;(this._shadowRoot.querySelectorAll('.cp-tab') as NodeListOf<HTMLElement>).forEach(btn => {

@@ -27,6 +27,18 @@ describe('unused defs', () => {
   })
 })
 
+describe('unused patterns', () => {
+  const doc = () => svg('<defs><pattern id="mine" xmlns:se="http://svg-edit.googlecode.com" se:pattern-params="{}"/><pattern id="theirs"/></defs><rect/>')
+
+  it('drops the one the colour dialog made, even if the file held it unused, and leaves another program\'s', () => {
+    const root = doc()
+    root.setAttribute(KEPT_DEFS_ATTR, 'mine theirs')
+    expect(unusedDefs(root).map(el => el.id)).toEqual(['mine'])
+    purgeUnusedDefs(root)
+    expect(ids(root)).toEqual(['theirs'])
+  })
+})
+
 describe('cleanupElement and inheritance', () => {
   const clean = (markup) => {
     const el = svg(markup).querySelector('#t')

@@ -18,6 +18,7 @@ import {
 } from './math.ts'
 import { isWebkit } from '../common/browser.ts'
 import { NS } from './namespaces.ts'
+import { PATTERN_ATTR } from './pattern-paint.ts'
 
 /** The members `svg-defs.ts` gives its canvas. */
 export interface SvgDefsApi {
@@ -31,7 +32,9 @@ export interface SvgDefsApi {
 /** The root attribute listing the defs a file held that nothing used: its author's, so a save keeps them. */
 export const KEPT_DEFS_ATTR = 'data-se-kept-defs'
 
-const DEF_KINDS = 'linearGradient, radialGradient, filter, marker, svg, symbol'
+const DEF_KINDS = 'linearGradient, radialGradient, filter, marker, svg, symbol, pattern'
+/** A `<pattern>` the colour dialog made (`pattern-paint.ts`): the editor's own, unlike any other pattern. */
+const isOwnPattern = (el: Element): boolean => el.hasAttribute(PATTERN_ATTR)
 const REF_ATTRS = ['fill', 'stroke', 'filter', 'marker-start', 'marker-mid', 'marker-end', 'se:head-start', 'se:head-mid', 'se:head-end', 'se:fx-base']
 
 /** The definitions under `root` that nothing under it refers to. */
@@ -47,19 +50,22 @@ export const unusedDefs = (root: Element): Element[] => {
     if (href?.startsWith('#')) used.add(href.slice(1))
   }
   const defs = Array.from(root.getElementsByTagNameNS(NS.SVG, 'defs'))
-  return defs.flatMap(def => Array.from(def.querySelectorAll(DEF_KINDS))).filter(el => !used.has(el.id))
+  return defs.flatMap(def => Array.from(def.querySelectorAll(DEF_KINDS)))
+    // another program's pattern may be painted with in a way not read here (a stylesheet): only our own are dropped
+    .filter(el => !used.has(el.id) && (el.localName !== 'pattern' || isOwnPattern(el)))
 }
 
 /**
  * Drop the definitions the editor left behind (a replaced gradient, a removed arrowhead) from `root`, a copy about to be
- * written out. What the loaded file already held unused stays (`KEPT_DEFS_ATTR`).
+ * written out. What the loaded file already held unused stays (`KEPT_DEFS_ATTR`), except a pattern the colour dialog
+ * made: nothing offers it for reuse, so it is only what an earlier choice left behind.
  */
 export const purgeUnusedDefs = (root: Element): void => {
   const kept = new Set((root.getAttribute(KEPT_DEFS_ATTR) ?? '').split(' '))
   let removed: Element[]
   do {
     // dropping one can leave the gradient it inherited from unused
-    removed = unusedDefs(root).filter(el => el.id && !kept.has(el.id))
+    removed = unusedDefs(root).filter(el => el.id && (!kept.has(el.id) || isOwnPattern(el)))
     removed.forEach(el => el.remove())
   } while (removed.length)
 }

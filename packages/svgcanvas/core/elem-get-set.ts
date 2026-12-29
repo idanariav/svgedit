@@ -400,7 +400,9 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
   const setPatternMethod = (type: 'fill' | 'stroke', pattern: SVGPatternElement): void => {
     const params = readPattern(pattern)
     const defs = svgCanvas.findDefs()
-    let target = params ? findPattern(defs, params) : null
+    // a pattern with no settings is another program's: the drawing's own element, when this is a copy of it
+    const own = !params && pattern.id ? svgCanvas.getElement(pattern.id) : null
+    let target = params ? findPattern(defs, params) : own?.isEqualNode(pattern) ? own as SVGPatternElement : null
     if (!target) {
       target = svgCanvas.getDOMDocument().importNode(pattern, true) as SVGPatternElement
       defs.append(target)
