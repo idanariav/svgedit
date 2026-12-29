@@ -170,6 +170,14 @@ export const unscaledOffset = (offset: string | null, attr: (name: string) => st
   return dialogMade && Number.isInteger(n) && n > 1 && n <= 100 ? n / 100 : null
 }
 
+/** The group Crop Image drew its box in: a dashed blue rect and its eight round handles, nothing else. */
+const isLeftCropBox = (g: Element): boolean => {
+  const [box, ...handles] = Array.from(g.children)
+  return handles.length === 8 && box.localName === 'rect' && box.getAttribute('stroke') === '#3b82f6' &&
+    box.getAttribute('fill') === 'transparent' &&
+    handles.every((h) => h.localName === 'circle' && h.getAttribute('fill') === '#3b82f6' && h.getAttribute('stroke') === '#fff')
+}
+
 const URL_RE = /url\(\s*['"]?#([^'")\s]+)/g
 const STACKED_TRANSLATE_RE = /translate\([^)]*\)[\s,]*translate\(/
 const BAD_NUMBER_RE = /(?:^|[^A-Za-z])(NaN|undefined|Infinity)(?![A-Za-z])/
@@ -324,6 +332,10 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
     if (tag === 'path' && !el.hasAttribute('d') && !el.closest('[data-se-ephemeral]')) {
       add('empty-path', '<path> has no d attribute', el)
     }
+
+    // crop-box-leak: Crop Image once drew its dashed box and eight handles beside the image, inside the drawing, and every
+    // save while cropping (or any way out but Apply / Cancel) kept them. The box is an overlay outside the drawing now.
+    if (tag === 'g' && isLeftCropBox(el)) add('crop-box-leak', 'the crop box of Crop Image was left in the drawing', el)
 
     // dimmed-leak: the in-group dimming (once `opacity="0.33"` on the siblings of the group being edited) outlived the group
     // context: an undo once restored it from a snapshot taken inside the group. It shows on the never-rendered siblings

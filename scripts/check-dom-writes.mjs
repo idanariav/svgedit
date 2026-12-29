@@ -22,6 +22,8 @@ const ROOTS = [join(rootDir, 'packages', 'svgcanvas', 'core'), join(rootDir, 'sr
 const EXEMPT = new Set(['packages/svgcanvas/core/model-render.ts', 'packages/svgcanvas/core/snapshot-history.ts', 'packages/svgcanvas/core/scratch-bake.ts',
   'packages/svgcanvas/core/interaction-style.ts', 'packages/svgcanvas/core/object-highlight.ts', 'packages/svgcanvas/core/mask-view.ts',
   'packages/svgcanvas/core/mask-edit.ts', 'packages/svgcanvas/core/text-path-handle.ts',
+  // the crop box of Crop Image is its own overlay <svg> beside the drawing
+  'packages/svgcanvas/core/crop-box-view.ts',
   // the paint preview writes only its own <defs> on the svg root, outside the drawing
   'packages/svgcanvas/core/paint-preview.ts',
   // a preview's stand-ins write only their own ephemeral copies beside the elements they stand for (and `cloneDrawn` takes

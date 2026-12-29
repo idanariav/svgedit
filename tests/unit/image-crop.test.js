@@ -99,13 +99,19 @@ describe('image-crop: apply/cancel', () => {
   let originalImage
   let originalGetContext
   let originalToDataURL
+  let svgRoot
 
   beforeEach(() => {
     historyStack = []
     svgContent = /** @type {SVGSVGElement} */ (createSvgElement('svg'))
-    document.body.append(svgContent)
+    svgRoot = createSvgElement('svg')
+    svgRoot.append(svgContent)
+    document.body.append(svgRoot)
 
-    canvas = {
+    canvas = Object.assign(new EventTarget(), {
+      getSvgRoot () { return svgRoot },
+      getSelectedElements () { return [] },
+      frames: { localToDoc: () => null },
       destroyAbort: new AbortController(),
       history,
       zoom: 1,
@@ -123,7 +129,7 @@ describe('image-crop: apply/cancel', () => {
       call () {},
       setElementAttributes () { return false }, // no model here: the DOM path records the step
       undoMgr: { record (label) { historyStack.push(label) } }
-    }
+    })
     imageCrop = createImageCrop(canvas)
 
     // Stub Image to resolve immediately with a fixed natural size.
@@ -157,7 +163,7 @@ describe('image-crop: apply/cancel', () => {
   })
 
   afterEach(() => {
-    svgContent.remove()
+    svgRoot.remove()
     globalThis.Image = originalImage
     globalThis.HTMLCanvasElement.prototype.getContext = originalGetContext
     globalThis.HTMLCanvasElement.prototype.toDataURL = originalToDataURL
@@ -174,7 +180,7 @@ describe('image-crop: apply/cancel', () => {
     const image = makeImage({ x: 0, y: 0, width: 100, height: 50, href: 'data:image/png;base64,AAA' })
     imageCrop.start(image)
     expect(canvas.getMode()).toBe('imagecrop')
-    expect(svgContent.querySelector('#se-imagecrop-overlay')).not.toBeNull()
+    expect(svgRoot.querySelector('.se-image-crop')).not.toBeNull()
   })
 
   it('startImageCrop is a no-op for an ineligible image', () => {
@@ -182,7 +188,7 @@ describe('image-crop: apply/cancel', () => {
     image.setAttribute('data-vault-link', 'notes/foo.png')
     imageCrop.start(image)
     expect(canvas.getMode()).toBe('select')
-    expect(svgContent.querySelector('#se-imagecrop-overlay')).toBeNull()
+    expect(svgRoot.querySelector('.se-image-crop')).toBeNull()
   })
 
   it('cancelImageCrop removes the overlay without touching history', () => {
@@ -190,7 +196,7 @@ describe('image-crop: apply/cancel', () => {
     imageCrop.start(image)
     imageCrop.cancel()
     expect(canvas.getMode()).toBe('select')
-    expect(svgContent.querySelector('#se-imagecrop-overlay')).toBeNull()
+    expect(svgRoot.querySelector('.se-image-crop')).toBeNull()
     expect(historyStack).toHaveLength(0)
   })
 
@@ -206,7 +212,7 @@ describe('image-crop: apply/cancel', () => {
     const image = makeImage({ x: 0, y: 0, width: 100, height: 50, href: 'data:image/png;base64,AAA' })
     imageCrop.start(image)
 
-    const overlay = svgContent.querySelector('#se-imagecrop-overlay')
+    const overlay = svgRoot.querySelector('.se-image-crop > g')
     // Identity CTM so clientX/clientY map 1:1 onto local (image) coordinates.
     const identityCTM = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse () { return identityCTM } }
     overlay.getScreenCTM = () => identityCTM
@@ -227,7 +233,7 @@ describe('image-crop: apply/cancel', () => {
     expect(image.getAttribute('height')).toBe('30')
     expect(image.getAttribute('href')).toBe('data:image/png;base64,CROPPED')
     expect(canvas.getMode()).toBe('select')
-    expect(svgContent.querySelector('#se-imagecrop-overlay')).toBeNull()
+    expect(svgRoot.querySelector('.se-image-crop')).toBeNull()
   })
 
   it('applyImageCrop discards the result if the crop was cancelled while the image was loading', async () => {
@@ -240,7 +246,7 @@ describe('image-crop: apply/cancel', () => {
     const image = makeImage({ x: 0, y: 0, width: 100, height: 50, href: 'data:image/png;base64,AAA' })
     imageCrop.start(image)
 
-    const overlay = svgContent.querySelector('#se-imagecrop-overlay')
+    const overlay = svgRoot.querySelector('.se-image-crop > g')
     const identityCTM = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse () { return identityCTM } }
     overlay.getScreenCTM = () => identityCTM
     const seHandle = overlay.children[5]
@@ -256,14 +262,14 @@ describe('image-crop: apply/cancel', () => {
     expect(image.getAttribute('href')).toBe('data:image/png;base64,AAA')
     expect(image.getAttribute('width')).toBe('100')
     expect(canvas.getMode()).toBe('select')
-    expect(svgContent.querySelector('#se-imagecrop-overlay')).toBeNull()
+    expect(svgRoot.querySelector('.se-image-crop')).toBeNull()
   })
 
   it('applyImageCrop rejects and leaves the element untouched when the source cannot be loaded', async () => {
     const image = makeImage({ x: 0, y: 0, width: 100, height: 50, href: 'data:image/png;base64,AAA' })
     imageCrop.start(image)
 
-    const overlay = svgContent.querySelector('#se-imagecrop-overlay')
+    const overlay = svgRoot.querySelector('.se-image-crop > g')
     const identityCTM = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse () { return identityCTM } }
     overlay.getScreenCTM = () => identityCTM
     const seHandle = overlay.children[5]
@@ -287,6 +293,32 @@ describe('image-crop: apply/cancel', () => {
     expect(historyStack).toHaveLength(0)
     expect(image.getAttribute('href')).toBe('data:image/png;base64,AAA')
     expect(image.getAttribute('width')).toBe('100')
+  })
+
+  it('a history step, and nothing else of the drawing, ends the session: the box is never in the drawing', () => {
+    const image = makeImage({ x: 0, y: 0, width: 100, height: 50, href: 'data:image/png;base64,AAA' })
+    imageCrop.start(image)
+    expect(svgContent.children).toHaveLength(1)
+    canvas.dispatchEvent(new Event('historyChanged'))
+    expect(imageCrop.isCropping()).toBe(false)
+    expect(canvas.getMode()).toBe('select')
+    expect(svgRoot.querySelector('.se-image-crop')).toBeNull()
+  })
+
+  it('applying a crop rect that shows none of a letterboxed picture changes nothing', async () => {
+    // a 200x100 picture (the stub) in a 100x200 box fills only y 75..125
+    const image = makeImage({ x: 0, y: 0, width: 100, height: 200, href: 'data:image/png;base64,AAA' })
+    imageCrop.start(image)
+    const overlay = svgRoot.querySelector('.se-image-crop > g')
+    const identityCTM = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse () { return identityCTM } }
+    overlay.getScreenCTM = () => identityCTM
+    overlay.children[5].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 100, clientY: 40 }))
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    await imageCrop.apply()
+    expect(historyStack).toHaveLength(0)
+    expect(image.getAttribute('height')).toBe('200')
+    expect(imageCrop.isCropping()).toBe(false)
   })
 
   it('stops listening for Escape once the canvas is destroyed', () => {

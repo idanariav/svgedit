@@ -1,16 +1,21 @@
 /**
  * Destructive crop for imported raster `<image>` elements.
  *
- * A dashed rect + 8 handles (seeded from the image's current x/y/width/height)
- * is drawn as a sibling of the image so it shares the same local coordinate
- * space with no zoom/pan math needed for its geometry — only screen→local
- * point conversion for mouse drags (via the overlay's own `getScreenCTM`).
- * Handles resize/reposition the crop rect, clamped to the image's original
- * bounds; nothing is written to the element or undo history until Apply.
+ * A dashed rect + 8 handles (seeded from the image's current x/y/width/height;
+ * `crop-box-view.ts`, outside the drawing) resize/reposition the crop rect,
+ * clamped to the image's original bounds; nothing is written to the element or
+ * undo history until Apply.
+ *
+ * The session ends with whatever ends it: Escape, another mode, the drawing being
+ * replaced, or any step of the history (a delete, nudge or undo changes the image
+ * the box was drawn on). As in VectorCraft's Crop Image tool, leaving the tool
+ * forgets the box.
  *
  * Applying resamples just the cropped region into a new canvas and replaces
  * `href`/`x`/`y`/`width`/`height` in one undoable step — this is what lets a
- * later "Convert to editable SVG" trace operate on far less pixel data.
+ * later "Convert to editable SVG" trace operate on far less pixel data. The
+ * picture does not always fill its box (`preserveAspectRatio` letterboxes or
+ * slices it), so what is kept is what the crop rect showed of it: `shownPicture`.
  *
  * @module image-crop
  * @license MIT
@@ -19,13 +24,10 @@
 import type SvgCanvas from '../svgcanvas.ts'
 import { getHref, setHref } from './dom-utils.ts'
 import { loadImage } from './load-image.ts'
-import { NS } from './namespaces.ts'
+import { createCropBoxView } from './crop-box-view.ts'
+import type { CropBoxView, Rect } from './crop-box-view.ts'
 
 const MIN_SIZE = 4
-const HANDLE_SCREEN_RADIUS = 5
-interface Rect { x: number, y: number, width: number, height: number }
-
-const HANDLE_DIRS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
 
 /**
  * Clamp a candidate crop rect so it never exceeds the image's original bounds,
@@ -40,8 +42,39 @@ export const clampCropRect = (candidate: Rect, origBounds: Rect, minSize = MIN_S
 }
 
 /**
+ * What an `<image>` shows of its picture under its `preserveAspectRatio`: the part of the picture, in its own pixels,
+ * and where that part lies, in the element's user space. (`meet`, the default, letterboxes the picture inside the box;
+ * `slice` fills the box and cuts the rest off; `none` stretches it.)
+ * @param box the element's x / y / width / height
+ */
+export const shownPicture = (box: Rect, naturalW: number, naturalH: number, preserveAspectRatio = ''): { source: Rect, rect: Rect } => {
+  const whole = { x: 0, y: 0, width: naturalW, height: naturalH }
+  const [align = '', fit] = preserveAspectRatio.trim().replace(/^defer\s+/, '').split(/\s+/)
+  if (align === 'none') return { source: whole, rect: box }
+  const slice = fit === 'slice'
+  const scale = (slice ? Math.max : Math.min)(box.width / naturalW, box.height / naturalH)
+  const at = (axis: 'x' | 'Y'): number => align.includes(axis + 'Min') ? 0 : align.includes(axis + 'Max') ? 1 : 0.5
+  const width = naturalW * scale
+  const height = naturalH * scale
+  const x = box.x + (box.width - width) * at('x')
+  const y = box.y + (box.height - height) * at('Y')
+  if (!slice) return { source: whole, rect: { x, y, width, height } }
+  return { source: { x: (box.x - x) / scale, y: (box.y - y) / scale, width: box.width / scale, height: box.height / scale }, rect: box }
+}
+
+/** The part of `a` inside `b`, or null when they do not overlap. */
+const intersect = (a: Rect, b: Rect): Rect | null => {
+  const x = Math.max(a.x, b.x)
+  const y = Math.max(a.y, b.y)
+  const width = Math.min(a.x + a.width, b.x + b.width) - x
+  const height = Math.min(a.y + a.height, b.y + b.height) - y
+  return width > 0 && height > 0 ? { x, y, width, height } : null
+}
+
+/**
  * Map a crop rect (in the image's display/user space) into its natural pixel
- * space, given the source bitmap's natural size.
+ * space, given where the picture (or the part of it shown) lies and how many
+ * pixels that part has.
  */
 export const computeSourceRect = (origBounds: Rect, cropRect: Rect, naturalWidth: number, naturalHeight: number): { sx: number, sy: number, sw: number, sh: number } => {
   const scaleX = naturalWidth / origBounds.width
@@ -69,21 +102,6 @@ const sniffMimeType = (href: string | null): string => {
   return match ? match[1] : 'image/png'
 }
 
-const handlePoint = (rect: Rect, dir: string): { x: number, y: number } => {
-  const { x, y, width, height } = rect
-  switch (dir) {
-    case 'nw': return { x, y }
-    case 'n': return { x: x + width / 2, y }
-    case 'ne': return { x: x + width, y }
-    case 'e': return { x: x + width, y: y + height / 2 }
-    case 'se': return { x: x + width, y: y + height }
-    case 's': return { x: x + width / 2, y: y + height }
-    case 'sw': return { x, y: y + height }
-    case 'w': return { x, y: y + height / 2 }
-    default: return { x, y }
-  }
-}
-
 /** The image-crop session of one canvas (`svgCanvas.imageCrop`): an overlay on one `<image>` with draggable handles. */
 export interface ImageCrop {
   /** Open the overlay on an eligible image and enter the `imagecrop` mode (a no-op for an ineligible one). */
@@ -96,19 +114,21 @@ export interface ImageCrop {
   isEligible (elem: Element | null | undefined): boolean
   /** Whether a crop session is open. */
   isCropping (): boolean
+  /** Draw the box again: the zoom or the canvas box changed. */
+  refresh (): void
 }
 
 /** What the crop session reads from its canvas. */
-type Host = Pick<SvgCanvas, 'destroyAbort' | 'selectorManager' | 'getMode' | 'setMode' | 'getZoom' | 'getSvgContent' | 'call' | 'undoMgr' | 'setElementAttributes'>
+type Host = Pick<SvgCanvas, 'destroyAbort' | 'selectorManager' | 'getMode' | 'setMode' | 'getZoom' | 'getSvgContent' | 'getSvgRoot' | 'getSelectedElements' | 'frames' | 'undoMgr' | 'setElementAttributes' | 'addEventListener'>
 
 export const createImageCrop = (svgCanvas: Host): ImageCrop => {
   interface Session {
     imageElem: Element
     origBounds: Rect
     cropRect: Rect
-    overlayGroup: SVGGElement
-    rectEl: SVGRectElement
-    handleEls: Record<string, SVGCircleElement>
+    view: CropBoxView
+    /** Ends the handle or box drag in progress. */
+    drag: AbortController | null
   }
   let session: Session | null = null
 
@@ -118,86 +138,60 @@ export const createImageCrop = (svgCanvas: Host): ImageCrop => {
     return session
   }
 
-  const renderOverlay = (): void => {
-    const { rectEl, handleEls, cropRect } = live()
-    const zoom = svgCanvas.getZoom()
-    rectEl.setAttribute('x', String(cropRect.x))
-    rectEl.setAttribute('y', String(cropRect.y))
-    rectEl.setAttribute('width', String(cropRect.width))
-    rectEl.setAttribute('height', String(cropRect.height))
-    rectEl.setAttribute('stroke-width', String(1.5 / zoom))
-    rectEl.setAttribute('stroke-dasharray', `${6 / zoom},${4 / zoom}`)
-    HANDLE_DIRS.forEach((dir) => {
-      const p = handlePoint(cropRect, dir)
-      const handle = handleEls[dir]
-      handle.setAttribute('cx', String(p.x))
-      handle.setAttribute('cy', String(p.y))
-      handle.setAttribute('r', String(HANDLE_SCREEN_RADIUS / zoom))
-      handle.setAttribute('stroke-width', String(1 / zoom))
-    })
+  const render = (): void => {
+    const { view, imageElem, cropRect } = live()
+    view.render(imageElem, cropRect)
   }
 
-  /** Screen coords → the overlay's own local (= image's) coordinate space. */
-  const clientToLocal = (evt: MouseEvent): DOMPoint => {
-    const pt = svgCanvas.getSvgContent().createSVGPoint()
-    pt.x = evt.clientX
-    pt.y = evt.clientY
-    return pt.matrixTransform((live().overlayGroup.getScreenCTM() as DOMMatrix).inverse())
+  /** Follow the pointer until the button goes up, or the session ends. */
+  const startDrag = (move: (p: DOMPoint) => Rect): void => {
+    const s = live()
+    s.drag?.abort()
+    const drag = s.drag = new AbortController()
+    const opts = { capture: true, signal: drag.signal }
+    document.addEventListener('mousemove', (evt) => {
+      s.cropRect = clampCropRect(move(s.view.toLocal(evt)), s.origBounds)
+      render()
+    }, opts)
+    document.addEventListener('mouseup', () => drag.abort(), opts)
   }
 
   const startHandleDrag = (dir: string): void => {
     const startRect = { ...live().cropRect }
     const right = startRect.x + startRect.width
     const bottom = startRect.y + startRect.height
-    const onMove = (evt: MouseEvent): void => {
-      const p = clientToLocal(evt)
+    startDrag((p) => {
       let { x, y, width, height } = startRect
       if (dir.includes('w')) { x = p.x; width = right - p.x }
       if (dir.includes('e')) { width = p.x - startRect.x }
       if (dir.includes('n')) { y = p.y; height = bottom - p.y }
       if (dir.includes('s')) { height = p.y - startRect.y }
-      const s = live()
-      s.cropRect = clampCropRect({ x, y, width, height }, s.origBounds)
-      renderOverlay()
-    }
-    const onUp = () => {
-      document.removeEventListener('mousemove', onMove, true)
-      document.removeEventListener('mouseup', onUp, true)
-    }
-    document.addEventListener('mousemove', onMove, true)
-    document.addEventListener('mouseup', onUp, true)
+      return { x, y, width, height }
+    })
   }
 
   const startBodyDrag = (evt0: MouseEvent): void => {
     const startRect = { ...live().cropRect }
-    const startP = clientToLocal(evt0)
-    const onMove = (evt: MouseEvent): void => {
-      const p = clientToLocal(evt)
-      const s = live()
-      s.cropRect = clampCropRect({
-        x: startRect.x + (p.x - startP.x),
-        y: startRect.y + (p.y - startP.y),
-        width: startRect.width,
-        height: startRect.height
-      }, s.origBounds)
-      renderOverlay()
-    }
-    const onUp = () => {
-      document.removeEventListener('mousemove', onMove, true)
-      document.removeEventListener('mouseup', onUp, true)
-    }
-    document.addEventListener('mousemove', onMove, true)
-    document.addEventListener('mouseup', onUp, true)
+    const startP = live().view.toLocal(evt0)
+    startDrag((p) => ({ ...startRect, x: startRect.x + (p.x - startP.x), y: startRect.y + (p.y - startP.y) }))
   }
 
-  const removeOverlay = () => {
-    session?.overlayGroup.remove()
+  /** Drop the session and its overlay, and give a still-selected image its grips back. */
+  const end = (): void => {
+    if (!session) return
+    const { imageElem, view, drag } = session
+    drag?.abort()
+    view.remove()
+    session = null
+    if (imageElem.isConnected && svgCanvas.getSelectedElements().includes(imageElem)) {
+      svgCanvas.selectorManager.requestSelector(imageElem)?.resize()
+    }
   }
 
   /** Enter crop mode for the given `<image>` element. */
   const startImageCrop = (imageElem: Element): void => {
     if (!isCropEligible(imageElem)) return
-    if (session) removeOverlay()
+    end()
 
     const origBounds = {
       x: Number(imageElem.getAttribute('x')) || 0,
@@ -206,54 +200,18 @@ export const createImageCrop = (svgCanvas: Host): ImageCrop => {
       height: Number(imageElem.getAttribute('height')) || 0
     }
 
-    const overlayGroup = document.createElementNS(NS.SVG, 'g')
-    overlayGroup.setAttribute('id', 'se-imagecrop-overlay')
-
-    const rectEl = document.createElementNS(NS.SVG, 'rect')
-    rectEl.setAttribute('fill', 'transparent')
-    rectEl.setAttribute('stroke', '#3b82f6')
-    rectEl.setAttribute('pointer-events', 'fill')
-    rectEl.style.cursor = 'move'
-    rectEl.addEventListener('mousedown', (evt) => {
-      if (evt.button !== 0) return
-      evt.preventDefault()
-      evt.stopPropagation()
-      startBodyDrag(evt)
-    })
-    overlayGroup.append(rectEl)
-
-    const handleEls: Record<string, SVGCircleElement> = {}
-    HANDLE_DIRS.forEach((dir) => {
-      const handle = document.createElementNS(NS.SVG, 'circle')
-      handle.setAttribute('fill', '#3b82f6')
-      handle.setAttribute('stroke', '#fff')
-      handle.style.cursor = `${dir}-resize`
-      handle.addEventListener('mousedown', (evt) => {
-        if (evt.button !== 0) return
-        evt.preventDefault()
-        evt.stopPropagation()
-        startHandleDrag(dir)
-      })
-      handleEls[dir] = handle
-      overlayGroup.append(handle)
-    })
-
-    imageElem.parentNode?.insertBefore(overlayGroup, imageElem.nextSibling)
-    svgCanvas.selectorManager.releaseSelector(imageElem)
-
-    session = { imageElem, origBounds, cropRect: { ...origBounds }, overlayGroup, rectEl, handleEls }
-    renderOverlay()
     svgCanvas.setMode('imagecrop')
+    svgCanvas.selectorManager.releaseSelector(imageElem)
+    const view = createCropBoxView(svgCanvas, (dir, evt) => dir ? startHandleDrag(dir) : startBodyDrag(evt))
+    session = { imageElem, origBounds, cropRect: { ...origBounds }, view, drag: null }
+    render()
   }
 
   /** Exit crop mode without applying any change. */
   const cancelImageCrop = (): void => {
     if (!session) return
-    const { imageElem } = session
-    removeOverlay()
-    session = null
+    end()
     if (svgCanvas.getMode() === 'imagecrop') svgCanvas.setMode('select')
-    svgCanvas.selectorManager.requestSelector(imageElem)?.resize()
   }
 
   /**
@@ -282,15 +240,23 @@ export const createImageCrop = (svgCanvas: Host): ImageCrop => {
     // current. Bail out without touching the DOM or undo history.
     if (session !== activeSession || !imageElem.parentNode) return
 
-    const { sx, sy, sw, sh } = computeSourceRect(
-      origBounds, cropRect, img.naturalWidth || img.width, img.naturalHeight || img.height
+    const { source, rect } = shownPicture(
+      origBounds, img.naturalWidth || img.width, img.naturalHeight || img.height,
+      imageElem.getAttribute('preserveAspectRatio') ?? ''
     )
+    // what the crop rect showed of the picture; a rect wholly in the blank margin shows none of it
+    const kept = intersect(cropRect, rect)
+    if (!kept) {
+      cancelImageCrop()
+      return
+    }
+    const { sx, sy, sw, sh } = computeSourceRect(rect, kept, source.width, source.height)
     const canvasEl = document.createElement('canvas')
     canvasEl.width = Math.max(1, Math.round(sw))
     canvasEl.height = Math.max(1, Math.round(sh))
     const ctx = canvasEl.getContext('2d')
     if (!ctx) throw new Error('This image can\'t be cropped — no 2D canvas is available.')
-    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvasEl.width, canvasEl.height)
+    ctx.drawImage(img, source.x + sx, source.y + sy, sw, sh, 0, 0, canvasEl.width, canvasEl.height)
 
     let newHref: string
     try {
@@ -299,7 +265,9 @@ export const createImageCrop = (svgCanvas: Host): ImageCrop => {
       throw new Error('This image can\'t be cropped — its source is cross-origin (CORS). Re-import it as an embedded file.')
     }
 
-    const values = { x: String(cropRect.x), y: String(cropRect.y), width: String(cropRect.width), height: String(cropRect.height) }
+    const values = { x: String(kept.x), y: String(kept.y), width: String(kept.width), height: String(kept.height) }
+    // the session is over before the step lands (a step would end it); the drag's mode and grips follow
+    end()
     // The model gets the new source and box (one step); an image without an id is edited in the DOM
     if (!svgCanvas.setElementAttributes('Crop Image', imageElem, { href: newHref, ...values })) {
       setHref(imageElem, newHref)
@@ -307,12 +275,12 @@ export const createImageCrop = (svgCanvas: Host): ImageCrop => {
 
       svgCanvas.undoMgr.record('Crop Image')
     }
-
-    removeOverlay()
-    session = null
     if (svgCanvas.getMode() === 'imagecrop') svgCanvas.setMode('select')
     svgCanvas.selectorManager.requestSelector(imageElem)?.resize()
   }
+
+  // a step, an undo or a redo changes the drawing under the box
+  svgCanvas.addEventListener('historyChanged', cancelImageCrop, { signal: svgCanvas.destroyAbort.signal })
 
   document.addEventListener('keydown', (evt) => {
     if (evt.key === 'Escape' && svgCanvas.getMode() === 'imagecrop') cancelImageCrop()
@@ -323,6 +291,7 @@ export const createImageCrop = (svgCanvas: Host): ImageCrop => {
     apply: applyImageCrop,
     cancel: cancelImageCrop,
     isEligible: isCropEligible,
-    isCropping: () => session !== null
+    isCropping: () => session !== null,
+    refresh: () => { if (session) render() }
   }
 }

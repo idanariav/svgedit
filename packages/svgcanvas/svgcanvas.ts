@@ -1621,6 +1621,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
       warn('svgedit: ending the edit session failed; continuing', e, 'svgcanvas')
     }
     this.toolDocumentLeaving?.()
+    this.imageCrop?.cancel()
   }
 
   /**
@@ -1655,6 +1656,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
         ? this.state.style.text
         : this.state.style.shape
     this.state.drawing.currentMode = name
+    // the crop box belongs to its mode: any other one (a tool picked, a hotkey) drops it
+    if (name !== 'imagecrop') this.imageCrop?.cancel()
     if (previousMode !== name) this.logDebugEvent('set-mode', { from: previousMode, to: name })
     this.setCursorHint(null)
     this.toolModeChanged?.(previousMode, name)

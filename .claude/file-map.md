@@ -50,6 +50,7 @@
 | `coords.ts` | Manipulating coordinates |
 | `copy-elem.ts` | Copy handler |
 | `corner-radius.ts` | Live Corners: per-corner radius and kind (round, inverted round, chamfer) on the corners of any path — the anchors where two straight sides meet |
+| `crop-box-view.ts` | The crop box of Crop Image (`image-crop.ts`): a dashed rect and eight handles in an overlay `<svg>` beside `#svgcontent`, whose group carries the image's own matrix, so its children are in the image's coordinates |
 | `curvature-comb.ts` | The curvature comb: teeth along a path that show how sharply it bends |
 | `curvature-draft.ts` | The Curvature tool's drawing in progress, as plain data: a list of points (each smooth, a smooth stop or a corner), whether the loop is closed and which point was touched last |
 | `curvature-spline.ts` | The Curvature rule: how a smooth anchor curves between its two neighbours, and the edits built on it |

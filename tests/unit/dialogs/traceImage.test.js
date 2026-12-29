@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { buildTraceParams, shownPicture } from '../../../src/editor/dialogs/traceImage.ts'
+import { buildTraceParams } from '../../../src/editor/dialogs/traceImage.ts'
+import { shownPicture } from '../../../packages/svgcanvas/core/image-crop.ts'
 import { PRESETS } from '../../../packages/svgcanvas/core/trace/trace.ts'
 
 describe('buildTraceParams', () => {

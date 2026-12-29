@@ -36,6 +36,12 @@ for (const init of [liveEffectsDistortInit, warpInit, distortInit, rotate3dInit]
  */
 export const REPAIRS = [
   {
+    // Crop Image drew its dashed box and eight handles beside the image, inside the drawing, and a save while cropping (or
+    // any way out but Apply / Cancel) kept them (checkDrawing's `crop-box-leak`). Removes that group, with its line.
+    name: 'crop-box-leak',
+    run: (source) => source.replace(/(?:\n[ \t]*)?<g\b[^<>]*(?<!\/)>\s*<rect\b(?=[^<>]*\sfill="transparent")(?=[^<>]*\sstroke="#3b82f6")[^<>]*\/>(?:\s*<circle\b(?=[^<>]*\sfill="#3b82f6")(?=[^<>]*\sstroke="#fff")[^<>]*\/>){8}\s*<\/g>/g, '')
+  },
+  {
     // A boolean, a cut or a join took the path out from under a text on it (checkDrawing's `dangling-ref`): the text draws
     // nothing and cannot be clicked. It becomes plain text. Where it was is lost with the path, so it lands at the
     // drawing's top left, one line down, to be dragged back into place.

@@ -1,5 +1,6 @@
 // traceImage.ts — `traceImageToSvg(editor, imageElem, style, params)` — vectorizes a selected `<image>` (PNG/raster) into editable `<path>` elements positioned over the original, with the pure tracer in `core/trace/`
 import { insertSvgElements } from './insertImage.ts'
+import { shownPicture } from '@svgedit/svgcanvas/core/image-crop.ts'
 import { loadImage } from '@svgedit/svgcanvas/core/load-image.ts'
 import { trace, traceToSvg, PRESETS } from '@svgedit/svgcanvas/core/trace/trace.ts'
 import type { TraceParams } from '@svgedit/svgcanvas/core/trace/trace.ts'
@@ -13,27 +14,6 @@ import { fitSize, MAX_SOURCE_PIXELS, MAX_TRACE_PIXELS, TraceError } from '@svged
 export const buildTraceParams = (style: string, overrides: Partial<TraceParams> = {}): TraceParams => ({ ...(PRESETS[style] ?? PRESETS.auto), ...overrides })
 
 interface Rect { x: number, y: number, width: number, height: number }
-
-/**
- * What an `<image>` shows of its picture under its `preserveAspectRatio`: the part of the picture, in its own pixels,
- * and where that part lies, in the element's user space. (`meet`, the default, letterboxes the picture inside the box;
- * `slice` fills the box and cuts the rest off; `none` stretches it.)
- * @param box the element's x / y / width / height
- */
-export const shownPicture = (box: Rect, naturalW: number, naturalH: number, preserveAspectRatio = ''): { source: Rect, rect: Rect } => {
-  const whole = { x: 0, y: 0, width: naturalW, height: naturalH }
-  const [align, fit] = preserveAspectRatio.trim().replace(/^defer\s+/, '').split(/\s+/)
-  if (align === 'none') return { source: whole, rect: box }
-  const slice = fit === 'slice'
-  const scale = (slice ? Math.max : Math.min)(box.width / naturalW, box.height / naturalH)
-  const at = (axis: 'x' | 'Y'): number => align.includes(axis + 'Min') ? 0 : align.includes(axis + 'Max') ? 1 : 0.5
-  const width = naturalW * scale
-  const height = naturalH * scale
-  const x = box.x + (box.width - width) * at('x')
-  const y = box.y + (box.height - height) * at('Y')
-  if (!slice) return { source: whole, rect: { x, y, width, height } }
-  return { source: { x: (box.x - x) / scale, y: (box.y - y) / scale, width: box.width / scale, height: box.height / scale }, rect: box }
-}
 
 /**
  * Load the part of an `<image>`'s picture that it shows into an ImageData via an offscreen canvas, drawn no larger

@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Image crop (the crop box itself, every way out of a crop, Apply on a letterboxed picture, images in groups) | 2026-12-29 | image-crop.ts, crop-box-view.ts | COMMIT |
 | Pen and Curvature drawing in progress (undo, redo and Delete mid-draft; carrying on and joining open paths) | 2026-12-29 | pen-tool.ts, pen-draft.ts, pen-continue.ts, curvature-tool.ts | 9bd32c5b |
 | Editor Preferences and the base unit (the dialog, what persists, every length field in cm / in, what the unit does to a saved file) | 2026-12-28 | editorPreferencesDialog.ts, MainMenu.ts (preferences), displayUnits.ts, ConfigObj.ts (seeding) | d6f8355a |
 | Blends (making, adding keys, the Blend tool, releasing; a blend that was moved, turned or has a spine; art brush release) | 2026-12-28 | blend-canvas.ts, blend.ts, ext-blend.ts | 2ce0d39f |

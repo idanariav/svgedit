@@ -15,7 +15,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -408,5 +408,17 @@ describe('repair-drawings: shared-effect-filter', () => {
     const own = wrap('<filter id="soft"><feDropShadow dx="4" dy="4"/></filter>', rect('r1', 'soft') + rect('r2', 'soft'))
     expect(codes(own)).toEqual([])
     expect(repairSvg(own)).toEqual({ source: own, applied: [] })
+  })
+
+  it('removes the crop box Crop Image left in a drawing, and nothing else', () => {
+    const crop = REPAIRS.find((r) => r.name === 'crop-box-leak')
+    const circle = (n) => `\n   <circle cx="50" cy="${n}" fill="#3b82f6" id="svg_${n}" r="5" stroke="#fff"/>`
+    const box = '\n  <g id="se-imagecrop-overlay">\n   <rect fill="transparent" height="10" stroke="#3b82f6" width="20" x="50" y="50"/>' +
+      Array.from({ length: 8 }, (_, i) => circle(i)).join('') + '\n  </g>'
+    const clean = (extra) => `<svg xmlns="http://www.w3.org/2000/svg">\n <g class="layer">\n  <image id="a"/>${extra}\n </g>\n</svg>`
+    expect(crop.run(clean(box))).toBe(clean(''))
+    // a group with blue dots of its own is not the box
+    const own = '\n  <g><rect fill="transparent" stroke="#3b82f6"/><circle fill="#3b82f6" stroke="#fff"/></g>'
+    expect(crop.run(clean(own))).toBe(clean(own))
   })
 })
