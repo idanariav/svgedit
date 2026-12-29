@@ -236,6 +236,8 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
     const picked = svgCanvas.getSelectedElements().filter((e): e is Element => !!e)
     if (!picked.length) return false
     svgCanvas.transact('Collect in New Layer', () => {
+      // A new layer ends a mask edit, and only the edit knows where the mask's shapes are drawn: take them out first
+      if (svgCanvas.clipMask.editedMask()) svgCanvas.moveSelectedToLayer(drawing().getCurrentLayer() as SVGGElement)
       svgCanvas.createLayer(name ?? '')
       const made = drawing().getCurrentLayer() as SVGGElement
       svgCanvas.selectOnly(picked)

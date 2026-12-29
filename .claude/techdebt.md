@@ -298,3 +298,12 @@ A brushed path's hidden parts scattered on Ungroup and its spine was torn off by
 segment and Draw Inside groups (`holds` in `se-attrs.ts`) go through the same two commands with no handling of their own.
 Not checked: each needs a decision on what the command should leave. The shared fix would be one "drop the generator, keep
 what is drawn" hook per `holds` attribute that both commands call. Small to medium.
+
+## Importing art while a group or a mask is being edited (2026-12-29, mask editing sweep)
+
+`insertSvgElements` (the image dialog's editable SVG import, `dialogs/insertImage.ts`) puts its elements in the current
+layer and then, for two or more, wraps them in a group that `addSVGElementsFromJson` creates in the editing context, so
+they end up inside the entered group or the mask. It centres them with page numbers measured in the elements' own space,
+so under a moved or turned group or masked object the import lands off centre (the raster `<image>` insert and
+`importSvgString` place by the page too). Proper fix: pick the parent once (the context, as drawing tools do) and centre
+through `svgCanvas.frames`. Nothing is lost: it is one undo step.

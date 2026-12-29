@@ -10,7 +10,9 @@ import Layer from './layer.ts'
 import {
   getTransformList,
   matrixMultiply,
-  transformListToTransform
+  transformListToTransform,
+  borrowedSpaceAbove,
+  getMatrixToContent
 } from './math.ts'
 import { carryFrame } from './object-state.ts'
 import { paintHandedDown } from './inherited-paint.ts'
@@ -72,9 +74,13 @@ export type Frame = [number, number, number, number, number, number]
 const IDENTITY_FRAME: Frame = [1, 0, 0, 1, 0, 0]
 
 const frameOf = (parent: Element): Frame => {
-  const { a, b, c, d, e, f } = matrixOf(groupsFrom(parent))
+  // a mask being edited is in the masked object's space, which no group of the mask's says
+  const { a, b, c, d, e, f } = borrowedSpaceAbove(parent) ? getMatrixToContent(parent) : matrixOf(groupsFrom(parent))
   return [a, b, c, d, e, f]
 }
+
+/** Whether what `parent` holds is placed by more than its own transform: a group's child, or a shape of a mask being edited. */
+const hasFrame = (parent: Element): boolean => isGroup(parent) || borrowedSpaceAbove(parent) !== null
 
 const toMatrix = (frame: Frame): SVGMatrix => {
   const m = matrixMultiply()
@@ -83,12 +89,12 @@ const toMatrix = (frame: Frame): SVGMatrix => {
 }
 
 /**
- * What Copy puts on the clipboard for `el`, so a paste anywhere shows what was copied: `el` itself when it is in no group, else
- * a detached copy (same ids) with its groups' paint and opacity on it, and their `frame` for the paste to apply.
+ * What Copy puts on the clipboard for `el`, so a paste anywhere shows what was copied: `el` itself when it is in no group or
+ * edited mask, else a detached copy (same ids) with its groups' paint and opacity on it, and their `frame` for the paste to apply.
  */
 export const standAlone = (el: Element): { el: Element, frame: Frame | null } => {
   const parent = el.parentElement
-  if (!parent || !isGroup(parent)) return { el, frame: null }
+  if (!parent || !hasFrame(parent)) return { el, frame: null }
   const copy = el.cloneNode(true) as Element
   applyGroupLook(copy, groupsFrom(parent))
   return { el: copy, frame: frameOf(parent) }
@@ -112,7 +118,7 @@ export const enterPasted = (el: Element, frame: unknown): void => {
   const parent = el.parentElement
   if (!parent) return
   const from = Array.isArray(frame) && frame.length === 6 && frame.every(Number.isFinite) ? frame as Frame : IDENTITY_FRAME
-  const to = isGroup(parent) ? frameOf(parent) : IDENTITY_FRAME
+  const to = hasFrame(parent) ? frameOf(parent) : IDENTITY_FRAME
   if (from.some((v, i) => Math.abs(v - to[i]) > 1e-9)) carryFrame(el, toMatrix(from), toMatrix(to))
 }
 

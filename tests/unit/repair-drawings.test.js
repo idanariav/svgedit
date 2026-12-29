@@ -15,7 +15,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'text-in-shape'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -459,5 +459,26 @@ describe('repair-drawings: brush-leftover', () => {
   it('keeps a spine that text runs along, without its mark', () => {
     const { source } = run(`${spine}<text><textPath href="#s">a</textPath></text>`)
     expect(source).toContain('<path d="M0,0 L9,9" id="s" opacity="0"/>')
+  })
+})
+
+describe('repair-drawings: shape-in-shape', () => {
+  const mask = (inner) => doc(`<defs><mask id="m">${inner}</mask></defs><rect mask="url(#m)" width="9" height="9"/>`)
+
+  it('moves what a shape or a text holds out to just after it, into the mask', () => {
+    const bad = mask('<rect x="1"><title>t</title><ellipse cx="2"/><g><path d="M0 0"/></g></rect><text>a<rect y="3"/></text>')
+    const out = repairSvg(bad)
+    expect(out.applied).toEqual(['shape-in-shape'])
+    expect(out.source).toBe(mask('<rect x="1"><title>t</title></rect><ellipse cx="2"/><g><path d="M0 0"/></g><text>a</text><rect y="3"/>'))
+    const parsed = new DOMParser().parseFromString(out.source, 'image/svg+xml').documentElement
+    expect(checkDrawing(parsed).filter((p) => p.code === 'shape-in-shape')).toEqual([])
+    const corrupt = new DOMParser().parseFromString(bad, 'image/svg+xml').documentElement
+    expect(checkDrawing(corrupt).filter((p) => p.code === 'shape-in-shape')).toHaveLength(2)
+  })
+
+  it('takes a shape nested twice all the way out, and leaves a healthy drawing as it was', () => {
+    expect(repairSvg(mask('<rect><rect x="1"><circle/></rect></rect>')).source).toContain('<rect></rect><rect x="1"></rect><circle/>')
+    const clean = mask('<g><rect><title>t</title><animate/></rect><text><tspan>a</tspan></text></g>')
+    expect(repairSvg(clean)).toEqual({ source: clean, applied: [] })
   })
 })

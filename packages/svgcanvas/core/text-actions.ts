@@ -541,10 +541,10 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       // alone, currentGroup (and the siblings dimmed/disabled by setContext())
       // stays stuck that way, and the next new shape drawn silently lands
       // inside that stale group instead of the current layer. Mirrors the
-      // identical fix in path-actions.js's toSelectMode(). Drawing inside a shape is a context the user entered on purpose,
-      // and it stays (core/draw-inside.ts).
+      // identical fix in path-actions.js's toSelectMode(). Drawing inside a shape and editing a mask are contexts the user
+      // entered on purpose, and they stay (core/draw-inside.ts, core/mask-edit.ts).
       // (leaving would drop a selection that has moved on)
-      if (!relock && !movedOn && svgCanvas.getCurrentGroup() && !svgCanvas.drawInside?.active()) {
+      if (!relock && !movedOn && svgCanvas.getCurrentGroup() && !svgCanvas.drawInside?.active() && !svgCanvas.clipMask?.editedMask()) {
         svgCanvas.leaveContext()
       }
 

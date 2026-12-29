@@ -393,6 +393,53 @@ export const REPAIRS = [
     }
   },
   {
+    // A double-click inside a mask made the shape or text under it the editing context, and what was drawn next went into
+    // it, where nothing draws it (checkDrawing's `shape-in-shape`). Moves each such object out, to just after the shape that
+    // holds it, so it counts in the mask (or group) again. It was drawn in the page's coordinates: under a moved or turned
+    // object it comes back offset by that much, so look at the masked object after.
+    name: 'shape-in-shape',
+    // Before `text-in-shape`, whose pattern is for a shape holding no other shape.
+    run: function lift (source) {
+      const holds = /^(?:rect|circle|ellipse|line|polyline|polygon|path|image|use|text)$/
+      const drawn = /^(?:rect|circle|ellipse|line|polyline|polygon|path|image|use|g|text|svg|foreignObject)$/
+      const token = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<(\/?)([a-zA-Z][\w:.-]*)((?:\s+[^\s=/>]+="[^"]*")*)\s*(\/?)>/g
+      const open = [] // the elements open here, outermost first: their tag names
+      const moved = [] // what is waiting for the holder to close
+      let holder = -1 // depth of the outermost shape that holds something
+      let taking = null // the object being moved out: { from, depth }
+      let out = ''
+      let kept = 0
+      for (const m of source.matchAll(token)) {
+        const [tag, end, name, , selfClosing] = m
+        if (!name) continue // a comment or CDATA
+        const after = m.index + tag.length
+        if (!end) {
+          const parent = open.findIndex((t) => holds.test(t))
+          if (!taking && parent >= 0 && drawn.test(name) && !open.includes('foreignObject') && !open.includes('metadata')) {
+            taking = { from: m.index, depth: open.length }
+            holder = parent
+          }
+          if (!selfClosing) open.push(name)
+        } else {
+          open.pop()
+        }
+        if (taking && open.length === taking.depth) {
+          out += source.slice(kept, taking.from).replace(/\n[ \t]*$/, '')
+          moved.push(source.slice(taking.from, after))
+          kept = after
+          taking = null
+        }
+        if (end && open.length === holder && !taking) {
+          out += source.slice(kept, after) + moved.splice(0).join('')
+          kept = after
+          holder = -1
+        }
+      }
+      out += source.slice(kept)
+      return out === source ? out : lift(out) // what was moved out may hold something itself
+    }
+  },
+  {
     // Typing while a command had moved the selection off the edited text wrote the words into the selected shapes (checkDrawing's
     // `text-in-shape`): nothing draws them. Takes the words and rows out of the shape, keeping its other children. A group
     // written to this way lost its contents (`stray-text`): take it back from File Recovery or the note's saved versions.

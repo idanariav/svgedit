@@ -9,6 +9,8 @@
  * a press beside the mask's shapes stays in the mode (it deselects, or starts a marquee: event.ts). Leaving the context
  * (Escape in Select, the thumbnail, a layer change, a load, an undo that takes the mask away) ends the mode
  * (`contextChanged`, from `setCurrentGroup`).
+ * Finishing a text or node edit and double-clicking stay in it, and a group inside the mask is not entered. What leaves the
+ * mode with a shape of it (copy, Collect in New Layer) carries that space along (group-detach.ts).
  * @module mask-edit
  * @license MIT
  */

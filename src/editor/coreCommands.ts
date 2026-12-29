@@ -124,7 +124,8 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
     id: 'object_isolate',
     label: 'tools.isolate_group',
     group: 'Group',
-    enabled: (editor) => isolatable(editor) ? true : 'Select one group',
+    // (a group inside a mask cannot be entered: leaving the mask's context loses the space its shapes are drawn in)
+    enabled: (editor) => !isolatable(editor) ? 'Select one group' : editor.svgCanvas.clipMask.editedMask() ? 'Not while editing a mask' : true,
     run: (editor) => {
       const group = isolatable(editor)
       if (group) editor.svgCanvas.setContext(group)

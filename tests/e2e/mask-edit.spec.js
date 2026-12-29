@@ -133,3 +133,138 @@ test.describe('Mask editing in place', () => {
     expect(await page.evaluate((id) => document.getElementById(id).hasAttribute('mask'), id)).toBe(false)
   })
 })
+
+// A mask's shapes are placed in the masked object's own space, which only the mode knows: what takes them out of it (copy,
+// Collect in New Layer) or brings shapes in (paste) has to carry that frame.
+test.describe('Moving shapes into and out of a mask', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate(setup)
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      // where an element's box lands on the page, whatever space it is in
+      window.box = (el) => {
+        const m = c.frames.localToDoc(el)
+        const b = el.getBBox()
+        const p = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m))
+        return [Math.min(...p.map((q) => q.x)), Math.min(...p.map((q) => q.y)), Math.max(...p.map((q) => q.x)), Math.max(...p.map((q) => q.y))].map(Math.round)
+      }
+      window.host = () => document.querySelector('#svgcontent [mask]')
+    })
+  })
+
+  test('a shape copied in a mask is pasted where it showed, and one pasted into a mask lands where it was', async ({ page }) => {
+    const out = await page.evaluate(async () => {
+      const c = window.svgEditor.svgCanvas
+      const run = (id) => window.svgEditor.commands.run(id)
+      c.clipMask.editMask(window.host())
+      const shape = c.getCurrentGroup().firstElementChild
+      c.selectOnly([shape])
+      const shown = window.box(shape)
+      await run('copy')
+      c.clipMask.endMaskEdit()
+      await run('paste_in_place')
+      const pasted = window.box(c.getSelectedElements()[0])
+
+      const green = c.addSVGElementsFromJson({ element: 'rect', attr: { x: 400, y: 300, width: 40, height: 40, id: c.getNextId(), fill: '#0f0' } })
+      const was = window.box(green)
+      c.selectOnly([green])
+      await run('copy')
+      c.clipMask.editMask(window.host())
+      await run('paste_in_place')
+      const into = c.getSelectedElements()[0]
+      return { shown, pasted, was, inMask: window.box(into), inside: c.getCurrentGroup().contains(into), problems: c.checkDrawing() }
+    })
+    expect(out.pasted).toEqual(out.shown)
+    expect(out.inMask).toEqual(out.was)
+    expect(out.inside).toBe(true)
+    expect(out.problems).toEqual([])
+  })
+
+  test('Collect in New Layer keeps a mask\'s shape where it showed, as one undo step', async ({ page }) => {
+    const out = await page.evaluate(async () => {
+      const c = window.svgEditor.svgCanvas
+      c.clipMask.editMask(window.host())
+      const shape = c.getCurrentGroup().firstElementChild
+      const id = shape.id
+      c.selectOnly([shape])
+      const shown = window.box(shape)
+      const steps = c.undoMgr.getUndoStackSize()
+      await window.svgEditor.commands.run('layer_collect')
+      const after = window.box(document.getElementById(id))
+      const made = c.undoMgr.getUndoStackSize() - steps
+      c.undoMgr.undo()
+      return { shown, after, made, back: !!document.getElementById(id).closest('mask'), problems: c.checkDrawing() }
+    })
+    expect(out.after).toEqual(out.shown)
+    expect(out.made).toBe(1)
+    expect(out.back).toBe(true)
+    expect(out.problems).toEqual([])
+  })
+
+  for (const [what, make] of [
+    ['a text', { element: 'text', attr: { x: 200, y: 200, fill: '#fff', 'font-size': 30 }, text: 'Hello' }],
+    ['a path\'s nodes', { element: 'path', attr: { d: 'M170 170 L230 170 L230 220 Z', fill: '#fff' } }]
+  ]) {
+    test(`finishing the edit of ${what} inside a mask stays in the mask`, async ({ page }) => {
+      const at = await page.evaluate((make) => {
+        const c = window.svgEditor.svgCanvas
+        c.clipMask.editMask(window.host())
+        c.getCurrentGroup().firstElementChild.setAttribute('opacity', '0')
+        const el = c.addSVGElementsFromJson({ element: make.element, attr: { ...make.attr, id: c.getNextId() } })
+        if (make.text) el.textContent = make.text
+        const [x, y, x2, y2] = window.box(el)
+        // a text takes a press anywhere in its box; a path on its outline
+        return make.text
+          ? { x: (x + x2) / 2, y: (y + y2) / 2 }
+          : (() => {
+              const p = new DOMPoint(200, 170).matrixTransform(c.frames.localToDoc(el))
+              return { x: p.x, y: p.y }
+            })()
+      }, make)
+      await page.evaluate(({ x, y }) => window.svgEditor.automation.pointer([{ kind: 'dblclick', x, y }]), at)
+      expect(await page.evaluate(() => window.svgEditor.svgCanvas.getMode())).toBe(make.text ? 'textedit' : 'pathedit')
+      await page.keyboard.press('Escape') // the text's own textarea has the keyboard while it is typed in
+      const after = await page.evaluate(() => ({
+        mode: window.svgEditor.svgCanvas.getMode(),
+        edited: !!window.svgEditor.svgCanvas.clipMask.editedMask()
+      }))
+      expect(after).toEqual({ mode: 'select', edited: true })
+    })
+  }
+})
+
+test.describe('Double-click inside a mask', () => {
+  test('a double-click on a mask\'s shape or group stays in the mask, and what is drawn next goes into it', async ({ page }) => {
+    await visitAndApproveStorage(page)
+    const id = await page.evaluate(setup)
+    for (const grouped of [false, true]) {
+      const at = await page.evaluate(({ id, grouped }) => {
+        const c = window.svgEditor.svgCanvas
+        c.clipMask.editMask(document.getElementById(id))
+        const mask = c.getCurrentGroup()
+        if (grouped) {
+          const other = c.addSVGElementsFromJson({ element: 'rect', attr: { x: 110, y: 130, width: 20, height: 20, id: c.getNextId(), fill: '#fff' } })
+          c.selectOnly([mask.firstElementChild, other])
+          c.groupSelectedElements()
+          c.clearSelection()
+        }
+        const q = new DOMPoint(200, 190).matrixTransform(c.frames.localToDoc(mask.lastElementChild))
+        return { x: q.x, y: q.y }
+      }, { id, grouped })
+      await page.evaluate(({ x, y }) => window.svgEditor.automation.pointer([{ kind: 'dblclick', x, y }]), at)
+      if (grouped) {
+        // nor by the command a double-click stands for
+        expect(await page.evaluate(() => window.svgEditor.commands.isEnabled('object_isolate'))).not.toBe(true)
+      }
+      expect(await page.evaluate(() => !!window.svgEditor.svgCanvas.clipMask.editedMask())).toBe(true)
+      await page.evaluate(() => window.svgEditor.commands.run('tool_ellipse'))
+      await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'drag', x: 420, y: 200, to: { x: 450, y: 230 } }]))
+      expect(await page.evaluate((id) => {
+        const c = window.svgEditor.svgCanvas
+        const drawn = [...c.clipMask.maskOf(document.getElementById(id)).querySelectorAll('ellipse')].at(-1)
+        return drawn?.parentElement.tagName
+      }, id)).toBe('mask')
+    }
+  })
+})

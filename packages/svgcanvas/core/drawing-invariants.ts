@@ -180,6 +180,8 @@ const isLeftCropBox = (g: Element): boolean => {
 
 /** The elements that draw geometry or a picture, and so hold no words. */
 const SHAPE_TAGS = new Set(['rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'path', 'image', 'use'])
+/** What draws something, and so only ever sits in a container. */
+const DRAWN_TAGS = new Set([...SHAPE_TAGS, 'g', 'text', 'svg', 'foreignObject'])
 
 const URL_RE = /url\(\s*['"]?#([^'")\s]+)/g
 const STACKED_TRANSLATE_RE = /translate\([^)]*\)[\s,]*translate\(/
@@ -310,6 +312,13 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
     if (SHAPE_TAGS.has(tag) && !el.closest('foreignObject, metadata, text') &&
         Array.from(el.childNodes).some((n) => n.nodeName === 'tspan' || ((n.nodeType === 3 || n.nodeType === 4) && /\S/.test(n.nodeValue ?? '')))) {
       add('text-in-shape', `<${tag}> holds text`, el)
+    }
+
+    // shape-in-shape: an object inside a shape or a text, which nothing draws (a double-click inside a mask made the shape
+    // under it the editing context, until 2026-12, and what was drawn next went into it)
+    if ((SHAPE_TAGS.has(tag) || tag === 'text') && !el.closest('foreignObject, metadata') &&
+        Array.from(el.children).some((c) => DRAWN_TAGS.has(c.localName) && c.namespaceURI === NS.SVG)) {
+      add('shape-in-shape', `<${tag}> holds an object, which is never drawn`, el)
     }
 
     // active-content: a script or an event handler in the drawing runs wherever the file is shown; another file's markup

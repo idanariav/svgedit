@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Mask editing in place (double-click, text and node edits, copy / paste and Collect in New Layer across the mask's edge) | 2026-12-29 | mask-edit.ts, mask-view.ts | COMMIT |
 | Coordinate frames (screen ↔ document with groups in `<defs>`; tools inside a mask of a turned object) | 2026-12-29 | frames.ts, stretch.ts | 4e122292 |
 | Pattern paint (a pattern another program drew, patterns left behind by a new choice, colour-dialog tabs an opener ignores) | 2026-12-29 | pattern-paint.ts, PatternPanel.ts | 5b7acf8a |
 | Art and pattern brushes (what takes a brushed path apart: Ungroup, Knife, Pathfinder; a brush on a path that carries text) | 2026-12-29 | art-brush-canvas.ts, ext-art-brush.ts | f97c5efc |

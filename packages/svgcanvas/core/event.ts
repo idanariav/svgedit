@@ -434,8 +434,9 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     // the drawing and dimmed arbitrary editor UI (toolbars, dialogs, rulers).
     if (mouseTarget === svgCanvas.getSvgRoot()) { return }
 
-    // Do nothing if already in current group
-    if (parent === svgCanvas.getCurrentGroup()) { return }
+    // Do nothing if already in current group. A mask being edited holds the whole edit: a double-click there never moves the
+    // context (its shapes are hit through copies in an overlay, whose parents are not the drawing's)
+    if (parent === svgCanvas.getCurrentGroup() || spaceHostOf(svgCanvas.getCurrentGroup())) { return }
 
     // Enter the group non-destructively: we keep the group's transform on the
     // <g> and edit children in the group's local coordinate space (mapped via
@@ -719,7 +720,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     // !rightClick; metaKey covers Cmd, ctrlKey covers other platforms.
     if (
       svgCanvas.getCurrentMode() === 'select' && (evt.metaKey || evt.ctrlKey) &&
-    !rightClick && !evt.shiftKey &&
+    !rightClick && !evt.shiftKey && !spaceHostOf(svgCanvas.getCurrentGroup()) &&
     (mouseTarget.tagName === 'g' || mouseTarget.tagName === 'a') &&
     mouseTarget !== svgCanvas.getCurrentGroup()
     ) {
