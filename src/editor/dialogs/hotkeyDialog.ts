@@ -94,7 +94,8 @@ export class SeHotkeyDialog extends HTMLElement {
     const close = () => this.setAttribute('dialog', 'close')
     $click(this.$close, close)
     $click(this.$done, close)
-    onNativeClose(this.$dialog, () => this._cancelRecording())
+    // Escape closes the native dialog only; the attribute must say so too, or the next 'open' changes nothing
+    onNativeClose(this.$dialog, close)
     $click(this.$resetAll, () => {
       requireOwnerEditor(this).hotkeys.resetAll()
       this._render()

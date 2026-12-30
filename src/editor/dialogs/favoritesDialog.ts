@@ -6,6 +6,7 @@ import favoritesDialogHTML from './favoritesDialog.html'
 import { ownerEditor } from '../domScope.ts'
 import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
 import { syncDialogTheme } from '../themeUtil.ts'
+import { onNativeClose } from './nativeClose.ts'
 
 const template = document.createElement('template')
 template.innerHTML = favoritesDialogHTML
@@ -103,6 +104,8 @@ export class SeFavoritesDialog extends HTMLElement {
     const close = () => this.setAttribute('dialog', 'close')
     $click(this.$close, close)
     $click(this.$done, close)
+    // Escape closes the native dialog only; the attribute must say so too, or the next 'open' changes nothing
+    onNativeClose(this.$dialog, close)
     this.$list.addEventListener('click', (e) => this._onListClick(e))
     this.$search.addEventListener('input', () => {
       this._query = this.$search.value
@@ -136,6 +139,8 @@ export class SeFavoritesDialog extends HTMLElement {
       this.$reorderHint.hidden = false
       const favIds = loadFavorites()
       const rows = favIds
+        // starred before such commands left the lists: no menu shows it, so no row here either
+        .filter((id) => !editor.commands.needsValue(id))
         .filter((id) => {
           if (!q) return true
           const meta = getFavoriteMeta(editor, id)
@@ -195,8 +200,14 @@ export class SeFavoritesDialog extends HTMLElement {
   _onListClick (e: MouseEvent) {
     const btn = (e.target as Element).closest('.fav-star') as HTMLElement | null
     if (!btn) return
-    toggleFavorite(btn.dataset.id ?? '')
+    const id = btn.dataset.id ?? ''
+    const stars = () => Array.from(this.$list.querySelectorAll<HTMLElement>('.fav-star'))
+    const at = stars().indexOf(btn)
+    toggleFavorite(id)
     this._render()
+    // the list was rebuilt: a keyboard user stays on the star they pressed, or in its place when its row left
+    const next = stars()
+    ;(next.find((s) => s.dataset.id === id) ?? next[Math.min(at, next.length - 1)])?.focus({ preventScroll: true })
   }
 
   // ── Drag-to-reorder handlers ────────────────────────────────────────────────

@@ -466,6 +466,8 @@ export default class HotkeyManager {
       // another control for a listed command would name it twice; with a key of its own it stays, to show and change it
       const viewOf = a.viewOf ?? a.el?.getAttribute?.('command')
       if (viewOf && viewOf !== a.id && this.actions.has(viewOf) && !this.effectiveKeys(a.id).length) continue
+      // a key press gives no params; a binding already made on one stays listed, to be removed
+      if (this.editor.commands.needsValue(a.id) && !this.effectiveKeys(a.id).length) continue
       if (!groups.has(a.group)) groups.set(a.group, [])
       ;(groups.get(a.group) as Array<unknown>).push({
         id: a.id,

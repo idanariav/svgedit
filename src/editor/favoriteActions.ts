@@ -118,7 +118,7 @@ export const getFavoriteMeta = (editor: EditorInstance, id: string): { id: strin
   const v = VALUE_CONTROLS[id]
   if (v) return { id, group: v.group, label: t(v.labelKey) || v.labelKey, src: v.src, kind: 'value' }
   const a = editor.commands.get(id)
-  if (a) {
+  if (a && !editor.commands.needsValue(id)) {
     return {
       id,
       group: a.group,

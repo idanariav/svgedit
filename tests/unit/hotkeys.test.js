@@ -248,6 +248,16 @@ describe('HotkeyManager over the command registry', () => {
     expect(edit.actions.map((a) => a.id)).toEqual(expect.arrayContaining(['tool_clone', 'tool_undo', 'paste']))
   })
 
+  it('listForUi leaves out a command a key press cannot run, unless a key is already bound to it', () => {
+    editor.commands.register({ id: 'sized', label: 'Sized', params: { width: { type: 'number', required: true } }, run () {} })
+    editor.commands.register({ id: 'bare', label: 'Bare', params: { width: { type: 'number', default: 1 } }, run () {} })
+    const listed = () => hk.listForUi().flatMap((g) => g.actions).map((a) => a.id)
+    expect(listed()).toContain('bare')
+    expect(listed()).not.toContain('sized')
+    hk.addKey('sized', 'alt+9')
+    expect(listed()).toContain('sized')
+  })
+
   it('every editor shortcut ingests without a duplicate-id error', () => {
     expect(() => hk.ingestEditorShortcuts(buildEditorShortcuts(editor))).not.toThrow()
   })

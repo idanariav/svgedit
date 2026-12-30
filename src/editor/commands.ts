@@ -311,6 +311,14 @@ export class CommandRegistry {
   }
 
   /**
+   * Whether the command cannot run without a value: a list a person picks from (Command Search, the right-click menu, the
+   * shortcut manager) has none to give, so it leaves such a command out. A host or a script runs it with params.
+   */
+  needsValue (id: string): boolean {
+    return Object.values(this.table.get(id)?.params ?? {}).some((spec) => spec.required)
+  }
+
+  /**
    * Validate `params` against a command's `ParamSpec`s: unknown keys and
    * missing `required` ones are `badParams`; others are coerced + clamped.
    */
