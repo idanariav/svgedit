@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Measure tool (Shift with snapping, and the tool overlay when the canvas is resized: Pen and Curvature drafts and puppet pins too) | 2026-12-30 | ext-measure.ts, measure.ts | d6a1ba7c |
 | Frames and their name labels (hidden and locked frames, renaming on the canvas, the name a new frame takes) | 2026-12-30 | ext-frame-labels.ts, shape-tools.ts (frame) | 949972cc |
 | Star and Polygon tools (their fields after a move, resize, flip or turn; typed values; the style a new one takes) | 2026-12-30 | ext-polystar.ts, polystar-shape.ts | 27b18eb7 |
 | Blend modes, followed into Ungroup on a `<use>` (an imported SVG or another program's clone: what the group keeps, the size a viewBox file imports at) | 2026-12-30 | transparency.ts, blendModeRow.ts, group-ops.ts (convertToGroup) | 10021267 |
