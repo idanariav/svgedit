@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Brush presets and the Brush options bar (loading and renaming a saved brush, the Art kind) | 2026-12-30 | customBrushes.ts, brushOptions.ts | 0cbc341d |
 | Grayscale drawing (the saved setting on the canvas, in the saved file and in every image export) | 2026-12-30 | grayscale-drawing.ts | 12832696 |
 | Draw Inside (what leaves or moves inside the group afterwards: the art dragged by itself, the base deleted or moved away, an undone visit) | 2026-12-29 | draw-inside.ts | 4cd9931a |
 | Scissors (cutting a path open or removing a segment: names, mirror links, text on the path) | 2026-12-29 | path-cut.ts, ext-scissors.ts | f10851d6 |
