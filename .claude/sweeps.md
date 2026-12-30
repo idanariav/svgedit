@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Layer mode (the focus following the current layer, its keys, padlocks and comment layers; the panel's highlighted layer) | 2026-12-30 | ext-layer_view.ts | 232789f7 |
 | Measure tool (Shift with snapping, and the tool overlay when the canvas is resized: Pen and Curvature drafts and puppet pins too) | 2026-12-30 | ext-measure.ts, measure.ts | d6a1ba7c |
 | Frames and their name labels (hidden and locked frames, renaming on the canvas, the name a new frame takes) | 2026-12-30 | ext-frame-labels.ts, shape-tools.ts (frame) | 949972cc |
 | Star and Polygon tools (their fields after a move, resize, flip or turn; typed values; the style a new one takes) | 2026-12-30 | ext-polystar.ts, polystar-shape.ts | 27b18eb7 |
