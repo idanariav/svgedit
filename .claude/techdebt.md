@@ -305,7 +305,8 @@ what is drawn" hook per `holds` attribute that both commands call. Small to medi
 layer and then, for two or more, wraps them in a group that `addSVGElementsFromJson` creates in the editing context, so
 they end up inside the entered group or the mask. It centres them with page numbers measured in the elements' own space,
 so under a moved or turned group or masked object the import lands off centre (the raster `<image>` insert and
-`importSvgString` place by the page too). Proper fix: pick the parent once (the context, as drawing tools do) and centre
+`importSvgString` through File > Import place by the page too; an SVG **paste** does not, it goes through
+`leaveGroupForPaste` / `placeImported`, 2026-12-30). Proper fix: pick the parent once (the context, as drawing tools do) and centre
 through `svgCanvas.frames`. Nothing is lost: it is one undo step.
 
 ## The SVG Source dialog is unreachable, and would reopen with cancelled edits (2026-12-30, by reading)

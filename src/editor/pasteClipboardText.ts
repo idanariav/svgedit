@@ -16,7 +16,8 @@ export const classifyClipboardText = (text: string | null | undefined): { type: 
   if (!text) return null
   try {
     const parsed = JSON.parse(text)
-    if (Array.isArray(parsed)) return { type: 'internal', data: parsed }
+    // a list of elements, not any JSON array: a note's `["a", 1]` built <undefined> elements into the drawing
+    if (Array.isArray(parsed) && parsed.length && parsed.every((e) => typeof e?.element === 'string')) return { type: 'internal', data: parsed }
   } catch { /* not internal JSON, fall through */ }
   if (/<svg[\s\S]*<\/svg>/i.test(text)) return { type: 'external-svg' }
   return null

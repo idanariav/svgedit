@@ -852,7 +852,11 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         ts = (imported as ImportEntry).xform
       } else {
       // convert string into XML document
-        const newDoc = text2xml(xmlString)
+        let newDoc = text2xml(xmlString)
+        // an <svg> copied out of a web page has no xmlns (HTML does not need one)
+        if (newDoc.documentElement.localName === 'svg' && !newDoc.documentElement.namespaceURI) {
+          newDoc = text2xml(xmlString.replace(/<svg(?![-\w:])/, `<svg xmlns="${NS.SVG}"`))
+        }
         // text that is not an SVG would come in as the parser's error message
         if (newDoc.getElementsByTagName('parsererror').length || newDoc.documentElement.namespaceURI !== NS.SVG) return null
 
@@ -877,8 +881,8 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
         const vb = (innervb ? innervb.split(/[ ,]+/) : [0, 0, innerw, innerh]).map(Number)
 
         // TODO: properly handle preserveAspectRatio
-        const // canvasw = +svgContent.getAttribute('width'),
-          rawCanvash = Number(svgCanvas.getSvgContent().getAttribute('height'))
+        // the page's height: the content element's own is in screen pixels, and grows with the zoom
+        const rawCanvash = svgCanvas.getResolution().h
         const canvash =
         Number.isFinite(rawCanvash) && rawCanvash > 0
           ? rawCanvash
@@ -937,9 +941,10 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       useEl = svgCanvas.getDOMDocument().createElementNS(NS.SVG, 'use')
       useEl.id = svgCanvas.getNextId()
       svgCanvas.setHref(useEl, '#' + symbol.id)
+      // never into a locked layer
       ;(
         svgCanvas.getCurrentGroup() ||
-      svgCanvas.getCurrentDrawing().getCurrentLayer() as Element
+      svgCanvas.getCurrentDrawing().getTargetLayerGroup() as Element
       ).append(useEl)
       svgCanvas.clearSelection()
 

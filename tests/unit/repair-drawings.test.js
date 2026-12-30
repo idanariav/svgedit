@@ -16,7 +16,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -501,5 +501,19 @@ describe('repair-drawings: stray-draw-inside-art', () => {
   it('leaves art in its group, and a copy inside a definition, as they are', () => {
     const fine = file(`<g se:draw-inside="1"><rect id="b" width="9"/>${art}</g><defs><g>${art.replace('id="art"', 'id="art2"')}</g></defs>`)
     expect(repairSvg(fine)).toEqual({ source: fine, applied: [] })
+  })
+})
+
+describe('repair-drawings: undefined-element', () => {
+  const file = (body) => `<svg xmlns="http://www.w3.org/2000/svg"><g class="layer">${body}</g></svg>`
+  const codes = (source) => checkDrawing(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement).map((p) => p.code)
+
+  it('takes out what a pasted JSON array left behind', () => {
+    const bad = file('<rect width="5"/>\n  <undefined id="svg_2"></undefined><undefined id="svg_3"/>')
+    expect(codes(bad)).toEqual(['undefined-element', 'undefined-element'])
+    const out = repairSvg(bad)
+    expect(out.applied).toEqual(['undefined-element'])
+    expect(out.source).toBe(file('<rect width="5"/>'))
+    expect(codes(out.source)).toEqual([])
   })
 })

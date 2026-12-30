@@ -269,6 +269,9 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
       }
     }
 
+    // undefined-element: an element built from something that was not one (pasting a JSON array from a note once did)
+    if (tag === 'undefined') add('undefined-element', '<undefined> is not an SVG element', el)
+
     // null-paint: a missing paint written as the word, which no renderer reads
     for (const name of ['fill', 'stroke']) {
       if (el.getAttribute(name) === 'null') add('null-paint', `<${tag}> ${name}="null" is not a paint`, el)

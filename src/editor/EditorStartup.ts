@@ -657,6 +657,7 @@ class EditorStartup {
       // external-svg
       // the paste (import, ungroup, centring) is one undo step
       const pasted = this.svgCanvas.transact('Paste SVG', () => {
+        this.svgCanvas.leaveGroupForPaste()
         const el = this.svgCanvas.importSvgString(text)
         if (!el) return false
         // importSvgString places the document as a single non-editable <use>
@@ -665,12 +666,15 @@ class EditorStartup {
         // (paths, text, …) become an editable group.
         this.svgCanvas.selectOnly([el])
         this.svgCanvas.ungroupSelectedElement()
-        this.svgCanvas.alignSelectedElements('m', 'page')
-        this.svgCanvas.alignSelectedElements('c', 'page')
+        // in the middle of the view, as the editor's own copies land
+        const shapes = this.svgCanvas.getSelectedElements().filter((e): e is Element => Boolean(e))
+        const { x, y } = this.viewCentre()
+        this.svgCanvas.placeImported(shapes, x, y)
         return true
       })
       if (pasted) this.topPanel.updateContextPanel()
-      return true
+      // text that only looked like a drawing leaves the paste to the editor's own copy
+      return Boolean(pasted)
     }
     if (this.pasteHandler) {
       document.removeEventListener('paste', this.pasteHandler)

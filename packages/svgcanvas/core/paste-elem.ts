@@ -1,13 +1,17 @@
 // paste-elem.js — Paste handler
 import { withoutActiveContent } from './sanitize.ts'
 import { remapJsonReferences } from './id-refs.ts'
-import { getGroupDetachTarget, enterPasted, fadeForGroups } from './group-detach.ts'
+import { getGroupDetachTarget, enterPasted, fadeForGroups, pointInFrame } from './group-detach.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { SVGElementJSON } from '../svgcanvas.ts'
 
 /** The members `paste-elem.ts` gives its canvas. */
 export interface PasteElemApi {
   pasteElements(type?: string, x?: number, y?: number, data?: unknown[]): void
+  /** Leave the entered groups that what comes from outside the drawing does not land in: as a paste, it goes to the layer (or the mask / Draw Inside space). */
+  leaveGroupForPaste(): void
+  /** Centre shapes just imported from outside the drawing, still selected, on a document point, as a paste lands. */
+  placeImported(els: Element[], x: number, y: number): void
 }
 
 /**
@@ -35,6 +39,22 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
 *   omitted, falls back to the sessionStorage snapshot written by the last `copySelectedElements()` call
 *   — used by paths with no `ClipboardEvent` in hand (context-menu Paste, favorite-action Paste).
 */
+  /** Move the selected `els`, which share a parent, together so their box is centred on the drawing's point (`x`, `y`). */
+  const centreSelected = (els: Element[], x: number, y: number): void => {
+    const bbox = svgCanvas.getStrokedBBoxDefaultVisible(els)
+    const parent = els[0]?.parentElement
+    if (!bbox || !parent || !Number.isFinite(x) || !Number.isFinite(y)) return
+    // the box and the move are in the parent's numbers: a moved Draw Inside group, or a turned object's mask, has its own
+    const to = pointInFrame(parent, x, y)
+    svgCanvas.moveSelectedElements(els.map(() => to.x - (bbox.x + bbox.width / 2)), els.map(() => to.y - (bbox.y + bbox.height / 2)), false)
+  }
+
+  /** Put what was just imported from outside the drawing (selected, in page numbers) where a paste goes: centred on (`x`, `y`). */
+  const placeImported = (els: Element[], x: number, y: number): void => {
+    for (const el of els) enterPasted(el, null) // the groups it landed in apply their transform to it: take that off first
+    centreSelected(els, x, y)
+  }
+
   const pasteElementsMethod = (type?: string, x?: number, y?: number, data?: unknown[]): void => {
     let clipb = data as SVGElementJSON[] | undefined
     if (!Array.isArray(clipb)) {
@@ -141,28 +161,27 @@ export const createPasteElem = (canvas: SvgCanvas): PasteElemApi => {
         ctrY = y
       }
 
-      const bbox = svgCanvas.getStrokedBBoxDefaultVisible(pasted)
-      if (bbox && typeof ctrX === 'number' && Number.isFinite(ctrX) && typeof ctrY === 'number' && Number.isFinite(ctrY)) {
-        const streakOffset = pasteStreak * PASTE_STREAK_STEP
-        const cx = ctrX - (bbox.x + bbox.width / 2) + streakOffset
-        const cy = ctrY - (bbox.y + bbox.height / 2) + streakOffset
-        const dx: number[] = []
-        const dy: number[] = []
-
-        pasted.forEach(function (_item) {
-          dx.push(cx)
-          dy.push(cy)
-        })
-
-        svgCanvas.moveSelectedElements(dx, dy, false)
-      }
+      const streakOffset = pasteStreak * PASTE_STREAK_STEP
+      if (typeof ctrX === 'number' && typeof ctrY === 'number') centreSelected(pasted, ctrX + streakOffset, ctrY + streakOffset)
     }
 
     tx.commit()
     svgCanvas.call('changed', pasted)
   }
 
+  const leaveGroupForPaste = (): void => {
+    const group = svgCanvas.getCurrentGroup()
+    if (!group) return
+    const { targetParent } = getGroupDetachTarget(group)
+    if (targetParent === group) return
+    // a layer is no context to enter; anything else it stops at is an editing space the user stays in
+    if ((targetParent.parentElement as Element | null) === svgCanvas.getSvgContent()) svgCanvas.leaveContext()
+    else svgCanvas.setContext(targetParent)
+  }
+
   return {
-    pasteElements: pasteElementsMethod
+    pasteElements: pasteElementsMethod,
+    leaveGroupForPaste,
+    placeImported
   }
 }

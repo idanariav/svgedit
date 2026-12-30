@@ -408,10 +408,7 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       $elem.remove()
 
       // See if other elements reference this symbol
-      const svgContent = svgCanvas.getSvgContent()
-      // const hasMore = svgContent.querySelectorAll('use:data(symbol)').length;
-      // @todo review this logic
-      const hasMore = svgContent.querySelectorAll('use').length
+      const hasMore = Array.from(svgCanvas.getSvgContent().querySelectorAll('use')).some((use) => getHref(use) === '#' + elem.id)
 
       const g = svgCanvas.getDOMDocument().createElementNS(NS.SVG, 'g')
       const childs = elem.childNodes

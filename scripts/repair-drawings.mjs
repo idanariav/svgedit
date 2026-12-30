@@ -36,6 +36,12 @@ for (const init of [liveEffectsDistortInit, warpInit, distortInit, rotate3dInit]
  */
 export const REPAIRS = [
   {
+    // Pasting text that was a JSON array but not the editor's clipboard (copied from a note) built an empty <undefined>
+    // element per entry into the drawing (checkDrawing's `undefined-element`). Removes them.
+    name: 'undefined-element',
+    run: (source) => source.replace(/(?:\n[ \t]*)?<undefined\b[^<>]*?(?:\/>|>\s*<\/undefined>)/g, '')
+  },
+  {
     // Deleting, expanding or moving away the shape of a Draw Inside group left its art marked as Draw Inside art in what is now
     // a plain group (checkDrawing's `draw-inside`): Set Clip passes over it and copies stay inside it. Takes the mark off; the
     // art keeps its clip. Art in its group, and copies inside a clip, mask or other definition, are left alone.

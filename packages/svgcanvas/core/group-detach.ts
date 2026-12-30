@@ -88,6 +88,13 @@ const toMatrix = (frame: Frame): SVGMatrix => {
   return m
 }
 
+/** The point (`x`, `y`) of the drawing in the numbers of what `parent` holds. */
+export const pointInFrame = (parent: Element, x: number, y: number): { x: number, y: number } => {
+  if (!hasFrame(parent)) return { x, y }
+  const m = toMatrix(frameOf(parent)).inverse()
+  return { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }
+}
+
 /**
  * What Copy puts on the clipboard for `el`, so a paste anywhere shows what was copied: `el` itself when it is in no group or
  * edited mask, else a detached copy (same ids) with its groups' paint and opacity on it, and their `frame` for the paste to apply.

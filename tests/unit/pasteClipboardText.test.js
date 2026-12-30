@@ -31,3 +31,11 @@ describe('classifyClipboardText', () => {
     expect(classifyClipboardText(undefined)).toBeNull()
   })
 })
+
+describe('classifyClipboardText on another program\'s JSON', () => {
+  it('takes only a list of elements for the editor\'s own clipboard', () => {
+    for (const text of ['["a"]', '[1,2]', '[{"name":"x"}]', '[]', '[null]', '[{"element":"rect"},"a"]']) {
+      expect(classifyClipboardText(text), text).toBeNull()
+    }
+  })
+})
