@@ -189,9 +189,10 @@ test.describe('Import and drop', () => {
     await expect.poll(async () => (await uses(page)).length).toBe(1)
     await drop(page, svg('<rect width="30" height="10"/>'), 'image/svg+xml', 'b.svg')
     await expect.poll(async () => (await uses(page)).length).toBe(2)
-    const [kept, dropped] = await uses(page)
-    expect(kept ?? '').not.toContain('scale')
-    expect(dropped).toContain('scale')
+    // how much each is drawn scaled, however its transform spells it
+    const [kept, dropped] = await page.evaluate(() => [...window.svgEditor.svgCanvas.getSvgContent().querySelectorAll('use')].map((u) => u.transform.baseVal.consolidate()?.matrix.a ?? 1))
+    expect(kept).toBe(1)
+    expect(dropped).not.toBe(1)
   })
 
   test('a drop changes nothing while the editor is view-only', async ({ page }) => {

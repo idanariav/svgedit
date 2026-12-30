@@ -11,7 +11,7 @@
  *
  * @license Apache-2.0
  */
-import { measureSegment, constrainedEnd, readoutLines } from '@svgedit/svgcanvas/core/measure.ts'
+import { measureSegment, constrainedEnd, onStep, readoutLines } from '@svgedit/svgcanvas/core/measure.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
 const name = 'measure'
@@ -42,7 +42,11 @@ export default defineFeature({
     /** Where the line ends for this event, in document units. */
     const endOf = (ctx: import('@svgedit/svgcanvas').ToolContext, a: { x: number, y: number }, ev: import('@svgedit/svgcanvas').ToolEvent) => {
       const snapped = ctx.toDocument({ x: ev.x, y: ev.y })
-      return stepped(ev) ? constrainedEnd(a, ctx.toDocument({ x: ev.rawX, y: ev.rawY }), snapped) : snapped
+      if (!stepped(ev)) return snapped
+      const end = constrainedEnd(a, ctx.toDocument({ x: ev.rawX, y: ev.rawY }), snapped)
+      // the guides are the pointer's: snap again where the line ends, and take that point when it is on the same step
+      const again = ctx.snapToObjects(end)
+      return onStep(a, end, again) ? again : end
     }
 
     /** px → the base unit (the number only), and the unit's name. */

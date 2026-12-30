@@ -60,8 +60,10 @@ export default defineFeature({
             const imported = svgCanvas.importSvgString(String(ev.target?.result), preserveDimension)
             // nothing came in: the align below would move what was already selected
             if (!imported) return null
-            svgCanvas.alignSelectedElements('m', 'page')
-            svgCanvas.alignSelectedElements('c', 'page')
+            const { w, h } = svgCanvas.getResolution()
+            // the placing moves the selection, which the import leaves empty inside an entered group
+            svgCanvas.selectOnly([imported])
+            svgCanvas.placeImported([imported], w / 2, h / 2)
             return imported
           })
           // highlight imported element, otherwise we get strange empty selectbox

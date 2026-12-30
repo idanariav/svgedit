@@ -127,6 +127,11 @@ export interface ToolContext {
   addOverlay: (el: Element, space?: 'document' | 'drawing') => void
   /** a point in the space the tool's events come in (`ev.x`), in document units: the overlay's and what a reading shows */
   toDocument: (pt: { x: number, y: number }) => { x: number, y: number }
+  /**
+   * Snap a point the tool worked out itself (a constrained end), in document units, to the objects and guides a pointer
+   * snaps to, and show that snap's guides in place of the pointer's. As it was given while grid snapping is on.
+   */
+  snapToObjects: (pt: { x: number, y: number }) => { x: number, y: number }
   clearOverlays: () => void
   /**
    * Change the undo-menu text of the step the current gesture records. A press learns what it did only after it began (the
@@ -530,6 +535,13 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
       ensureOverlay().append(wrap)
     },
     toDocument: (pt) => (isCreateInCurrentGroup(svgCanvas) ? fromCurrentGroupLocalPoint(svgCanvas, pt.x, pt.y) : { x: pt.x, y: pt.y }),
+    snapToObjects: (pt) => {
+      if (svgCanvas.getCurConfig().gridSnapping) return pt
+      const local = isCreateInCurrentGroup(svgCanvas)
+      const at = local ? toCurrentGroupLocalPoint(svgCanvas, pt.x, pt.y) : pt
+      const to = svgCanvas.drawSnap.snapDrawPoint(at.x, at.y, { tool: true })
+      return local ? fromCurrentGroupLocalPoint(svgCanvas, to.x, to.y) : to
+    },
     clearOverlays,
     relabel: (label) => { (current() ?? endingGesture)?.relabel(label) },
     finishCreated

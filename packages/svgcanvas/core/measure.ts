@@ -57,6 +57,13 @@ export const constrainedEnd = (a: Point, raw: Point, snapped: Point, step = 45):
   return { x: a.x + u.x * met[0], y: a.y + u.y * met[0] }
 }
 
+/** Whether `p` lies on the ray from `a` through `end`. */
+export const onStep = (a: Point, end: Point, p: Point): boolean => {
+  const u = { x: end.x - a.x, y: end.y - a.y }
+  const v = { x: p.x - a.x, y: p.y - a.y }
+  return Math.abs(u.x * v.y - u.y * v.x) <= 1e-6 * Math.hypot(u.x, u.y) && u.x * v.x + u.y * v.y >= 0
+}
+
 /** @returns without trailing zeros ("12.5", "3") */
 export const trimNumber = (value: number, digits = 2): string => String(Number(value.toFixed(digits)) + 0)
 

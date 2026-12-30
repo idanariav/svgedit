@@ -82,8 +82,8 @@ export const insertImageFromHref = (editor: EditorInstance, href: string, opts: 
       if (opts.locked) newImage.setAttribute('data-vault-locked', '1')
       if (opts.external) newImage.setAttribute('data-vault-external', '1')
       svgCanvas.selectOnly([newImage])
-      svgCanvas.alignSelectedElements('m', 'page')
-      svgCanvas.alignSelectedElements('c', 'page')
+      const { w, h } = svgCanvas.getResolution()
+      svgCanvas.placeImported([newImage], w / 2, h / 2)
     })
     editor.topPanel.updateContextPanel()
   }
@@ -197,11 +197,11 @@ export const insertSvgElements = (editor: EditorInstance, svgString: string, opt
   svgCanvas.uniquifyElems(temp)
 
   // Distribute: defs/paint-server elements into the canvas <defs>, drawable
-  // elements into the current layer (stamped with the provenance link).
+  // elements into the entered group or the current layer, where drawn art goes (stamped with the provenance link).
   const canvasDefs = svgCanvas.findDefs()
   defsNodes.forEach((node) => canvasDefs.appendChild(node))
 
-  const parent = opts.over?.element.parentNode ?? svgCanvas.getCurrentDrawing().getCurrentLayer() as Element
+  const parent = opts.over?.element.parentNode ?? svgCanvas.getCurrentGroup() ?? svgCanvas.getCurrentDrawing().getCurrentLayer() as Element
   drawNodes.forEach((node) => {
     parent.appendChild(node)
     if (opts.vaultLink) node.setAttribute('data-vault-link', opts.vaultLink)
@@ -244,19 +244,10 @@ export const insertSvgElements = (editor: EditorInstance, svgString: string, opt
       if (normal !== null) restoreTransformAttr(el, normal)
     })
   } else {
-    // Center the whole import on the page (combined bbox), same idea as
-    // insertImageFromHref's align('m'/'c','page'), bundled into the same history
-    // entry as the insert.
-    const bbox = svgCanvas.getStrokedBBox(unit)
-    if (bbox) {
-      const dx = svgCanvas.getContentW() / 2 - (bbox.x + bbox.width / 2)
-      const dy = svgCanvas.getContentH() / 2 - (bbox.y + bbox.height / 2)
-      svgCanvas.moveSelectedElements(
-        unit.map(() => dx),
-        unit.map(() => dy),
-        false
-      )
-    }
+    // Center the whole import on the page (combined bbox), bundled into the same history entry as the insert. Its
+    // numbers are the page's: a moved group or mask it landed in is taken off them
+    const { w, h } = svgCanvas.getResolution()
+    svgCanvas.placeImported(unit, w / 2, h / 2)
   }
   svgCanvas.undoMgr.record('Insert SVG elements')
   svgCanvas.call('changed', unit)

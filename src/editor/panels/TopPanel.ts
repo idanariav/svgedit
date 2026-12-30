@@ -205,13 +205,13 @@ class TopPanel {
       $req('line_y1').value = num(elem.getAttribute('y1')) + dy
       $req('line_x2').value = num(elem.getAttribute('x2')) + dx
       $req('line_y2').value = num(elem.getAttribute('y2')) + dy
-    } else if (['g', 'polyline', 'path'].includes(tagName)) {
+    } else if (['g', 'polygon', 'polyline', 'path'].includes(tagName)) {
       const bb = this.editor.svgCanvas.getStrokedBBox([elem])
       if (bb) {
         $req('selected_x').value = bb.x + dx
         $req('selected_y').value = bb.y + dy
       }
-    } else if (tagName !== 'polygon') {
+    } else {
       $req('selected_x').value = num(elem.getAttribute('x')) + dx
       $req('selected_y').value = num(elem.getAttribute('y')) + dy
     }
@@ -263,10 +263,8 @@ class TopPanel {
         $req(`${tagName}_width`).value = width
         $req(`${tagName}_height`).value = height
       }
-      if (tagName !== 'polygon') {
-        $req('selected_x').value = x
-        $req('selected_y').value = y
-      }
+      $req('selected_x').value = x
+      $req('selected_y').value = y
     }
   }
 

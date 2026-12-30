@@ -355,8 +355,9 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     }
 
     // a locked layer takes nothing in (a move honours the lock a new object is only redirected by)
-    if (drawing.getLayerLocked(layer) || isLockedWithin(layer)) {
-      warn('moveSelectedToLayer: the layer is locked', null, 'draw')
+    // nor does a hidden one: the object would vanish into it
+    if (drawing.getLayerLocked(layer) || isLockedWithin(layer) || !drawing.getLayerVisibility(layerName)) {
+      warn('moveSelectedToLayer: the layer is locked or hidden', null, 'draw')
       return false
     }
     if (!layer.id) layer.id = svgCanvas.getNextId('layer') // the model addresses elements by id

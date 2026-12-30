@@ -205,7 +205,7 @@ Rules: a tool is Begin / Preview / Commit over the model. `pointerDown` begins; 
 overlay** (`ctx.addOverlay(svgCanvas.buildElementFromJson(json), 'drawing')`, or a loose element you keep updating; nothing is in
 the drawing yet). The overlay is in document units but `ev.x` / `ev.rawX` are local to an *entered* group (Draw Inside, a
 double-clicked group): pass `'drawing'` for a preview of what the tool adds (the registry draws it through the group's transform),
-use `ctx.toDocument(pt)` for handles, guides and readings in document units (Measure), or `toolSpace.ts` for handles on an existing
+use `ctx.toDocument(pt)` for handles, guides and readings in document units (Measure; a point a tool works out itself, a constrained end, is snapped again with `ctx.snapToObjects`), or `toolSpace.ts` for handles on an existing
 shape; `pointerUp` commits by returning `{ create: json }`, and the registry makes the element through the model
 (`svgCanvas.insertElementFromJson`: last child of the current group or layer, one undo step, the id taken then) and finishes it like a
 drawn shape. Take the id (`svgCanvas.getNextId()`) when you build the final JSON, not for the preview. The gesture still runs inside

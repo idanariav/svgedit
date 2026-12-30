@@ -88,7 +88,7 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
     }
     elems = elems ?? selectedElements
     let i = elems.length
-    const noXYElems = ['g', 'polyline', 'path']
+    const noXYElems = ['g', 'polygon', 'polyline', 'path']
 
     while (i--) {
       let elem = elems[i]

@@ -299,15 +299,12 @@ segment and Draw Inside groups (`holds` in `se-attrs.ts`) go through the same tw
 Not checked: each needs a decision on what the command should leave. The shared fix would be one "drop the generator, keep
 what is drawn" hook per `holds` attribute that both commands call. Small to medium.
 
-## Importing art while a group or a mask is being edited (2026-12-29, mask editing sweep)
+## Renaming an edited brush preset discards its tweaks (2026-12-30, brush presets sweep)
 
-`insertSvgElements` (the image dialog's editable SVG import, `dialogs/insertImage.ts`) puts its elements in the current
-layer and then, for two or more, wraps them in a group that `addSVGElementsFromJson` creates in the editing context, so
-they end up inside the entered group or the mask. It centres them with page numbers measured in the elements' own space,
-so under a moved or turned group or masked object the import lands off centre (the raster `<image>` insert and
-`importSvgString` through File > Import place by the page too; an SVG **paste** does not, it goes through
-`leaveGroupForPaste` / `placeImported`, 2026-12-30). Proper fix: pick the parent once (the context, as drawing tools do) and centre
-through `svgCanvas.frames`. Nothing is lost: it is one undo step.
+A preset changed in the options bar shows "(edited)"; a click on it reloads the saved values, so the first click of the
+double-click that renames it throws the changes away. VectorCraft has no such state (Brush Options writes the brush
+itself), so there is nothing to adopt. A way out: rename from a menu entry, or reload on the click only after the
+double-click time has passed. Small and rare.
 
 ## The SVG Source dialog is unreachable, and would reopen with cancelled edits (2026-12-30, by reading)
 

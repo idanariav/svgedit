@@ -25,8 +25,7 @@ Done: Alt-drag on a grip of a group or multi-selection stretches the middle and 
 
 ## Star and polygon fields (`ext-polystar`)
 
-- **A star or polygon stops being one when its corners are rounded or its nodes edited** (it becomes a `<path>`; the fields are hidden). VectorCraft keeps point count and corner radii together (`crates/doc/src/node/live_shape.rs`); here the live stack would need a parametric source stage.
-- **No X / Y fields for a polygon** (`topPanelContext.ts` `hasOwnCoords` lists it as having coordinate fields of its own, which it has not).
+- **A star or polygon stops being one when its corners are rounded** (it becomes a `<path>`; the fields are hidden). VectorCraft keeps point count and corner radii together (`crates/doc/src/node/live_shape.rs`); here the live stack would need a parametric source stage. (Node editing ends them in VectorCraft too: not a gap.)
 
 ## Layers panel object rows (`panels/layerTree.ts`, `core/object-state.js`): follow-ups from T2.17
 
@@ -60,7 +59,6 @@ Done: Alt-click an eye / padlock (others, or an object's siblings), drag down a 
 - **Pointer only**: touch scrolls the panel instead of dragging; the tablet shell has its own layers UI without any of this. The keyboard route is Alt+↑↓ in the panel (see above); the Move Layer Up / Down buttons stay.
 - **Alt-click skips comment layers** (their lock / eye are managed by hand, as in Focus mode); a layer *drag* down a column does include them. A column drag that spans object rows of several parents works, as one undo step for visibility and lock (layer locks included: `setLayersLocked` is a transaction; the single `setLayerLocked`, used by Focus mode and templates, is still outside the history).
 - **Alt-click the eye in Focus mode** ends Focus mode (as any eye click does) and an Alt-click lock on the other layers is re-derived by Focus mode at once; once it ends their locks are the ones saved on entry (the focused layer's lock is the drawing's own, so a sweep that reaches it stays). Not changed.
-- **Layer mode's `PageUp` / `PageDown` can move art into a hidden layer** (only comment layers are stepped over), where it disappears from view. Undecided: step over hidden layers too, or show a refusal.
 - **Templates**: no UI beyond the Alt-click and the command (no context-menu entry, no dim level setting; `0.35` is a CSS rule in `svgedit.css`). Un-templating unlocks the layer even if it was locked before. Exports leave out *every* comment layer (`rasterExport`, per the `Layer#setCommentLayer` contract), not only templates; saving keeps them.
 - Reordering rebuilds the layer rows (`populateLayers`, which clears the selection), as the Move Up / Down buttons do.
 
@@ -132,7 +130,6 @@ Done: a group takes its front-most member's place (`wrapIds`), Ungroup takes eve
 - Done: Convert to Group keeps what the `<use>` itself had (name, class, `se:` data, blend mode, clip, mask, filter), fits
   the symbol's `viewBox` as the `<use>` drew it, and on a clone of a drawing's own shape or group (`<use href="#rect1">`)
   copies the target and leaves it.
-- **A connector bound to an imported SVG loses the binding when it is converted** (the group gets a new id).
 
 ## Oriented selection box for a rotated multi-selection (deferred 2026-12-16)
 

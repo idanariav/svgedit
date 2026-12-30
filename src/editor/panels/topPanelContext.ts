@@ -155,15 +155,15 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
             $req('clipmask_feather').value = topPanel.editor.svgCanvas.clipMask.getFeather(elem)
           }
           // Elements in this array already have coord fields
-          const hasOwnCoords = ['line', 'circle', 'ellipse', 'polygon'].includes(elname) || isArcPath
+          const hasOwnCoords = ['line', 'circle', 'ellipse'].includes(elname) || isArcPath
           $req('selected_x').style.display = hasOwnCoords ? 'none' : ''
           $req('selected_y').style.display = hasOwnCoords ? 'none' : ''
           if (!hasOwnCoords) {
             let x: string | number | null | undefined
             let y: string | number | null | undefined
 
-            // Get BBox vals for g, polyline and path
-            if (['g', 'polyline', 'path'].includes(elname)) {
+            // Get BBox vals for what has no x / y of its own
+            if (['g', 'polygon', 'polyline', 'path'].includes(elname)) {
               const bb = topPanel.editor.svgCanvas.getStrokedBBox([elem])
               if (bb) {
                 ;({ x, y } = bb)

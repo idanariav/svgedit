@@ -45,15 +45,22 @@ test('two layers with one name each keep their own eye, lock, option and Focus l
     canvas.selectOnly([document.querySelector('#svgcontent #r')], true)
     const select = document.querySelector('#selLayerNames')
     const options = [...select.shadowRoot.querySelector('select').options].slice(0, -1)
-    select.dispatchEvent(new CustomEvent('change', { detail: { value: options[1].value } }))
+    const pick = () => select.dispatchEvent(new CustomEvent('change', { detail: { value: options[1].value } }))
+    // hidden, it takes nothing in; shown, it is the one its entry names
+    pick()
+    const refused = document.querySelector('#svgcontent #r').parentNode === groups[1]
+    canvas.setLayerVisibility(groups[0], true)
+    canvas.selectOnly([document.querySelector('#svgcontent #r')], true)
+    pick()
     const movedDown = document.querySelector('#svgcontent #r').parentNode === groups[0]
     svgEditor.commands.run('tool_layerView')
     const focus = groups.map((g) => canvas.getLayerLocked(g))
-    return { rows, layers, options: options.map((o) => o.textContent), movedDown, focus }
+    return { rows, layers, options: options.map((o) => o.textContent), refused, movedDown, focus }
   })
   expect(seen.rows).toEqual([{ hidden: false, locked: false }, { hidden: true, locked: true }])
   expect(seen.layers).toEqual([[false, true, false, 0], [true, false, true, 1]])
   expect(seen.options).toEqual(['X', 'X'])
+  expect(seen.refused).toBe(true)
   expect(seen.movedDown).toBe(true)
   expect(seen.focus).toEqual([true, false])
 })

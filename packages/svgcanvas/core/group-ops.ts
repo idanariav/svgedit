@@ -17,7 +17,7 @@ import { copyFilterFor } from './paper-utils.ts'
 import { element } from './model/node.ts'
 import { wrapIds, unwrapId, pathOfId, withChildren } from './model/edit.ts'
 import { warn, error } from '../common/logger.ts'
-import { getHref, getRotationAngle, walkTreePost, getFeGaussianBlur } from './dom-utils.ts'
+import { getHref, getRotationAngle, walkTreePost, getFeGaussianBlur, remapReferences } from './dom-utils.ts'
 import { splitRotation } from './rotation-first.ts'
 import {
   requireBBox
@@ -501,6 +501,9 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
           elem.remove()
         }
       }
+
+      // what named the <use> (a connector's end, a clone of it) now names the group that took its place
+      if ($elem.id) remapReferences([svgCanvas.getSvgContent()], { [$elem.id]: g.id })
 
       svgCanvas.setUseData(g)
 

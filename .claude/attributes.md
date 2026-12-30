@@ -320,7 +320,7 @@ These controls are always available when any element is selected.
 | `angle` | `transform: rotate(…)` | −180 to 180°, step 5 |
 | `blur` | `filter: blur(…)` | 0–100, step 5 (multiplied ×10 to compute σ) |
 | `tool_position` | `transform` | Align to page: L/C/R/T/M/B + distribute H/V |
-| `selected_x` | `x` | Position X — **hidden for**: line, path, text, g, use, polyline, polygon |
+| `selected_x` | `x` | Position X — **hidden for**: line, circle, ellipse and arc paths, whose own section has their coordinates |
 | `selected_y` | `y` | Position Y — same exclusions as above |
 
 ### Bottom Panel (always visible)
