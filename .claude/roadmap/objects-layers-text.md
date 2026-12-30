@@ -23,6 +23,11 @@ Done: Alt-drag on a grip of a group or multi-selection stretches the middle and 
 - **No Size fields for a single path, polygon or text**, which have no W / H today; the same `setSelectionSize` would serve them.
 - The ratio lock is per session (not a saved preference).
 
+## Star and polygon fields (`ext-polystar`)
+
+- **A star or polygon stops being one when its corners are rounded or its nodes edited** (it becomes a `<path>`; the fields are hidden). VectorCraft keeps point count and corner radii together (`crates/doc/src/node/live_shape.rs`); here the live stack would need a parametric source stage.
+- **No X / Y fields for a polygon** (`topPanelContext.ts` `hasOwnCoords` lists it as having coordinate fields of its own, which it has not).
+
 ## Layers panel object rows (`panels/layerTree.ts`, `core/object-state.js`): follow-ups from T2.17
 
 Done: a tree under each layer (objects and plain groups, front to back; layers open, groups closed), eye / lock / thumbnail / name per row, a canvas outline of the hovered row's object, click / Shift-range / Cmd-toggle selection that enters the object's layer and group, double-click rename (`data-name`), drag to reorder or move into another layer or group (one undo step, position kept), Locate Object (`layer_locate`), locked objects refused by clicks, rubber bands and `addToSelection`, hidden ones by the rubber band. Remaining:

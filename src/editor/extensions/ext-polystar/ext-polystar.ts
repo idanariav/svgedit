@@ -11,6 +11,11 @@
 
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import type { ToolContext } from '@svgedit/svgcanvas'
+import { getRotationAngle, normalTransform } from '@svgedit/svgcanvas/core/dom-utils.ts'
+import {
+  frameOf, parsePoints, pointsValue, polygonSides, polygonVertices, radiusOfSide, starMultiplier, starPoints, starVertices
+} from './polystar-shape.ts'
+import type { StarParams } from './polystar-shape.ts'
 
 const name = 'polystar'
 
@@ -39,260 +44,111 @@ export default defineFeature({
       }
     }
 
+    const starParams = (elem: Element): StarParams => ({
+      points: starPoints(elem.getAttribute('point')),
+      multiplier: starMultiplier(elem.getAttribute('starRadiusMultiplier')),
+      shift: Number(elem.getAttribute('radialshift')) || 0,
+      orient: elem.getAttribute('orient')
+    })
+
     /**
- * @param attr attribute to change
- * @param val new value
+     * The `points` of `elem` once `attr` is `value`: the same placement (moved, stretched, flipped), with the new corners.
+     * A star keeps its radius, a polygon the length of its sides.
+     * @returns null when the element has no points to place
      */
-    const setAttr = (attr: string, val: string | number): void => {
-      svgCanvas.changeSelectedAttribute(attr, val)
+    const rebuiltPoints = (elem: Element, attr: string, value: number): string | null => {
+      const actual = parsePoints(elem.getAttribute('points') ?? '')
+      if (elem.getAttribute('shape') === 'star') {
+        const old = starParams(elem)
+        const next = { ...old, [{ point: 'points', starRadiusMultiplier: 'multiplier', radialshift: 'shift' }[attr] as string]: value }
+        const placed = frameOf(actual, starVertices(old), 2)
+        return placed && pointsValue(starVertices(next), placed.frame, 2)
+      }
+      const old = polygonSides(elem.getAttribute('sides'))
+      const placed = frameOf(actual, polygonVertices(old), 1)
+      if (!placed) return null
+      const radius = placed.fitted ? radiusOfSide(value) / radiusOfSide(old) : 1
+      return pointsValue(polygonVertices(value, radius), placed.frame, 1)
     }
 
     /**
- * @param n angle
- * @returns cotangeante
+     * A field of the selected star or polygon changed: the attribute and the geometry it changes, as one step.
+     * @param shape the `shape` the field belongs to
+     * @param attr attribute to change
+     * @param value new value
      */
-    const cot = (n: number): number => 1 / Math.tan(n)
-
-    /**
- * @param n angle
- * @returns sec
-     */
-    const sec = (n: number): number => 1 / Math.cos(n)
-
-    /**
-     * Recompute a star's `points` from its current attributes
-     * (point, r, starRadiusMultiplier, radialshift) about its centroid.
- * @param elem star polygon element
- * @returns new points string, or null if not rebuildable
-     */
-    const buildStarPoints = (elem: Element): string | null => {
-      const polygon = elem as SVGPolygonElement
-      if (!polygon.points || !polygon.points.numberOfItems) return null
-      const point = Number(elem.getAttribute('point'))
-      const orient = elem.getAttribute('orient')
-      const radialshift = Number(elem.getAttribute('radialshift'))
-      const circumradius = Number(elem.getAttribute('r'))
-      const inradius = circumradius / Number(elem.getAttribute('starRadiusMultiplier'))
-      const list = polygon.points
-      const len = list.numberOfItems
-      // The points list closes by repeating the first outer vertex (and the
-      // first inner vertex when a star has inner points). Averaging those
-      // duplicates would bias the centroid toward the top vertex and drift the
-      // shape upward on every live edit, so exclude them from the centroid.
-      const dup = isNaN(inradius) ? 1 : 2
-      const used = Math.max(len - dup, 1)
-      let xpos = 0
-      let ypos = 0
-      for (let i = 0; i < used; ++i) {
-        const pt = list.getItem(i)
-        xpos += pt.x
-        ypos += pt.y
-      }
-      const cx = xpos / used
-      const cy = ypos / used
-
-      let polyPoints = ''
-      for (let s = 0; point >= s; s++) {
-        let angle = 2.0 * Math.PI * (s / point)
-        if (orient === 'point') {
-          angle -= Math.PI / 2
-        } else if (orient === 'edge') {
-          angle = angle + Math.PI / point - Math.PI / 2
-        }
-
-        let x = circumradius * Math.cos(angle) + cx
-        let y = circumradius * Math.sin(angle) + cy
-
-        polyPoints += x + ',' + y + ' '
-
-        if (!isNaN(inradius)) {
-          angle = 2.0 * Math.PI * (s / point) + Math.PI / point
-          if (orient === 'point') {
-            angle -= Math.PI / 2
-          } else if (orient === 'edge') {
-            angle = angle + Math.PI / point - Math.PI / 2
-          }
-          angle += radialshift
-
-          x = inradius * Math.cos(angle) + cx
-          y = inradius * Math.sin(angle) + cy
-
-          polyPoints += x + ',' + y + ' '
-        }
-      }
-      return polyPoints
-    }
-
-    /**
-     * Apply a star attribute change to the selected star(s) and live-rebuild
-     * their geometry so the canvas updates immediately (not only on next draw).
- * @param attr attribute to change
- * @param val new value
-     */
-    const applyStarAttr = (attr: string, val: string | number): void => {
-      // the attribute and the geometry it changes are one step
-      svgCanvas.transact('Star', () => {
-        setAttr(attr, val)
-        let i: number = selElems.length
-        while (i--) {
-          const elem = selElems[i]
-          if (elem?.getAttribute('shape') === 'star') {
-            const newPoints = buildStarPoints(elem)
-            if (newPoints !== null && !svgCanvas.setElementAttributes('Star', elem, { points: newPoints })) {
-              elem.setAttribute('points', newPoints)
-              svgCanvas.undoMgr.record('Star')
-            }
-          }
+    const applyShapeAttr = (shape: string, attr: string, value: number): void => {
+      const step = shape === 'star' ? 'Star' : 'Polygon'
+      svgCanvas.transact(step, () => {
+        for (const elem of selElems) {
+          if (elem?.tagName !== 'polygon' || elem.getAttribute('shape') !== shape) continue
+          // the value it has: recomputed corners would differ in their last digits and make an empty step
+          if (elem.getAttribute(attr) === String(value)) continue
+          const points = rebuiltPoints(elem, attr, value)
+          if (points === null) continue
+          svgCanvas.changeSelectedAttribute(attr, value, [elem])
+          write(step, elem, 'points', points)
+          // the new corners have another box: a turned shape's rotate() goes to its centre, looking the same
+          const turned = getRotationAngle(elem) ? normalTransform(elem) : null
+          if (turned !== null) write(step, elem, 'transform', turned)
         }
       })
     }
 
-    // Both shapes are drawn by dragging from the centre; the pointer is in document units.
-    const startStar = (ctx: ToolContext, ev: { x: number, y: number }) => {
-      const fill = svgCanvas.getColor('fill')
-      const stroke = svgCanvas.getColor('stroke')
-      const strokeWidth = svgCanvas.getStrokeWidth()
-      // drawn as a loose element shown in the tool overlay; the registry makes it through the model when the gesture ends
+    const write = (step: 'Star' | 'Polygon', elem: Element, attr: string, value: string): void => {
+      if (!svgCanvas.setElementAttributes(step, elem, { [attr]: value })) {
+        elem.setAttribute(attr, value)
+        svgCanvas.undoMgr.record(step)
+      }
+    }
+
+    // Both shapes are drawn by dragging from the centre; the pointer is in document units. The loose element shown in the
+    // tool overlay is half as opaque as the shape will be; the registry makes it through the model when the gesture ends.
+    const start = (ctx: ToolContext, ev: { x: number, y: number }, attr: Record<string, string | number>) => {
       newFO = svgCanvas.buildElementFromJson({
         element: 'polygon',
-        attr: {
-          cx: ev.x,
-          cy: ev.y,
-          id: svgCanvas.getNextId(),
-          shape: 'star',
-          point: $req('starNumPoints').value,
-          r: 0,
-          radialshift: $req('radialShift').value,
-          r2: 0,
-          orient: 'point',
-          fill,
-          stroke,
-          'stroke-width': strokeWidth
-        }
+        curStyles: true,
+        attr: { cx: ev.x, cy: ev.y, id: svgCanvas.getNextId(), ...attr }
       })
       if (newFO) ctx.addOverlay(newFO, 'drawing')
+    }
+    const startStar = (ctx: ToolContext, ev: { x: number, y: number }) => start(ctx, ev, {
+      shape: 'star',
+      point: starPoints($req('starNumPoints').value),
+      r: 0,
+      radialshift: $req('radialShift').value,
+      r2: 0,
+      orient: 'point'
+    })
+    const startPolygon = (ctx: ToolContext, ev: { x: number, y: number }) => start(ctx, ev, {
+      shape: 'regularPoly',
+      sides: polygonSides($req('polySides').value),
+      orient: 'x',
+      edge: 0
+    })
+
+    /** The pointer's distance from the centre the shape was started at, scaled to the shape's size. */
+    const reach = (fo: Element, px: number, py: number): { cx: number, cy: number, size: number } => {
+      const cx = Number(fo.getAttribute('cx'))
+      const cy = Number(fo.getAttribute('cy'))
+      return { cx, cy, size: Math.hypot(px - cx, py - cy) / 1.5 }
     }
     const updateStar = (px: number, py: number) => {
       const fo = newFO as Element
-      const cx = Number(fo.getAttribute('cx'))
-      const cy = Number(fo.getAttribute('cy'))
-      const point = Number(fo.getAttribute('point'))
-      const orient = fo.getAttribute('orient')
-      const fill = fo.getAttribute('fill')
-      const stroke = fo.getAttribute('stroke')
-      // A missing stroke-width means the SVG initial value of 1, not 0 —
-      // cleanupElement strips the attribute at that value (writing 0 back
-      // below would make the shape invisible mid-draw).
-      const strokeWidthAttr = fo.getAttribute('stroke-width')
-      const strokeWidth = strokeWidthAttr === null ? 1 : Number(strokeWidthAttr)
-      const radialshift = Number(fo.getAttribute('radialshift'))
-
-      let x = px
-      let y = py
-
-      const circumradius =
-      Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / 1.5
-      const RadiusMultiplier = $req('RadiusMultiplier').value
-      const inradius =
-      circumradius / Number(RadiusMultiplier)
-      fo.setAttribute('r', String(circumradius))
-      fo.setAttribute('r2', String(inradius))
-      fo.setAttribute('starRadiusMultiplier', RadiusMultiplier)
-
-      let polyPoints = ''
-      for (let s = 0; point >= s; s++) {
-        let angle = 2.0 * Math.PI * (s / point)
-        if (orient === 'point') {
-          angle -= Math.PI / 2
-        } else if (orient === 'edge') {
-          angle = angle + Math.PI / point - Math.PI / 2
-        }
-
-        x = circumradius * Math.cos(angle) + cx
-        y = circumradius * Math.sin(angle) + cy
-
-        polyPoints += x + ',' + y + ' '
-
-        if (!isNaN(inradius)) {
-          angle = 2.0 * Math.PI * (s / point) + Math.PI / point
-          if (orient === 'point') {
-            angle -= Math.PI / 2
-          } else if (orient === 'edge') {
-            angle = angle + Math.PI / point - Math.PI / 2
-          }
-          angle += radialshift
-
-          x = inradius * Math.cos(angle) + cx
-          y = inradius * Math.sin(angle) + cy
-
-          polyPoints += x + ',' + y + ' '
-        }
-      }
-      fo.setAttribute('points', polyPoints)
-      fo.setAttribute('fill', String(fill))
-      fo.setAttribute('stroke', String(stroke))
-      fo.setAttribute('stroke-width', String(strokeWidth))
-      /* const shape = */ fo.getAttribute('shape')
-    }
-    const startPolygon = (ctx: ToolContext, ev: { x: number, y: number }) => {
-      const fill = svgCanvas.getColor('fill')
-      const stroke = svgCanvas.getColor('stroke')
-      const strokeWidth = svgCanvas.getStrokeWidth()
-      // drawn as a loose element shown in the tool overlay; the registry makes it through the model when the gesture ends
-      newFO = svgCanvas.buildElementFromJson({
-        element: 'polygon',
-        attr: {
-          cx: ev.x,
-          cy: ev.y,
-          id: svgCanvas.getNextId(),
-          shape: 'regularPoly',
-          sides: $req('polySides').value,
-          orient: 'x',
-          edge: 0,
-          fill,
-          stroke,
-          'stroke-width': strokeWidth
-        }
-      })
-      if (newFO) ctx.addOverlay(newFO, 'drawing')
+      const { cx, cy, size } = reach(fo, px, py)
+      const multiplier = starMultiplier($req('RadiusMultiplier').value)
+      fo.setAttribute('r', String(size))
+      fo.setAttribute('r2', String(size / multiplier))
+      fo.setAttribute('starRadiusMultiplier', String(multiplier))
+      fo.setAttribute('points', pointsValue(starVertices({ ...starParams(fo), multiplier }), { a: size, b: 0, c: 0, d: size, e: cx, f: cy }, 2))
     }
     const updatePolygon = (px: number, py: number) => {
       const fo = newFO as Element
-      const cx = Number(fo.getAttribute('cx'))
-      const cy = Number(fo.getAttribute('cy'))
-      const sides = Number(fo.getAttribute('sides'))
-      // const orient = fo.getAttribute('orient');
-      const fill = fo.getAttribute('fill')
-      const stroke = fo.getAttribute('stroke')
-      // A missing stroke-width means the SVG initial value of 1, not 0 —
-      // cleanupElement strips the attribute at that value (writing 0 back
-      // below would make the shape invisible mid-draw).
-      const strokeWidthAttr = fo.getAttribute('stroke-width')
-      const strokeWidth = strokeWidthAttr === null ? 1 : Number(strokeWidthAttr)
-
-      let x = px
-      let y = py
-
-      const edg =
-      Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / 1.5
-      fo.setAttribute('edge', String(edg))
-
-      const inradius = (edg / 2) * cot(Math.PI / sides)
-      const circumradius = inradius * sec(Math.PI / sides)
-      let points = ''
-      for (let s = 0; sides >= s; s++) {
-        const angle = (2.0 * Math.PI * s) / sides
-        x = circumradius * Math.cos(angle) + cx
-        y = circumradius * Math.sin(angle) + cy
-
-        points += x + ',' + y + ' '
-      }
-
-      // const poly = fo.createElementNS(NS.SVG, 'polygon');
-      fo.setAttribute('points', points)
-      fo.setAttribute('fill', String(fill))
-      fo.setAttribute('stroke', String(stroke))
-      fo.setAttribute('stroke-width', String(strokeWidth))
+      const { cx, cy, size } = reach(fo, px, py)
+      const sides = polygonSides(fo.getAttribute('sides'))
+      const radius = size * radiusOfSide(sides)
+      fo.setAttribute('edge', String(size))
+      fo.setAttribute('points', pointsValue(polygonVertices(sides), { a: radius, b: 0, c: 0, d: radius, e: cx, f: cy }, 1))
     }
 
     for (const [mode, start, update, emptyAttr, emptyValue] of ([
@@ -309,7 +165,9 @@ export default defineFeature({
           const el = newFO
           newFO = null
           // a click without a drag leaves a zero-size shape: drop it
-          return el && el.getAttribute(emptyAttr) !== emptyValue ? { create: svgCanvas.getJsonFromSvgElements(el) } : 'cancel'
+          if (!el || el.getAttribute(emptyAttr) === emptyValue) return 'cancel'
+          el.setAttribute('opacity', String(svgCanvas.getStyle().opacity))
+          return { create: svgCanvas.getJsonFromSvgElements(el) }
         },
         cancel () { newFO = null }
       })
@@ -327,18 +185,20 @@ export default defineFeature({
       }
       while (i--) {
         const elem = selElems[i]
-        if (elem?.getAttribute('shape') === 'star') {
+        // only a polygon is rebuilt: corners or node editing make a path of it, which these fields cannot change
+        const shape = elem?.tagName === 'polygon' ? elem.getAttribute('shape') : null
+        if (shape === 'star') {
           if (opts.selectedElement && !opts.multiselected) {
-            $req('starNumPoints').value = elem.getAttribute('point') as string
-            $req('RadiusMultiplier').value = elem.getAttribute('starRadiusMultiplier') as string
-            $req('radialShift').value = elem.getAttribute('radialshift') as string
+            $req('starNumPoints').value = elem!.getAttribute('point') as string
+            $req('RadiusMultiplier').value = elem!.getAttribute('starRadiusMultiplier') as string
+            $req('radialShift').value = elem!.getAttribute('radialshift') as string
             showPanel(true, 'star')
           } else {
             showPanel(false, 'star')
           }
-        } else if (elem?.getAttribute('shape') === 'regularPoly') {
+        } else if (shape === 'regularPoly') {
           if (opts.selectedElement && !opts.multiselected) {
-            $req('polySides').value = elem.getAttribute('sides') as string
+            $req('polySides').value = elem!.getAttribute('sides') as string
             showPanel(true, 'polygon')
           } else {
             showPanel(false, 'polygon')
@@ -392,7 +252,7 @@ export default defineFeature({
         const panelTemplate = document.createElement('template')
         panelTemplate.innerHTML = `
           <div id="star_panel">
-            <se-spin-input id="starNumPoints" label="${label0}" min=1 step=1 value=5 title="${title0}">
+            <se-spin-input id="starNumPoints" label="${label0}" min=2 step=1 value=5 title="${title0}">
             </se-spin-input>
             <se-spin-input id="RadiusMultiplier" label="${label1}" min=1 step=2.5 value=3 title="${title1}">
             </se-spin-input>
@@ -400,7 +260,7 @@ export default defineFeature({
             </se-spin-input>
           </div>
           <div id="polygon_panel">
-            <se-spin-input size="3" id="polySides" min=1 step=1 value=5 label="${label3}" title="${title3}">
+            <se-spin-input size="3" id="polySides" min=3 step=1 value=5 label="${label3}" title="${title3}">
             </se-spin-input>
           </div>
         `
@@ -409,53 +269,16 @@ export default defineFeature({
         // don't display the panels on start
         showPanel(false, 'star')
         showPanel(false, 'polygon')
-        $req('starNumPoints').addEventListener('change', (event) => {
-          applyStarAttr('point', (event.target as HTMLInputElement).value)
-        })
-        $req('RadiusMultiplier').addEventListener('change', (event) => {
-          applyStarAttr('starRadiusMultiplier', (event.target as HTMLInputElement).value)
-        })
-        $req('radialShift').addEventListener('change', (event) => {
-          applyStarAttr('radialshift', (event.target as HTMLInputElement).value)
-        })
-        $req('polySides').addEventListener('change', (event) => svgCanvas.transact('Polygon', () => {
-          setAttr('sides', (event.target as HTMLInputElement).value)
-          const sides = Number((event.target as HTMLInputElement).value)
-          let i: number = selElems.length
-          while (i--) {
-            const elem = selElems[i]
-            if (elem.hasAttribute('edge')) {
-              let xpos = 0
-              let ypos = 0
-              const polygon = elem as SVGPolygonElement
-              if (polygon.points) {
-                const list = polygon.points
-                const len = list.numberOfItems
-                for (let i = 0; i < len; ++i) {
-                  const pt = list.getItem(i)
-                  xpos += pt.x
-                  ypos += pt.y
-                }
-                const cx = xpos / len
-                const cy = ypos / len
-                const edg = Number(elem.getAttribute('edge'))
-                const inradius = (edg / 2) * cot(Math.PI / sides)
-                const circumradius = inradius * sec(Math.PI / sides)
-                let points = ''
-                for (let s = 0; sides >= s; s++) {
-                  const angle = (2.0 * Math.PI * s) / sides
-                  const x = circumradius * Math.cos(angle) + cx
-                  const y = circumradius * Math.sin(angle) + cy
-                  points += x + ',' + y + ' '
-                }
-                if (!svgCanvas.setElementAttributes('Polygon', elem, { points })) {
-                  elem.setAttribute('points', points)
-                  svgCanvas.undoMgr.record('Polygon')
-                }
-              }
-            }
-          }
-        }))
+        for (const [id, shape, attr, read] of [
+          ['starNumPoints', 'star', 'point', starPoints],
+          ['RadiusMultiplier', 'star', 'starRadiusMultiplier', starMultiplier],
+          ['radialShift', 'star', 'radialshift', (v: string) => Number(v) || 0],
+          ['polySides', 'regularPoly', 'sides', polygonSides]
+        ] as const) {
+          $req(id).addEventListener('change', (event) => {
+            applyShapeAttr(shape, attr, read((event.target as HTMLInputElement).value))
+          })
+        }
       },
     }
   }

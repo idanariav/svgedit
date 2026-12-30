@@ -23,4 +23,4 @@ ratings, seals, and decorative accents.
 - **Points** — number of star tips.
 - **Pointy** — how sharp or shallow the star's spikes are.
 - **Radial shift** — twists the inner points for a pinwheel look.
-- **Sides** — number of edges on a polygon.
+- **Sides** — number of edges on a polygon (three or more; the sides keep their length).

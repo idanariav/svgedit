@@ -653,6 +653,7 @@
 | File | What it is |
 |---|---|
 | `ext-polystar.ts` | Star and polygon tools |
+| `polystar-shape.ts` | Star and polygon geometry: the canonical vertices, and the frame a drawn shape's points put them in |
 
 ### `src/editor/extensions/ext-proportion-markers/`
 
