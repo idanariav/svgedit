@@ -12,6 +12,7 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
+import { PROPORTION_PULL, snapMoveProportions } from './proportions.ts'
 import { snapAngle, snapMoveBox, snapMovePixel, snapPoint, snapPointPixel, snapScale, snapScalePixel } from './snap-engine.ts'
 import type { Axis, PointResult, ScaleInput } from './snap-engine.ts'
 import type { SnapMark } from './snap-overlay.ts'
@@ -71,7 +72,7 @@ export interface SnapApi {
 
 type Host = Pick<SvgCanvas,
   'getCurConfig' | 'getZoom' | 'getSvgContent' | 'getStrokedBBoxDefaultVisible' | 'getResolution' | 'getGuides' | 'undoMgr' |
-  'getCurrentDrawing' | 'getCurrentMode' | 'getCurrentGroup' | 'showSnapOverlay' | 'call'>
+  'getCurrentDrawing' | 'getCurrentMode' | 'getCurrentGroup' | 'showSnapOverlay' | 'showSnapGuides' | 'call'>
 
 /** Angles pull by this many degrees per tolerance pixel. */
 const DEGREES_PER_PIXEL = 0.35
@@ -118,7 +119,22 @@ export const createSnap = (canvas: Host): SnapApi => {
 
   const move: SnapApi['move'] = (box, dx, dy, opts = {}) => {
     const kind = mode('move')
-    const axis = opts.axis ?? null
+    let axis = opts.axis ?? null
+    // Wireframe view's proportion lines come first, and an axis one of them takes is held: nothing after may move the box
+    // off the line its guide shows. What is left snaps as ever.
+    if (canvas.getCurConfig().wireframeSnapping) {
+      const held = snapMoveProportions(box, dx, dy, canvas.getResolution(), PROPORTION_PULL / (canvas.getZoom() || 1), axis)
+      canvas.showSnapGuides?.(held)
+      ;({ dx, dy } = held)
+      const x = !held.x && axis !== 'y'
+      const y = !held.y && axis !== 'x'
+      if ((held.x || held.y) && !x && !y) {
+        show(null)
+        return { dx, dy }
+      }
+      if (held.x) axis = 'y'
+      if (held.y) axis = 'x'
+    }
     if (kind === 'pixel') {
       show(null)
       return snapMovePixel(box, dx, dy, axis)

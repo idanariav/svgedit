@@ -16,7 +16,6 @@
  */
 import { assignAttributes, consolidateRotationFirst, consolidateTransformList, getRotationAngle, normalTransform, restoreTransformAttr } from './dom-utils.ts'
 import { getMatrixToContent, getTransformList, hasMatrixTransform, transformListToTransform } from './math.ts'
-import { proportionLines } from './proportions.ts'
 import { boxToContent } from './snap-targets.ts'
 import { findGrab, snappingSuspended } from './grab-snap.ts'
 import { getAlignBoxOf } from './align-box.ts'
@@ -391,43 +390,20 @@ export const init = (canvas: SvgCanvas): {
       if (svgCanvas.getCurConfig().gridSnapping) {
         ({ x: dx, y: dy } = svgCanvas.snapPointToGrid(dx, dy))
       }
-      // Wireframe proportion snapping: align the moving selection's edges or
-      // center to the canvas proportion lines (x = w·f, y = h·f). On a match,
-      // ask the markers extension to draw a guide line in the marker's color.
-      if (svgCanvas.getCurConfig().wireframeSnapping && state.startBBox) {
-        const res = svgCanvas.getResolution()
-        const tol = 8 / zoom // ~8 screen px
-        const bb = state.startBBox
-        const snapAxis = (lines: Array<{ pos: number, color: string }>, refs: number[]): { delta: number, pos: number, color: string } | null => {
-          let best: { delta: number, pos: number, color: string } | null = null
-          for (const ln of lines) {
-            for (const r of refs) {
-              const d = ln.pos - r
-              if (Math.abs(d) <= tol && (best === null || Math.abs(d) < Math.abs(best.delta))) {
-                best = { delta: d, pos: ln.pos, color: ln.color }
-              }
-            }
-          }
-          return best
-        }
-        const sx = snapAxis(proportionLines(res.w), [bb.x + dx, bb.x + dx + bb.width / 2, bb.x + dx + bb.width])
-        const sy = snapAxis(proportionLines(res.h), [bb.y + dy, bb.y + dy + bb.height / 2, bb.y + dy + bb.height])
-        if (sx) dx += sx.delta
-        if (sy) dy += sy.delta
-        svgCanvas.showSnapGuides?.({ x: sx, y: sy })
-      }
       // Smart snapping (core/snap.ts): a drag that took hold of an anchor or the centre point snaps that point onto other
       // objects' anchors, box points and lines, ruler guides and the page; one that took hold of nothing in particular
       // snaps the selection's box edges and centre to lines, to an equal gap, or back to where it began. Shift locks the
       // drag to its dominant axis *first*, so the locked axis neither snaps nor draws a guide and the free one still does.
       // Snapping lifts while Cmd / Ctrl is held, if it went down after the press (so a Cmd-drag that began with the key
       // down keeps snapping, and a held key never changes what a drag began as). Grid and pixel snapping replace it.
+      // In wireframe view the canvas's proportion lines come first, inside the same call.
       const axis = evt.shiftKey ? (Math.abs(dx) > Math.abs(dy) ? 'x' : 'y') : null
       if (state.startBBox && !snappingSuspended(evt, Boolean(state.modAtPress))) {
         const bb = state.startBBox
         const centre = state.grab && state.grab.x === bb.x + bb.width / 2 && state.grab.y === bb.y + bb.height / 2
         ;({ dx, dy } = svgCanvas.snap.move(bb, dx, dy, { exclude: selectedElements, axis, grab: state.grab, grabIsCentre: Boolean(centre) }))
       } else {
+        svgCanvas.showSnapGuides?.(null)
         svgCanvas.showSnapOverlay?.(null)
       }
       if (axis === 'x') { dy = 0 } else if (axis === 'y') { dx = 0 }

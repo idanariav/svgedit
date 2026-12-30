@@ -117,6 +117,43 @@ describe('svgCanvas.snap', () => {
     expect(0.4 + r.dx).toBeCloseTo(84)
   })
 
+  describe('wireframe proportion lines', () => {
+    let guides
+    beforeEach(() => {
+      guides = vi.fn()
+      canvas.showSnapGuides = guides
+      config.wireframeSnapping = true
+    })
+    const box = { x: 0, y: 0, width: 20, height: 20 }
+
+    it('takes an axis and holds it: nothing after pulls the box off the line', () => {
+      // the right edge (125) is 3 short of the fifth line at 128
+      const r = snap.move(box, 105, 300, {})
+      expect(box.x + 20 + r.dx).toBe(128)
+      expect(guides).toHaveBeenLastCalledWith(expect.objectContaining({ x: expect.objectContaining({ pos: 128 }) }))
+    })
+
+    it('holds it against whole pixels too, and rounds the free axis', () => {
+      config.pixelSnapping = true
+      const r = snap.move(box, 212, 30.4, {})
+      expect(r.dx).toBeCloseTo(640 / 3)
+      expect(r.dy).toBe(30)
+    })
+
+    it('leaves a Shift-locked axis alone: no snap, no guide', () => {
+      const r = snap.move(box, 115, 300, { axis: 'y' })
+      expect(r.dx).toBe(115)
+      expect(guides.mock.lastCall[0].x).toBeNull()
+    })
+
+    it('pulls 8 screen pixels, so less content the further you zoom in', () => {
+      config.smartSnapping = false
+      expect(snap.move(box, 113, 30, {}).dx).toBe(118)
+      zoom = 4
+      expect(snap.move(box, 113, 30, {}).dx).toBe(113)
+    })
+  })
+
   it('a grab by an anchor snaps that point, not the box', () => {
     const r = snap.move({ x: 0, y: 0, width: 20, height: 20 }, 50, 50, { grab: { x: 45, y: 45 } })
     expect(r.dx).toBe(55) // the grabbed point (95, 95) lands on the rect's corner (100, 100)

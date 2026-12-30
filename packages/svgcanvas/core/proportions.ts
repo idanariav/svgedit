@@ -5,8 +5,8 @@
  * Consumed by:
  *  - `ext-proportion-markers` (editor) — renders the edge triangle markers and
  *    the snap guide lines, and owns the overlay coordinate space.
- *  - core `event.js` — snaps a dragged selection to the proportion lines and
- *    asks the extension to show the matching guide.
+ *  - the snap service (core/snap.ts) — a dragged selection snaps to the proportion
+ *    lines before anything else does, and the extension shows the matching guide.
  *
  * Keeping the fractions + colors here ensures the markers and the snap lines
  * always agree.
@@ -29,15 +29,43 @@ export const PROPORTION_POINTS = PROPORTION_TIERS.flatMap(
   (t) => t.fracs.map((frac) => ({ frac, color: t.color }))
 )
 
-/**
- * Proportion lines for one canvas dimension, in user units.
- * @param dim canvas width or height in user units
- */
 /** The proportion line a dragged selection snapped to on each axis (what `showSnapGuides` draws). */
 export interface ProportionSnapGuides {
   x?: { pos: number, color: string } | null
   y?: { pos: number, color: string } | null
 }
 
+/** How near (screen px) a dragged edge or centre comes before a proportion line takes it. */
+export const PROPORTION_PULL = 8
+
+/**
+ * Proportion lines for one canvas dimension, in user units.
+ * @param dim canvas width or height in user units
+ */
 export const proportionLines = (dim: number): Array<{ pos: number, color: string }> =>
   PROPORTION_POINTS.map(({ frac, color }) => ({ pos: dim * frac, color }))
+
+/** The nearest proportion line within `tol` of one of `refs`, and how far it is. */
+const nearestProportion = (dim: number, refs: number[], tol: number): { delta: number, pos: number, color: string } | null => {
+  let best: { delta: number, pos: number, color: string } | null = null
+  for (const ln of proportionLines(dim)) {
+    for (const r of refs) {
+      const delta = ln.pos - r
+      if (Math.abs(delta) <= tol && (best === null || Math.abs(delta) < Math.abs(best.delta))) best = { delta, ...ln }
+    }
+  }
+  return best
+}
+
+/**
+ * Snap the move of `box` by `(dx, dy)` to the page's proportion lines, its edges and centre on each axis. An axis a Shift
+ * lock took away (`axis` names the one the drag runs along) neither snaps nor gets a guide.
+ */
+export const snapMoveProportions = (
+  box: { x: number, y: number, width: number, height: number }, dx: number, dy: number,
+  page: { w: number, h: number }, tol: number, axis: 'x' | 'y' | null = null
+): ProportionSnapGuides & { dx: number, dy: number } => {
+  const x = axis === 'y' ? null : nearestProportion(page.w, [box.x + dx, box.x + dx + box.width / 2, box.x + dx + box.width], tol)
+  const y = axis === 'x' ? null : nearestProportion(page.h, [box.y + dy, box.y + dy + box.height / 2, box.y + dy + box.height], tol)
+  return { x, y, dx: dx + (x?.delta ?? 0), dy: dy + (y?.delta ?? 0) }
+}
