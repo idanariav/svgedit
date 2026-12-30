@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Star and Polygon tools (their fields after a move, resize, flip or turn; typed values; the style a new one takes) | 2026-12-30 | ext-polystar.ts, polystar-shape.ts | 27b18eb7 |
 | Blend modes, followed into Ungroup on a `<use>` (an imported SVG or another program's clone: what the group keeps, the size a viewBox file imports at) | 2026-12-30 | transparency.ts, blendModeRow.ts, group-ops.ts (convertToGroup) | 10021267 |
 | Pasting text from outside (an SVG copied elsewhere, JSON that is not the editor's clipboard; size, place, layer, group, leftovers) | 2026-12-30 | pasteClipboardText.ts, pasteFallbackArmer.ts, EditorStartup.ts (applyClipboardText), svg-exec.ts (importSvgString) | c41818b5 |
 | Wireframe proportion markers and snapping (the guide against where the object lands, Shift lock, Cmd / Ctrl, smart guides beside it) | 2026-12-30 | ext-proportion-markers.ts, proportions.ts | 73397e8f |
