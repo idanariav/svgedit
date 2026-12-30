@@ -4,9 +4,9 @@
  * colours themselves are untouched: turning it off brings them back.
  *
  * The drawing's root holds the marker (`se:grayscale="1"`, one undo step to set or clear); the editor's CSS greys the canvas
- * from it (`svgedit.css`) and the serializer writes `filter: grayscale(1)` into the saved root's style (`svg-exec.ts`), the
- * one form every viewer applies. That style is the serializer's output, not the drawing's: clearing the marker also takes
- * it off a root loaded with it.
+ * from it (`svgedit.css`) and every output (the saved file and the image export, `svg-exec.ts`) gets `filter: grayscale(1)`
+ * in its root's style, the one form every viewer applies. That style is the output's, not the drawing's: clearing the
+ * marker also takes it off a root loaded with it.
  * @module grayscale-drawing
  * @license MIT
  */
@@ -17,9 +17,8 @@ import type SvgCanvas from '../svgcanvas.ts'
 
 export const GRAYSCALE_ATTR = 'se:grayscale'
 
-/** The filter a grayscale drawing's saved root gets, and the style that carries it. */
+/** The filter a grayscale drawing's output root gets. */
 export const GRAYSCALE_FILTER = 'grayscale(1)'
-export const GRAYSCALE_STYLE = `filter: ${GRAYSCALE_FILTER}`
 
 /** Whether the drawing root `root` (`#svgcontent`, or a loaded `<svg>`) is set to grayscale. */
 export const isGrayscaleRoot = (root: Element | null | undefined): boolean => root?.getAttribute(GRAYSCALE_ATTR) === '1'

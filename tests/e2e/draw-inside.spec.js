@@ -388,6 +388,43 @@ test.describe('Grayscale', () => {
     expect(await look()).toMatchObject({ active: true, canvas: 'grayscale(1)', pressed: true })
   })
 
+  test('every image export of a grayscale drawing is grey, and of a colour one in colour', async ({ page }) => {
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'red', x: 20, y: 20, width: 100, height: 100, fill: '#ff0000', stroke: 'none' } })
+      c.undoMgr.snapshots.baseline()
+    })
+    const exported = () => page.evaluate(async () => {
+      const out = {}
+      for (const type of ['PNG', 'JPEG', 'WEBP', 'SVG']) {
+        const { datauri } = await window.svgEditor.svgCanvas.rasterExport(type, 1, 'x', { avoidEvent: true })
+        const img = new Image()
+        img.src = datauri
+        await img.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = img.naturalWidth
+        canvas.height = img.naturalHeight
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(img, 0, 0)
+        out[type] = [...ctx.getImageData(60, 60, 1, 1).data].slice(0, 3)
+      }
+      return out
+    })
+    await page.evaluate(() => window.svgEditor.commands.run('tool_grayscale_view'))
+    for (const px of Object.values(await exported())) expect(px.every((v) => Math.abs(v - 54) < 3), String(px)).toBe(true)
+    await page.evaluate(() => window.svgEditor.commands.run('tool_grayscale_view'))
+    for (const px of Object.values(await exported())) expect(px[0] > 250 && px[1] < 5 && px[2] < 5, String(px)).toBe(true)
+    // saved and reopened grey, and a file of another tool that never declared `se:`
+    await page.evaluate(() => window.svgEditor.commands.run('tool_grayscale_view'))
+    await page.evaluate(() => window.svgEditor.loadSvgString(window.svgEditor.svgCanvas.getSvgString()))
+    for (const px of Object.values(await exported())) expect(px.every((v) => Math.abs(v - 54) < 3), String(px)).toBe(true)
+    await page.evaluate(() => {
+      window.svgEditor.loadSvgString('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect x="20" y="20" width="100" height="100" fill="#ff0000"/></svg>')
+      window.svgEditor.commands.run('tool_grayscale_view')
+    })
+    for (const px of Object.values(await exported())) expect(px.every((v) => Math.abs(v - 54) < 3), String(px)).toBe(true)
+  })
+
   test('Grayscale on the selection: every object fully grey in one step, again back to colour', async ({ page }) => {
     const state = await page.evaluate(() => {
       const c = window.svgEditor.svgCanvas

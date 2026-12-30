@@ -36,6 +36,14 @@ describe('clearSvgContentElementInit', () => {
     expect(svgContent.getAttribute('xmlns')).toBe('http://www.w3.org/2000/svg')
   })
 
+  it('declares its prefixes as namespace declarations, so a namespaced se: attribute is not declared twice', () => {
+    const { canvas, svgContent } = buildCanvas(false)
+    clearSvgContentElement(canvas)
+    const XMLNS = 'http://www.w3.org/2000/xmlns/'
+    expect(svgContent.getAttributeNS(XMLNS, 'se')).toBe('http://svg-edit.googlecode.com')
+    expect(svgContent.getAttributeNS(XMLNS, 'xlink')).toBe('http://www.w3.org/1999/xlink')
+  })
+
   it('resets stale svgcontent attributes', () => {
     const { canvas, svgContent } = buildCanvas(false)
     svgContent.setAttribute('viewBox', '0 0 10 10')

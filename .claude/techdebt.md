@@ -307,3 +307,10 @@ they end up inside the entered group or the mask. It centres them with page numb
 so under a moved or turned group or masked object the import lands off centre (the raster `<image>` insert and
 `importSvgString` place by the page too). Proper fix: pick the parent once (the context, as drawing tools do) and centre
 through `svgCanvas.frames`. Nothing is lost: it is one undo step.
+
+## The SVG Source dialog is unreachable, and would reopen with cancelled edits (2026-12-30, by reading)
+
+`se-svg-source-editor-dialog` has had no button or command since `tool_source` was removed: only tests and
+ext-opensave's Save branch use `showSourceEditor()`. Latent in it: `attributeChangedCallback` ignores an unchanged
+`value`, so reopening after Cancel keeps the abandoned text in the box (Save would apply it), and "Toggle dynamic size"
+overwrites typed edits. Fix both if it is ever given a way in; otherwise delete it. Small.

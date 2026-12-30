@@ -249,7 +249,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 */
   const getEditorNSMethod = (add?: boolean): string => {
     if (add) {
-      svgCanvas.getSvgContent().setAttribute('xmlns:se', NS.SE)
+      svgCanvas.getSvgContent().setAttributeNS(NS.XMLNS, 'xmlns:se', NS.SE)
     }
     return NS.SE
   }

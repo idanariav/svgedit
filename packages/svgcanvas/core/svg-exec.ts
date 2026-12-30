@@ -22,7 +22,7 @@ import type { RemovedContent } from './load-report.ts'
 import { KEPT_DEFS_ATTR, unusedDefs, purgeUnusedDefs } from './svg-defs.ts'
 import { foldTransformOrigins } from './transform-origin.ts'
 import { PAGE_SCALE_ATTR, getPageScale, setPageScale, outputLength, shiftPage } from './page-frame.ts'
-import { isGrayscaleRoot, GRAYSCALE_FILTER, GRAYSCALE_STYLE } from './grayscale-drawing.ts'
+import { isGrayscaleRoot, GRAYSCALE_FILTER } from './grayscale-drawing.ts'
 import { isGecko } from '../common/browser.ts'
 import { isLayoutSpace } from './text-space.ts'
 import { usedFontFamilies } from './font-use.ts'
@@ -202,6 +202,16 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
   }
 
   /**
+   * The style an output's root carries, whichever writer makes it (the saver, the image export): the drawing's blend modes
+   * blend with the drawing only, not with the page a host shows it on, and a grayscale drawing
+   * (core/grayscale-drawing.ts) shows grey in every viewer.
+   */
+  const outputRootStyle = (root: Element): Array<[string, string]> => [
+    ...(usesBlendModes(root) ? [['isolation', 'isolate'] as [string, string]] : []),
+    ...(isGrayscaleRoot(root) ? [['filter', GRAYSCALE_FILTER] as [string, string]] : [])
+  ]
+
+  /**
  * Sub function ran on each SVG element to convert it to a string as desired.
  * @param elem The SVG element to convert
  * @param indent Number of spaces to indent this tag
@@ -306,9 +316,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
           out.push(` xmlns:se="${NS.SE}"`)
         }
 
-        // the drawing's blend modes blend with the drawing only, not with the page a host shows it on
-        // and a grayscale drawing (core/grayscale-drawing.ts) shows grey in every viewer
-        const rootStyle = [usesBlendModes(elem) ? 'isolation: isolate' : '', isGrayscaleRoot(elem) ? GRAYSCALE_STYLE : ''].filter(Boolean)
+        const rootStyle = outputRootStyle(elem).map(([name, value]) => `${name}: ${value}`)
         if (rootStyle.length) out.push(` style="${rootStyle.join('; ')}"`)
 
         for (const [ns, name] of foreignPrefixes) out.push(` xmlns:${name}="${toXml(ns)}"`)
@@ -1093,8 +1101,9 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
 
     // The editor's own `se:` attributes need their prefix declared, or the serialised XML is not well formed and the
     // image fails to load. The live root only has it when the drawing came with it (a file from another tool does
-    // not); the saver adds it for the same reason.
-    clone.setAttribute('xmlns:se', NS.SE)
+    // not); the saver adds it for the same reason. As a namespace declaration, not an attribute that only looks like one:
+    // beside a namespaced `se:` attribute on the root (Grayscale drawing) the serialiser would declare the prefix again.
+    clone.setAttributeNS(NS.XMLNS, 'xmlns:se', NS.SE)
 
     purgeUnusedDefs(clone)
     // Frames mark export regions and must never appear in an exported image; previews are not the drawing.
@@ -1123,6 +1132,7 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
     clone.setAttribute('viewBox', `${page.x} ${page.y} ${page.w} ${page.h}`)
     clone.setAttribute('width', String(width))
     clone.setAttribute('height', String(height))
+    for (const [name, value] of outputRootStyle(clone)) clone.style.setProperty(name, value)
 
     // The canvas background goes into the image as its first shape. A gradient is not a CSS colour: its element comes too.
     if (opts.includeBg && opts.bgcolor && opts.bgcolor !== 'chessboard') {
@@ -1206,7 +1216,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
             for (const name of ['id', 'x', 'y', 'overflow', PAGE_SCALE_ATTR, KEPT_DEFS_ATTR]) svgClone.removeAttribute(name)
             svgClone.setAttribute('width', String(outputLength(width, scale)))
             svgClone.setAttribute('height', String(outputLength(height, scale)))
-            if (usesBlendModes(svgClone)) svgClone.style.isolation = 'isolate'
             const svg = new XMLSerializer().serializeToString(svgClone)
             finish(`data:${mimeType};charset=utf-8,${encodeURIComponent(svg)}`, new Blob([svg], { type: mimeType }), svg)
             return
