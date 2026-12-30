@@ -90,6 +90,14 @@ describe('shape tools', () => {
     expect(undoSize()).toBe(0)
   })
 
+  it('a new frame takes a name no other frame has', () => {
+    drag('frame', [10, 10], [60, 40])
+    drag('frame', [70, 10], [120, 40])
+    drawn('[data-frame]')[0].remove()
+    drag('frame', [130, 10], [180, 40])
+    expect([...drawn('[data-frame] > title')].map((t) => t.textContent)).toEqual(['Frame 2', 'Frame 3'])
+  })
+
   it('a press under DRAG_PX is a click: no shape, no step (an image is placed by one)', () => {
     for (const mode of ['rect', 'square', 'circle', 'ellipse', 'line', 'frame', 'fhrect', 'fhellipse']) {
       drag(mode, [20, 20], [22, 22])

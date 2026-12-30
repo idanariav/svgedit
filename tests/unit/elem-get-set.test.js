@@ -190,6 +190,18 @@ describe('elem-get-set', () => {
     expect(historyStack).toHaveLength(1)
   })
 
+  it('setGroupTitle(name, elem) names that element, not the selection', () => {
+    const other = createSvgElement('g')
+    const named = createSvgElement('g')
+    svgContent.append(other, named)
+    canvas.selectedElements = [other]
+
+    canvas.setGroupTitle('Hello', named)
+    expect(named.querySelector('title')?.textContent).toBe('Hello')
+    expect(other.querySelector('title')).toBeNull()
+    expect(historyStack).toHaveLength(1)
+  })
+
   it('setDocumentTitle() inserts the title and records one step', () => {
     canvas.setDocumentTitle('Doc')
     const docTitle = svgContent.querySelector(':scope > title')

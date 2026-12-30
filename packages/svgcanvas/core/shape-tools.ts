@@ -103,7 +103,11 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
   const frame: ShapeKind = {
     tag: 'rect',
     press: (ev) => {
-      const count = svgCanvas.getSvgContent().querySelectorAll('[data-frame]').length
+      // a name no other frame has: the export dialog lists frames by name
+      const frames: Element[] = [...svgCanvas.getSvgContent().querySelectorAll('[data-frame]')]
+      const taken = new Set(frames.map((f) => f.querySelector(':scope > title')?.textContent))
+      let number = frames.length + 1
+      while (taken.has(`Frame ${number}`)) number++
       const el = draw('rect', {
         x: ev.x,
         y: ev.y,
@@ -116,7 +120,7 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
         'stroke-width': 1.5
       }, false)
       const title = el.ownerDocument.createElementNS(NS.SVG, 'title')
-      title.textContent = `Frame ${count + 1}`
+      title.textContent = `Frame ${number}`
       el.append(title)
       return el
     },

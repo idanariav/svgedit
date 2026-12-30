@@ -3,7 +3,8 @@
  *
  * Draws a small name label above every frame (`<rect data-frame>`) on the
  * canvas. Double-clicking a label renames the frame in place (Enter/blur
- * commits, Escape cancels); a single click selects the frame. The name is the
+ * commits, Escape cancels); a single click selects the frame. A hidden frame
+ * (itself, its group or its layer) has no label. The name is the
  * frame's `<title>` child, i.e. the same value the right panel's "Frame name"
  * field edits, so both stay in sync.
  *
@@ -16,6 +17,7 @@
  */
 
 import { defineFeature } from '../defineFeature.ts'
+import { isObjectHidden } from '@svgedit/svgcanvas/core/object-state.ts'
 
 const name = 'frame-labels'
 
@@ -40,9 +42,12 @@ export default defineFeature({
     const frameName = (frame: Element, index: number) =>
       frame.querySelector(':scope > title')?.textContent?.trim() || `Frame ${index + 1}`
 
+    // the frame itself, or a group or layer above it
     const isHidden = (frame: Element) => {
-      const layer = frame.closest('g.layer')
-      return !!layer && (layer as SVGElement).style.display === 'none'
+      for (let el: Element | null = frame; el && el !== svgCanvas.getSvgContent(); el = el.parentElement) {
+        if (isObjectHidden(el)) return true
+      }
+      return false
     }
 
     const paint = () => {
@@ -80,11 +85,17 @@ export default defineFeature({
 
     const schedule = () => { if (!raf) raf = requestAnimationFrame(paint) }
 
+    // Names the frame itself, whatever is selected by now (a locked one cannot be).
     const commit = (frame: Element, value: string) => {
-      svgCanvas.selectOnly([frame], true)
-      svgCanvas.setGroupTitle(value.trim())
+      if (!frame.isConnected) return // the drawing was replaced under the field
+      svgCanvas.setGroupTitle(value.trim(), frame)
       const panelField = $id('frame_name')
-      if (panelField) panelField.value = value.trim()
+      if (panelField && svgCanvas.getSelectedElements()[0] === frame) panelField.value = value.trim()
+    }
+
+    const select = (frame: Element) => {
+      svgCanvas.leaveContextIfOutside([frame])
+      svgCanvas.selectOnly([frame], true)
     }
 
     const startEdit = (frame: Element, label: HTMLElement) => {
@@ -93,7 +104,8 @@ export default defineFeature({
       const input = host.ownerDocument.createElement('input')
       input.type = 'text'
       input.className = 'frame-label-input'
-      input.value = frame.querySelector(':scope > title')?.textContent?.trim() ?? label.textContent
+      const opened = frame.querySelector(':scope > title')?.textContent?.trim() ?? label.textContent ?? ''
+      input.value = opened
       label.replaceChildren(input)
       input.focus()
       input.select()
@@ -102,7 +114,8 @@ export default defineFeature({
         if (done) return
         done = true
         editing = null
-        if (save) commit(frame, input.value)
+        // an untouched field writes nothing: "Frame N" of an unnamed frame is not its name
+        if (save && input.value !== opened) commit(frame, input.value)
         schedule()
       }
       input.addEventListener('keydown', (e) => {
@@ -119,7 +132,7 @@ export default defineFeature({
         label.addEventListener(type, (e) => e.stopPropagation())
       }
       label.addEventListener('mousedown', () => {
-        if (editing !== frame) svgCanvas.selectOnly([frame], true)
+        if (editing !== frame) select(frame)
       })
       label.addEventListener('dblclick', (e: { stopPropagation: () => void; }) => {
         e.stopPropagation()

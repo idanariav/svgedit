@@ -43,7 +43,8 @@ export interface ElemGetSetApi {
   getResolution(): Resolution
   // Attributes / metadata
   getTitle(elem?: Element): string | undefined
-  setGroupTitle(val: string): void
+  /** Name `elem` (the first selected element when not given) with a `<title>` child; an empty name takes it away. */
+  setGroupTitle(val: string, elem?: Element): void
   setStrokeAttr(attr: string, val: string | number): void
   setBackground(color: string, url?: string, gradientElem?: Element): void
   setDocumentTitle(newTitle: string): void
@@ -116,10 +117,9 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * Sets the group/SVG's title content.
 * @todo Combine this with `setDocumentTitle`
 */
-  const setGroupTitleMethod = (val: string): void => {
-    const selectedElements = svgCanvas.getSelectedElements()
+  const setGroupTitleMethod = (val: string, target?: Element): void => {
     const dataStorage = svgCanvas.getDataStorage()
-    let elem = selectedElements[0]
+    let elem = target ?? svgCanvas.getSelectedElements()[0]
     if (!elem) { return }
     if (dataStorage.has(elem, 'gsvg')) {
       elem = dataStorage.get(elem, 'gsvg')
