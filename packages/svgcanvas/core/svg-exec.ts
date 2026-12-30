@@ -948,6 +948,17 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       ).append(useEl)
       svgCanvas.clearSelection()
 
+      // A <use> with no size draws a viewBox'd symbol at the symbol's width and height, else over the whole page: the
+      // scale above is for one viewBox unit per unit, and a file kept at its own size draws at that
+      const viewBox = symbol.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number)
+      if (viewBox) {
+        const [, , vbw, vbh] = viewBox
+        const sized = symbol.hasAttribute('width') && symbol.hasAttribute('height')
+        if ((!preserveDimension || !sized) && vbw! > 0 && vbh! > 0) {
+          svgCanvas.assignAttributes(useEl, { width: vbw!, height: vbh! })
+        }
+      }
+
       if (!preserveDimension) {
         useEl.setAttribute('transform', ts)
         svgCanvas.recalculateDimensions(useEl)

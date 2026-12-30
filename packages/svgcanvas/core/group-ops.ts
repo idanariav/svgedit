@@ -12,6 +12,8 @@ import { reparentEdit } from './object-state.ts'
 import { hoistResources } from './hoist-resources.ts'
 import { inheritFromGroup, paintHandedDown, UNPAINTED } from './inherited-paint.ts'
 import { nestingIssue } from './group-depth.ts'
+import { blendModeOf, isIsolated, styleWith } from './transparency.ts'
+import { copyFilterFor } from './paper-utils.ts'
 import { element } from './model/node.ts'
 import { wrapIds, unwrapId, pathOfId, withChildren } from './model/edit.ts'
 import { warn, error } from '../common/logger.ts'
@@ -51,6 +53,11 @@ export interface GroupOpsApi {
   pushGroupProperties(g: SVGAElement | SVGGElement): void
   ungroupSelectedElement(): void
 }
+
+/** The attributes, besides its `se:` data and `style`, that are an object's own and not its shapes'. */
+const OBJECT_OWN = ['class', 'clip-path', 'mask', 'filter', 'data-name']
+/** References stated in the coordinates of the object that wears them. */
+const FRAMED_REFS = ['clip-path', 'mask', 'filter']
 
 export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
   const svgCanvas = canvas // per-instance; functions below are closed over it
@@ -318,20 +325,38 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     })
   }
 
-  /** The matrix from a nested `<svg>`'s user space to its parent's: its `x`/`y` and its `viewBox` fitted to its size. */
-  const viewportMatrix = (svg: Element): DOMMatrix => {
+  /**
+   * Give the group `to` what belongs to the object `from` as a whole, not to the shapes in it: its name, class, `se:` data,
+   * clip, mask, filter and how it blends. Its transform, paint and opacity are the caller's. What `to` has stays.
+   */
+  const carryObjectLook = (from: Element, to: Element): void => {
+    const own = Array.from(from.attributes)
+      .filter((a) => a.namespaceURI === NS.SE || OBJECT_OWN.includes(a.name))
+      .filter((a) => !to.hasAttribute(a.name))
+    svgCanvas.assignAttributes(to, Object.fromEntries(own.map((a) => [a.name, a.value])))
+    let style = to.getAttribute('style')
+    if (blendModeOf(from) !== 'normal') style = styleWith(style, 'mix-blend-mode', blendModeOf(from))
+    if (isIsolated(from)) style = styleWith(style, 'isolation', 'isolate')
+    if (style) svgCanvas.assignAttributes(to, { style })
+  }
+
+  /**
+   * The matrix from the user space of what an `<svg>` (or a `<use>` of a `<symbol>`) shows to its parent's: its `x`/`y` and
+   * its `viewBox` fitted to its size. `attr` answers its attributes.
+   */
+  const viewportMatrix = (attr: (name: string) => string | null): DOMMatrix => {
     const length = (name: string, otherwise: string): number =>
-      Number(svgCanvas.convertToNum(name, svg.getAttribute(name) || otherwise)) || 0
+      Number(svgCanvas.convertToNum(name, attr(name) || otherwise)) || 0
     const matrix = svgCanvas.getSvgRoot().createSVGMatrix()
     matrix.e = length('x', '0')
     matrix.f = length('y', '0')
-    const [vbx, vby, vbw, vbh] = (svg.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number)
+    const [vbx, vby, vbw, vbh] = (attr('viewBox') ?? '').trim().split(/[\s,]+/).map(Number)
     if (!(vbw > 0 && vbh > 0)) return matrix
     const width = length('width', '100%') || vbw
     const height = length('height', '100%') || vbh
     matrix.a = width / vbw
     matrix.d = height / vbh
-    const [align = 'xMidYMid', fit] = (svg.getAttribute('preserveAspectRatio') || 'xMidYMid').trim().split(/\s+/)
+    const [align = 'xMidYMid', fit] = (attr('preserveAspectRatio') || 'xMidYMid').trim().split(/\s+/)
     if (align !== 'none') {
       const scale = (fit === 'slice' ? Math.max : Math.min)(matrix.a, matrix.d)
       const share = (at: string): number => at === 'Min' ? 0 : at === 'Max' ? 1 : 0.5
@@ -356,7 +381,7 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     if (dataStorage.has($elem, 'gsvg')) {
     // The wrapper is the new group: it takes what the <svg> draws, where and how the <svg> drew it
       const svg = elem.firstChild as Element
-      const viewport = viewportMatrix(svg)
+      const viewport = viewportMatrix((name) => svg.getAttribute(name))
       if (!isIdentity(viewport)) {
         const xform = svgCanvas.getSvgRoot().createSVGTransform()
         xform.setMatrix(viewport)
@@ -366,8 +391,7 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       svgCanvas.assignAttributes(elem, paintHandedDown(svg))
       const opacity = Number(svg.getAttribute('opacity') || 1) * Number(elem.getAttribute('opacity') || 1)
       if (opacity < 1) svgCanvas.assignAttributes(elem, { opacity: String(Math.round(opacity * 100) / 100) })
-      svgCanvas.assignAttributes(elem, Object.fromEntries(['class', 'clip-path', 'mask', 'filter']
-        .flatMap((name) => svg.hasAttribute(name) && !elem.hasAttribute(name) ? [[name, svg.getAttribute(name) as string]] : [])))
+      carryObjectLook(svg, elem)
       dataStorage.remove(elem, 'gsvg')
       // the <svg> goes, its children stay where it was
       svgCanvas.snapshotHistory.edit('Convert to Group', (root) => {
@@ -384,22 +408,26 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
         return null
       }
 
-      ts = $elem.getAttribute('transform') || ''
-      const pos = {
-        x: Number($elem.getAttribute('x')),
-        y: Number($elem.getAttribute('y'))
-      }
-
-      const vb = elem.getAttribute('viewBox')
-
-      if (vb) {
-        const nums = vb.split(/[ ,]+/)
-        pos.x -= Number(nums[0])
-        pos.y -= Number(nums[1])
-      }
-
-      // Not ideal, but works
-      ts += ' translate(' + (pos.x || 0) + ',' + (pos.y || 0) + ')'
+      // A <symbol> (or <svg>) is a container: the group takes its children. Any other target is a shape or group of the
+      // drawing that the <use> shows again (another program's clone): the group takes a copy of it, and it stays
+      const symbol = elem
+      const container = symbol.localName === 'symbol' || symbol.localName === 'svg'
+      // Where the <use> drew it: its transform and x/y, then a symbol's viewBox fitted to the size the <use> gives it
+      // (else the symbol's own, else the whole page)
+      const viewport = viewportMatrix((name) => name === 'x' || name === 'y'
+        ? $elem.getAttribute(name)
+        : !container ? null : (name === 'width' || name === 'height' ? $elem.getAttribute(name) : null) || symbol.getAttribute(name))
+      const x = Number(svgCanvas.convertToNum('x', $elem.getAttribute('x') || '0')) || 0
+      const y = Number(svgCanvas.convertToNum('y', $elem.getAttribute('y') || '0')) || 0
+      ts = [$elem.getAttribute('transform'), x || y ? `translate(${x},${y})` : ''].filter(Boolean).join(' ')
+      const fit = [
+        viewport.e !== x || viewport.f !== y ? `translate(${viewport.e - x},${viewport.f - y})` : '',
+        viewport.a !== 1 || viewport.d !== 1 ? `scale(${viewport.a},${viewport.d})` : ''
+      ].filter(Boolean).join(' ')
+      // A clip, mask or filter on the <use> is stated in the <use>'s coordinates: the group keeps that frame (its transform
+      // is not handed down to the shapes) and only the viewBox fit, which they are not stated in, goes to the shapes
+      const framed = FRAMED_REFS.some((name) => $elem.hasAttribute(name))
+      if (!framed) ts = `${ts} ${fit}`.trim()
 
       const useParent = $elem.parentNode as Element
       const useNextSibling = $elem.nextSibling
@@ -411,16 +439,19 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       const hasMore = Array.from(svgCanvas.getSvgContent().querySelectorAll('use')).some((use) => getHref(use) === '#' + elem.id)
 
       const g = svgCanvas.getDOMDocument().createElementNS(NS.SVG, 'g')
-      const childs = elem.childNodes
+      // the <use>'s own title first: the group's name, over one the target brought
+      const notes = Array.from($elem.children).filter((c) => c.localName === 'title' || c.localName === 'desc')
+      const childs = [...notes, ...(container ? Array.from(elem.childNodes) : [elem])]
 
       let i: number
       for (i = 0; i < childs.length; i++) {
-        g.append(childs[i].cloneNode(true))
+        g.append(childs[i]!.cloneNode(true))
       }
-      // the <symbol> (an imported file's <svg> root) and the <use> go away: what they painted the shapes with goes to the
+      // the <use> (and a symbol, an imported file's <svg> root) go away: what they painted the shapes with goes to the
       // group, before the ids in it are made unique
-      svgCanvas.assignAttributes(g, paintHandedDown(elem, $elem))
-      const opacity = [elem, $elem].reduce((o, el) => o * Number((el as SVGElement).style.opacity || el.getAttribute('opacity') || 1), 1)
+      const above = container ? [elem, $elem] : [$elem]
+      svgCanvas.assignAttributes(g, paintHandedDown(...above))
+      const opacity = above.reduce((o, el) => o * Number((el as SVGElement).style.opacity || el.getAttribute('opacity') || 1), 1)
 
       // Duplicate the gradients for Gecko, since they weren't included in the <symbol>
       if (isGecko()) {
@@ -433,8 +464,13 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
         }
       }
 
-      if (ts) {
-        g.setAttribute('transform', ts)
+      if (ts) g.setAttribute('transform', ts)
+      if (framed && fit) {
+        for (const child of Array.from(g.children)) {
+          if (child.matches(svgCanvas.getVisElems())) {
+            svgCanvas.assignAttributes(child, { transform: `${fit} ${child.getAttribute('transform') ?? ''}`.trim() })
+          }
+        }
       }
 
       const parent = elem.parentNode as Element
@@ -460,8 +496,8 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       }
 
       if (parent) {
-        if (!hasMore) {
-        // remove symbol/svg element
+        // a definition nothing else shows goes with its <use>; what the drawing itself shows stays
+        if (!hasMore && container && (elem.localName === 'symbol' || elem.closest('defs'))) {
           elem.remove()
         }
       }
@@ -477,6 +513,7 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
       // recalculate dimensions on the top-level children so that unnecessary transforms
       // are removed
       walkTreePost(g, n => {
+        if (framed && n === g) return
         try {
           svgCanvas.recalculateDimensions(n)
         } catch (e) {
@@ -494,9 +531,17 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
 
       svgCanvas.selectOnly([g])
 
-      pushGroupProperty(g)
+      if (!framed) pushGroupProperty(g)
       // after the push-down, which would leave it on the group and on each child too
       if (opacity < 1) svgCanvas.assignAttributes(g, { opacity: String(Math.round(opacity * 100) / 100) })
+      carryObjectLook($elem, g)
+      // a filter is one element's, found by its id (a blur is `{id}_blur`): the group gets its own
+      const filter = $elem.getAttribute('filter')
+      const source = filter && filter !== 'none' ? svgCanvas.getRefElem(filter) : null
+      if (source) {
+        const copy = copyFilterFor(source, $elem.id, g.id, svgCanvas)
+        svgCanvas.assignAttributes(g, { filter: `url(#${copy.id})` })
+      }
 
       svgCanvas.undoMgr.record('Convert to Group')
       return g

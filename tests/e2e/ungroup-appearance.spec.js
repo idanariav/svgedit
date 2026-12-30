@@ -186,3 +186,138 @@ test.describe('Ungroup keeps what the group painted its children with', () => {
     expect(await paint()).toEqual(painted)
   })
 })
+
+/** Ungroup on an imported SVG (a `<use>` of its `<symbol>`) makes a group of it: what was done to the object stays. */
+test.describe('Ungroup on an imported SVG keeps what was done to it', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+  })
+
+  const ART = '<rect width="30" height="30" fill="#4080c0"/><circle cx="25" cy="25" r="15" fill="#40c080"/>'
+  const svg = (head, art = ART) => `<svg xmlns="http://www.w3.org/2000/svg" ${head}>${art}</svg>`
+
+  const shot = async (page) => {
+    await page.evaluate(() => window.svgEditor.svgCanvas.clearSelection())
+    const box = await page.locator('#canvasBackground').boundingBox()
+    return page.screenshot({ clip: { ...box, width: box.width - 40 }, animations: 'disabled' })
+  }
+
+  /** How many pixels of two screenshots differ by more than antialiasing does. */
+  const differing = (page, a, b) => page.evaluate(async (sources) => {
+    const [one, two] = await Promise.all(sources.map(async (src) => {
+      const img = new Image()
+      img.src = 'data:image/png;base64,' + src
+      await img.decode()
+      const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d')
+      ctx.drawImage(img, 0, 0)
+      return ctx.getImageData(0, 0, img.width, img.height).data
+    }))
+    return one.filter((v, i) => Math.abs(v - two[i]) > 48).length
+  }, [a.toString('base64'), b.toString('base64')])
+
+  /** In the page: import `source` over a coloured backdrop, then do `edit` to it. */
+  const place = (page, source, edit) => page.evaluate(({ source, edit }) => {
+    const c = window.svgEditor.svgCanvas
+    c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'under', x: 0, y: 0, width: 640, height: 480, fill: '#c08040', stroke: 'none' } })
+    const use = c.importSvgString(source)
+    c.selectOnly([use])
+    if (edit === 'blend') c.transparency.setBlendMode('multiply')
+    if (edit === 'blur') c.setBlur(3)
+    if (edit === 'name') c.setObjectName(use, 'My icon')
+    if (edit === 'clip') {
+      const box = c.getStrokedBBox([use])
+      const circle = c.addSVGElementsFromJson({ element: 'circle', attr: { id: c.getNextId(), cx: box.x + box.width / 2, cy: box.y + box.height / 2, r: box.width / 3 } })
+      use.parentNode.append(use)
+      c.selectOnly([circle, use])
+      window.svgEditor.commands.run('tool_clip_set')
+    }
+  }, { source, edit })
+
+  const ungroupUse = (page) => page.evaluate(() => {
+    const c = window.svgEditor.svgCanvas
+    c.selectOnly([c.getSvgContent().querySelector('.layer > use')])
+    window.svgEditor.commands.run('tool_ungroup')
+  })
+
+  const sized = 'width="40" height="40" viewBox="0 0 40 40"'
+  for (const [what, head, art] of [
+    ['blend mode', sized],
+    ['blur', sized],
+    ['clip', sized],
+    ['clip, on a viewBox that does not start at 0 0', 'width="40" height="40" viewBox="0 -40 40 40"', ART.replace('<rect ', '<rect y="-40" ').replace('cy="25"', 'cy="-15"')]
+  ]) {
+    test(`${what}: the drawing looks the same, and undo takes it back`, async ({ page }) => {
+      await place(page, svg(head, art), what.split(',')[0].split(' ')[0])
+      const before = await shot(page)
+      const source = () => page.evaluate(() => window.svgEditor.svgCanvas.getSvgContent().innerHTML)
+      const markup = await source()
+      await ungroupUse(page)
+      await expect(page.locator('#svgcontent use')).toHaveCount(0)
+      expect((await shot(page)).equals(before)).toBe(true)
+      await page.evaluate(() => window.svgEditor.commands.run('tool_undo'))
+      expect(await source()).toBe(markup)
+    })
+  }
+
+  test('the name stays, and the Blur field still reads the blur', async ({ page }) => {
+    await place(page, svg(sized), 'name')
+    await page.evaluate(() => window.svgEditor.svgCanvas.setBlur(3))
+    await ungroupUse(page)
+    const after = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const g = c.getSelectedElements()[0]
+      return { name: g.getAttribute('data-name'), blur: Number(c.getBlur(g)), filter: g.getAttribute('filter') === `url(#${g.id}_blur)` }
+    })
+    expect(after).toEqual({ name: 'My icon', blur: 3, filter: true })
+  })
+
+  for (const head of ['viewBox="0 0 40 40"', 'width="80" height="80" viewBox="0 0 40 40"']) {
+    test(`<svg ${head}> imports a third of the page high, and Ungroup leaves it there`, async ({ page }) => {
+      await place(page, svg(head))
+      const height = () => page.evaluate(() => {
+        const c = window.svgEditor.svgCanvas
+        const el = c.getSvgContent().querySelector('.layer > use, .layer > g')
+        return Math.round(el.getBoundingClientRect().height / c.getZoom() / c.getResolution().h * 100) / 100
+      })
+      // the art fills the viewBox, so its height is the import's
+      expect(await height()).toBe(0.33)
+      const before = await shot(page)
+      await ungroupUse(page)
+      expect((await shot(page)).equals(before)).toBe(true)
+    })
+  }
+
+  test('a <use> in a file, with its own place, size, clip and preserveAspectRatio, looks the same', async ({ page }) => {
+    await setSvgSource(page, `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480">
+      <defs><symbol id="s" viewBox="10 0 40 20" preserveAspectRatio="xMinYMax meet"><rect x="10" width="30" height="20" fill="#4080c0"/><circle cx="40" cy="10" r="10" fill="#40c080"/></symbol>
+        <clipPath id="c" clipPathUnits="userSpaceOnUse"><circle cx="150" cy="120" r="70"/></clipPath></defs>
+      <g class="layer"><title>L</title><use id="u" href="#s" x="60" y="40" width="200" height="160" clip-path="url(#c)" transform="rotate(10 150 120)" style="mix-blend-mode:difference"><title>badge</title></use></g>
+    </svg>`)
+    const before = await shot(page)
+    await ungroupUse(page)
+    await expect(page.locator('#svgcontent use')).toHaveCount(0)
+    // a rotated edge antialiases a little differently through two elements' transforms: count what really differs
+    expect(await differing(page, before, await shot(page))).toBeLessThan(20)
+    await expect(page.locator('#svgcontent .layer > g > title')).toHaveText('badge')
+  })
+
+  // another program's clone: a <use> of an object the drawing itself shows
+  for (const [what, id] of [['shape', 'orig'], ['group', 'og']]) {
+    test(`a clone of a ${what}: Ungroup makes a copy in its place and the original stays`, async ({ page }) => {
+      await setSvgSource(page, `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><g class="layer"><title>L</title>
+        <rect id="orig" x="10" y="10" width="50" height="50" fill="#ff0000"/>
+        <g id="og" transform="translate(5 100)" opacity="0.5"><circle cx="30" cy="30" r="20"/></g>
+        <use id="clone" href="#${id}" x="100" y="20"/>
+      </g></svg>`)
+      const before = await shot(page)
+      const source = () => page.evaluate(() => window.svgEditor.svgCanvas.getSvgContent().innerHTML)
+      const markup = await source()
+      await ungroupUse(page)
+      await expect(page.locator('#svgcontent use')).toHaveCount(0)
+      await expect(page.locator(`#svgcontent #${id}`)).toHaveCount(1)
+      expect((await shot(page)).equals(before)).toBe(true)
+      await page.evaluate(() => window.svgEditor.commands.run('tool_undo'))
+      expect(await source()).toBe(markup)
+    })
+  }
+})

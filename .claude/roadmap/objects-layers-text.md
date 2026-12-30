@@ -123,7 +123,10 @@ Done: a group takes its front-most member's place (`wrapIds`), Ungroup takes eve
   different parents. VectorCraft never meets this (each object owns its paint). The fix is for `keepingPlace` to carry paint
   as it carries the frame; it changes what those commands write, so decide first.
 - **A group painted by a `<style>` class rule** (`.cls > g`) is not carried: `inheritFromGroup` reads attributes and `style`.
-- **Convert to Group drops a `filter`, `mask` and `clip-path` set on the `<use>` itself** (unchecked in the browser).
+- Done: Convert to Group keeps what the `<use>` itself had (name, class, `se:` data, blend mode, clip, mask, filter), fits
+  the symbol's `viewBox` as the `<use>` drew it, and on a clone of a drawing's own shape or group (`<use href="#rect1">`)
+  copies the target and leaves it.
+- **A connector bound to an imported SVG loses the binding when it is converted** (the group gets a new id).
 
 ## Oriented selection box for a rotated multi-selection (deferred 2026-12-16)
 
