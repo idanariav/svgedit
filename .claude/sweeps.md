@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Pasting text from outside (an SVG copied elsewhere, JSON that is not the editor's clipboard; size, place, layer, group, leftovers) | 2026-12-30 | pasteClipboardText.ts, pasteFallbackArmer.ts, EditorStartup.ts (applyClipboardText), svg-exec.ts (importSvgString) | c41818b5 |
 | Wireframe proportion markers and snapping (the guide against where the object lands, Shift lock, Cmd / Ctrl, smart guides beside it) | 2026-12-30 | ext-proportion-markers.ts, proportions.ts | 73397e8f |
 | Brush presets and the Brush options bar (loading and renaming a saved brush, the Art kind) | 2026-12-30 | customBrushes.ts, brushOptions.ts | 0cbc341d |
 | Grayscale drawing (the saved setting on the canvas, in the saved file and in every image export) | 2026-12-30 | grayscale-drawing.ts | 12832696 |
