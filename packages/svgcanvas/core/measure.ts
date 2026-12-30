@@ -36,6 +36,27 @@ export const constrainAngle = (a: Point, b: Point, step = 45): Point => {
   return { x: a.x + round(dist * Math.cos(snapped)), y: a.y + round(dist * Math.sin(snapped)) }
 }
 
+/**
+ * The end of a `step`-constrained line from `a`: `raw` is the pointer, `snapped` where the pointer's snapping put it (the
+ * same point when nothing applied). The pointer picks the step; the end then goes along it to where it meets what was
+ * snapped to: the grid column / row or guide line of an axis that moved, the nearer to the pointer when both did (a
+ * snapped point on the step is where they meet). VectorCraft's `end_point` snaps again along the step.
+ */
+export const constrainedEnd = (a: Point, raw: Point, snapped: Point, step = 45): Point => {
+  const free = constrainAngle(a, raw, step)
+  const length = Math.hypot(free.x - a.x, free.y - a.y)
+  if (!length) return free
+  const u = { x: (free.x - a.x) / length, y: (free.y - a.y) / length }
+  // how far along the step each snap is met; none behind the start, none for a line the step runs beside
+  const met = (['x', 'y'] as const)
+    .filter((k) => snapped[k] !== raw[k] && u[k] !== 0)
+    .map((k) => (snapped[k] - a[k]) / u[k])
+    .filter((d) => d > 0)
+    .sort((p, q) => Math.abs(p - length) - Math.abs(q - length))
+  if (!met.length) return free
+  return { x: a.x + u.x * met[0], y: a.y + u.y * met[0] }
+}
+
 /** @returns without trailing zeros ("12.5", "3") */
 export const trimNumber = (value: number, digits = 2): string => String(Number(value.toFixed(digits)) + 0)
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { measureSegment, constrainAngle, trimNumber, readoutLines } from '../../packages/svgcanvas/core/measure.ts'
+import { measureSegment, constrainAngle, constrainedEnd, trimNumber, readoutLines } from '../../packages/svgcanvas/core/measure.ts'
 
 describe('measureSegment', () => {
   it('reports distance, offsets and the angle counter-clockwise as on paper', () => {
@@ -45,6 +45,34 @@ describe('constrainAngle', () => {
     const p = constrainAngle(o, { x: 40, y: 18 }, 15)
     const angle = Math.atan2(p.y - 10, p.x - 10) * 180 / Math.PI
     expect(angle).toBeCloseTo(15)
+  })
+})
+
+describe('constrainedEnd', () => {
+  const a = { x: 100, y: 100 }
+
+  it('is the free constraint when nothing snapped', () => {
+    const raw = { x: 140, y: 112 }
+    expect(constrainedEnd(a, raw, raw)).toEqual(constrainAngle(a, raw))
+  })
+
+  it('goes along the step to the line that one axis snapped to', () => {
+    expect(constrainedEnd(a, { x: 302, y: 110 }, { x: 300, y: 110 })).toEqual({ x: 300, y: 100 })
+    const q = constrainedEnd(a, { x: 302, y: 299 }, { x: 300, y: 299 }) // a 45° step meets x = 300
+    expect(q.x).toBeCloseTo(300)
+    expect(q.y).toBeCloseTo(300)
+  })
+
+  it('meets the nearer of the two lines when both axes snapped', () => {
+    const q = constrainedEnd(a, { x: 302, y: 299 }, { x: 300, y: 340 })
+    expect(q.x).toBeCloseTo(300)
+    expect(q.y).toBeCloseTo(300)
+  })
+
+  it('ignores a snap across the step, and one behind the start', () => {
+    const raw = { x: 140, y: 112 }
+    expect(constrainedEnd(a, raw, { x: 140, y: 110 })).toEqual(constrainAngle(a, raw))
+    expect(constrainedEnd(a, raw, { x: 90, y: 112 })).toEqual(constrainAngle(a, raw))
   })
 })
 

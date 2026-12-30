@@ -6,12 +6,12 @@
  * gesture records no undo step. The maths is `@svgedit/svgcanvas/core/measure.js`.
  *
  * The end points snap like the drawing tools' (`snap: true`: other objects' anchors, boxes, the page, guides,
- * the grid). Shift constrains the line to 45° steps from the first point. Lengths are shown in the editor's
+ * the grid). Shift constrains the line to 45° steps from the first point, ending where the step meets what snapped. Lengths are shown in the editor's
  * base unit (Editor Options).
  *
  * @license Apache-2.0
  */
-import { measureSegment, constrainAngle, readoutLines } from '@svgedit/svgcanvas/core/measure.ts'
+import { measureSegment, constrainedEnd, readoutLines } from '@svgedit/svgcanvas/core/measure.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
 const name = 'measure'
@@ -38,6 +38,12 @@ export default defineFeature({
     const stepped = (ev: import('@svgedit/svgcanvas').ToolEvent) => ev.mods.shift || angleSnap
     /** The tool context of the last gesture, to redraw the readout when the zoom changes. */
     let toolCtx: import('@svgedit/svgcanvas').ToolContext | null = null
+
+    /** Where the line ends for this event, in document units. */
+    const endOf = (ctx: import('@svgedit/svgcanvas').ToolContext, a: { x: number, y: number }, ev: import('@svgedit/svgcanvas').ToolEvent) => {
+      const snapped = ctx.toDocument({ x: ev.x, y: ev.y })
+      return stepped(ev) ? constrainedEnd(a, ctx.toDocument({ x: ev.rawX, y: ev.rawY }), snapped) : snapped
+    }
 
     /** px → the base unit (the number only), and the unit's name. */
     const unit = () => svgEditor.configObj.curConfig.baseUnit || 'px'
@@ -91,13 +97,13 @@ export default defineFeature({
 
       pointerMove (ctx, ev) {
         if (!line) return
-        line.b = stepped(ev) ? constrainAngle(line.a, ctx.toDocument({ x: ev.rawX, y: ev.rawY })) : ctx.toDocument({ x: ev.x, y: ev.y })
+        line.b = endOf(ctx, line.a, ev)
         draw(ctx)
       },
 
       pointerUp (ctx, ev) {
         if (!line) return 'cancel'
-        line.b = stepped(ev) ? constrainAngle(line.a, ctx.toDocument({ x: ev.rawX, y: ev.rawY })) : ctx.toDocument({ x: ev.x, y: ev.y })
+        line.b = endOf(ctx, line.a, ev)
         draw(ctx)
         // Nothing in the document changed: the registry commits an empty transaction (no undo step).
         return undefined

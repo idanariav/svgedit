@@ -536,7 +536,8 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
         d_y: y - oldY
       }
     )
-    // the mask view's overlay follows #svgcontent's box
+    // the tool overlay and the mask view's follow #svgcontent's box
+    svgCanvas.refreshToolOverlay?.()
     svgCanvas.clipMask?.refreshView()
     svgCanvas.imageCrop?.refresh()
     return { x, y, old_x: oldX, old_y: oldY, d_x: x - oldX, d_y: y - oldY }

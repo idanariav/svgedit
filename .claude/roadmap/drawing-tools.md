@@ -7,6 +7,7 @@ when you finish an item, delete it (git history keeps the record).
 
 Done: `tool_measure` (mode `measure`, `registerTool`, button after the Eyedropper, no shortcut): drag to read distance, angle (counter-clockwise, as on paper), Δx and Δy in the editor's base unit; the end points snap like the drawing tools' (`snap: true`); Shift constrains to 45° steps; the readout (cyan line, end dots, label box) stays until the next press, Escape or leaving the tool (and is redrawn at the new zoom, via the extension `zoomChanged` hook); the drawing is never changed and nothing is recorded. Remaining:
 - **The start point only snaps with `snap: true`'s targets** (the hover ring shows before the press, as in "Snapping while drawing"); no measuring of an object's own size on click, no persistent rulers or multiple measurements.
+- **A Shift-drag does not snap again along its step:** the end meets the column / row / guide line the pointer's snap found (the nearer of two), but the smart guide of the other axis can still show. VectorCraft re-snaps the projected point (`end_point`, `crates/tools/src/xform/measure.rs`).
 - **The unit comes from Editor Options `baseUnit`;** there is no unit switch on the tool, and areas / perimeters are not measured.
 - In the tablet shell's More tools flyout; no keyboard shortcut.
 

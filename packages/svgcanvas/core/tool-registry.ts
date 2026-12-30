@@ -328,6 +328,8 @@ export interface ToolRegistryApi {
   toolDocumentLeaving(): void
   /** The new drawing is in: the active tool starts over on it (`activate`). */
   toolDocumentReplaced(): void
+  /** `#svgcontent`'s box or viewBox changed: put the tool overlay back on it. */
+  refreshToolOverlay(): void
 }
 
 /** What `finishCreated` is told about the element a tool made. */
@@ -421,23 +423,32 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
 
   // ---- overlays -------------------------------------------------------------
 
+  const placeOverlay = (el: SVGSVGElement): void => {
+    const content = svgCanvas.getSvgContent()
+    for (const attr of ['x', 'y', 'width', 'height', 'viewBox']) {
+      const v = content.getAttribute(attr)
+      if (v !== null) el.setAttribute(attr, v)
+    }
+  }
+
   /** An `<svg>` in `#svgroot` sharing `#svgcontent`'s box and viewBox, so overlay children use document units. */
   const ensureOverlay = (): SVGSVGElement => {
-    const content = svgCanvas.getSvgContent()
     if (!overlay) {
       overlay = svgCanvas.getSvgRoot().ownerDocument.createElementNS(NS.SVG, 'svg') as SVGSVGElement
       assignAttributes(overlay, { id: 'toolOverlay', overflow: 'visible', style: 'pointer-events: none;', 'data-se-ephemeral': '' })
     }
-    for (const attr of ['x', 'y', 'width', 'height', 'viewBox']) {
-      const v = content.getAttribute(attr)
-      if (v !== null) overlay.setAttribute(attr, v)
-    }
+    placeOverlay(overlay)
     if (overlay.parentNode !== svgCanvas.getSvgRoot()) svgCanvas.getSvgRoot().append(overlay)
     return overlay
   }
 
   const clearOverlays = (): void => {
     if (overlay) overlay.replaceChildren()
+  }
+
+  /** `#svgcontent`'s box changed (zoom, canvas size): an overlay left on show (`keepOverlays`, a draft) moves with it. */
+  const refreshToolOverlay = (): void => {
+    if (overlay) placeOverlay(overlay)
   }
 
   // ---- context ----------------------------------------------------------------
@@ -794,6 +805,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     toolKeyUp,
     toolModeChanged,
     toolDocumentLeaving,
-    toolDocumentReplaced
+    toolDocumentReplaced,
+    refreshToolOverlay
   }
 }

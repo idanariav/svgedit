@@ -606,6 +606,10 @@ export default defineFeature({
     svgCanvas.bind('zoomChanged', (_win: Window) => {
       if (pins.length) redrawPins()
     })
+    // ...and a canvas resize moves #svgcontent's box.
+    svgCanvas.bind('canvasUpdated', (_win: Window) => {
+      if (pins.length) redrawPins()
+    })
 
     // Pins are placed and dragged with the pointer. The session (one undo transaction from startSession to commit/cancel)
     // is the tool's own, so the registry opens no transaction per gesture and a cancelled gesture only drops the drag.

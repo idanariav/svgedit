@@ -128,4 +128,40 @@ test.describe('Measure tool', () => {
     expect(x2).toBe(300) // the rectangle's corner
     expect(y2).toBe(300)
   })
+
+  test('a Shift-drag ends where the line meets what the end snapped to', async ({ page }) => {
+    await page.evaluate(() => { window.svgEditor.svgCanvas.getCurConfig().smartSnapping = true })
+    await tool(page)
+    // the rectangle's left edge is at x = 300: a level line, and a 45° one, both stop on it
+    // (the 45° end's y also snaps, to the page's middle: the line meets the nearer of the two)
+    await drag(page, { x: 100, y: 100 }, { x: 302, y: 110 }, { shift: true })
+    expect(await lineOf(page)).toEqual([100, 100, 300, 100])
+    await drag(page, { x: 100, y: 45 }, { x: 302, y: 244 }, { shift: true })
+    const [, , x2, y2] = await lineOf(page)
+    expect(x2).toBeCloseTo(300, 3)
+    expect(y2).toBeCloseTo(245, 3)
+  })
+
+  test('a Shift-drag ends on the grid when grid snapping is on', async ({ page }) => {
+    await page.evaluate(() => window.svgEditor.setConfig({ gridSnapping: true, snappingStep: 10, baseUnit: 'px' }))
+    await tool(page)
+    await drag(page, { x: 100, y: 100 }, { x: 142, y: 113 }, { shift: true })
+    expect(await lineOf(page)).toEqual([100, 100, 140, 100])
+  })
+
+  // The overlay shares the drawing's box: it follows a canvas resize, which moves and rescales that box.
+  test('the readout stays on what it measured when the canvas is resized', async ({ page }) => {
+    await tool(page)
+    await drag(page, { x: 300, y: 300 }, { x: 340, y: 300 })
+    const apart = () => page.evaluate(() => {
+      const rect = document.querySelector('#r').getBoundingClientRect()
+      const line = document.querySelector('#toolOverlay line').getBoundingClientRect()
+      return [line.x - rect.x, line.y - rect.y, line.width - rect.width].map(Math.round)
+    })
+    expect(await apart()).toEqual([0, 0, 0])
+    await page.evaluate(() => window.svgEditor.commands.run('canvas_set_size', { width: 1000, height: 700 }))
+    expect(await apart()).toEqual([0, 0, 0])
+    await page.evaluate(() => window.svgEditor.commands.run('tool_undo'))
+    expect(await apart()).toEqual([0, 0, 0])
+  })
 })

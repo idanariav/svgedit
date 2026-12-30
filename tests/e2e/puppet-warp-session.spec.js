@@ -109,3 +109,25 @@ test.describe('puppet warp session', () => {
     expect(await state(page)).toMatchObject({ mode: 'select', tx: false, undo: 0 })
   })
 })
+
+// The pin overlay shares the drawing's box, which a canvas resize moves.
+test('puppet warp pins stay on the shape when the canvas is resized mid-session', async ({ page }) => {
+  await visitAndApproveStorage(page)
+  await page.evaluate(async () => {
+    window.svgEditor.setConfig({ gridSnapping: false })
+    await window.svgEditor.loadFromString('<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>Layer 1</title><rect id="a" x="100" y="100" width="200" height="120" fill="#00aa00"/></g></svg>')
+    const { svgCanvas, commands, automation } = window.svgEditor
+    svgCanvas.selectOnly([document.getElementById('a')])
+    commands.run('tool_puppet_warp')
+    automation.pointer([{ kind: 'click', x: 100, y: 160 }])
+  })
+  const apart = () => page.evaluate(() => {
+    const shape = document.querySelector('#svgcontent g.layer > path').getBoundingClientRect()
+    const pin = document.querySelector('#puppetWarpPins circle').getBoundingClientRect()
+    return [pin.x + pin.width / 2 - shape.x, pin.y + pin.height / 2 - shape.y].map(Math.round)
+  })
+  const before = await apart()
+  await page.evaluate(() => window.svgEditor.commands.run('canvas_set_size', { width: 1000, height: 700 }))
+  expect(await apart()).toEqual(before)
+  await page.evaluate(() => window.svgEditor.leftPanel.clickSelect())
+})
