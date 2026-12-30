@@ -1713,6 +1713,8 @@ hr {
 .tool-option-choice.has-preview[data-state="modified"] { color: var(--accent); }
 .tool-option-preview { width: 42px; height: 14px; flex: none; }
 .tool-option-choice-label { overflow: hidden; text-overflow: ellipsis; }
+/* the button is the press target: its preview and label are repainted by its own click, which would lose the double-click */
+.tool-option-choice > * { pointer-events: none; }
 /* The options that do not fit, and the details (`detail` options), behind the tray's "⋯" (toolOptionsBar.ts). */
 .tool-options-more {
   height: 28px;

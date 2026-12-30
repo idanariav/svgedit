@@ -50,6 +50,13 @@ const KEYS = ['kind', 'artBrush', ...FIELDS.map(([key]) => key), ...FOLLOWS.map(
 
 const kindOf = (params: Record<string, unknown>): Kind => (KINDS.some(([k]) => k === params.kind) ? params.kind as Kind : 'calligraphic')
 
+/** What a slot saved before a field existed stands for: that field's default, never the live brush's value. */
+const SLOT_DEFAULTS: Record<string, unknown> = { ...paramsOf(DEFAULT_BRUSH), artBrush: '', opacity: 1, smoothness: 0.3 }
+
+/** The library art brush the 'art' kind draws with: the chosen one, else (none chosen yet, or one of another drawing) the first. */
+export const artBrushOf = (id: unknown, choices: Array<{ value: string }>): string =>
+  choices.some((c) => c.value === id) ? String(id) : choices[0]?.value ?? ''
+
 /** @returns whether both brushes are the same (a field a slot was saved without is the default there) */
 export const sameBrush = (a: Record<string, unknown> | null | undefined, b: Record<string, unknown> | null | undefined): boolean => {
   if (!a || !b) return false
@@ -137,7 +144,7 @@ export const createBrushOptions = (deps: BrushDeps): { options: () => import('@s
       { id: 'update', type: 'button', label: 'Save', value: false, title: `Save the edits into slot ${(lastSlot ?? 0) + 1}`, hidden: current !== 'modified', rank: 6 },
       { id: 'delete', type: 'button', label: '✕', value: false, title: `Delete slot ${(lastSlot ?? 0) + 1}`, hidden: current === 'empty', rank: 3 },
       { id: 'kind', type: 'select', label: 'Brush', title: 'The kind of stroke: a nib swept along the line, dots spread along it, many bristle strands, or a library art brush', value: kind, choices: kinds.map(([value, label]) => ({ value, label })), rank: 8 },
-      { id: 'artBrush', type: 'select', label: 'Art', title: 'The art brush from the drawing\'s library the strokes are drawn with', value: String(live.artBrush ?? ''), choices: art, hidden: kind !== 'art', rank: 8 },
+      { id: 'artBrush', type: 'select', label: 'Art', title: 'The art brush from the drawing\'s library the strokes are drawn with', value: artBrushOf(live.artBrush, art), choices: art, hidden: kind !== 'art', rank: 8 },
       ...FIELDS.map(([key, scale, label, min, max, step, applies, detail]) => ({
         id: key, type: 'number', label, value: Number(live[key] ?? defaults[key]) * scale, min, max, step, hidden: !applies.includes(kind), ...(detail ? { detail: true } : { rank: key === 'thickness' ? 9 : 4 })
       })),
@@ -160,7 +167,7 @@ export const createBrushOptions = (deps: BrushDeps): { options: () => import('@s
     if (!saved) {
       deps.saveSlot(i, pick(deps.getParams()))
     } else {
-      deps.setParams(pick(saved))
+      deps.setParams({ ...SLOT_DEFAULTS, ...pick(saved) })
     }
     lastSlot = i
   }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { brushPreview, createBrushOptions, sameBrush } from '../../src/editor/extensions/ext-brush/brushOptions.ts'
+import { artBrushOf, brushPreview, createBrushOptions, sameBrush } from '../../src/editor/extensions/ext-brush/brushOptions.ts'
 
 const DEFAULT = { thickness: 6, angle: 45, roundness: 1 * 100, taperStart: 100, taperEnd: 100, opacity: 1, smoothness: 0.3 }
 
@@ -129,6 +129,22 @@ describe('brush options bar', () => {
     bar.setOption('thickness', 9)
     bar.setOption('update', true)
     expect(state.slots[1]).toMatchObject({ name: 'Ink', thickness: 9 })
+  })
+
+  it('a slot saved without a field loads that field\'s default, not the live value', () => {
+    const { bar, state, states } = setup({ kind: 'scatter', sizeMode: 'tilt' })
+    state.slots[0] = { ...DEFAULT }
+    bar.setOption('slot', '0')
+    expect(state.params).toMatchObject({ kind: 'calligraphic', sizeMode: 'pressure' })
+    expect(states()[0]).toBe('active')
+  })
+
+  it('artBrushOf keeps a library brush and replaces a missing one by the first', () => {
+    const choices = [{ value: 'a' }, { value: 'b' }]
+    expect(artBrushOf('b', choices)).toBe('b')
+    expect(artBrushOf('', choices)).toBe('a')
+    expect(artBrushOf('elsewhere', choices)).toBe('a')
+    expect(artBrushOf('a', [])).toBe('')
   })
 
   it('loading a slot never copies its name into the live brush', () => {

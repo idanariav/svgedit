@@ -16,7 +16,7 @@
  */
 
 import { BRUSH_SLOT_COUNT, getBrushSlot, saveBrushSlot, deleteBrushSlot, renameBrushSlot } from '../../customBrushes.ts'
-import { createBrushOptions } from './brushOptions.ts'
+import { createBrushOptions, artBrushOf } from './brushOptions.ts'
 import { createSmoother, buildBrushOutline } from '@svgedit/svgcanvas/core/brush-stroke.ts'
 import { toSpec, controlsOf, outlineKinds, BRUSH_ATTR } from '@svgedit/svgcanvas/core/brush-model.ts'
 import type { BrushPoint } from '@svgedit/svgcanvas/core/brush-model.ts'
@@ -197,8 +197,9 @@ export default defineFeature({
 
         if (kind() === 'art') {
           if (!centerline) return 'cancel'
-          const el = svgCanvas.insertElementFromJson({ element: 'path', curStyles: true, attr: { d: centerline, fill: 'none' } })
-          const id = String(params().artBrush ?? '')
+          // the brush's own colour and opacity, as the preview shows them (no library brush leaves a visible plain stroke)
+          const el = svgCanvas.insertElementFromJson({ element: 'path', curStyles: true, attr: { d: centerline, fill: 'none', stroke: paint(), opacity } })
+          const id = artBrushOf(params().artBrush, svgCanvas.getArtBrushLibrary().map((b) => ({ value: b.id })))
           if (!el) return 'cancel'
           svgCanvas.selectOnly([el], true)
           const [brushed] = id ? svgCanvas.applyArtBrush(id) : []
