@@ -1,5 +1,6 @@
 // RightPanel.ts — The right side: an icon rail of panels (Properties, Appearance, Effects, Align, Arrange, Combine, Layers, History) that open as a flyout over the canvas, and the Layers panel's layer ops
 /* globals seAlert, sePrompt */
+import { LAYER_ACTIVATION_EVENT } from '@svgedit/svgcanvas/core/draw.ts'
 import SvgCanvas from '@svgedit/svgcanvas'
 import RightPanelHtml from './RightPanel.html'
 import { localizePanelFragment } from '../panelI18n.ts'
@@ -274,6 +275,10 @@ class RightPanel {
     $req('se-cmenu-layers-list').addEventListener('change', (e) => { this.lmenuFunc(e) })
     // The layer menu acts on the current layer, so a right-click makes the row's layer current first (the menu opens under
     // the pointer, so the release that would select the row lands on the menu instead).
+    // Layer commands act on the current layer, so the row highlighted is its row, whoever made it current
+    // (an object row, an extension, an undo: most announce nothing but this).
+    this.editor.svgCanvas.getSvgRoot().addEventListener(LAYER_ACTIVATION_EVENT, () => this.syncLayerRows(),
+      { signal: this.editor.listenerAbort?.signal })
     $req('layerlist').addEventListener('contextmenu', (evt) => {
       const cell = (evt.target as Element).closest('tr.layer')?.querySelector('td.layername') as HTMLElement | null
       if (cell && this.rowLayer(cell.parentElement as Element) !== this.editor.svgCanvas.getCurrentDrawing().getCurrentLayer()) this.selectLayerRow(cell)
@@ -818,14 +823,15 @@ class RightPanel {
   }
 
   /**
-   * Bring every layer row's eye, padlock and comment cells up to date with the
-   * drawing, without rebuilding the rows (which would clear the selection).
+   * Bring every layer row's highlight, eye, padlock and comment cells up to date with
+   * the drawing, without rebuilding the rows (which would clear the selection).
    */
   syncLayerRows (): void {
     const drawing = this.editor.svgCanvas.getCurrentDrawing()
     for (const tr of this.layerTree.layerRows()) {
       const group = this.rowLayer(tr)
       if (!group) continue
+      tr.classList.toggle('layersel', group === drawing.getCurrentLayer())
       tr.querySelector('td.layervis')?.classList.toggle('layerinvis', !drawing.getLayerVisibility(group))
       const lockCell = tr.querySelector('td.layerlock')
       const locked = drawing.getLayerLocked(group)

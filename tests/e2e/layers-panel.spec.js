@@ -249,8 +249,12 @@ test.describe('Layers panel', () => {
       expect(after).toEqual({ opacity: '1', locked: false, comment: true })
     })
 
+    // The focused layer (L2, the one clicked) keeps its own lock; the others' are the mode's, so a sweep over them ends with it.
     test('Alt-click lock inside Focus mode leaves the locks as they were once it ends', async ({ page }) => {
-      await page.evaluate(() => window.svgEditor.svgCanvas.setLayerLocked('L1', true))
+      await page.evaluate(() => {
+        window.svgEditor.svgCanvas.setLayerLocked('L1', true)
+        window.svgEditor.svgCanvas.setCurrentLayer('L2')
+      })
       const before = await lockedLayers(page)
       await page.evaluate(() => window.svgEditor.commands.run('tool_layerView'))
       await layerRow(page, 'L2').locator('td.layerlock').click({ modifiers: ['Alt'] })

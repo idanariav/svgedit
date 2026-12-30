@@ -20,8 +20,12 @@
  *     still lands on the current layer as usual.
  * The two sub-modes are mutually exclusive.
  *
- * All of this is a transient view state: the mode snapshots each layer's lock
- * state on entry and restores it on exit, and the dim is a mark on the canvas's
+ * The focus follows the current layer however it changes (the badge, `[` / `]`,
+ * the layers panel, an object row, undo), and leaves that layer's own lock in
+ * force: its padlock still locks and unlocks the drawing's layer.
+ *
+ * All of this is a transient view state: the other layers' locks are view locks
+ * held over the saved ones and dropped on exit, and the dim is a mark on the canvas's
  * interaction sheet (`core/interaction-style.ts`, roadmap R11), never on the
  * layer groups, so it is not saved into the document. (It was an inline style
  * on each layer, which a save during Layer mode wrote into the drawing.)
@@ -29,6 +33,7 @@
  * @license MIT
  */
 
+import { LAYER_ACTIVATION_EVENT } from '@svgedit/svgcanvas/core/draw.ts'
 import { ownsInput } from '../../domScope.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
@@ -180,6 +185,9 @@ export default defineFeature({
 
     /* ------------------------------------------------------- focus visuals */
 
+    // the layer the view was last derived from
+    let focused: Element | null = null
+
     // Reflect the active sub-mode onto every layer. Idempotent, so it can be
     // re-run on every layer switch / layers change / sub-mode switch.
     //   'current' (Focus): dim + lock everything but the current layer.
@@ -188,24 +196,30 @@ export default defineFeature({
     // Focus's locks are view locks (`setLayerViewLocks`): never written to the drawing, so a save during the mode keeps
     // the layers' own locks, and they are back as they were when it ends.
     const applyFocus = () => {
+      const cur = svgCanvas.getCurrentDrawing().getCurrentLayer()
+      focused = cur // first: setAllLayersMode announces the current layer again
       if (subMode === 'all') {
         dimming = false
         svgCanvas.setLayerViewLocks(null)
-        svgCanvas.interactionStyle.refresh()
         svgCanvas.setAllLayersMode(true)
-        updateBadge()
-        return
+      } else {
+        svgCanvas.setAllLayersMode(false)
+        dimming = true
+        // Only the other layers: the focused one keeps its own lock, so its padlock works on the drawing's.
+        const locks = new Map<SVGGElement, boolean>()
+        eachLayer((group) => { if (group !== cur) locks.set(group, true) })
+        svgCanvas.setLayerViewLocks(locks)
       }
-      svgCanvas.setAllLayersMode(false)
-      const cur = svgCanvas.getCurrentDrawing().getCurrentLayer()
-      dimming = true
-      const locks = new Map<SVGGElement, boolean>()
-      // Focused layer stays unlocked so new objects land on it; others locked.
-      eachLayer((group) => { locks.set(group, group !== cur) })
-      svgCanvas.setLayerViewLocks(locks)
       svgCanvas.interactionStyle.refresh()
       updateBadge()
+      svgEditor.rightPanel?.syncLayerRows() // the padlocks show the mode's locks
     }
+
+    // The canvas announces every change of the current layer, whoever made it (most say nothing else).
+    const followCurrentLayer = () => {
+      if (isPressed() && svgCanvas.getCurrentDrawing().getCurrentLayer() !== focused) applyFocus()
+    }
+    svgCanvas.getSvgRoot().addEventListener(LAYER_ACTIVATION_EVENT, followCurrentLayer, { signal: svgEditor.listenerAbort?.signal })
 
     const enterFocus = () => {
       subMode = 'current'
@@ -220,6 +234,7 @@ export default defineFeature({
       svgCanvas.setAllLayersMode(false)
       subMode = 'current'
       updateBadge()
+      svgEditor.rightPanel?.syncLayerRows()
       removeKeys()
     }
 
@@ -232,40 +247,40 @@ export default defineFeature({
 
     /* ------------------------------------------------- layer-nav hotkeys */
 
-    // Highlight the current layer's row in the panel without repopulating it
-    // (repopulating would clear the selection).
-    const syncPanelHighlight = () => {
-      const cur = svgCanvas.getCurrentDrawing().getCurrentLayer()?.id
-      $id('layerlist')?.querySelectorAll('tr.layer').forEach((tr) => {
-        tr.classList.toggle('layersel', (tr as HTMLElement).dataset.layerId === cur)
-      })
-    }
-
     // Make `group` the current layer and re-derive the focus visuals (the badge's layer list and `[` / `]`).
     function focusLayer (group: SVGGElement | undefined) {
       if (!group || !layerGroups().includes(group)) return
       svgCanvas.setCurrentLayer(group)
       applyFocus()
-      syncPanelHighlight()
     }
 
-    // Switch the focused layer by a z-order delta (+1 = up toward the top).
-    const switchLayer = (delta: number) => {
-      focusLayer(layerGroups()[svgCanvas.indexCurrentLayer() + delta])
+    // The next layer by a z-order delta (+1 = up toward the top), over the comment layers, which the mode leaves out.
+    const neighbour = (delta: number) => {
+      const drawing = svgCanvas.getCurrentDrawing()
+      const groups = layerGroups()
+      for (let i = svgCanvas.indexCurrentLayer() + delta; i >= 0 && i < groups.length; i += delta) {
+        if (!drawing.getLayerComment(groups[i])) return groups[i]
+      }
     }
+
+    const switchLayer = (delta: number) => focusLayer(neighbour(delta))
 
     // Move the current selection to the adjacent layer, then follow the focus
     // there so the moved objects stay lit and editable.
     const moveSelection = (delta: number) => {
-      const target = layerGroups()[svgCanvas.indexCurrentLayer() + delta]
+      const target = neighbour(delta)
       if (!target) return
       const sel = svgCanvas.getSelectedElements().filter(Boolean)
       if (!sel.length) return
-      svgCanvas.moveSelectedToLayer(target)
+      // judged by the drawing's own locks: Focus's would refuse every other layer
+      svgCanvas.setLayerViewLocks(null)
+      if (!svgCanvas.moveSelectedToLayer(target)) {
+        applyFocus()
+        return
+      }
       svgCanvas.setCurrentLayer(target)
       applyFocus()
       svgCanvas.selectOnly(sel) // refresh the selector box at the new position
-      syncPanelHighlight()
     }
 
     const onKey = (e: KeyboardEvent) => {

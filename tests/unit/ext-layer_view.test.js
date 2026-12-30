@@ -57,6 +57,7 @@ describe('ext-layer_view', () => {
       $id: (id) => document.getElementById(id),
       $req: (id) => document.getElementById(id),
       $click: (el, fn) => el?.addEventListener('click', fn),
+      getSvgRoot: () => svgEditorRoot,
       getCurrentDrawing: () => drawing,
       setLayerLocked: vi.fn((ref, locked) => {
         const l = of(ref)
@@ -225,5 +226,24 @@ describe('ext-layer_view', () => {
 
     btn.click() // re-enter
     expect(activeSegment()).toBe('current')
+  })
+
+  it('PageDown is judged by the drawing\'s locks, not Focus\'s: a refused move keeps the focus where it was', () => {
+    document.getElementById('tool_layerView').click()
+    svgCanvas.getSelectedElements = () => [{}]
+    let locksAtMove = 'unread'
+    svgCanvas.moveSelectedToLayer = vi.fn(() => { locksAtMove = viewLocks; return false })
+    svgEditorRoot.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))
+    expect(locksAtMove).toBe(null)
+    expect(svgCanvas.setCurrentLayer).not.toHaveBeenCalled()
+    expect(locked(0)).toBe(true)
+  })
+
+  it('leaves the focused layer\'s own lock in force', () => {
+    layers[1].locked = true
+    document.getElementById('tool_layerView').click()
+    expect(locked(1)).toBe(true)
+    expect(viewLocks.has(svgCanvas.getCurrentDrawing().getCurrentLayer())).toBe(false)
   })
 })

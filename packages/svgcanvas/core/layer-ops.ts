@@ -43,7 +43,7 @@ export interface LayerOpsApi {
   /** Show/dim layers other than the current one (all-layers editing mode). */
   setAllLayersMode(bAllLayers: boolean): void
   getAllLayersMode(): boolean
-  moveSelectedToLayer(layerName: LayerRef): void
+  moveSelectedToLayer(layerName: LayerRef): boolean
   mergeLayer(): void
   mergeAllLayers(): void
 }
