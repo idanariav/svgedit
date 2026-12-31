@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Pencil freehand strokes (a click or wobble with the Pencil, redrawing and carrying on the selected path, where a stroke beside it starts) | 2026-12-31 | freehand-stroke.ts, pencil-tool.ts | b9d07175 |
 | Favorites and the pick lists it shares (the dialog, Escape and reopening, what Command Search and the Hotkey Manager offer) | 2026-12-30 | favorites.ts, favoriteActions.ts, favoritesDialog.ts, hotkeyDialog.ts (open / close) | acc5ad23 |
 | Layer mode (the focus following the current layer, its keys, padlocks and comment layers; the panel's highlighted layer) | 2026-12-30 | ext-layer_view.ts | 232789f7 |
 | Measure tool (Shift with snapping, and the tool overlay when the canvas is resized: Pen and Curvature drafts and puppet pins too) | 2026-12-30 | ext-measure.ts, measure.ts | d6a1ba7c |
