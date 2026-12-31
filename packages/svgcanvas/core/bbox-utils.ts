@@ -19,7 +19,8 @@ import { getExtraAttributesForConvertToPath, getPathDFromElement } from './path-
 import { isAreaText, getAreaBox } from './text-rows.ts'
 import { geometricBounds, strokedBounds } from './model/bounds.ts'
 import type { Bounds } from './model/bounds.ts'
-import { parseMatrix } from './model/matrix.ts'
+import { multiply, parseMatrix } from './model/matrix.ts'
+import type { Matrix6 } from './model/matrix.ts'
 import { readDom } from './model-render.ts'
 import type { ModelElement } from './model/node.ts'
 import type SvgCanvas from '../svgcanvas.ts'
@@ -248,6 +249,23 @@ const modelChain = (el: Element): ModelElement[] => {
   const chain: ModelElement[] = []
   for (let n: Element | null = el; n && n.nodeName !== 'svg'; n = n.parentElement) chain.unshift(shallowModel(n))
   return chain
+}
+
+/**
+ * The box `elem` paints (`stroked`) or its geometry fills, in the space `outer` takes its parent's space to, measured
+ * under the whole matrix: exact under a turn, where mapping the parent-space box would give a loose one. Null when the
+ * model cannot measure it (text, images, `use`, a skewing or stretching map of a stroke).
+ */
+export const getBoundsUnder = (elem: Element, outer: Readonly<Matrix6>, stroked: boolean): BBoxObject | null => {
+  const own = parseMatrix(elem.getAttribute('transform'))
+  const chain = modelChain(elem)
+  if (!own || !chain.length) return null
+  if (elem.nodeName === 'g' || elem.nodeName === 'a') {
+    if (elem.getElementsByTagName('*').length > GROUP_MODEL_LIMIT) return null
+    chain[chain.length - 1] = readDom(elem) as ModelElement
+  }
+  const m = multiply(outer, own)
+  return (stroked ? strokedBounds(chain, m) : geometricBounds(chain[chain.length - 1], m)) ?? null
 }
 
 /**

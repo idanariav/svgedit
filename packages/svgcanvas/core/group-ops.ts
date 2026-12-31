@@ -7,7 +7,7 @@
  */
 
 import { NS } from './namespaces.ts'
-import { clearAlignBoxMarks } from './align-box.ts'
+import { clearAlignBoxMarks, dropAlignBoxMarks } from './align-box.ts'
 import { reparentEdit } from './object-state.ts'
 import { hoistResources } from './hoist-resources.ts'
 import { inheritFromGroup, paintHandedDown, UNPAINTED } from './inherited-paint.ts'
@@ -100,7 +100,9 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     // members from different parents (a layer and a transformed group) keep where they are drawn inside the new group
     const crossing = container ? members.filter((m) => m.parentNode !== container).map((el) => ({ el, to: container })) : []
     svgCanvas.transact(label, () => {
-      reparentEdit(svgCanvas, label, crossing, (root) => wrapIds(root, container?.id ?? '', model, members.map((m) => m.id)))
+      // a new group starts with no alignment box: a member may still carry the mark of a group it was cut out of
+      reparentEdit(svgCanvas, label, crossing, (root) =>
+        wrapIds(dropAlignBoxMarks(members)(root), container?.id ?? '', model, members.map((m) => m.id)))
     })
     return svgCanvas.getElement(groupId) ?? null
   }

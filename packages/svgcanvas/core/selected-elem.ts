@@ -7,7 +7,7 @@
  */
 
 import { assignAttributes, consolidateTransformList, getRotationAngle, remapReferences } from './dom-utils.ts'
-import { matrixMultiply, transformListToTransform, getTransformList } from './math.ts'
+import { matrixMultiply, transformListToTransform, getTransformList, getMatrixToContent } from './math.ts'
 import { rotationFirst } from './rotation-first.ts'
 import { planPlacement, moveEdit, moveElement } from './placement.ts'
 import { isOutOfReach } from './object-state.ts'
@@ -347,9 +347,12 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
   const alignSelectedElements = (type: string, relativeTo: 'selected' | 'largest' | 'smallest' | 'page', options: AlignOptions = {}): void => {
     const selected = svgCanvas.getSelectedElements().filter((el): el is Element => Boolean(el))
     if (!selected.length) return
-    // a group with an alignment box is measured by that child (core/align-box.ts); the bounds setting picks painted or geometric
+    // Boxes are measured on the page (what "left" and "page" mean), not in an entered group's own space, which may be
+    // moved, flipped or turned. A group with an alignment box is measured by that child (core/align-box.ts); the bounds
+    // setting picks painted or geometric.
     const bounds = svgCanvas.snap.settings().bounds
-    const boxes = selected.map((el) => getAlignBox(svgCanvas, el, bounds) as Box)
+    const spaces = selected.map((el) => getMatrixToContent(el.parentNode as Element))
+    const boxes = selected.map((el, i) => getAlignBox(svgCanvas, el, bounds, spaces[i]) as Box)
     const keyEl = svgCanvas.keyObject.get()
     const key = keyEl && selected.includes(keyEl) ? selected.indexOf(keyEl) : null
     const axis = distributeAxis(type)
@@ -368,7 +371,13 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
       const ref = referenceBox(boxes, relativeTo, { w: svgCanvas.getContentW(), h: svgCanvas.getContentH() }, key)
       shifts = planAlign(boxes, kind, ref)
     }
-    moveSelectedElements(shifts.dx, shifts.dy)
+    // each shift back into its object's parent space, where a move is written (a vector: the linear part only)
+    const local = spaces.map((space, i) => {
+      const m = space.inverse()
+      const tidy = (v: number): number => Math.abs(v) < 1e-9 ? 0 : v
+      return { dx: tidy(m.a * shifts.dx[i] + m.c * shifts.dy[i]), dy: tidy(m.b * shifts.dx[i] + m.d * shifts.dy[i]) }
+    })
+    moveSelectedElements(local.map((v) => v.dx), local.map((v) => v.dy))
   }
 
   /**

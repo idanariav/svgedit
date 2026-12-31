@@ -119,6 +119,29 @@ test.describe('Alignment box', () => {
     expect(await mark()).toBe('true')
   })
 
+  test('a shape cut out of its group does not become the alignment box of the next group it joins', async ({ page }) => {
+    await useAsAlignBox(page, 'desk1')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.setContext(document.getElementById('g1'))
+      c.selectOnly([document.getElementById('desk1')], true)
+    })
+    await run(page, 'cut')
+    await page.evaluate(() => window.svgEditor.svgCanvas.leaveContext())
+    await run(page, 'paste_in_place')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      const pasted = c.getSelectedElements().filter(Boolean)[0]
+      c.selectOnly([pasted, document.getElementById('g2')], true)
+    })
+    const marks = () => page.evaluate(() => document.querySelectorAll('#svgcontent [*|align-box]').length)
+    expect(await marks()).toBe(1)
+    await run(page, 'tool_group_elements')
+    expect(await marks()).toBe(0)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await marks()).toBe(1)
+  })
+
   test('survives save and load (round-trip fixture)', async ({ page }) => {
     await useAsAlignBox(page, 'desk1')
     const svg = await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())

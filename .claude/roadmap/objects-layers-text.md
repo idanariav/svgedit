@@ -94,8 +94,11 @@ Done: fill / stroke / fill & stroke / stroke weight / opacity / type, a colour t
 
 - **No button or panel row yet**: the two commands are reached through the command picker and the favorites (quick-action) menu, which also covers touch. A natural home is the Layers panel object row of a group's child (a "use as alignment box" toggle) and a Clear button in the `.g_panel` tray.
 - **The X / Y fields read the full painted box**, not the alignment box (decided so position entry and resize grips agree). An option to type the alignment box's position is open.
-- **A mark that leaves its group by a route other than Ungroup** (Layers-panel drag, move to layer, release from a group) stays on the element; it is ignored outside a group and the first mark in a group wins, so a later Group with it can pick it up. Clear those routes too if it surprises anyone. Children without an id cannot be marked (model edits go by id).
+- **A mark that leaves its group by a route other than Ungroup** (Layers-panel drag, move to layer, release from a group) stays on the element; it is ignored outside a group, and Group drops it. A drag into another group that has no mark of its own makes it that group's alignment box. Children without an id cannot be marked (model edits go by id).
 - **A turned group** is measured by the axis-aligned box of its turned alignment box, like every other align box.
+- **Under a turned group, align measures text, images and `<use>` by their turned box** (`getBoundsUnder`: the model has no shape for them), so their edge lands a little inside the line. A turned *layer or group* with a skew or uneven stretch does the same for stroked shapes.
+- **Smart snapping inside a turned group** still measures targets and the dragged box in the group's space and maps them out (`boxToContent`), so it offers the loose box of a turned box.
+- **A `<use>` aligned (or moved) together with its original** follows the original and then takes its own shift, so it lands off the line by the original's shift. A plain move does the same; a fix belongs in `moveElements`, as `bySelf` does for text on a path.
 
 ## Grouping and stacking (from a comparison with VectorCraft)
 

@@ -389,7 +389,7 @@ A path with an art or pattern brush (`core/art-brush-canvas.js`) is a `<g>` (it 
 
 ### Alignment box (`se:align-box`)
 
-`se:align-box="true"` on one child of a `<g>` / `<a>` (`core/align-box.ts`, commands `group_align_box` / `group_align_box_clear`): align, distribute and smart snapping measure the group by that child's box under the group's transform. A mark on the child rather than an id on the group, so copies and id renumbering keep it. Set and cleared as model edits (one undo step); Ungroup drops it; outside a group it is ignored. Round-trip fixture `align-box.svg`.
+`se:align-box="true"` on one child of a `<g>` / `<a>` (`core/align-box.ts`, commands `group_align_box` / `group_align_box_clear`): align, distribute and smart snapping measure the group by that child's box under the group's transform. A mark on the child rather than an id on the group, so copies and id renumbering keep it. Set and cleared as model edits (one undo step); Ungroup and Group drop it; outside a group it is ignored. Round-trip fixture `align-box.svg`.
 
 ### Blend attributes (`se:blend`, `se:blend-key`, `se:blend-steps`)
 
