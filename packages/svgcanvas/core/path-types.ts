@@ -47,14 +47,17 @@ export interface CtrlPoints {
   c2_line: SVGLineElement
 }
 
+/** A curve's control points, `c1` from the node it starts on and `c2` from the node it ends on. */
+export interface SegmentHandles { x1: number, y1: number, x2: number, y2: number }
+
 /** A segment of the path being edited, with its grips and its neighbours. */
 export interface PathSegment {
   selected: boolean
   index: number
   item: PathSegItem
   type: number
-  /** The curve this segment was before it was turned into a line, so toggling back restores its handles. */
-  olditem: PathSegItem | undefined
+  /** The handles of the curve this segment was before it was made straight, so curving it again restores them. */
+  handles: SegmentHandles | undefined
   ctrlpts: CtrlPoints | null
   ptgrip: SVGRectElement | null
   segsel: SVGPathElement | null

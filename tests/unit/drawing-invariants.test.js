@@ -155,6 +155,12 @@ describe('checkDrawing', () => {
     expect(codes(wrap('<tspan id="t" x="NaN" y="NaN"/>'))).toEqual(['bad-number', 'bad-number'])
   })
 
+  it('bad-path-data: a segment with too few numbers', () => {
+    expect(codes(wrap('<path id="p" d="M 100 100 C     200 100 L 200 200"/>'))).toEqual(['bad-path-data'])
+    expect(codes(wrap('<path id="p" d="M100,100c1,2 3,4 5,6z"/>'))).toEqual([])
+    expect(codes(wrap('<path id="p" d=""/>'))).toEqual([])
+  })
+
   it('layer-name-duplicate', () => {
     const layer = (name) => `<g class="layer"><title>${name}</title></g>`
     expect(codes(`<svg xmlns="http://www.w3.org/2000/svg">${layer('A')}${layer('B')}</svg>`)).toEqual([])

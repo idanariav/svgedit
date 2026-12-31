@@ -70,6 +70,14 @@ A selection resize is all-or-nothing on the model (`dragPlan`): with a turned or
 the DOM way, and a `<text>`'s `letter-spacing`, `word-spacing` and `dx` / `dy` are not scaled by that bake (the preview
 showed them scaled). Small: plan per element in `resizeGroup` and give the rest their matrix in the same preview.
 
+## Leaving node editing never re-centres a turned path (2026-12-31, found by probing)
+
+`toSelectMode` calls `recalcRotatedPath` only after `clearSelection()`, whose `selected` listener in the editor
+(`leftPanel.clickSelect` → `setMode('select')` → `pathActions.clear`) has already ended the session, so it returns at once:
+the path keeps its `rotate()` about the old centre. Later moves, turns, flips and resizes read that correctly. A host with
+no such listener does run it, and it rewrites `d` and `transform` outside any undo step (by reading). Either delete it, or
+make it part of the node edit's own step. Do not just reorder the calls: that would turn the un-undoable rewrite on.
+
 ## A turned arc is measured with its axes unturned
 
 `pathActions.resetOrientation` (the bbox of a path with a transform, `bbox-utils.ts`) maps every x / y pair but leaves an

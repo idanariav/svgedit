@@ -20,7 +20,7 @@ import {
 import type SvgCanvas from '../svgcanvas.ts'
 import type { XY } from './canvas-state.ts'
 import type {
-  CtrlPoints, PathClassApi, PathElement, PathObject, PathSegItem, PathSegment, SegmentClassApi
+  CtrlPoints, PathClassApi, PathElement, PathObject, PathSegItem, PathSegment, SegmentClassApi, SegmentHandles
 } from './path-types.ts'
 
 /** The members `path-method.ts` gives its canvas. */
@@ -336,7 +336,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
     index: number
     item: PathSegItem
     type: number
-    olditem: PathSegItem | undefined
+    handles: SegmentHandles | undefined
     ctrlpts: CtrlPoints | null
     ptgrip: SVGRectElement | null
     segsel: SVGPathElement | null
@@ -351,7 +351,7 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
       this.index = index
       this.item = item
       this.type = item.pathSegType
-      this.olditem = undefined
+      this.handles = undefined
 
       this.ctrlpts = null
       this.ptgrip = null
@@ -890,6 +890,8 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         }
 
         newType = Number(newType)
+        // Already that type: converting it again would redraw a curve's handles
+        if (cur.type === newType) { continue }
 
         const curX = cur.item.x
         const curY = cur.item.y
@@ -898,32 +900,20 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         let points: number[] = []
         switch (newType) {
           case 6: {
-            if (cur.olditem) {
-              const old = cur.olditem
-              points = [curX, curY, old.x1, old.y1, old.x2, old.y2]
-            } else {
-              const diffX = curX - prevX
-              const diffY = curY - prevY
-              // get control points from straight line segment
-              /*
-          const ct1x = (prevX + (diffY/2));
-          const ct1y = (prevY - (diffX/2));
-          const ct2x = (curX + (diffY/2));
-          const ct2y = (curY - (diffX/2));
-          */
-              // create control points on the line to preserve the shape (WRS)
-              const ct1x = (prevX + (diffX / 3))
-              const ct1y = (prevY + (diffY / 3))
-              const ct2x = (curX - (diffX / 3))
-              const ct2y = (curY - (diffY / 3))
-              points = [curX, curY, ct1x, ct1y, ct2x, ct2y]
+            // the handles it had when it was made straight, beside its nodes where they are now; else thirds of the line
+            // (on the line, so the shape is kept: WRS)
+            const h = cur.handles ?? {
+              x1: (curX - prevX) / 3,
+              y1: (curY - prevY) / 3,
+              x2: (prevX - curX) / 3,
+              y2: (prevY - curY) / 3
             }
+            points = [curX, curY, prevX + h.x1, prevY + h.y1, curX + h.x2, curY + h.y2]
             break
           } case 4: {
             points = [curX, curY]
-
-            // Store original prevve segment nums
-            cur.olditem = cur.item
+            const { x1, y1, x2, y2 } = cur.item
+            cur.handles = { x1: x1 - prevX, y1: y1 - prevY, x2: x2 - curX, y2: y2 - curY }
             break
           }
         }

@@ -286,6 +286,13 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
       }
     }
 
+    // bad-path-data: a `d` that stops parsing part way draws only what came before (the node editor once curved a straight
+    // segment into a `C` with no handles, and the next save dropped the rest of the path)
+    const d = tag === 'path' ? el.getAttribute('d') : null
+    if (d && !BAD_NUMBER_RE.test(d) && (new SvgPath(d) as unknown as { err: string }).err) {
+      add('bad-path-data', `<path> d="${d.length > 60 ? d.slice(0, 60) + '…' : d}" does not parse`, el)
+    }
+
     // unlinked-brush: a brushed group names the library brush it follows (`se:brush-from`); the brush went (deleting one unlinks its
     // strokes, which keep their own copy of the art)
     const link = tag === 'g' ? el.getAttribute('se:brush-from') : null
