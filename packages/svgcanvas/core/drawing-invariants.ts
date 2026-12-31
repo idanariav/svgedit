@@ -103,10 +103,10 @@ export const pathDataValidator: AttrValidator = (value) => {
 
 /** Presentation attributes that may reference another element as `url(#id)`. */
 const URL_REF_ATTRS = ['fill', 'stroke', 'filter', 'clip-path', 'mask', 'marker-start', 'marker-mid', 'marker-end']
-/** Attributes whose value is numeric geometry and so must never contain NaN & co. */
+/** Attributes whose value is a number and so must never contain NaN & co. */
 const NUMERIC_ATTRS = [
   'x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'rx', 'ry', 'x1', 'y1', 'x2', 'y2',
-  'points', 'd', 'transform', 'dx', 'dy', 'stroke-width', 'font-size'
+  'points', 'd', 'transform', 'dx', 'dy', 'stroke-width', 'font-size', 'opacity', 'fill-opacity', 'stroke-opacity'
 ]
 /** Elements that are never rendered, so nothing but the in-group dimming (see `setContext`) ever gives them an `opacity`. */
 const NON_RENDERED = new Set(['title', 'desc', 'metadata', 'defs', 'style'])

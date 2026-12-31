@@ -16,7 +16,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['nan-opacity', 'undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -515,5 +515,15 @@ describe('repair-drawings: undefined-element', () => {
     expect(out.applied).toEqual(['undefined-element'])
     expect(out.source).toBe(file('<rect width="5"/>'))
     expect(codes(out.source)).toEqual([])
+  })
+})
+
+describe('repair-drawings: nan-opacity', () => {
+  it('drops an opacity that is no number, and nothing else', () => {
+    const bad = doc('<rect id="a" opacity="NaN" fill-opacity="0.5"/><text opacity="0.5" data-note="opacity=NaN">NaN</text>')
+    const fixed = doc('<rect id="a" fill-opacity="0.5"/><text opacity="0.5" data-note="opacity=NaN">NaN</text>')
+    expect(checkDrawing(new DOMParser().parseFromString(bad, 'image/svg+xml').documentElement).map((v) => v.code)).toContain('bad-number')
+    expect(repairSvg(bad)).toEqual({ source: fixed, applied: ['nan-opacity'] })
+    expect(checkDrawing(new DOMParser().parseFromString(fixed, 'image/svg+xml').documentElement)).toEqual([])
   })
 })

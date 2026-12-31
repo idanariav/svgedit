@@ -36,6 +36,12 @@ for (const init of [liveEffectsDistortInit, warpInit, distortInit, rotate3dInit]
  */
 export const REPAIRS = [
   {
+    // Ungroup (and Duplicate / Copy out of a group) multiplied an opacity written as a percentage by the text, leaving
+    // `opacity="NaN"` (checkDrawing's `bad-number`). Every renderer ignores it, so dropping it leaves the picture as drawn.
+    name: 'nan-opacity',
+    run: (source) => source.replace(/<[a-zA-Z](?:[^<>"']|"[^"]*"|'[^']*')*>/g, (tag) => tag.replace(/\sopacity="NaN"/, ''))
+  },
+  {
     // Pasting text that was a JSON array but not the editor's clipboard (copied from a note) built an empty <undefined>
     // element per entry into the drawing (checkDrawing's `undefined-element`). Removes them.
     name: 'undefined-element',

@@ -159,6 +159,7 @@
 | `pen-input.ts` | Pen input: what the mouse events a tool is driven by do not carry |
 | `pen-tool.ts` | The Pen tool (mode `path`), a registered tool (`tool-registry.ts`) over the pure draft in `pen-draft.ts` |
 | `pencil-tool.ts` | The Pencil (mode `fhpath`): a registered tool (`tool-registry.ts`) drawing a freehand stroke, fitted to as few cubics as stay within the stroke's fidelity (`path-fit.ts`) |
+| `percent-opacity.ts` | The opacities of loaded content that a file writes as a percentage, restated as numbers: every reader (the Opacity field, Ungroup's product of a group's opacity and its child's) reads a number |
 | `placement.ts` | The placement policy (roadmap R12): where an element's position, size and turn are written, and what a move writes |
 | `planar-map.ts` | Planar map: the faces of an arrangement of shapes, the one geometry kernel behind the Pathfinder operations (`pathfinder.ts`) and the Shape Builder (`shape-builder.ts`) |
 | `pointer-intent.ts` | What a press means, decided in one place (roadmap R10): a press that moves less than `DRAG_PX` screen pixels from where it went down is a click; one that gets that far is a drag, and stays one |

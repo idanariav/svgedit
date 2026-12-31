@@ -1902,6 +1902,17 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   }
 
   /**
+   * Moves the opacity of each selected object by `delta` from what it is drawn with (a step of a mixed selection).
+   */
+  stepOpacity (delta: number): void {
+    const edits = this.getSelectedElements().filter((el): el is Element => Boolean(el)).flatMap((el) => {
+      const next = Math.min(1, Math.max(0, Math.round((drawnOpacity(el) + delta) * 10000) / 10000))
+      return next === drawnOpacity(el) ? [] : opacityEdits(el, next)
+    })
+    this.setElementsAttributes('Change opacity', edits.map(({ el, value }) => ({ el, attrs: { opacity: value } })))
+  }
+
+  /**
    * @returns The opacity (0..1) the object is drawn with, as the Opacity field shows it
    */
   getDrawnOpacity (el: Element): number {

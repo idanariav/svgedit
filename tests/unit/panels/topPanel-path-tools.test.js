@@ -22,7 +22,7 @@ const { hasVisibleStroke } = await import('../../../packages/svgcanvas/core/path
 const buildContainer = () => {
   const container = document.createElement('div')
   const ids = [
-    'se-cmenu_canvas', 'angle', 'blur', 'selected_x', 'selected_y', 'stroke_linejoin', 'stroke_linecap', 'stroke_width', 'stroke_style',
+    'se-cmenu_canvas', 'angle', 'blur', 'opacity', 'selected_x', 'selected_y', 'stroke_linejoin', 'stroke_linecap', 'stroke_width', 'stroke_style',
     'tool_undo', 'tool_redo', 'selLayerNames', 'rect_rx', 'rect_width', 'rect_height', 'arrange_switch'
   ]
   ids.forEach((id) => {
@@ -65,6 +65,7 @@ const makeTopPanel = (container, elem, { angle = 0, multi = null } = {}) => {
     multiselected: !!multi,
     configObj: { curConfig: { baseUnit: 'px' } },
     svgCanvas: {
+      getDrawnOpacity: () => 1,
       getRotationAngle: () => angle,
       setRotationAngle: () => {},
       getBlur: () => 0,

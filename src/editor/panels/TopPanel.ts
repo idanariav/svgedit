@@ -153,6 +153,7 @@ class TopPanel {
   /** Updates the context panel tools based on the selected element (see topPanelContext.js). */
   updateContextPanel (): void {
     updateContextPanel(this)
+    if (this.editor.multiselected) this.updateMultiOpacity(this.editor.svgCanvas.getSelectedElements())
     this.updateGrayscaleButton()
     this.updateStrokeStyleLists()
   }
@@ -1129,6 +1130,7 @@ class TopPanel {
       bp.handleStrokeAttr('stroke-linecap', evt)
     )
     $req('opacity').addEventListener('change', e => bp.handleOpacity(e))
+    $req('opacity').addEventListener('step', e => bp.changeOpacityStep(e))
     initBlendModeRow(this.editor)
     initAppearancePanel(this.editor)
 

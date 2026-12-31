@@ -139,6 +139,12 @@ class BottomPanel {
     this.editor.svgCanvas.setStrokeAttr(type, value)
   }
 
+  /** A step of a blank (mixed) opacity field: each selected object moves by the step (in percent) from its own. */
+  changeOpacityStep (e: Event) {
+    e.preventDefault()
+    this.editor.svgCanvas.stepOpacity((e as CustomEvent<{ delta: number }>).detail.delta / 100)
+  }
+
   handleOpacity (evt: Event) {
     const val = Number.parseInt((evt.currentTarget as HTMLInputElement).value.split('%')[0])
     if (Number.isNaN(val)) return // a blank field (mixed opacities) is not a value

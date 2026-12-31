@@ -13,6 +13,7 @@ import type { LoadReport } from './load-report.ts'
 import { keptStyleDeclarations } from './transparency.ts'
 import { normalizeTextSpace } from './text-space.ts'
 import { cssTransformToAttr } from './transform-origin.ts'
+import { restatePercentOpacity } from './percent-opacity.ts'
 
 const REVERSE_NS = getReverseNS()
 /** What a CSS `transform` needs to draw as it did, beside it in the `style`. */
@@ -349,6 +350,8 @@ export const sanitizeSvg = (node: Element, report?: LoadReport): void => {
         else node.removeAttribute('style')
       }
     }
+
+    restatePercentOpacity(node) // after the style, which may have written one
 
     if (flatTransform) node.setAttribute('transform', flatTransform)
     else if (flatTransform === '') node.removeAttribute('transform') // `transform: none`

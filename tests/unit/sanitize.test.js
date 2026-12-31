@@ -262,4 +262,12 @@ describe('sanitize', function () {
     expect(rect.hasAttribute('style')).toBe(false)
     expect(styled('rect', { style: 'transform: none', transform: 'translate(1 2)' }).hasAttribute('transform')).toBe(false)
   })
+
+  it('sanitizeSvg() reads a percentage opacity as a number, from the attribute or the style', function () {
+    const rect = styled('rect', { opacity: '50%', 'stroke-opacity': ' 100% ', style: 'fill-opacity: 25%' })
+    expect(rect.getAttribute('opacity')).toBe('0.5')
+    expect(rect.getAttribute('stroke-opacity')).toBe('1')
+    expect(rect.getAttribute('fill-opacity')).toBe('0.25')
+    expect(styled('rect', { opacity: '0.4' }).getAttribute('opacity')).toBe('0.4')
+  })
 })
