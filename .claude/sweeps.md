@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Text attributes (restyling a whole text that has styled words, colour with characters selected, rich text writes on a text on a path) | 2026-12-31 | text-attrs.ts, text-style.ts, text-runs.ts | 4f086b22 |
 | Main menu (rows from the keyboard, the shortcut each row shows, every entry pressed with Enter) | 2026-12-31 | seMenu.ts, seMenuItem.ts, MainMenu.ts (menu rows) | 9df18b25 |
 | Pencil freehand strokes (a click or wobble with the Pencil, redrawing and carrying on the selected path, where a stroke beside it starts) | 2026-12-31 | freehand-stroke.ts, pencil-tool.ts | b9d07175 |
 | Favorites and the pick lists it shares (the dialog, Escape and reopening, what Command Search and the Hotkey Manager offer) | 2026-12-30 | favorites.ts, favoriteActions.ts, favoritesDialog.ts, hotkeyDialog.ts (open / close) | acc5ad23 |
