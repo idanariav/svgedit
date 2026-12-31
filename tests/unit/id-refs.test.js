@@ -45,3 +45,13 @@ describe('copied elements', () => {
     expect(line.attributes).toHaveLength(1)
   })
 })
+
+describe('remapReferences in a style sheet', () => {
+  it('points a rule\'s url() at the copy, and leaves the rest of the rule', () => {
+    const svg = new DOMParser().parseFromString(
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>.s{fill:url(#a);stroke:url("#z") #aaa}<![CDATA[.t{filter:url( \'#b\' )}]]></style></svg>',
+      'image/svg+xml').documentElement
+    remapReferences([svg], map)
+    expect(svg.querySelector('style').textContent).toBe('.s{fill:url(#a1);stroke:url("#z") #aaa}.t{filter:url(#b2)}')
+  })
+})

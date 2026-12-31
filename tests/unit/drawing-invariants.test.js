@@ -33,6 +33,7 @@ describe('checkDrawing', () => {
     expect(codes(wrap('<rect id="a" style="filter:url(#nope)"/>'))).toEqual(['dangling-ref'])
     expect(codes(wrap('<use id="u" href="#nope"/>'))).toEqual(['dangling-ref'])
     expect(codes(wrap('<use id="u" xlink:href="#nope"/>'))).toEqual(['dangling-ref'])
+    expect(codes(wrap('<rect id="a" class="s"/>', '<defs><style>.s{fill:url(#nope)}</style></defs>'))).toEqual(['dangling-ref'])
   })
 
   it('does not flag external references or unused defs', () => {

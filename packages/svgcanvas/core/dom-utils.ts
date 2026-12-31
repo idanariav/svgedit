@@ -337,6 +337,13 @@ export const remapReferences = (rootEls: Element[], idMap: IdMap): void => {
       // the Attr's own value, so a namespaced attribute keeps its namespace
       if (next !== attr.value) attr.value = next
     }
+    // a `<style>` sheet's rules name paint servers too (`.st0 { fill: url(#id) }`)
+    if (el.localName === 'style') {
+      for (const text of Array.from(el.childNodes).filter((n) => n.nodeType === 3 || n.nodeType === 4)) {
+        const next = remapRefValue('style', text.nodeValue ?? '', idMap)
+        if (next !== text.nodeValue) text.nodeValue = next
+      }
+    }
     Array.from(el.children).forEach(visit)
   }
   rootEls.forEach((root) => { if (root) visit(root) })

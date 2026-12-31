@@ -43,3 +43,63 @@ test.describe('Pasting an external SVG keeps its resources out of the layer', ()
     expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean).map((el) => el.localName).sort())).toEqual(['g', 'rect'])
   })
 })
+
+// Resources the import and the ungroup used to lose: a gradient in a <defs> nested in the file's <defs>, a gradient a
+// <style> class rule paints with (Illustrator's "style elements" export; the ids are renamed on import), and the <defs>
+// and masks of a nested group, which an ungroup put in the layer.
+const NS = 'xmlns="http://www.w3.org/2000/svg" width="200" height="100"'
+const GRADIENT = '<linearGradient id="a"><stop offset="0" stop-color="red"/></linearGradient>'
+
+const paste = (page, svg) => page.evaluate((svg) => {
+  const e = window.svgEditor
+  e.$container.focus()
+  const clipboardData = new DataTransfer()
+  clipboardData.setData('text/plain', svg)
+  e.$container.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+}, svg)
+
+// The saved file, read back on its own: the fill the pasted rect's paint resolves to in it, and the findings
+const savedPaint = (page) => page.evaluate(() => {
+  const canvas = window.svgEditor.svgCanvas
+  const doc = new DOMParser().parseFromString(canvas.getSvgString(), 'image/svg+xml')
+  const rect = doc.querySelector('rect[width="50"]')
+  const css = Array.from(doc.querySelectorAll('style'), (s) => s.textContent).join('')
+  const ref = /url\(\s*["']?#([^)"']+)/.exec(rect.getAttribute('fill') || css)?.[1]
+  return {
+    gradient: doc.querySelector(`[id="${ref}"]`)?.localName ?? null,
+    findings: canvas.checkDrawing().map((f) => f.code)
+  }
+})
+
+test.describe('An imported file keeps its paint and its resources stay out of the layer', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+  })
+
+  test('a gradient in a <defs> nested in <defs> survives the paste', async ({ page }) => {
+    await paste(page, `<svg ${NS}><defs><defs>${GRADIENT}</defs></defs><rect width="50" height="50" fill="url(#a)"/></svg>`)
+    expect(await savedPaint(page)).toEqual({ gradient: 'linearGradient', findings: [] })
+  })
+
+  test('a gradient painted by a <style> class rule survives the paste and the save', async ({ page }) => {
+    await paste(page, `<svg ${NS}><style>.s{fill:url(#a)}</style>${GRADIENT}<rect class="s" width="50" height="50"/></svg>`)
+    expect(await savedPaint(page)).toEqual({ gradient: 'linearGradient', findings: [] })
+  })
+
+  test('ungrouping a nested group moves its <defs> and mask to the drawing\'s <defs>, in one undo step', async ({ page }) => {
+    await paste(page, `<svg ${NS}><g><defs>${GRADIENT}</defs><mask id="m"><rect width="9" height="9" fill="#fff"/></mask>` +
+      '<rect width="50" height="50" fill="url(#a)"/></g><rect width="5" height="5"/></svg>')
+    await page.evaluate(() => window.svgEditor.commands.run('tool_ungroup'))
+    await page.evaluate(() => {
+      const canvas = window.svgEditor.svgCanvas
+      canvas.selectOnly([canvas.getSelectedElements().find((el) => el?.localName === 'g')])
+    })
+    const before = await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())
+    await page.evaluate(() => window.svgEditor.commands.run('tool_ungroup'))
+    expect(await layerKids(page)).toEqual(['title', 'rect', 'rect'])
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean).map((el) => el.localName))).toEqual(['rect'])
+    expect(await savedPaint(page)).toEqual({ gradient: 'linearGradient', findings: [] })
+    await page.evaluate(() => window.svgEditor.commands.run('tool_undo'))
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())).toBe(before)
+  })
+})

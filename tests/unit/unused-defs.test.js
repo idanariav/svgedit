@@ -19,6 +19,12 @@ describe('unused defs', () => {
     expect(ids(root)).toEqual(['used'])
   })
 
+  it('keeps what only a style sheet paints with', () => {
+    const root = svg('<defs><style>.s{fill:url(#css)}</style><linearGradient id="css"/></defs><rect class="s"/>')
+    purgeUnusedDefs(root)
+    expect(ids(root)).toEqual(['css'])
+  })
+
   it('keeps what the file itself held unused, and what that inherits from', () => {
     const root = doc()
     root.setAttribute(KEPT_DEFS_ATTR, 'child spare')

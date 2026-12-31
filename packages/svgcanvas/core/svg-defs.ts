@@ -18,6 +18,7 @@ import {
 } from './math.ts'
 import { isWebkit } from '../common/browser.ts'
 import { NS } from './namespaces.ts'
+import { urlRefs } from './id-refs.ts'
 import { PATTERN_ATTR } from './pattern-paint.ts'
 
 /** The members `svg-defs.ts` gives its canvas. */
@@ -48,6 +49,8 @@ export const unusedDefs = (root: Element): Element[] => {
     // gradients can refer to other gradients
     const href = getHref(el)
     if (href?.startsWith('#')) used.add(href.slice(1))
+    // a style sheet's rules paint with them too (another program's `.st0 { fill: url(#id) }`)
+    if (el.localName === 'style') urlRefs(el.textContent ?? '').forEach((id) => used.add(id))
   }
   const defs = Array.from(root.getElementsByTagNameNS(NS.SVG, 'defs'))
   return defs.flatMap(def => Array.from(def.querySelectorAll(DEF_KINDS)))

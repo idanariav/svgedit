@@ -257,7 +257,8 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
         }
       }
     }
-    const style = el.getAttribute('style')
+    // the style attribute, or a <style> sheet's rules
+    const style = tag === 'style' ? el.textContent : el.getAttribute('style')
     if (style) {
       for (const m of style.matchAll(URL_RE)) {
         if (!ids.has(m[1])) add('dangling-ref', `<${tag}> style references a missing element #${m[1]}`, el)

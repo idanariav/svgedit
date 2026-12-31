@@ -117,8 +117,16 @@ Done: a group takes its front-most member's place (`wrapIds`), Ungroup takes eve
 - Done: converting an imported `<use>` to a group moves the file's `<defs>` / `<style>` / referenced masks, clips, filters,
   gradients into the drawing's `<defs>` and drops metadata, comments and id-less masks (checkDrawing `resource-in-layer`,
   repair entry of the same name).
-- **A plain group that holds a `<defs>` or a mask** (a loaded file's own group, not an import) still releases it into the layer
-  on Ungroup: run `hoistResources` in `ungroupSelectedElement` too (both its model path and its DOM path).
+- Done: Ungroup of a group that holds a `<defs>`, a mask or a gradient (a nested group of an import, a loaded file's own
+  group) moves them to the drawing's `<defs>` too (`releaseGroup` runs `hoistResources`). The repair entry
+  `resource-in-layer` only drops the empty ones: one with content that an earlier Ungroup put in a layer is reported, not moved.
+- Done: a `url(#id)` in a `<style>` rule follows a renamed id (`remapReferences`), keeps its definition through a save
+  (`unusedDefs`) and is checked (`dangling-ref`).
+- **An imported file's style sheet stays a style sheet**, so it applies to the whole drawing: two imports that both name a
+  class `.st0` restyle each other, `#id` selectors are not renamed with the ids, and Duplicate / Copy / the shape library
+  carry neither the rules nor what only a rule paints with. VectorCraft resolves the cascade onto each object at import
+  (`crates/svg/src/import.rs`): writing the computed properties as attributes and dropping the sheet would end the whole
+  family, but changes what an import writes, so decide first.
 - **Ungroup drops the group's `mask` / `clip-path`**: an Excalidraw label group masked out of an arrow loses the cut-out when it
   is ungrouped (`pushGroupProperty` pushes opacity and filters down, not masks). Push the mask to each child, or keep the
   group masked and refuse to ungroup it.

@@ -18,6 +18,9 @@ const URL_REF = /url\(\s*(["']?)#([^)"'\s]+)\1\s*\)/g
 
 export type IdMap = Readonly<Record<string, string>>
 
+/** The ids named by the `url(#id)`s in a value or a style sheet's text. */
+export const urlRefs = (value: string): string[] => Array.from(value.matchAll(URL_REF), (match) => match[2])
+
 const has = (idMap: IdMap, id: string): boolean => Object.prototype.hasOwnProperty.call(idMap, id)
 const renamed = (id: string, idMap: IdMap): string => (has(idMap, id) ? idMap[id] : id)
 

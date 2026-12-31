@@ -18,6 +18,13 @@ describe('hoistResources', () => {
     expect(names(findById(out, 'inner'))).toEqual(['defs'])
   })
 
+  it('gives up what a <defs> nested in a <defs>, or a wrapper with no id, holds', () => {
+    const root = model('<defs><defs><linearGradient id="a"/><defs><filter id="f"/></defs></defs><g><path id="p"/></g><g/></defs><rect id="r"/>')
+    const out = hoistResources(root, 'g')
+    expect(names(findById(out, 'd'))).toEqual(['linearGradient#a', 'filter#f', 'g'])
+    expect(names(findById(out, 'g'))).toEqual(['rect#r'])
+  })
+
   it('leaves a group of shapes, or a missing group, as it is (the same root)', () => {
     const root = model('<rect id="a"/><title>t</title><path id="b"/>')
     expect(hoistResources(root, 'g')).toBe(root)

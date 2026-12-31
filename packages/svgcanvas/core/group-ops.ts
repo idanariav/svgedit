@@ -9,7 +9,7 @@
 import { NS } from './namespaces.ts'
 import { clearAlignBoxMarks, dropAlignBoxMarks } from './align-box.ts'
 import { reparentEdit } from './object-state.ts'
-import { hoistResources } from './hoist-resources.ts'
+import { hoistResources, isResourceName } from './hoist-resources.ts'
 import { inheritFromGroup, paintHandedDown, UNPAINTED } from './inherited-paint.ts'
 import { nestingIssue } from './group-depth.ts'
 import { blendModeOf, isIsolated, styleWith } from './transparency.ts'
@@ -167,7 +167,8 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     for (let i = 0; i < len; i++) {
       const elem = children[i] as Element
 
-      if (elem.nodeType !== 1 || UNPAINTED.has(elem.localName)) {
+      // a resource moves to the drawing's <defs> (`releaseGroup`): nothing of the group's goes onto it
+      if (elem.nodeType !== 1 || UNPAINTED.has(elem.localName) || isResourceName(elem.localName)) {
         continue
       }
 
@@ -558,18 +559,19 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
 
   /**
    * Take one group (`g`, or an `a` anchor) apart: its properties go down to its children, which take its place in the order they
-   * had, and it goes. Does not touch the selection.
+   * had, and it goes. Its resources (a `<defs>`, a mask, a gradient) go to the drawing's `<defs>` (`hoist-resources.ts`).
+   * Does not touch the selection.
    * @returns the children, in order
    */
   const releaseGroup = (group: Element): Element[] => {
-    const kids = Array.from(group.children).filter((c) => c.tagName !== 'title')
+    const kids = Array.from(group.children).filter((c) => c.tagName !== 'title' && !isResourceName(c.localName))
     // The properties go down to the children (measuring, still DOM work), then the model drops the group: one step
     let children: Element[] = []
     svgCanvas.transact('Ungroup Elements', () => {
       pushGroupProperty(group as SVGGElement)
       // the children leave the group: an alignment box mark would mean nothing (or the wrong thing in a later group)
       svgCanvas.snapshotHistory.edit('Ungroup Elements', (root) =>
-        unwrapId(inheritFromGroup(group.id)(clearAlignBoxMarks(group)(root)), group.id))
+        unwrapId(hoistResources(inheritFromGroup(group.id)(clearAlignBoxMarks(group)(root)), group.id), group.id))
       children = kids.map((c) => svgCanvas.getElement(c.id)).filter((c): c is Element => Boolean(c))
     })
     return children
