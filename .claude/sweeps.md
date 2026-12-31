@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Opacity field and group opacity (a mixed selection stepped by arrows, percentage opacity in a file, ungrouping such a group) | 2026-12-31 | group-opacity.ts, BottomPanel.ts (opacity) | 34c0377e |
 | Placing a new text with the Text tool (a text left empty, a press that is interrupted, click or drag with snapping, the box inside a group) | 2026-12-31 | event-text-create.ts, text-actions.ts (leaving a new text) | 273a172c |
 | Text attributes (restyling a whole text that has styled words, colour with characters selected, rich text writes on a text on a path) | 2026-12-31 | text-attrs.ts, text-style.ts, text-runs.ts | 4f086b22 |
 | Main menu (rows from the keyboard, the shortcut each row shows, every entry pressed with Enter) | 2026-12-31 | seMenu.ts, seMenuItem.ts, MainMenu.ts (menu rows) | 9df18b25 |
