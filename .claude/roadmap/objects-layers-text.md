@@ -47,6 +47,7 @@ Done: a tree under each layer (objects and plain groups, front to back; layers o
 
 Done (from a comparison with VectorCraft's layer engine): layers addressable by element (and the panel keyed by layer id), the `layersOf` target rule with the panel's highlighted layers, Merge Selected (into the last highlighted), Flatten Artwork, Reverse Order, Release to Layers (sequence and build), Collect in New Layer, Hide / Lock Others and Show / Unlock All, colour labels, outline view, `isLockedWithin` for moves, the `layer-name-duplicate` check, all in the layers context menu. Remaining:
 - **Not in the tablet shell** (it has its own layers UI), and no keyboard shortcuts bound (the commands are in the picker and favorites).
+- **Collect in New Layer and Move to Layer do not carry the old layer's look**: an object leaving a faded or painted layer takes the new layer's (Merge and Flatten do carry it, `dissolveLook`).
 - **Release to Layers makes top-level layers**, not sublayers (SVG has no standard for them), and works on a layer, not on a group.
 - **Colour labels are shown on the row only** (a stripe on the name), not on the selection outline of the layer's objects; the outline view is not saved with the drawing.
 - **Not ported on purpose**: sublayers, printable and layer clip masks, dim images.

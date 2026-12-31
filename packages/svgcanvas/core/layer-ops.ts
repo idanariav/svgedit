@@ -8,7 +8,7 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { removeIds, withChildren, moveNextTo, moveToEnd, setAttrsById, appendIdsTo, mergeInto } from './model/edit.ts'
+import { removeIds, withChildren, moveNextTo, moveToEnd, setAttrsById, appendIdsTo } from './model/edit.ts'
 import { element, text } from './model/node.ts'
 import Layer from './layer.ts'
 import type { LayerRef } from './layer.ts'
@@ -44,8 +44,8 @@ export interface LayerOpsApi {
   setAllLayersMode(bAllLayers: boolean): void
   getAllLayersMode(): boolean
   moveSelectedToLayer(layerName: LayerRef): boolean
-  mergeLayer(): void
-  mergeAllLayers(): void
+  mergeLayer(): string | null
+  mergeAllLayers(): string | null
 }
 
 export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
@@ -382,38 +382,29 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     return true
   }
 
-  /** Merge the current layer into the one below it (through the model); the one below becomes current. */
-  const mergeOne = (): void => {
+  /** Merge the current layer into the one below it, which becomes current. Returns why it cannot, or null. */
+  const mergeLayer = (): string | null => {
     const drawing = svgCanvas.getCurrentDrawing()
     const cur = drawing.getCurrentLayer()
     const index = drawing.indexCurrentLayer()
-    if (!cur || index < 1) return
+    if (!cur || index < 1) return null
     // the layer below, not the element before: a <defs> or <style> may sit between two layers
     const prev = drawing.all_layers[index - 1].getGroup()
-    for (const g of [cur, prev]) if (!g.id) g.id = svgCanvas.getNextId('layer') // the model addresses elements by id
-    const objects = Array.from(cur.children).filter((c) => c.localName !== 'title').map((el) => ({ el, to: prev }))
-    svgCanvas.transact('Merge Layer', () => {
-      reparentEdit(svgCanvas, 'Merge Layer', objects, (root) => mergeInto(root, cur.id, prev.id))
-    })
-    drawing.identifyLayers()
-    drawing.setCurrentLayer(drawing.all_layers[index - 1].getGroup())
+    const issue = svgCanvas.mergeIssue([prev, cur], prev)
+    if (!issue) svgCanvas.mergeLayers([prev, cur], prev)
+    return issue
   }
 
-  const mergeLayer = (): void => {
-    mergeOne()
-    svgCanvas.clearSelection()
-    svgCanvas.leaveContext()
-    svgCanvas.changeSvgContent()
-  }
-
-  /** Merge every layer into the bottom one. Comment layers stay as they are: their notes are not art. */
-  const mergeAllLayers = (): void => {
+  /** Merge every layer into the bottom one. Comment layers stay as they are: their notes are not art. Returns why it cannot, or null. */
+  const mergeAllLayers = (): string | null => {
     const drawing = svgCanvas.getCurrentDrawing()
     const art = (drawing.all_layers as Array<{ getGroup(): SVGGElement, isCommentLayer(): boolean }>)
       .filter((l) => !l.isCommentLayer()).map((l) => l.getGroup())
     // with no refs, `mergeLayers` would take the selection's layers, comment layers among them
-    if (art.length < 2) return
-    svgCanvas.transact('Merge all Layers', () => { svgCanvas.mergeLayers(art) })
+    if (art.length < 2) return null
+    const issue = svgCanvas.mergeIssue(art)
+    if (!issue) svgCanvas.transact('Merge all Layers', () => { svgCanvas.mergeLayers(art) })
+    return issue
   }
 
   return {

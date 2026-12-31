@@ -12,6 +12,7 @@
 import type SvgCanvas from '../svgcanvas.ts'
 import Layer, { layerColorLabel, layerColorValue, layerLike } from './layer.ts'
 import type { LayerRef } from './layer.ts'
+import { bakeableLook, dissolveLook, hasWholeLook } from './inherited-paint.ts'
 import { appendIdsTo, mergeInto, removeIds, reverseIds, setAttrsById } from './model/edit.ts'
 import { isPanelObject, reparentEdit } from './object-state.ts'
 
@@ -23,10 +24,15 @@ export interface LayerBatchApi {
    */
   layersOf(refs?: LayerRef[]): SVGGElement[]
   /**
-   * Merge the layers into `into` (default: the bottom-most of them), every layer's art kept in its stacking order (one undo
-   * step). False with fewer than two layers, or when `into` is not one of them.
+   * Merge the layers into `into` (default: the bottom-most of them), every layer's art kept in its stacking order and looking
+   * as it did: a hidden, faded or painted layer hands that to its own objects (one undo step). False with fewer than two
+   * layers, when `into` is not one of them, or when `mergeIssue` gives a reason.
    */
   mergeLayers(refs?: LayerRef[], into?: LayerRef): boolean
+  /** Why `mergeLayers` refuses these layers, or null. */
+  mergeIssue(refs?: LayerRef[], into?: LayerRef): string | null
+  /** Why `flattenLayers` refuses this layer, or null. */
+  flattenIssue(ref?: LayerRef): string | null
   /**
    * Release to Layers: each object of the layer (default: the current one) goes into a layer of its own, named
    * `<layer> <n>`, stacked where the layer was (the layer goes when it is left empty). `build`: each new layer holds copies of
@@ -45,6 +51,7 @@ export interface LayerBatchApi {
   /**
    * Flatten the artwork: every other visible layer goes into `ref`'s layer (default: the current layer) in its stacking
    * order; hidden layers are deleted with their art; comment layers (tracing templates among them) stay. One undo step.
+   * False when there is nothing to flatten or `flattenIssue` gives a reason.
    */
   flattenLayers(ref?: LayerRef): boolean
   /** Reverse the order of the layers (the ones in between stay where they are; one undo step). False with fewer than two. */
@@ -114,13 +121,17 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
     const stack = groupsOfDrawing()
     const at = stack.indexOf(target)
     const into = withId(target)
-    const todo = stack.filter((g) => others.includes(g)).map((g) => ({ id: withId(g), hidden: drop && g.getAttribute('display') === 'none', below: stack.indexOf(g) < at }))
+    const todo = stack.filter((g) => others.includes(g)).map((g) => ({ id: withId(g), hidden: drop && isHidden(g), below: stack.indexOf(g) < at }))
+    // layers that look alike merge as they are; else each hands its look to its own objects before they meet
+    const meeting = [target, ...others.filter((g) => !(drop && isHidden(g)))]
+    const differ = new Set(meeting.map(bakeableLook)).size > 1 || meeting.some((g) => Number(g.getAttribute('opacity') || 1) !== 1)
+    const looks = differ ? meeting.map(withId) : []
     // the merged layers' objects stay where they are drawn, whatever transform either layer carries
-    const kept = stack.filter((g) => others.includes(g) && !(drop && g.getAttribute('display') === 'none'))
+    const kept = stack.filter((g) => others.includes(g) && !(drop && isHidden(g)))
       .flatMap((g) => Array.from(g.children).filter((c) => c.localName !== 'title').map((el) => ({ el, to: target })))
     svgCanvas.transact(label, () => {
       reparentEdit(svgCanvas, label, kept, (root) => {
-        let out = root
+        let out = looks.reduce((r, id) => dissolveLook(id)(r), root)
         for (const { id, hidden, below } of [...todo.filter((t) => t.below).reverse(), ...todo.filter((t) => !t.below)]) {
           out = hidden ? removeIds(out, [id]) : mergeInto(out, id, into, below ? 'start' : 'end')
         }
@@ -130,21 +141,55 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
     settle(target)
   }
 
-  const mergeLayers = (refs?: LayerRef[], into?: LayerRef): boolean => {
+  const isHidden = (g: Element): boolean => g.getAttribute('display') === 'none'
+  const isComment = (g: Element): boolean => !!drawing().layerOf(g)?.isCommentLayer()
+
+  /** Why art of these layers cannot meet in `target`: notes would be exported (or art not), or one layer's effect would spread. */
+  const meetIssue = (target: Element, others: Element[]): string | null => {
+    if (others.some((g) => isComment(g) !== isComment(target))) return 'A comment layer can’t be merged with a drawing layer'
+    return [target, ...others].some(hasWholeLook) ? 'A layer with a clip, mask, filter or blend mode can’t be merged' : null
+  }
+
+  /** The layers a merge takes and the one it goes into, or null when there are not two with `into` among them. */
+  const mergePlan = (refs?: LayerRef[], into?: LayerRef): { target: SVGGElement, others: SVGGElement[] } | null => {
     const layers = layersOf(refs)
-    if (layers.length < 2) return false
+    if (layers.length < 2) return null
     const target = into === undefined ? layers[0] : resolve([into])[0]
-    if (!target || !layers.includes(target)) return false
-    mergeEdit('Merge Layers', target, layers.filter((g) => g !== target))
+    return target && layers.includes(target) ? { target, others: layers.filter((g) => g !== target) } : null
+  }
+
+  const mergeIssue = (refs?: LayerRef[], into?: LayerRef): string | null => {
+    const plan = mergePlan(refs, into)
+    return plan && meetIssue(plan.target, plan.others)
+  }
+
+  const mergeLayers = (refs?: LayerRef[], into?: LayerRef): boolean => {
+    const plan = mergePlan(refs, into)
+    if (!plan || meetIssue(plan.target, plan.others)) return false
+    mergeEdit('Merge Layers', plan.target, plan.others)
     return true
   }
 
-  const flattenLayers = (ref?: LayerRef): boolean => {
+  const flattenPlan = (ref?: LayerRef): { target: SVGGElement, others: SVGGElement[] } | null => {
     const target = ref !== undefined ? resolve([ref])[0] : drawing().getCurrentLayer()
-    if (!target) return false
-    const others = groupsOfDrawing().filter((g) => g !== target && !(drawing().layerOf(g)?.isCommentLayer()))
-    if (!others.length) return false
-    mergeEdit('Flatten Artwork', target, others, true)
+    if (!target) return null
+    const others = groupsOfDrawing().filter((g) => g !== target && !isComment(g))
+    return others.length ? { target, others } : null
+  }
+
+  const flattenIssue = (ref?: LayerRef): string | null => {
+    const plan = flattenPlan(ref)
+    if (!plan) return null
+    if (isComment(plan.target)) return 'Flatten into a drawing layer, not a comment layer'
+    // hidden layers are discarded, so flattening into one would hide the whole drawing
+    if (isHidden(plan.target)) return 'Show the layer before flattening into it'
+    return meetIssue(plan.target, plan.others.filter((g) => !isHidden(g)))
+  }
+
+  const flattenLayers = (ref?: LayerRef): boolean => {
+    const plan = flattenPlan(ref)
+    if (!plan || flattenIssue(ref)) return false
+    mergeEdit('Flatten Artwork', plan.target, plan.others, true)
     return true
   }
 
@@ -267,5 +312,5 @@ export const createLayerBatch = (canvas: SvgCanvas): LayerBatchApi => {
     return true
   }
 
-  return { layersOf, mergeLayers, releaseToLayers, setLayersColor, getLayerColor, setLayersOutline, getLayerOutline, flattenLayers, reverseLayers, collectInNewLayer, setOtherLayersVisible, setOtherLayersLocked }
+  return { layersOf, mergeIssue, flattenIssue, mergeLayers, releaseToLayers, setLayersColor, getLayerColor, setLayersOutline, getLayerOutline, flattenLayers, reverseLayers, collectInNewLayer, setOtherLayersVisible, setOtherLayersLocked }
 }

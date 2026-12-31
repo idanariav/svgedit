@@ -218,6 +218,39 @@ describe('layer batch operations (layer-batch.ts)', () => {
     expect(canvas.undoMgr.getUndoStackSize()).toBe(0)
   })
 
+  it('mergeLayers: a hidden, faded or painted layer hands its look to its own objects, one undo step', () => {
+    const [l1, l2] = layers()
+    l1.setAttribute('opacity', '0.5')
+    l2.setAttribute('display', 'none')
+    l2.setAttribute('fill', 'blue')
+    l2.querySelector('#c').removeAttribute('fill')
+    canvas.undoMgr.resetUndoStack()
+    expect(canvas.mergeLayers(['L1', 'L2'])).toBe(true)
+    const merged = layers()[0]
+    expect(['opacity', 'display', 'fill'].filter((name) => merged.hasAttribute(name))).toEqual([])
+    expect(merged.querySelector('#a').getAttribute('opacity')).toBe('0.5')
+    expect(merged.querySelector('#c').getAttribute('opacity')).toBe(null)
+    expect(merged.querySelector('#c').getAttribute('display')).toBe('none')
+    expect(merged.querySelector('#c').getAttribute('fill')).toBe('blue')
+    expect(canvas.undoMgr.getUndoStackSize()).toBe(1)
+  })
+
+  it('mergeLayers and flattenLayers refuse what would change the export or the drawing', () => {
+    const [, l2, l3] = layers()
+    drawing().setLayerComment(l2, true)
+    expect(canvas.mergeIssue(['L1', 'L2'])).toContain('comment layer')
+    expect(canvas.mergeLayers(['L1', 'L2'])).toBe(false)
+    expect(canvas.flattenIssue(l2)).toContain('comment layer')
+    expect(canvas.flattenLayers(l2)).toBe(false)
+    canvas.setLayerVisibility(l3, false)
+    expect(canvas.flattenIssue(l3)).toContain('Show the layer')
+    expect(canvas.flattenLayers(l3)).toBe(false)
+    l3.setAttribute('filter', 'url(#f)')
+    expect(canvas.mergeIssue(['L1', 'L3'])).toContain('filter')
+    expect(canvas.mergeLayers(['L1', 'L3'])).toBe(false)
+    expect(names()).toEqual(['L1', 'L2', 'L3'])
+  })
+
   it('flattenLayers: lower art goes behind, upper art in front, hidden layers are deleted, comment layers stay', () => {
     canvas.createLayer('L4'); rect('f')
     drawing().setLayerComment('L4', true)

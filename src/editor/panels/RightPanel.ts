@@ -236,14 +236,21 @@ class RightPanel {
       case 'merge_down':
         this.mergeLayer()
         break
-      case 'merge_all':
-        this.editor.svgCanvas.mergeAllLayers()
+      case 'merge_all': {
+        const issue = this.editor.svgCanvas.mergeAllLayers()
+        if (issue) seAlert(issue)
         this.updateContextPanel()
         this.populateLayers()
         break
+      }
       case 'command':
-        // a batch layer command: a refusal (its gate says why) is the menu item doing nothing
-        try { this.editor.commands.run(e.detail.command, e.detail.params ?? {}) } catch { /* disabled */ }
+        // a batch layer command: a refusal (its gate says why) is the menu item doing nothing, except for a merge
+        try {
+          this.editor.commands.run(e.detail.command, e.detail.params ?? {})
+        } catch (err) {
+          // a merge that is refused says why: what it protects (notes, a hidden layer) is not on screen
+          if (['layer_merge_selected', 'layer_flatten'].includes(e.detail.command)) seAlert((err as Error).message)
+        }
         break
     }
   }
@@ -508,7 +515,8 @@ class RightPanel {
     ) {
       return
     }
-    this.editor.svgCanvas.mergeLayer()
+    const issue = this.editor.svgCanvas.mergeLayer()
+    if (issue) seAlert(issue)
     this.updateContextPanel()
     this.populateLayers()
   }

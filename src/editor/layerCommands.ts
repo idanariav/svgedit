@@ -48,12 +48,15 @@ export const registerLayerCommands = (commands: CommandRegistry): void => {
     })
   }
   add('layer_merge_selected', 'layers.merge_selected',
-    (editor, params) => targetsOf(editor, params).length > 1 ? true : 'Select objects on two or more layers first',
+    (editor, params) => targetsOf(editor, params).length > 1
+      ? editor.svgCanvas.mergeIssue(targetsOf(editor, params), intoOf(editor, params)) ?? true
+      : 'Select objects on two or more layers first',
     (editor, params) => editor.svgCanvas.mergeLayers(targetsOf(editor, params), intoOf(editor, params)), MERGE_PARAMS)
   add('layer_release_to_layers', 'layers.release',
     (editor, params) => targetsOf(editor, params)[0]?.querySelectorAll(':scope > :not(title)').length > 1 ? true : 'The layer needs two or more objects',
     (editor, params) => editor.svgCanvas.releaseToLayers(targetsOf(editor, params)[0], !!params.build), { ...LAYERS_PARAM, build: { type: 'boolean' } })
-  add('layer_flatten', 'layers.flatten', needsTwoLayers,
+  add('layer_flatten', 'layers.flatten',
+    (editor, params) => layerCount(editor) > 1 ? editor.svgCanvas.flattenIssue(targetsOf(editor, params)[0]) ?? true : needsTwoLayers(editor),
     (editor, params) => editor.svgCanvas.flattenLayers(targetsOf(editor, params)[0]))
   add('layer_reverse', 'layers.reverse',
     (editor, params) => (params?.layers ? targetsOf(editor, params).length : layerCount(editor)) > 1 ? true : 'Needs two or more layers',

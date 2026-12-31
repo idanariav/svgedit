@@ -6,7 +6,8 @@
  */
 
 import { getAttr, setAttr } from './model/node.ts'
-import { findById, pathOfId, withChildren } from './model/edit.ts'
+import { findById, pathOfId, setAttrsById, withChildren } from './model/edit.ts'
+import { isResourceName } from './hoist-resources.ts'
 import type { ModelElement } from './model/node.ts'
 
 /** The SVG presentation properties a child takes from its parent when it sets none itself. */
@@ -84,4 +85,38 @@ export const inheritFromGroup = (groupId: string) => (root: ModelElement): Model
     }
     return hidden ? setAttr(dropDeclaration(out, 'display'), 'display', 'none') : out
   }))
+}
+
+/** What `el` itself says `prop` is in the live drawing (its style wins over its attribute). */
+const domValue = (el: Element, prop: string): string =>
+  ((el as SVGElement).style?.getPropertyValue(prop) || el.getAttribute(prop) || '').trim()
+
+/** The group's own look that its children can carry instead: what they inherit, `display` and `opacity`. Equal texts look alike. */
+export const bakeableLook = (group: Element): string =>
+  JSON.stringify([...INHERITED, 'display', 'opacity'].map((prop) => domValue(group, prop)))
+
+/** Does the group draw with something that works on its art as a whole, so no child can carry it? */
+export const hasWholeLook = (group: Element): boolean =>
+  ['clip-path', 'mask', 'filter'].some((prop) => !['', 'none'].includes(domValue(group, prop))) ||
+  !['', 'normal'].includes(domValue(group, 'mix-blend-mode'))
+
+/**
+ * Move the group's `bakeableLook` onto its children and take it off the group, so what is put into the group (or taken
+ * out of it) keeps looking as it did. Opacity multiplies into each child's own, as in Ungroup.
+ */
+export const dissolveLook = (groupId: string) => (root: ModelElement): ModelElement => {
+  let out = inheritFromGroup(groupId)(root)
+  const group = findById(out, groupId)
+  if (!group) return root
+  const opacity = Number(ownValue(group, declarations(group), 'opacity') ?? 1)
+  if (opacity !== 1) {
+    out = withChildren(out, pathOfId(out, groupId) as number[], (children) => children.map((child) => {
+      if (child.kind !== 'element' || UNPAINTED.has(child.name) || isResourceName(child.name)) return child
+      const own = Number(ownValue(child, declarations(child), 'opacity') ?? 1)
+      return setAttr(dropDeclaration(child, 'opacity'), 'opacity', String(Math.round(own * opacity * 100) / 100))
+    }))
+  }
+  const props = [...INHERITED, 'display', 'opacity']
+  const bare = props.reduce(dropDeclaration, findById(out, groupId) as ModelElement)
+  return setAttrsById(out, groupId, { ...Object.fromEntries(props.map((prop) => [prop, null])), style: getAttr(bare, 'style') ?? null })
 }
