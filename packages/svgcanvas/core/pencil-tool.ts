@@ -269,21 +269,22 @@ export const createPencilTool = (canvas: SvgCanvas, settings: () => PencilSettin
   const finishDraw = (ctx: ToolContext, s: Session, ev: ToolEvent): ReturnType<NonNullable<ToolDef['pointerUp']>> => {
     const pts = s.sampler.end()
     if (pts.length < 2 || pts.every((p) => p.x === pts[0].x && p.y === pts[0].y)) return 'cancel'
-    const stroke = fitStroke(s, pts, ev.mods.alt)
-    if (stroke.anchors.length < 2) return 'cancel'
 
     if (s.redraw) {
-      const last = pts[pts.length - 1]
-      const reach = s.settings.editWithin / zoom()
       const target = s.redraw
-      const end = nearestOnPath([target.sub], last, reach)
-      const next = end ? redrawSection(target.sub, stroke, target.spot, end) : null
+      const end = nearestOnPath([target.sub], pts[pts.length - 1], s.settings.editWithin / zoom())
+      // a redraw starts exactly on the path, not where the hand went down beside it
+      const pinned = [{ ...pts[0], ...target.spot.point }, ...pts.slice(1)]
+      const next = end ? redrawSection(target.sub, fitStroke(s, pinned, false), target.spot, end) : null
       if (next && writePath(ctx, 'Redraw path', target.elem, next)) {
         afterEdit(s, target.elem)
         return undefined
       }
-      // the stroke did not end on the path: it is a stroke of its own
+      // the stroke did not end on the path: it is a stroke of its own, from where the hand went down
+      s.redraw = null
     }
+    const stroke = fitStroke(s, pts, ev.mods.alt)
+    if (stroke.anchors.length < 2) return 'cancel'
     if (s.end) {
       const el = continuePath(ctx, s, s.end, stroke)
       if (el) {
@@ -374,11 +375,9 @@ export const createPencilTool = (canvas: SvgCanvas, settings: () => PencilSettin
         return
       }
       s.end = endUnder(origin)
-      if (s.end) s.origin = { ...s.end.point }
-      else s.redraw = redrawUnder(origin, cfg.editWithin / zoom())
-      // a stroke carrying a path on, or redrawing part of one, starts exactly on it
-      const start = s.end ? s.end.point : s.redraw ? s.redraw.spot.point : origin
-      s.origin = { ...start }
+      if (!s.end) s.redraw = redrawUnder(origin, cfg.editWithin / zoom())
+      // a stroke carrying a path on starts exactly on it (one that may redraw is pinned at the release, once that is known)
+      const start = s.end ? s.end.point : origin
       const first = s.stab.push({ ...start, pressure: ev.samples[0]?.pressure, tiltX: ev.samples[0]?.tiltX, tiltY: ev.samples[0]?.tiltY })
       s.sampler.add(first)
       showPreview(ctx, s, `M${start.x} ${start.y}`)
@@ -413,6 +412,9 @@ export const createPencilTool = (canvas: SvgCanvas, settings: () => PencilSettin
       if (!s) return 'cancel'
       try {
         if (s.kind === 'smooth') return finishSmooth(ev)
+        // a press that never became a drag draws nothing (core/pointer-intent.ts): beside the selected path it would
+        // otherwise carry it on, or leave a stub from it to the pointer
+        if (!ev.dragging) return 'cancel'
         if (s.kind === 'line') {
           const to = { x: ev.rawX, y: ev.rawY }
           s.lineEnd = s.lineConstrained ? constrainStep(s.origin, to, 45) : to

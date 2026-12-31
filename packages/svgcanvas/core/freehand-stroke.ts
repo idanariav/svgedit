@@ -120,15 +120,14 @@ export const redrawSection = (sp: SubPath, stroke: SubPath, a: CutSpot, b: CutSp
   // Insert the later spot first, then find the earlier one again on the changed path (its segment may have been split).
   const aFirst = a.seg < b.seg || (a.seg === b.seg && a.t <= b.t)
   const [early, late] = aFirst ? [a, b] : [b, a]
-  anchorAt(work, late)
+  const lateAnchor = work.anchors[anchorAt(work, late)]
   const found = nearestOnPath([work], early.point, 1e-3)
   if (!found) return null
-  anchorAt(work, found)
-  // positions shift as anchors go in: find each spot's anchor by where it is
-  const indexOf = (pt: Pt): number => work.anchors.findIndex((an) => dist(an.p, pt) < 1e-3)
-  const ia = indexOf(a.point)
-  const ib = indexOf(b.point)
-  if (ia < 0 || ib < 0) return null
+  const earlyAnchor = work.anchors[anchorAt(work, found)]
+  // Positions shift as anchors go in, so each spot is followed by its anchor: a spot all but at a node became that node,
+  // which can be further from the spot than a position match would allow.
+  const ia = work.anchors.indexOf(aFirst ? earlyAnchor : lateAnchor)
+  const ib = work.anchors.indexOf(aFirst ? lateAnchor : earlyAnchor)
   if (ia === ib) return null
   const pinned = copySub(stroke)
   pinned.anchors[0] = { ...pinned.anchors[0], p: { ...work.anchors[ia].p } }

@@ -93,6 +93,50 @@ test.describe('Pencil tool', () => {
     expect(Math.min(...n.filter((_, i) => i % 2 === 1))).toBeLessThan(160) // and the middle now bulges up
   })
 
+  const undoSize = (page) => page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())
+
+  // A press that never became a drag (core/pointer-intent.ts) writes nothing, whatever it lands on.
+  for (const [where, from, to, mods] of [
+    ['just off the selected path', { x: 150, y: 206 }, { x: 150, y: 206 }],
+    ['just past an end of the selected path', { x: 304, y: 201 }, { x: 304, y: 201 }],
+    ['on empty canvas with a wobble', { x: 200, y: 350 }, { x: 202, y: 351 }],
+    ['with Shift and a wobble', { x: 200, y: 350 }, { x: 202, y: 351 }, { shift: true }]
+  ]) {
+    test(`a click ${where} draws nothing`, async ({ page }) => {
+      await select(page, 'a')
+      await pencil(page)
+      const before = await undoSize(page)
+      await gesture(page, [from, to], { down: mods })
+      await expect(paths(page)).toHaveCount(2)
+      expect(await nums(page, 'a')).toEqual([100, 200, 300, 200])
+      expect(await undoSize(page)).toBe(before)
+      await expect(page.locator('#pencil_preview')).toHaveCount(0)
+    })
+  }
+
+  test('a stroke that starts near the selected path and ends away from it starts where the pen went down', async ({ page }) => {
+    await select(page, 'a')
+    await pencil(page)
+    await gesture(page, strokeOf([{ x: 150, y: 209 }, { x: 150, y: 350 }]))
+    await expect(paths(page)).toHaveCount(3)
+    expect((await lastD(page)).match(/-?\d+(?:\.\d+)?/g).map(Number).slice(0, 2)).toEqual([150, 209])
+    expect(await nums(page, 'a')).toEqual([100, 200, 300, 200])
+  })
+
+  test('a redraw pressed beside the path starts on it', async ({ page }) => {
+    await select(page, 'a')
+    await pencil(page)
+    await gesture(page, strokeOf([{ x: 150, y: 208 }, { x: 200, y: 140 }, { x: 250, y: 201 }]))
+    await expect(paths(page)).toHaveCount(2)
+    const d = await page.locator('#svgcontent #a').getAttribute('d')
+    const seam = await page.evaluate(() => {
+      const el = document.getElementById('a')
+      const points = Array.from({ length: 400 }, (_, i) => el.getPointAtLength(el.getTotalLength() * i / 399))
+      return Math.max(...points.filter((p) => p.x < 145).map((p) => Math.abs(p.y - 200)))
+    })
+    expect(seam, d).toBeLessThan(0.5) // the part before the redraw is still the straight line, up to a seam on it
+  })
+
   test('with Edit within at 0 the same stroke is a new path', async ({ page }) => {
     await page.evaluate(() => window.svgEditor.configObj.pref('pencil_edit_within', 0, true))
     await select(page, 'a')

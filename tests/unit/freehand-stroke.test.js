@@ -1,8 +1,25 @@
 import { describe, it, expect } from 'vitest'
-import { createStabiliser, createStrokeSampler, constrainStep, pressureProfile } from '../../packages/svgcanvas/core/freehand-stroke.ts'
+import { createStabiliser, createStrokeSampler, constrainStep, pressureProfile, redrawSection } from '../../packages/svgcanvas/core/freehand-stroke.ts'
 import { createPenInput } from '../../packages/svgcanvas/core/pen-input.ts'
 
 describe('freehand-stroke', () => {
+  it('redraws to a spot that is all but a node of a long curve', () => {
+    const anchor = (x, inX, outX) => ({ p: { x, y: 0 }, hIn: { x: inX, y: 0 }, hOut: { x: outX, y: 0 } })
+    // evenly spaced handles: t = 0.9992 is 0.8 units short of the end node, within the node's parameter reach
+    const path = { closed: false, anchors: [anchor(0, 0, 1000 / 3), anchor(1000, 2000 / 3, 1000)] }
+    const stroke = { closed: false, anchors: [anchor(500, 500, 500), { p: { x: 750, y: -100 }, hIn: { x: 750, y: -100 }, hOut: { x: 750, y: -100 } }, anchor(999.2, 999.2, 999.2)] }
+    const spot = (t, x) => ({ sub: 0, seg: 0, t, dist: 0, point: { x, y: 0 } })
+    const out = redrawSection(path, stroke, spot(0.5, 500), spot(0.9992, 999.2))
+    expect(out?.anchors.map((a) => [Math.round(a.p.x), Math.round(a.p.y)])).toEqual([[0, 0], [500, 0], [750, -100], [1000, 0]])
+  })
+  it('redraws an open path the way it runs when the stroke was drawn against it', () => {
+    const at = (x, y) => ({ p: { x, y }, hIn: { x, y }, hOut: { x, y } })
+    const path = { closed: false, anchors: [at(0, 0), at(300, 0)] }
+    const stroke = { closed: false, anchors: [at(200, 0), at(150, -50), at(100, 0)] }
+    const spot = (x) => ({ sub: 0, seg: 0, t: x / 300, dist: 0, point: { x, y: 0 } })
+    const out = redrawSection(path, stroke, spot(200), spot(100))
+    expect(out?.anchors.map((a) => [Math.round(a.p.x), Math.round(a.p.y)])).toEqual([[0, 0], [100, 0], [150, -50], [200, 0], [300, 0]])
+  })
   it('stabiliser lags the pointer by k and k=0 is raw', () => {
     const raw = createStabiliser(0)
     raw.push({ x: 0, y: 0 })
