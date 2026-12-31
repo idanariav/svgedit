@@ -198,18 +198,26 @@ export const shownKey = (hotkeys: HotkeyManager, id: string): string | undefined
 }
 
 /**
- * Like `tooltipText`, but the key is the action's *effective* binding in the hotkey manager, so a
- * rebinding (or a removed key) shows in the tooltip. An action the manager does not know yet, or one with
- * a read-only hint such as "Z / Ctrl + wheel", keeps the authored `shortcut` attribute.
- * @param name already-translated name
+ * The shortcut a control shows: the action's *effective* binding in the hotkey manager, so a rebinding
+ * (or a removed key) shows. An action the manager does not know yet, or one with a read-only hint such
+ * as "Z / Ctrl + wheel", keeps the authored `shortcut` attribute.
  * @param rawShortcut the authored `shortcut` attribute
  * @param id the action id
  */
-export const boundTooltipText = (name: string, rawShortcut: string | null, hotkeys: HotkeyManager | undefined | null, id?: string): string => {
+export const boundShortcutText = (rawShortcut: string | null, hotkeys: HotkeyManager | undefined | null, id?: string): string => {
   const action = id ? hotkeys?.getAction(id) : undefined
-  if (!hotkeys || !id || !action || action.decorative) return tooltipText(name, rawShortcut)
+  if (!hotkeys || !id || !action || action.decorative) return formatShortcutAttr(rawShortcut)
   const key = shownKey(hotkeys, id)
-  return key ? `${name} [${formatCanonicalShortcut(key)}]` : name
+  return key ? formatCanonicalShortcut(key) : ''
+}
+
+/**
+ * Like `tooltipText`, but with the key bound now (`boundShortcutText`).
+ * @param name already-translated name
+ */
+export const boundTooltipText = (name: string, rawShortcut: string | null, hotkeys: HotkeyManager | undefined | null, id?: string): string => {
+  const sc = boundShortcutText(rawShortcut, hotkeys, id)
+  return sc ? `${name} [${sc}]` : name
 }
 
 // Bucket a component (button/menu) action into a manager group by its id.

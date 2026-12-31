@@ -3,7 +3,7 @@ import { t } from '../locale.ts'
 import { fetchSvgEl } from './svgIconLoader.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { ownerEditor, requireOwnerEditor } from '../domScope.ts'
-import { formatShortcutAttr } from '../Hotkeys.ts'
+import { boundShortcutText } from '../Hotkeys.ts'
 import { onCommandClick } from './commandBinding.ts'
 const template = document.createElement('template')
 template.innerHTML = `
@@ -65,6 +65,8 @@ template.innerHTML = `
  */
 export class SeMenuItem extends HTMLElement {
   _onCommandClick: (() => void) | undefined
+  _onKeyDown: ((e: KeyboardEvent) => void) | undefined
+  _unsubscribeHotkeys: (() => void) | undefined
   _shadowRoot: ShadowRoot
   $iconWrap: HTMLSpanElement
   $label: HTMLSpanElement
@@ -97,21 +99,24 @@ export class SeMenuItem extends HTMLElement {
 
   /** @function attributeChangedCallback */
   attributeChangedCallback (name: string, oldValue: string, newValue: string): void {
-    let shortcut = ''
     if (oldValue === newValue) return
     switch (name) {
       case 'src':
         this._loadIcon(newValue)
         break
       case 'label':
-        shortcut = this.getAttribute('shortcut') ?? ''
         this.$label.textContent = t(newValue)
-        this.$shortcut.textContent = formatShortcutAttr(shortcut)
+        this._syncShortcut()
         break
       default:
         logError(`unknown attribute: ${name}`, undefined, 'seMenuItem')
         break
     }
+  }
+
+  /** The hint at the row's end: the key the action is bound to now, not the one it shipped with. */
+  _syncShortcut (): void {
+    this.$shortcut.textContent = boundShortcutText(this.getAttribute('shortcut'), ownerEditor(this)?.hotkeys, this.id)
   }
 
   async _loadIcon (src: string) {
@@ -152,6 +157,14 @@ export class SeMenuItem extends HTMLElement {
   connectedCallback (): void {
     // `command="<id>"` makes this item a view of a registry command (idempotent listener).
     this.addEventListener('click', this._onCommandClick ??= () => onCommandClick(this))
+    // Enter and Space press the focused row, as they would a button. The key stops here: further up, Space is the
+    // canvas pan and a shortcut may own Enter.
+    this.addEventListener('keydown', this._onKeyDown ??= (e) => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || e.metaKey || e.ctrlKey || e.altKey) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (!e.repeat) this.click()
+    })
     if (!this.hasAttribute('role')) this.setAttribute('role', 'menuitem')
     if (!this.hasAttribute('tabindex')) this.setAttribute('tabindex', '0')
     // Shortcut dispatch is owned by the central HotkeyManager; register this
@@ -165,7 +178,15 @@ export class SeMenuItem extends HTMLElement {
         label: this.getAttribute('label'),
         rawKey: this.getAttribute('shortcut')
       })
+      this._unsubscribeHotkeys ??= ownerEditor(this)?.hotkeys?.onChange(() => this._syncShortcut())
+      this._syncShortcut()
     }
+  }
+
+  /** @function disconnectedCallback */
+  disconnectedCallback (): void {
+    this._unsubscribeHotkeys?.()
+    this._unsubscribeHotkeys = undefined
   }
 }
 

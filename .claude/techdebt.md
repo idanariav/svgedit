@@ -326,3 +326,10 @@ abandons a press.
 `core/pencil-tool.ts` takes `rawX` / `rawY` for the line's ends, as for a freehand stroke. VectorCraft keeps freehand ends
 off the grid but snaps its straight lines to it (`crates/tools/src/draw2/gesture.rs`, `grid_snaps`). A product choice.
 
+## Space never presses a focused toolbar button, the main menu's trigger included (2026-12-31, main menu sweep)
+
+`EditorStartup.ts`'s document keydown takes Space for the canvas pan whatever has the focus, and `preventDefault`s it, so
+a button reached with Tab only answers Enter (the menu's rows handle both themselves). A mouse click leaves the focus on
+the menu trigger, so the fix cannot simply yield to any focused control: it would break Space-drag right after a click.
+Yield only when the focus came from the keyboard (`:focus-visible`), decided for every toolbar control at once. Small.
+

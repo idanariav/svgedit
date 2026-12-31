@@ -60,7 +60,7 @@ describe('se-menu-item', () => {
 
   it('registers itself with the hotkey manager on connect when it has an id and shortcut', () => {
     let registered = null
-    installMockSvgEditor({ hotkeys: { registerEl: (opts) => { registered = opts } } })
+    installMockSvgEditor({ hotkeys: { registerEl: (opts) => { registered = opts }, getAction: () => undefined, onChange: () => () => {} } })
     mountMenuItem({ id: 'menu_undo', label: 'undo', shortcut: 'ctrl+z' })
 
     expect(registered).toMatchObject({ id: 'menu_undo', rawKey: 'ctrl+z', label: 'undo' })
@@ -68,7 +68,7 @@ describe('se-menu-item', () => {
 
   it('does not register with the hotkey manager without an id', () => {
     let registered = null
-    installMockSvgEditor({ hotkeys: { registerEl: (opts) => { registered = opts } } })
+    installMockSvgEditor({ hotkeys: { registerEl: (opts) => { registered = opts }, getAction: () => undefined, onChange: () => () => {} } })
     mountMenuItem({ label: 'undo', shortcut: 'ctrl+z' })
 
     expect(registered).toBeNull()
@@ -76,9 +76,58 @@ describe('se-menu-item', () => {
 
   it('registers with the hotkey manager when it has an id but no shortcut', () => {
     let registered = null
-    installMockSvgEditor({ hotkeys: { registerEl: (opts) => { registered = opts } } })
+    installMockSvgEditor({ hotkeys: { registerEl: (opts) => { registered = opts }, getAction: () => undefined, onChange: () => () => {} } })
     mountMenuItem({ id: 'tool_export', label: 'tools.export_img' })
 
     expect(registered).toMatchObject({ id: 'tool_export', rawKey: null, label: 'tools.export_img' })
+  })
+
+  it.each(['Enter', ' '])('presses itself on %j and keeps the key from the editor', (key) => {
+    const el = mountMenuItem()
+    const click = vi.fn()
+    const outside = vi.fn()
+    el.addEventListener('click', click)
+    document.addEventListener('keydown', outside, { once: true })
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    el.dispatchEvent(event)
+
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(event.defaultPrevented).toBe(true)
+    expect(outside).not.toHaveBeenCalled()
+    document.removeEventListener('keydown', outside)
+  })
+
+  it('leaves a modified Enter, another key and a held key unpressed', () => {
+    const el = mountMenuItem()
+    const click = vi.fn()
+    el.addEventListener('click', click)
+    for (const init of [{ key: 'Enter', metaKey: true }, { key: 'a' }, { key: 'Enter', repeat: true }]) {
+      el.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true }))
+    }
+
+    expect(click).not.toHaveBeenCalled()
+  })
+
+  it('shows the bound key, follows a rebinding and stops listening once removed', () => {
+    let keys = ['alt+e']
+    let changed
+    const unsubscribe = vi.fn()
+    installMockSvgEditor({
+      hotkeys: {
+        registerEl: () => {},
+        getAction: () => ({}),
+        effectiveKeys: () => keys,
+        onChange: (fn) => { changed = fn; return unsubscribe }
+      }
+    })
+    const el = mountMenuItem({ id: 'tool_export', label: 'tools.export_img', shortcut: 'ctrl+z' })
+    expect(el.$shortcut.textContent).toBe('Alt+E')
+
+    keys = []
+    changed()
+    expect(el.$shortcut.textContent).toBe('')
+
+    el.remove()
+    expect(unsubscribe).toHaveBeenCalled()
   })
 })
