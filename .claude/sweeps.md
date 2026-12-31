@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Corners tool (a rect drawn with rounded corners, a widget dragged out and back, the Corner style section following a rect) | 2026-12-31 | ext-corner-tool.ts, ext-corner-radius.ts, corner-radius.ts | e9e5f29d |
 | Align box and key object (align and distribute inside an entered group, the alignment-box mark on a regrouped shape) | 2026-12-31 | align-box.ts, key-object.ts, align.ts, selected-elem.ts (alignSelectedElements) | aebda823 |
 | Opacity field and group opacity (a mixed selection stepped by arrows, percentage opacity in a file, ungrouping such a group) | 2026-12-31 | group-opacity.ts, BottomPanel.ts (opacity) | 34c0377e |
 | Placing a new text with the Text tool (a text left empty, a press that is interrupted, click or drag with snapping, the box inside a group) | 2026-12-31 | event-text-create.ts, text-actions.ts (leaving a new text) | 273a172c |
