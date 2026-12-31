@@ -1,5 +1,16 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.54
+- Feat: fit the canvas to its content (replaces an unreachable dialog).
+- Fix (node editing and paths): converting segments to straight and back keeps the path and its handles; Join keeps direction and needs two open ends; Offset handles open paths on both sides and keeps holes; expanding a stroke keeps what it painted; Scissors keeps the path's name and mirror link; rounding one corner keeps the others.
+- Fix (drawing tools): a click or wobble with the Pencil or Text tool leaves nothing behind; undo and Delete while the Pen draws take back points; the Shaper and Blob Brush touch only what they should; stars and polygons keep their place when edited; Shift-drag measuring and proportion guides snap where shown.
+- Fix (text): text edits are undoable; typing stays in the edited text; inline styles survive editing and whole-text restyling reaches them; text on a path stays on it.
+- Fix (import, paste and load): pasted files keep their gradients and pasted text never becomes junk elements; ungrouping an imported SVG or clone keeps its content; a CSS transform the file draws with survives a reopen.
+- Fix (layers, groups and align): merging or flattening layers keeps looks and export, and is refused when it would hide the drawing; align and distribute work inside transformed groups; layer mode follows the current layer.
+- Fix (paint and effects): palette links, patterns, style presets, shadows, arrowheads, blends, masks, Draw Inside, art brushes and Image Crop keep what they are given and clean up after themselves; grayscale drawings export in grey; mixed and percentage opacity behaves.
+- Fix (connectors and objects): bound line ends stay on their shapes; locked and hidden objects are left alone; node data survives copies.
+- Fix (interface): right-click selects what is under it and its menu does what it shows; main menu rows work from the keyboard; Favorites and the Hotkey Manager reopen after Escape; dialogs, tool options, brush presets, rulers, guides, units and frame labels behave.
+
 ## 7.4.1-fork.53
 - Fix (opacity): a group whose objects are all faded shows their opacity (not 100), and setting it changes the objects.
 - Fix (copies and libraries): duplicating a grouped shape, or saving it to the shape library, keeps its paint, opacity, stacking and place; moving or merging library shapes never replaces a same-named one.
