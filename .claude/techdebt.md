@@ -10,6 +10,17 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
+## A new text left empty can still leave steps behind (2026-12-31, reproduced)
+
+A text placed and left empty goes with its placement step (`toSelectMode`, `core/text-actions.ts`) only while that step is
+on top. Restyled before anything was typed (a new font size in the top bar), it is deleted as a step instead, and undo
+brings the invisible text back. VectorCraft's `text.discardEmpty` compares the drawing without the text with the one before
+the placement; ours would need the same comparison of snapshots. Small to medium.
+
+Select All run while a text is edited (Command Search, menu) sets the mode directly (`selectAllInCurrentLayer`,
+`svgcanvas.ts`), so the edit never ends and a new empty text stays in the drawing. It should go through `setMode`; check
+what else relies on the direct write. Small.
+
 ## Styled words are lost or kept by some text rewrites (2026-12-31)
 
 `attachTextToPath` and `plainifyTextPath` (release, rail deletion; `core/text-path.ts`) rebuild the words from plain

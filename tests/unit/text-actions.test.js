@@ -597,3 +597,64 @@ describe('TextActions', () => {
     })
   })
 })
+
+describe('TextActions: a text placed and left empty', () => {
+  const setup = () => {
+    const text = document.createElementNS(NS.SVG, 'text')
+    document.body.append(text)
+    const steps = [{ serial: 1 }, { serial: 2 }]
+    let pointer = 2
+    const canvas = {
+      interactionStyle: { mark: () => {}, refresh: () => {} },
+      getToolLocked: () => false,
+      getTextFreshCreate: () => true,
+      setTextFreshCreate: () => {},
+      setCurrentMode: () => {},
+      getCurrentGroup: () => null,
+      getCurrentMode: () => 'textedit',
+      getSelectedElements: () => [text],
+      selectorManager: { requestSelector: () => ({ showGrips: () => {} }) },
+      inTransaction: () => false,
+      clearSelection: vi.fn(),
+      addToSelection: vi.fn(),
+      selectOnly: vi.fn(),
+      deleteSelectedElements: vi.fn(),
+      undoMgr: {
+        getHistory: () => ({ steps }),
+        getUndoStackSize: () => pointer,
+        undo: vi.fn(() => { pointer--; text.remove() }),
+        discardRedo: vi.fn(() => { steps.length = pointer })
+      }
+    }
+    Object.assign(canvas, domUtilsInit(canvas))
+    canvas.textActions = textActionsInit(canvas)
+    canvas.textActions.start(text)
+    return { canvas, steps }
+  }
+
+  afterEach(() => { document.body.textContent = '' })
+
+  it('is taken back with its placement, leaving nothing to undo or redo', () => {
+    const { canvas, steps } = setup()
+    canvas.textActions.placed()
+    canvas.textActions.toSelectMode()
+    expect(steps).toEqual([{ serial: 1 }])
+    expect(canvas.deleteSelectedElements).not.toHaveBeenCalled()
+  })
+
+  it('counts as the undo that was asked for when the history is about to move', () => {
+    const { canvas } = setup()
+    canvas.textActions.placed()
+    expect(canvas.textActions.endForHistory()).toBe(true)
+    expect(canvas.undoMgr.undo).toHaveBeenCalledTimes(1)
+  })
+
+  it('is deleted as before when another step landed after its placement', () => {
+    const { canvas, steps } = setup()
+    canvas.textActions.placed()
+    steps[1] = { serial: 3 }
+    canvas.textActions.toSelectMode()
+    expect(canvas.undoMgr.undo).not.toHaveBeenCalled()
+    expect(canvas.deleteSelectedElements).toHaveBeenCalled()
+  })
+})

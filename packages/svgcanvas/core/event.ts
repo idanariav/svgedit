@@ -360,9 +360,18 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       case 'zoom': {
         eventZoom.up(evt, { realX, realY })
         return
-      } case 'text':
-        finishNewText(eventTextCreate.up())
+      } case 'text': {
+        const { element, gesture } = eventTextCreate.up()
+        try {
+          finishNewText(element)
+        } catch (err) {
+          gesture?.cancel('error')
+          throw err
+        }
+        gesture?.commit()
+        svgCanvas.textActions.placed()
         break
+      }
       case 'pathedit':
         eventPathEdit.upPathEdit(evt)
         break
@@ -854,6 +863,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
             svgCanvas.setTextFreshCreate(true)
             svgCanvas.selectOnly([created])
             svgCanvas.textActions.start(created as SVGTextElement)
+            svgCanvas.textActions.placed()
             break
           }
         }

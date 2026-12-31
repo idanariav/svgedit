@@ -28,6 +28,8 @@ interface Point { x: number, y: number }
 export interface TextActionsApi {
   select(target: SVGTextElement, x: number, y: number): void
   start(elem: SVGTextElement): void
+  /** The step on top has just placed the text being edited: left empty, the text goes with that step, without a trace. */
+  placed(): void
   mouseDown(evt: MouseEvent, mouseTarget: Element, startX: number, startY: number): void
   mouseMove(mouseX: number, mouseY: number): void
   mouseUp(evt: MouseEvent, mouseX: number, mouseY: number): void
@@ -41,8 +43,11 @@ export interface TextActionsApi {
   toSelectMode(selectElem?: boolean | Element): void
   /** Run a change of the edited text's content; all of one editing session's changes are one undo step. */
   recordTyping(change: () => void): void
-  /** The drawing is about to move through its history: end the editing session, whose buffer would be stale after it. */
-  endForHistory(): void
+  /**
+   * The drawing is about to move through its history: end the editing session, whose buffer would be stale after it.
+   * @returns whether that took the newest step back (a placement left empty), which is what an undo was about to do
+   */
+  endForHistory(): boolean
   /** The selection changed: an edit whose text is no longer the selection ends (once the change is complete). */
   selectionChanged(): void
   setInputElem(elem: HTMLTextAreaElement): void
@@ -74,6 +79,7 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
     #lastDownAt = 0
     #dragLocked = false // a multi-press chose the selection: the drag and release that follow must not undo it
     #typingStep: number | null = null // the serial of the undo step holding this editing session's typing
+    #placedStep: number | null = null // the serial of the undo step that placed the text being edited
     #settling = false // a check of the session against the selection is queued
 
     constructor () {
@@ -476,6 +482,7 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       this.#lastY = y ?? null
       svgCanvas.setCurrentMode('textedit')
       this.#typingStep = null
+      this.#placedStep = null
       svgCanvas.selectorManager.requestSelector(this.#curtext).showGrips(false)
       // Make selector group accept clicks
       /* const selector = */ svgCanvas.selectorManager.requestSelector(this.#curtext) // Do we need this? Has side effect of setting lock, so keeping for now, but next line wasn't being used
@@ -498,14 +505,21 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       }
     }
 
+    /** The serial of the newest applied step. */
+    #topStep (): number | undefined {
+      return svgCanvas.undoMgr.getHistory().steps[svgCanvas.undoMgr.getUndoStackSize() - 1]?.serial
+    }
+
+    placed (): void {
+      this.#placedStep = this.#topStep() ?? null
+    }
+
     recordTyping (change: () => void): void {
-      const { undoMgr } = svgCanvas
-      const top = () => undoMgr.getHistory().steps[undoMgr.getUndoStackSize() - 1]?.serial
-      const before = top()
+      const before = this.#topStep()
       change()
-      if (svgCanvas.getCurrentMode() !== 'textedit' || top() === before) return
+      if (svgCanvas.getCurrentMode() !== 'textedit' || this.#topStep() === before) return
       this.#foldIntoTypingStep()
-      this.#typingStep = top() ?? null
+      this.#typingStep = this.#topStep() ?? null
     }
 
     /** The step on top joins this session's typing step, when that is the one right below it. */
@@ -515,9 +529,14 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       if (undoMgr.getHistory().steps[undoMgr.getUndoStackSize() - 2]?.serial === this.#typingStep) undoMgr.mergeTop()
     }
 
-    endForHistory (): void {
-      // a text just placed and still empty is left alone: deleting it here would be a step, and the one the undo takes back
-      if (svgCanvas.getCurrentMode() === 'textedit') this.toSelectMode(undefined, svgCanvas.getTextFreshCreate())
+    endForHistory (): boolean {
+      if (svgCanvas.getCurrentMode() !== 'textedit') return false
+      const before = this.#topStep()
+      const placing = this.#placedStep !== null && before === this.#placedStep
+      // a text just placed and still empty goes only with its placement: deleting it here would be a step, and the one the
+      // undo takes back
+      this.toSelectMode(undefined, svgCanvas.getTextFreshCreate() && !placing)
+      return placing && this.#topStep() !== before
     }
 
     /**
@@ -568,14 +587,24 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       if (text?.isConnected && !keepEmpty && !getTextWithNewlines(text).length) {
       // No content (not even blank rows), so delete the text: it, whatever is selected by now
         const keep = others()
-        const selected = svgCanvas.getSelectedElements().filter(Boolean)
-        if (selected.length !== 1 || selected[0] !== text) svgCanvas.selectOnly([text])
-        svgCanvas.deleteSelectedElements()
-        // erasing a text's content and so the text is one step: an undo brings both back
-        this.#foldIntoTypingStep()
+        // placed and left empty, with nothing done since: the placement is taken back, so no step keeps an invisible text for
+        // an undo to bring back (VectorCraft's `text.discardEmpty`)
+        const placing = this.#placedStep !== null && this.#topStep() === this.#placedStep
+        if (placing && !svgCanvas.inTransaction()) {
+          svgCanvas.undoMgr.undo()
+          svgCanvas.undoMgr.discardRedo()
+          svgCanvas.clearSelection()
+        } else {
+          const selected = svgCanvas.getSelectedElements().filter(Boolean)
+          if (selected.length !== 1 || selected[0] !== text) svgCanvas.selectOnly([text])
+          svgCanvas.deleteSelectedElements()
+          // erasing a text's content and so the text is one step: an undo brings both back
+          this.#foldIntoTypingStep()
+        }
         if (keep.length) svgCanvas.addToSelection(keep, true)
       }
       this.#typingStep = null
+      this.#placedStep = null
 
       this.#textinput?.blur()
 

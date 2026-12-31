@@ -277,7 +277,8 @@ export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
       }
       // A text being edited holds its content in a buffer that does not move with the drawing: the next letter would
       // write it back. Not when nothing is going to move.
-      if (moves[method](...args as [number])) svgCanvas.textActions?.endForHistory()
+      // (ending the edit of a text just placed and still empty takes its placement back: that was the undo)
+      if (moves[method](...args as [number]) && svgCanvas.textActions?.endForHistory() && method === 'undo') return undefined
       return raw(...args)
     }
   }
