@@ -18,6 +18,11 @@
  * A list of one entry is always written with its kind (`8:r`) so it is never
  * mistaken for the single-number format.
  *
+ * A `<rect>` drawn with `rx` / `ry` is already cut: its rounding is every
+ * corner's radius until it becomes a path, so changing one corner keeps the
+ * others. Elliptical rounding (rx ≠ ry as drawn) has no circular radius, and
+ * such a rect takes no corners.
+ *
  * A corner is an anchor without handles between two straight sides that meet
  * at an angle — the path may curve elsewhere. Each cut is trimmed
  * `t = min(r / tan(θ/2), len₁/2, len₂/2)` from the corner (the per-corner
@@ -384,6 +389,31 @@ export const remapCornerSource = (elem: Element, remap: RemapPoint): void => {
 }
 
 /**
+ * The radius a `<rect>`'s own `rx` / `ry` round it with, read as the browser draws them: one left out is the other,
+ * and neither passes half its side.
+ * @returns 0 for a sharp rect; null when the corners are elliptical or a radius is not a plain number.
+ */
+const rectRounding = (elem: Element): number | null => {
+  const [ownRx, ownRy] = ['rx', 'ry'].map((n) => {
+    const raw = elem.getAttribute(n)
+    if (raw == null || raw === 'auto') return null
+    const v = Number(raw)
+    return v < 0 ? null : v
+  })
+  const [w, h] = ['width', 'height'].map((n) => parseFloat(elem.getAttribute(n) ?? '') || 0)
+  const rx = Math.min(ownRx ?? ownRy ?? 0, w / 2)
+  const ry = Math.min(ownRy ?? ownRx ?? 0, h / 2)
+  if (rx === 0 || ry === 0) return 0 // either at 0 draws the corner sharp
+  return Math.abs(rx - ry) < 1e-6 ? rx : null
+}
+
+/** The corner choices an element carries now: its stored spec, else a rect's own rounding. */
+const currentSpec = (elem: Element): CornerSpec => {
+  if (elem.hasAttribute(CORNER_SOURCE_ATTR)) return parseCornerSpec(elem.getAttribute(CORNER_RADIUS_ATTR))
+  return { uniform: elem.tagName === 'rect' ? rectRounding(elem) ?? 0 : 0, radii: [], kinds: [] }
+}
+
+/**
  * The path data an element's corners would be cut from: a path's stored source
  * (or current `d`), or the outline of a polygon / polyline / rect.
  */
@@ -403,7 +433,7 @@ const cornerSourceD = (elem: Element): string | null => {
     }
     case 'rect': {
       const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) => parseFloat(elem.getAttribute(a) ?? '') || 0)
-      if (!(w > 0 && h > 0)) return null
+      if (!(w > 0 && h > 0) || rectRounding(elem) == null) return null
       return `M${x},${y} L${x + w},${y} L${x + w},${y + h} L${x},${y + h} Z`
     }
     default:
@@ -468,9 +498,7 @@ export const createCornerRadius = (canvas: SvgCanvas): CornerRadiusApi => {
     if (!elem) return []
     const d = cornerSourceD(elem)
     if (!d) return []
-    const spec: CornerSpec = elem.hasAttribute(CORNER_SOURCE_ATTR)
-      ? parseCornerSpec(elem.getAttribute(CORNER_RADIUS_ATTR))
-      : { uniform: 0, radii: [], kinds: [] }
+    const spec = currentSpec(elem)
     return pathCorners(parseSource(d)).map((c) => ({
       index: c.index,
       radius: specRadius(spec, c.index),
@@ -499,9 +527,8 @@ export const createCornerRadius = (canvas: SvgCanvas): CornerRadiusApi => {
 
     // Current choices per corner, then overlay the request.
     const hadSource = elem.hasAttribute(CORNER_SOURCE_ATTR)
-    const spec: CornerSpec = hadSource
-      ? parseCornerSpec(elem.getAttribute(CORNER_RADIUS_ATTR))
-      : { uniform: 0, radii: [], kinds: [] }
+    const spec = currentSpec(elem)
+    const rounding = !hadSource && elem.tagName === 'rect' ? spec.uniform ?? 0 : 0
     const radii = new Map<number, number>()
     const kinds = new Map<number, string>()
     for (const c of corners) {
@@ -511,7 +538,17 @@ export const createCornerRadius = (canvas: SvgCanvas): CornerRadiusApi => {
       kinds.set(c.index, targeted && kind ? kind : specKind(spec, c.index))
     }
     const value = formatCornerSpec(corners, radii, kinds)
-    if (value == null && !hadSource) return null // nothing to cut, nothing to clear
+    if (value == null && !hadSource) {
+      if (!rounding) return null // nothing to cut, nothing to clear
+      // A rounded rect squared off stays a rect.
+      elem.removeAttribute('rx')
+      elem.removeAttribute('ry')
+      svgCanvas.undoMgr.record('Corner radius')
+      svgCanvas.selectOnly([elem], true)
+      return elem
+    }
+    // A rounded rect asked for what it already draws stays a rect.
+    if (rounding && value === String(round6(rounding))) return null
 
     // Polygon / polyline / rect → equivalent <path> (arcs can't be drawn otherwise).
     if (elem.tagName !== 'path') elem = swapForPath(elem, srcD as string)

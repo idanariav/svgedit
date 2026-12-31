@@ -219,7 +219,7 @@ Plus [common attributes](#common-attributes-all-shapes). **No x/y panel** in sel
 
 ### Live-corner attributes (`se:corner-radius`, `se:orig-d`)
 
-A path whose straight-sided corners are cut (`packages/svgcanvas/core/corner-radius.js`, UI in ext-corner-radius). `se:orig-d` is the uncut geometry (canonical absolute `M/L/C/Z`); `d` is regenerated from it. Shares an element with a width stroke (`se:taper-d`; see *The live stack* below), not with `se:fx-d`.
+A path whose straight-sided corners are cut (`packages/svgcanvas/core/corner-radius.js`, UI in ext-corner-radius). `se:orig-d` is the uncut geometry (canonical absolute `M/L/C/Z`); `d` is regenerated from it. A `<rect>` with `rx` / `ry` is read as cut at that radius (`rx` missing = `ry`, neither past half its side), so changing one corner keeps the others; radius 0 on all of them removes `rx` / `ry` and it stays a rect; elliptical rounding takes no corners. Shares an element with a width stroke (`se:taper-d`; see *The live stack* below), not with `se:fx-d`.
 
 | `se:corner-radius` value | Meaning |
 |---|---|

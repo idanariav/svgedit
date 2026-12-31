@@ -54,18 +54,11 @@ export default defineFeature({
       return false
     }
 
-    // The value the R field shows: a rect's own rounding until it is cut,
-    // otherwise the first cut corner's radius.
-    const shownRadius = (elem: Element, cut: { radius: number }[]) => {
-      if (cut.length) return cut[0].radius
-      return elem.tagName === 'rect' ? parseFloat(elem.getAttribute('rx') ?? '') || 0 : 0
-    }
-
     const refresh = (elem: Element) => {
       const cut = svgCanvas.getCornerSettings(elem).filter((c) => c.radius > 0)
       const kinds = new Set(cut.map((c) => c.kind))
       if (kinds.size === 1) curKind = [...kinds][0]
-      $req('corner_radius_value').value = shownRadius(elem, cut)
+      $req('corner_radius_value').value = cut.length ? cut[0].radius : 0
       for (const k of CORNER_KINDS) {
         const btn = $id(`corner_kind_${k}`)
         if (btn) (btn as unknown as { pressed: boolean }).pressed = kinds.size ? kinds.has(k) : k === curKind
@@ -99,7 +92,14 @@ export default defineFeature({
     svgCanvas.bind('elementChanged', (_win: Window, opts: { elems: Element[] }) => {
       const elem = opts.elems.filter(Boolean)[0]
       const panel = $id('corner_panel')
-      if (elem && panel && panel.style.display !== 'none') refresh(elem)
+      if (!elem) return
+      const selected = svgCanvas.getSelectedElements().filter(Boolean)
+      // A rect's size and rx decide whether it takes corners at all, so the section may come or go.
+      if (selected.length === 1 && selected[0] === elem && elem.tagName === 'rect' && svgCanvas.getMode() !== 'pathedit') {
+        showPanel(svgCanvas.canRoundCorners(elem), elem)
+      } else if (panel && panel.style.display !== 'none') {
+        refresh(elem)
+      }
     })
 
     return {

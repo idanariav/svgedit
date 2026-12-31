@@ -40,6 +40,57 @@ test.describe('Corners tool', () => {
   const radii = async (page) => (await spec(page))?.split(',').map((e) => Number(e.split(':')[0]))
   const optionValue = (page, id) => page.evaluate((i) => document.querySelector(`#tool_options_panel [data-option="${i}"]`)?.value ?? null, id)
 
+  test('a rounded rect keeps its other corners when one widget is dragged', async ({ page }) => {
+    await page.evaluate(() => document.getElementById('box').setAttribute('rx', '30'))
+    await select(page, 'box')
+    await tool(page)
+    const [w] = await widgets(page)
+    await drag(page, w, { x: w.x - 8, y: w.y - 8 })
+    const after = await radii(page)
+    expect(after).toHaveLength(4)
+    expect(after[0]).toBeLessThan(30)
+    expect(after.slice(1)).toEqual([30, 30, 30])
+  })
+
+  test('a widget dragged out and back leaves the rect a rect, with no undo step', async ({ page }) => {
+    await select(page, 'box')
+    await tool(page)
+    const [w] = await widgets(page)
+    const before = await undoSize(page)
+    // one event per call: a real release comes in a later task than the moves
+    await pointer(page, [{ kind: 'down', ...w }, { kind: 'move', x: w.x + 30, y: w.y + 30 }])
+    expect(await page.evaluate(() => document.getElementById('box').tagName)).toBe('path')
+    await pointer(page, [{ kind: 'move', ...w }])
+    await pointer(page, [{ kind: 'up', ...w }])
+    expect(await page.evaluate(() => document.getElementById('box').tagName)).toBe('rect')
+    expect(await undoSize(page)).toBe(before)
+    expect(await selected(page)).toBe('box')
+    await expect(page.locator('#toolOverlay circle')).toHaveCount(4)
+  })
+
+  test('the Corners section follows a rounded rect: its radius, squaring it off, and elliptical corners', async ({ page }) => {
+    await page.evaluate(() => document.getElementById('box').setAttribute('rx', '30'))
+    await select(page, 'box')
+    const section = page.locator('#corner_panel')
+    const field = () => page.evaluate(() => Number(document.querySelector('#corner_radius_value').value))
+    await expect(section).toBeVisible()
+    expect(await field()).toBe(30)
+    await page.evaluate(() => window.svgEditor.commands.run('corner_kind_r'))
+    expect(await page.evaluate(() => document.getElementById('box').tagName)).toBe('rect')
+    await page.evaluate(() => {
+      const f = document.querySelector('#corner_radius_value')
+      f.value = 0
+      f.dispatchEvent(new Event('change'))
+    })
+    expect(await page.evaluate(() => [document.getElementById('box').tagName, document.getElementById('box').hasAttribute('rx')])).toEqual(['rect', false])
+    // shorter than twice its radius on one side only: the browser draws elliptical corners, which have no radius here
+    await page.evaluate(() => window.svgEditor.svgCanvas.setRectRadius(80))
+    await expect(section).toBeHidden()
+    await page.evaluate(() => window.svgEditor.svgCanvas.setRectRadius(20))
+    await expect(section).toBeVisible()
+    expect(await field()).toBe(20)
+  })
+
   test('the tool is in the left panel and arms its mode', async ({ page }) => {
     await page.evaluate(() => document.querySelector('#tool_corners').click())
     expect(await page.evaluate(() => window.svgEditor.svgCanvas.getMode())).toBe('corners')
@@ -78,6 +129,7 @@ test.describe('Corners tool', () => {
     expect((await radii(page)).slice(0, 2)).toEqual([0, 0])
     expect(await undoSize(page)).toBe(undo0 + 1)
     await undo(page)
+    console.log(await page.evaluate(() => JSON.stringify({ n: document.querySelectorAll('#toolOverlay circle').length, mode: window.svgEditor.svgCanvas.getMode(), sel: window.svgEditor.svgCanvas.getSelectedElements().filter(Boolean).map((e) => e.id + e.isConnected) })))
     expect(await page.evaluate(() => document.getElementById('box').tagName)).toBe('rect')
     await redo(page)
     expect(Number((await docSpec(page)).split(',')[2])).toBeCloseTo(15, 1)

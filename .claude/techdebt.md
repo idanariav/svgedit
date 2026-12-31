@@ -10,6 +10,13 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
+## A roll back in the same task as the edit loses node identity (2026-12-31, reproduced)
+
+`SnapshotHistory.render` (`core/snapshot-history.ts`) calls `take()` after `reconcile`, so an element removed earlier in the
+same task (its mutation record not delivered yet) is not in the pool, and the roll back builds a new node: the selection is
+dropped. Seen with `automation.pointer` when the moves and the release come in one call; a person's events come in separate
+tasks. A script whose `transact` swaps an element and throws would hit it. Fix: `take()` before `reconcile`, with a test. Small.
+
 ## A new text left empty can still leave steps behind (2026-12-31, reproduced)
 
 A text placed and left empty goes with its placement step (`toSelectMode`, `core/text-actions.ts`) only while that step is

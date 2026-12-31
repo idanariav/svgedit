@@ -5,7 +5,8 @@
  * and the radius follows the pointer along the corner's bisector, from square to fully round (one undo step per
  * drag); Alt-click cycles the kind (round, inverted round, chamfer). A click picks a widget (Shift-click adds or
  * removes one; the *Pick several* option is that Shift for touch, and the Corner choice does what Alt-click does): a drag
- * edits the corner it grabs alone, or every picked corner when it grabs a picked one; the Radius field and the Kind
+ * edits the corner it grabs alone, or every picked corner when it grabs a picked one (a drag that ends at the radius it
+ * started from records nothing); the Radius field and the Kind
  * choice of the options bar edit the picked corners, or every corner that shows a widget when none is picked, as the
  * panel does. The maths is
  * `core/corner-radius.js` (the cuts are `svgCanvas.applyCornerRadius`, which runs inside the gesture's
@@ -102,7 +103,7 @@ export default defineFeature({
     let pickedEl: Element | null = null
     let hover = -1
     let toolCtx: import('@svgedit/svgcanvas').ToolContext | null = null
-    let drag: { w: Widget, press: { x: number, y: number }, start: { x: number, y: number }, radius0: number, targets: number[], fresh: boolean, alt: boolean, shift: boolean, moved: boolean, radius: number, at: { x: number, y: number } } | null = null
+    let drag: { w: Widget, press: { x: number, y: number }, start: { x: number, y: number }, radius0: number, targets: number[], radii0: number[], fresh: boolean, alt: boolean, shift: boolean, moved: boolean, radius: number, at: { x: number, y: number }, el: Element } | null = null
 
     /** Document units for the pointer and the shape alike, through every group above the shape (`toolSpace.ts`). */
     const space = toolSpace(svgCanvas)
@@ -277,12 +278,15 @@ export default defineFeature({
             start: space.docPoint(ev),
             radius0: fittedCornerRadius(w.corner, w.radius),
             targets,
+            // what each targeted corner draws now, to tell a drag that came back from one that changed something
+            radii0: t.widgets.filter((x) => targets.includes(x.index)).map((x) => fittedCornerRadius(x.corner, x.radius)),
             fresh: isFresh(t, targets),
             alt: ev.mods.alt,
             shift: ev.mods.shift || pickMore,
             moved: false,
             radius: w.radius,
-            at: space.docPoint(ev)
+            at: space.docPoint(ev),
+            el: t.el
           }
         }
         draw(ctx)
@@ -329,7 +333,12 @@ export default defineFeature({
         // click that changed nothing): draw again once it is done.
         queueMicrotask(redrawIdle)
         if (!d || !target) return undefined
-        if (d.moved) return undefined
+        // Dragged out and back: nothing to keep (a rect or polygon would be left a path).
+        if (d.moved) {
+          if (!d.radii0.every((r) => Math.round(r * 100) / 100 === d.radius)) return undefined
+          pickedEl = d.el // the roll back brings this element back: its picks stay
+          return 'cancel'
+        }
         if (d.alt) {
           // Alt-click: the next kind for the targeted corners (a square corner keeps it for when it is cut).
           const kind = nextKind(d.w.radius > 0 ? d.w.kind : preferredKind)

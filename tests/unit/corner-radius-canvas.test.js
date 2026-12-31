@@ -134,4 +134,38 @@ describe('corner-radius on the canvas', () => {
     assert.equal(el.getAttribute('se:corner-radius'), '6')
     assert.equal(el.getAttribute('se:orig-d'), 'M10,10 L110,10 L110,70 L10,70 Z')
   })
+
+  it('a rect drawn with rounded corners (rx) keeps them when one corner is changed', () => {
+    const rect = add('rect', { x: 0, y: 0, width: 200, height: 100, rx: 30 })
+    assert.deepEqual(svgCanvas.getCornerSettings(rect).map((s) => s.radius), [30, 30, 30, 30])
+    const path = svgCanvas.applyCornerRadius(10, { corners: [0] })
+    assert.equal(path.getAttribute('se:corner-radius'), '10,30,30,30')
+    assert.equal(path.hasAttribute('rx'), false)
+    assert.equal((path.getAttribute('d').match(/A/g) || []).length, 4)
+  })
+
+  it('leaves a rounded rect a rect when the request changes nothing, and squares it for radius 0', () => {
+    const rect = add('rect', { x: 0, y: 0, width: 200, height: 100, ry: 20 })
+    const before = svgCanvas.undoMgr.getUndoStackSize()
+    assert.equal(svgCanvas.applyCornerRadius(20), null)
+    assert.equal(svgCanvas.applyCornerRadius(undefined, { kind: 'r' }), null)
+    assert.equal(svgCanvas.undoMgr.getUndoStackSize(), before)
+    svgCanvas.undoMgr.snapshots.baseline()
+    assert.equal(svgCanvas.applyCornerRadius(0), rect)
+    assert.equal(rect.tagName, 'rect')
+    assert.equal(rect.hasAttribute('rx') || rect.hasAttribute('ry'), false)
+    assert.equal(svgCanvas.undoMgr.getUndoStackSize(), before + 1)
+    svgCanvas.undoMgr.undo()
+    assert.equal(rect.ownerDocument.getElementById(rect.id).getAttribute('ry'), '20')
+  })
+
+  it('does not take a rect with elliptical corners, which circular corners cannot keep', () => {
+    for (const attr of [{ rx: 30, ry: 10 }, { rx: 80 }, { rx: '10%' }]) {
+      const rect = add('rect', { x: 0, y: 0, width: 200, height: 100, ...attr })
+      assert.equal(svgCanvas.canRoundCorners(rect), false, JSON.stringify(attr))
+      assert.deepEqual(svgCanvas.getCornerSettings(rect), [])
+      assert.equal(svgCanvas.applyCornerRadius(5, { corners: [0] }), null)
+      assert.equal(rect.tagName, 'rect')
+    }
+  })
 })
