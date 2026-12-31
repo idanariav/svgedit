@@ -10,6 +10,14 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
+## Styled words are lost or kept by some text rewrites (2026-12-31)
+
+`attachTextToPath` and `plainifyTextPath` (release, rail deletion; `core/text-path.ts`) rebuild the words from plain
+text, so per-word weight, colour and size are dropped. Both should carry the runs (`getTextRuns` / `setTextRuns`, which
+write along a path too). The other direction: writers that set a property on a whole `<text>` other than the text
+setters, `setColor` and the stroke width (Copy style / Eyedropper style, style presets) leave a styled word its own
+value; they should end in `clearRunOverrides` (`core/text-rows.ts`). Not checked: which of those writers reach a text.
+
 ## Text on path treats a text's `<title>` as words, and renames the text (2026-12-26, reproduced)
 
 `attachTextToPath` (`core/text-path.ts`) builds a new `<text>` from `getTextWithNewlines`, which reads the `<title>`

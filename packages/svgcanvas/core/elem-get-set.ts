@@ -8,6 +8,7 @@
 import SvgPath from 'svgpath'
 import Paint from './paint.ts'
 import { paintTargets } from './paint-preview.ts'
+import { hasRunOverride, clearRunOverrides } from './text-rows.ts'
 import { readPattern, findPattern } from './pattern-paint.ts'
 import { NS } from './namespaces.ts'
 import { createTextAttrs } from './text-attrs.ts'
@@ -350,6 +351,23 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
   }
 
   /**
+   * Run `write`, which paints the selected elements with `prop`. A selected text is painted all through: its characters
+   * that say `prop` for themselves give it up, in the same undo step.
+   */
+  const withRuns = (prop: string, label: string, write: () => void): void => {
+    const texts = svgCanvas.getSelectedElements().filter((el): el is Element => el?.tagName === 'text' && hasRunOverride(el, prop))
+    if (!texts.length) {
+      write()
+      return
+    }
+    svgCanvas.transact(label, () => {
+      write()
+      texts.forEach((el) => clearRunOverrides(el, [prop]))
+    })
+    svgCanvas.call('changed', texts)
+  }
+
+  /**
 * Change the current stroke/fill color/gradient value.
 * @param type - String indicating fill or stroke
 * @param val - The value to set the stroke attribute to
@@ -364,7 +382,9 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     if (preventUndo) {
       svgCanvas.changeSelectedAttributeNoUndo(type, val, elems)
     } else {
-      svgCanvas.changeSelectedAttribute(type, val, elems)
+      // characters selected in a text being edited take the paint alone
+      if (elems.some((el) => el.tagName === 'text') && svgCanvas.setTextRangeStyle({ [type]: val }, `Change ${type}`)) return
+      withRuns(type, `Change ${type}`, () => svgCanvas.changeSelectedAttribute(type, val, elems))
     }
   }
 
@@ -544,14 +564,17 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       return
     }
     svgCanvas.setCurProperties('stroke_width', val)
-
     const elems = strokeTargets()
+    if (elems.some((el) => el.tagName === 'text') && svgCanvas.setTextRangeStyle({ 'stroke-width': String(val) }, 'Change stroke-width')) return
+
     if (elems.length > 0) {
-      withWidthStrokes(elems, Number.isFinite(Number(val)) ? elems.map((el) => [el, Number(val)]) : [], () => {
-        svgCanvas.changeSelectedAttribute('stroke-width', val, elems)
-        // Paint the stroke beneath the fill so it grows outward rather than
-        // shrinking the visible fill (matters most for outlined text).
-        svgCanvas.changeSelectedAttribute('paint-order', 'stroke', elems)
+      withRuns('stroke-width', 'Change stroke-width', () => {
+        withWidthStrokes(elems, Number.isFinite(Number(val)) ? elems.map((el) => [el, Number(val)]) : [], () => {
+          svgCanvas.changeSelectedAttribute('stroke-width', val, elems)
+          // Paint the stroke beneath the fill so it grows outward rather than
+          // shrinking the visible fill (matters most for outlined text).
+          svgCanvas.changeSelectedAttribute('paint-order', 'stroke', elems)
+        })
       })
     }
   }
@@ -568,9 +591,13 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       return [{ el, attrs: { 'stroke-width': String(next), 'paint-order': 'stroke' } as Record<string, string | null> }]
     })
     let changed = false
-    withWidthStrokes(entries.map(({ el }) => el), entries.map(({ el, attrs }) => [el, Number(attrs['stroke-width'])]), () => {
-      changed = svgCanvas.setElementsAttributes('Change stroke-width', entries)
-    })
+    const write = (): void => {
+      withWidthStrokes(entries.map(({ el }) => el), entries.map(({ el, attrs }) => [el, Number(attrs['stroke-width'])]), () => {
+        changed = svgCanvas.setElementsAttributes('Change stroke-width', entries)
+      })
+    }
+    if (entries.length) withRuns('stroke-width', 'Change stroke-width', write)
+    else write()
     return changed
   }
 

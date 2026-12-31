@@ -34,7 +34,8 @@ import {
 } from './text-frame.ts'
 import type { AreaBox } from './text-frame.ts'
 import {
-  readRuns, hasStyledRuns, retextRuns, isStyled, sliceRuns, appendRuns, writeRunStyle, normalizeRuns, runFontSize, readRunStyle
+  readRuns, hasStyledRuns, retextRuns, isStyled, sliceRuns, appendRuns, writeRunStyle, normalizeRuns, runFontSize, readRunStyle,
+  pathOf, clearRunProp, overridesText
 } from './text-runs.ts'
 import type { Run, RunStyle } from './text-runs.ts'
 import { parsePoly, polySpan, formatPoly, scalePoly } from './text-shape.ts'
@@ -302,6 +303,12 @@ const writePlan = (elem: Element, plan: TextPlan, runs: Run[] | null): void => {
   existing.slice(plan.rows.length).forEach((t) => t.remove())
 }
 
+/** Write a text on a path: its words are one line in the `<textPath>`, which places them. */
+const writeAlongPath = (textPath: Element, value: string, runs: Run[] | null): void => {
+  setContent(textPath)
+  appendRuns(textPath, (runs ?? [{ text: value, style: {} }]).map((r) => ({ ...r, text: r.text.replace(/\n/g, ' ') })))
+}
+
 /**
  * Before inline runs are rewritten as plain content or rows: where the first line was placed by its own span, the text
  * takes that place, so rewriting what it says does not move it.
@@ -331,11 +338,6 @@ const takeFirstPlace = (elem: Element): void => {
  */
 export const setMultilineText = (elem: Element, value: string | null | undefined, fontSizeFallback = 16, typing?: RunStyle | null): void => {
   const val = value === null || value === undefined ? '' : String(value)
-  const textPath = elem.querySelector('textPath')
-  if (textPath) {
-    setContent(textPath, val.replace(/\n/g, ' '))
-    return
-  }
   const area = isAreaText(elem)
   const prior = currentRuns(elem)
   let runs: Run[] | null = null
@@ -345,6 +347,11 @@ export const setMultilineText = (elem: Element, value: string | null | undefined
     runs = retextRuns(normalizeRuns([{ text: getTextWithNewlines(elem), style: {} }]), val, typing)
   }
   if (runs && !isStyled(runs)) runs = null
+  const textPath = pathOf(elem)
+  if (textPath) {
+    writeAlongPath(textPath, val, runs)
+    return
+  }
   takeFirstPlace(elem)
   const plain = !area && !val.includes('\n') && !runs && getIndent(elem) === 0
   if (plain) {
@@ -367,6 +374,11 @@ export const getTextRuns = (elem: Element): Run[] =>
 export const setTextRuns = (elem: Element, runs: Run[], fontSizeFallback = 16): void => {
   const styled = isStyled(runs)
   const value = runs.map((r) => r.text).join('')
+  const textPath = pathOf(elem)
+  if (textPath) {
+    writeAlongPath(textPath, value, styled ? runs : null)
+    return
+  }
   takeFirstPlace(elem)
   if (!styled && !isAreaText(elem) && !value.includes('\n') && getIndent(elem) === 0) {
     setContent(elem, value)
@@ -377,6 +389,28 @@ export const setTextRuns = (elem: Element, runs: Run[], fontSizeFallback = 16): 
     return
   }
   writePlan(elem, planText(elem, value, styled ? runs : null, fontSizeFallback), styled ? runs : null)
+}
+
+/** Whether any of a text's characters says `prop` for itself, so setting it on the `<text>` would not reach them. */
+export const hasRunOverride = (elem: Element, prop: string): boolean => getTextRuns(elem).some((r) => overridesText(r.style, prop))
+
+/**
+ * After `props` were set on a whole `<text>`: take them off its characters. The editor's rows and area text are laid out
+ * again from their runs; any other markup (inline spans made elsewhere, the spans on a path) is edited where it stands,
+ * so nothing but the overrides goes.
+ */
+export const clearRunOverrides = (elem: Element, props: string[], fontSizeFallback = 16): void => {
+  if (isAreaText(elem) || hasEditorRows(elem)) {
+    setTextRuns(elem, props.reduce(clearRunProp, getTextRuns(elem)), fontSizeFallback)
+    return
+  }
+  for (const span of Array.from(elem.querySelectorAll('tspan'))) {
+    const style = readRunStyle(span)
+    const given = props.filter((p) => overridesText(style, p))
+    if (!given.length) continue
+    for (const p of given) delete style[p]
+    writeRunStyle(span, style)
+  }
 }
 
 /** Lay a text's rows out again from its current attributes (box, font, anchor, position, spacing), keeping its content. */

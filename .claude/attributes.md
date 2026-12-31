@@ -151,7 +151,7 @@ Plus [common attributes](#common-attributes-all-shapes). **No x/y panel** (no po
 | `tool_word_spacing` | spin | `word-spacing` | 0–1000, step 1 |
 | `tool_text_length` | spin | `textLength` | 0–1000 |
 
-**Paragraph & Type** (`#sidepanel_typography`, shown with a text; the box rows only for an area text). With characters selected in the edit buffer a control styles *those characters* (a run: an inner `<tspan>` with presentation attributes, `core/text-runs.ts`); otherwise the whole text, and the run overrides of that property are cleared.
+**Paragraph & Type** (`#sidepanel_typography`, shown with a text; the box rows only for an area text). With characters selected in the edit buffer a control styles *those characters* (a run: an inner `<tspan>` with presentation attributes, `core/text-runs.ts`); otherwise the whole text, and the run overrides of that property are cleared (`clearRunOverrides`, `core/text-rows.ts`; a `%` / `em` size such as a superscript's stays). The fill / stroke colour and stroke width of the paint controls follow the same rule. A text on a path keeps its runs inside its `<textPath>`.
 
 | Control ID | SVG Attribute / Property | Notes |
 |------------|--------------------------|-------|

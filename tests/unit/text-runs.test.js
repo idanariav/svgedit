@@ -4,6 +4,7 @@ import {
   normalizeRuns, sliceRuns, spliceRuns, styleRange, retextRuns, diffText, propOver, clearRunProp, runFontSize, styleAt,
   readRuns, hasStyledRuns, appendRuns, readRunStyle, writeRunStyle, isStyled
 } from '../../packages/svgcanvas/core/text-runs.ts'
+import { setTextRuns, setMultilineText, hasRunOverride, clearRunOverrides } from '../../packages/svgcanvas/core/text-rows.ts'
 
 const bold = { 'font-weight': 'bold' }
 const r = (text, style = {}) => ({ text, style })
@@ -105,5 +106,36 @@ describe('runs: the drawing', () => {
     writeRunStyle(tspan, {})
     expect(tspan.hasAttribute('font-weight')).toBe(false)
     expect(tspan.hasAttribute('style')).toBe(false)
+  })
+})
+
+describe('runs: a whole text restyled, and text on a path', () => {
+  const svg = (markup) => new DOMParser().parseFromString(`<svg xmlns="${NS.SVG}">${markup}</svg>`, 'image/svg+xml').querySelector('text')
+
+  it('clearing a size keeps the ones that follow the text (superscript)', () => {
+    const runs = [r('a', { 'font-size': '40' }), r('b', { 'font-size': '70%' })]
+    expect(clearRunProp(runs, 'font-size')).toEqual([r('a'), r('b', { 'font-size': '70%' })])
+  })
+
+  it('gives up only the overrides asked for, where the markup stands', () => {
+    const el = svg('<text>a <tspan fill="red">b</tspan> <tspan fill="red" dy="4">c</tspan></text>')
+    expect(hasRunOverride(el, 'fill')).toBe(true)
+    clearRunOverrides(el, ['fill'])
+    expect(el.textContent).toBe('a b c')
+    expect(Array.from(el.querySelectorAll('tspan'), (t) => [t.getAttribute('dy'), t.getAttribute('fill')])).toEqual([[null, null], ['4', null]])
+  })
+
+  it('reads and writes the runs of a text on a path inside its textPath', () => {
+    const el = svg('<text><textPath href="#p">hello <tspan font-weight="bold">world</tspan></textPath></text>')
+    expect(hasStyledRuns(el)).toBe(true)
+    expect(readRuns(el)).toEqual([r('hello '), r('world', bold)])
+    setTextRuns(el, styleRange(readRuns(el), 0, 5, { fill: 'red' }))
+    const path = el.querySelector('textPath')
+    expect(path.getAttribute('href')).toBe('#p')
+    expect(readRuns(el)).toEqual([r('hello', { fill: 'red' }), r(' '), r('world', bold)])
+    setMultilineText(el, 'hello big world')
+    expect(el.querySelector('textPath')).toBe(path)
+    expect(path.textContent).toBe('hello big world')
+    expect(readRuns(el).at(-1)).toEqual(r('world', bold))
   })
 })

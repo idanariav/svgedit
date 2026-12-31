@@ -15,7 +15,8 @@ import { registerAttrValidator, registerElementCheck } from './drawing-invariant
 import { getBBox } from './bbox-utils.ts'
 import {
   WRAP_WIDTH_ATTR, WRAP_HEIGHT_ATTR, VALIGN_ATTR, TEXT_ASCENT, getWrapWidth, getWrapHeight, writeAreaAttrs,
-  reflowAreaText, settleAreaText, isAreaText, getAreaBox, makeAreaText, makePointText, rowsOf, softCount, SOFT_ATTR, getValign
+  reflowAreaText, settleAreaText, isAreaText, getAreaBox, makeAreaText, makePointText, rowsOf, softCount, SOFT_ATTR, getValign,
+  getTextRuns, setTextRuns, hasRunOverride, clearRunOverrides
 } from './text-rows.ts'
 import {
   columnWidth, LEADING_ATTR, PARA_SPACE_ATTR, INDENT_ATTR, INSET_ATTR, COLUMNS_ATTR, GUTTER_ATTR, WRAP_POLY_ATTR, getInset, getGutter
@@ -141,6 +142,31 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
   }
 
   /**
+   * Set `attr` on the selected texts (`write`, which takes those whose own value changes), and take it off the characters
+   * that say it for themselves, so a whole text restyled is restyled all through. One undo step.
+   * @returns The texts that changed
+   */
+  const setOnWhole = (attr: string, value: unknown, label: string, write?: (changed: Element[]) => void): Element[] => {
+    const textElements = getSelectedTextElements()
+    const changed: Element[] = getChangedTextElements(textElements, attr, value)
+    const overridden = textElements.filter((el) => hasRunOverride(el, attr))
+    const writeChanged = (): void => {
+      if (!changed.length) return
+      if (write) write(changed)
+      else svgCanvas.changeSelectedAttribute(attr, value as string, changed)
+    }
+    if (!overridden.length) {
+      writeChanged()
+      return changed
+    }
+    svgCanvas.transact(label, () => {
+      writeChanged()
+      overridden.forEach((el) => clearRunOverrides(el, [attr], parseFloat(String(svgCanvas.getCurText('font_size'))) || 16))
+    })
+    return [...new Set([...changed, ...overridden])]
+  }
+
+  /**
  * Check if all selected text elements are in bold.
  * @returns {boolean} `true` if all selected elements are bold, `false` otherwise.
  */
@@ -159,10 +185,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
     if (svgCanvas.setTextRangeStyle({ 'font-weight': b ? 'bold' : 'normal' }, 'Bold')) return
     const textElements = getSelectedTextElements()
     const value = b ? 'bold' : 'normal'
-    const changedTextElements = getChangedTextElements(textElements, 'font-weight', value)
-    if (changedTextElements.length > 0) {
-      svgCanvas.changeSelectedAttribute('font-weight', value, changedTextElements)
-    }
+    const changedTextElements = setOnWhole('font-weight', value, 'Bold')
     if (!textElements.some(el => el.textContent)) {
       svgCanvas.textActions.setCursor()
     }
@@ -218,6 +241,13 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
       textElements.forEach(elem => {
         const actualValues = elem.getAttribute('text-decoration') || ''
         svgCanvas.changeSelectedAttributeNoUndo('text-decoration', actualValues.replace(value, '').trim(), [elem])
+        const runs = getTextRuns(elem)
+        if (!runs.some((r) => r.style['text-decoration']?.includes(value))) return
+        setTextRuns(elem, runs.map(({ text, style }) => {
+          const { 'text-decoration': own, ...rest } = style
+          const kept = own?.split(/\s+/).filter((t) => t && t !== value).join(' ')
+          return { text, style: kept ? { ...rest, 'text-decoration': kept } : rest }
+        }))
       })
     })
 
@@ -245,10 +275,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
     if (svgCanvas.setTextRangeStyle({ 'font-style': i ? 'italic' : 'normal' }, 'Italic')) return
     const textElements = getSelectedTextElements()
     const value = i ? 'italic' : 'normal'
-    const changedTextElements = getChangedTextElements(textElements, 'font-style', value)
-    if (changedTextElements.length > 0) {
-      svgCanvas.changeSelectedAttribute('font-style', value, changedTextElements)
-    }
+    const changedTextElements = setOnWhole('font-style', value, 'Italic')
     if (!textElements.some(el => el.textContent)) {
       svgCanvas.textActions.setCursor()
     }
@@ -304,10 +331,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
   const setLetterSpacingMethod = (value: string): void => {
     if (svgCanvas.setTextRangeStyle({ 'letter-spacing': String(value) }, 'Letter spacing')) return
     const textElements = getSelectedTextElements()
-    const changedTextElements = getChangedTextElements(textElements, 'letter-spacing', value)
-    if (changedTextElements.length > 0) {
-      svgCanvas.changeSelectedAttribute('letter-spacing', value, changedTextElements)
-    }
+    const changedTextElements = setOnWhole('letter-spacing', value, 'Letter spacing')
     if (!textElements.some(el => el.textContent)) {
       svgCanvas.textActions.setCursor()
     }
@@ -320,10 +344,7 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
   const setWordSpacingMethod = (value: string): void => {
     if (svgCanvas.setTextRangeStyle({ 'word-spacing': String(value) }, 'Word spacing')) return
     const textElements = getSelectedTextElements()
-    const changedTextElements = getChangedTextElements(textElements, 'word-spacing', value)
-    if (changedTextElements.length > 0) {
-      svgCanvas.changeSelectedAttribute('word-spacing', value, changedTextElements)
-    }
+    const changedTextElements = setOnWhole('word-spacing', value, 'Word spacing')
     if (!textElements.some(el => el.textContent)) {
       svgCanvas.textActions.setCursor()
     }
@@ -484,12 +505,9 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
 */
   const setFontFamilyMethod = (val: string): void => {
     const textElements = getSelectedTextElements()
-    const changedTextElements = getChangedTextElements(textElements, 'font-family', val)
     svgCanvas.setCurText('font_family', val)
     if (svgCanvas.setTextRangeStyle({ 'font-family': val }, 'Font')) return
-    if (changedTextElements.length > 0) {
-      svgCanvas.changeSelectedAttribute('font-family', val, changedTextElements)
-    }
+    const changedTextElements = setOnWhole('font-family', val, 'Font')
     if (!textElements.some(el => el.textContent)) {
       svgCanvas.textActions.setCursor()
     }
@@ -501,13 +519,9 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
 * @param val - String with the new font color
 */
   const setFontColorMethod = (val: string): void => {
-    const textElements = getSelectedTextElements()
-    const changedTextElements = getChangedTextElements(textElements, 'fill', val)
     svgCanvas.setCurText('fill', val)
     if (svgCanvas.setTextRangeStyle({ fill: val }, 'Text colour')) return
-    if (changedTextElements.length > 0) {
-      svgCanvas.changeSelectedAttribute('fill', val, changedTextElements)
-    }
+    const changedTextElements = setOnWhole('fill', val, 'Text colour')
     notifyTextChange(changedTextElements)
   }
 
@@ -517,24 +531,23 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
 */
   const setFontSizeMethod = (val: number | string): void => {
     const textElements = getSelectedTextElements()
-    const changedTextElements = getChangedTextElements(textElements, 'font-size', val)
     svgCanvas.setCurText('font_size', val)
     if (svgCanvas.setTextRangeStyle({ 'font-size': String(val) }, 'Font size')) return
-    if (changedTextElements.length > 0) {
-      const areas = changedTextElements.filter(isAreaText)
-      if (areas.length) {
-        // The box stays where it is: the first baseline sits an ascent below its top.
-        const tops = areas.map((el) => getAreaBox(el).y)
-        svgCanvas.transact('Font size', () => {
-          areas.forEach((el, i) => {
-            svgCanvas.changeSelectedAttributeNoUndo('y', tops[i] + getInset(areas[i]) + TEXT_ASCENT * parseFloat(String(val)), [el])
-          })
-          svgCanvas.changeSelectedAttribute('font-size', val, changedTextElements)
-        })
-      } else {
-        svgCanvas.changeSelectedAttribute('font-size', val, changedTextElements)
+    const changedTextElements = setOnWhole('font-size', val, 'Font size', (changed) => {
+      const areas = changed.filter(isAreaText)
+      if (!areas.length) {
+        svgCanvas.changeSelectedAttribute('font-size', val, changed)
+        return
       }
-    }
+      // The box stays where it is: the first baseline sits an ascent below its top.
+      const tops = areas.map((el) => getAreaBox(el).y)
+      svgCanvas.transact('Font size', () => {
+        areas.forEach((el, i) => {
+          svgCanvas.changeSelectedAttributeNoUndo('y', tops[i] + getInset(areas[i]) + TEXT_ASCENT * parseFloat(String(val)), [el])
+        })
+        svgCanvas.changeSelectedAttribute('font-size', val, changed)
+      })
+    })
     if (!textElements.some(el => el.textContent)) {
       svgCanvas.textActions.setCursor()
     }

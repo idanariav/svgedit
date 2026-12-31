@@ -78,7 +78,9 @@ export const createPaintPreview = (canvas: SvgCanvas): PaintPreview => {
   /** The shapes selected themselves, with the generated copies that paint their stroke. */
   const shown = (type: PaintProperty): Element[] => {
     const out = paintTargets(selected().filter((el) => el.tagName !== 'g'), type)
-    return type === 'stroke' ? [...out, ...paintFollowersOf(out)] : out
+    // the characters painted on their own too: the choice paints a whole text all through
+    const runs = out.flatMap((el) => el.tagName === 'text' ? Array.from(el.querySelectorAll(`tspan[${type}]`)) : [])
+    return [...out, ...runs, ...(type === 'stroke' ? paintFollowersOf(out) : [])]
   }
 
   const clear = (type: PaintProperty) => {

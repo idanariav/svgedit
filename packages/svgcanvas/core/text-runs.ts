@@ -143,11 +143,15 @@ export const styleRange = (runs: Run[], from: number, to: number, patch: Record<
   return normalizeRuns([...sliceRuns(runs, 0, a), ...mid, ...sliceRuns(runs, b, total)])
 }
 
+/** Whether a run's `prop` says something of its own: a size in `%` or `em` (superscript) follows the text's, so it does not. */
+export const overridesText = (style: RunStyle, prop: string): boolean =>
+  prop in style && !(prop === 'font-size' && /(%|[\d.]em)\s*$/.test(style[prop]))
+
 /** Remove the override `prop` from every run (the text itself now says it for all of them). */
 export const clearRunProp = (runs: Run[], prop: string): Run[] =>
   normalizeRuns(runs.map((r) => {
     const style = { ...r.style }
-    delete style[prop]
+    if (overridesText(style, prop)) delete style[prop]
     return { text: r.text, style }
   }))
 
@@ -211,6 +215,9 @@ export const writeRunStyle = (el: Element, style: RunStyle): void => {
   else el.removeAttribute('style')
 }
 
+/** The `<textPath>` that holds the words of a text on a path, or `null`. */
+export const pathOf = (elem: Element): Element | null => Array.from(elem.children).find((c) => c.localName === 'textPath') ?? null
+
 /** The rows of a `<text>`: its direct `<tspan>` children (a text with none is one row). */
 const rowTspans = (elem: Element): Element[] => Array.from(elem.children).filter((c) => c.localName === 'tspan')
 
@@ -261,6 +268,12 @@ const flowRuns = (elem: Element, lines: Node[][]): Run[] => {
  * @param softOf the spaces the break before a row swallowed, `null` for a row that starts a paragraph
  */
 export const readRuns = (elem: Element, softOf: (row: Element) => number | null = () => null): Run[] => {
+  const path = pathOf(elem)
+  if (path) {
+    const along: Run[] = []
+    flatten(path, readRunStyle(path), along)
+    return normalizeRuns(along)
+  }
   const lines = inlineLines(elem)
   if (lines) return flowRuns(elem, lines)
   const rows = rowTspans(elem)
@@ -283,6 +296,7 @@ export const readRuns = (elem: Element, softOf: (row: Element) => number | null 
 
 /** Whether a `<text>` has any styled run (an inner `<tspan>` with an override, or a row that carries one). */
 export const hasStyledRuns = (elem: Element): boolean =>
+  Array.from(pathOf(elem)?.querySelectorAll('tspan') ?? []).some((t) => Object.keys(readRunStyle(t)).length > 0) ||
   rowTspans(elem).some((row) => Object.keys(readRunStyle(row)).length > 0 || Array.from(row.querySelectorAll('tspan')).some((t) => Object.keys(readRunStyle(t)).length > 0))
 
 /** Append `runs` to a row: a bare text node for a run with no override, a `<tspan>` for one with. */
