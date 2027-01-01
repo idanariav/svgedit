@@ -75,6 +75,8 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
   let draftBefore: SubPath | null = null
   /** What the press in progress picked. */
   let press: PenPress | null = null
+  /** the pointer of the last hover: snapped, and where it really is */
+  let pointed: { at: Pt, raw: Pt } | null = null
   let lastPointer: Pt = { x: 0, y: 0 }
   let onRelease: OnRelease = 'none'
   /** The press on the last anchor found nothing to retract: a click (no drag) ends the path there, as it always has */
@@ -547,6 +549,14 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
     render(ctx)
   }
 
+  /** Where the rubber band ends: what a press there would place, so Shift turns it as the press turns the anchor. */
+  const aimHover = (shift: boolean): void => {
+    if (!pointed) return
+    const last = draft?.anchors[draft.anchors.length - 1]
+    // (an end of another path is joined where it is, as the press does)
+    hover = shift && last && !endAt(pointed.raw) ? constrain(last.p, pointed.at) : pointed.at
+  }
+
   // ---- hints ---------------------------------------------------------------------------------------------------------------------
 
   const hintAt = (ctx: ToolContext, ev: ToolEvent): Hint | null => {
@@ -646,7 +656,8 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
       }
       // no button down: a hover
       if (!press && !svgCanvas.activeGesture()) {
-        hover = { x: ev.x, y: ev.y }
+        pointed = { at: { x: ev.x, y: ev.y }, raw: { x: ev.rawX, y: ev.rawY } }
+        aimHover(ev.mods.shift)
         render(ctx)
         // the ring marks an end a press would use; the cursor says what the press would do
         svgCanvas.setCursorHint(hintAt(ctx, ev))
@@ -717,6 +728,11 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
     stepDraft,
 
     keyDown (ctx, ev) {
+      // Shift pressed with the pointer at rest turns the rubber band at once (not taken: it is a modifier)
+      if (ev.key === 'Shift') {
+        if (hover && draft) { aimHover(true); render(ctx) }
+        return false
+      }
       // as in the Curvature tool: while drawing, Delete takes back a point, never the selected object
       if ((ev.key === 'Delete' || ev.key === 'Backspace') && draft) {
         stepDraft(ctx, false)
@@ -735,8 +751,9 @@ export const registerPenTool = (canvas: SvgCanvas): void => {
       return false
     },
 
-    keyUp (_ctx, ev) {
+    keyUp (ctx, ev) {
       if (ev.code === 'Space') space = false
+      if (ev.key === 'Shift' && hover && draft) { aimHover(false); render(ctx) }
     },
 
     blur () {

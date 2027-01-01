@@ -526,3 +526,40 @@ test.describe('Pen tool', () => {
     expect(await hint()).toBe('delete')
   })
 })
+
+for (const smart of [true, false]) {
+  test(`Shift turns the Pen's preview line as the click places the anchor, smart snapping ${smart ? 'on' : 'off'}`, async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate((smart) => {
+      window.svgEditor.setConfig({ gridSnapping: false })
+      window.svgEditor.svgCanvas.getCurConfig().smartSnapping = smart
+      window.svgEditor.svgCanvas.setMode('path')
+    }, smart)
+    const at = (x, y) => page.evaluate(([x, y]) => {
+      const root = document.querySelector('#svgroot').getBoundingClientRect()
+      const content = document.querySelector('#svgcontent')
+      const zoom = window.svgEditor.svgCanvas.getZoom()
+      return [root.left + Number(content.getAttribute('x')) + x * zoom, root.top + Number(content.getAttribute('y')) + y * zoom]
+    }, [x, y])
+    // how steep the rubber band is, in degrees
+    const slope = () => page.evaluate(() => {
+      const d = [...document.querySelectorAll('#svgroot path[stroke-width]')].map((p) => p.getAttribute('d')).find((d) => /^M100,100 L/.test(d))
+      const [x, y] = d.split('L')[1].split(',').map(Number)
+      return Math.round(Math.atan2(y - 100, x - 100) * 180 / Math.PI)
+    })
+    await page.mouse.click(...await at(100, 100))
+    await page.mouse.move(...await at(300, 130), { steps: 4 })
+    expect(await slope()).toBe(9)
+    await page.keyboard.down('Shift') // the pointer at rest
+    expect(await slope()).toBe(15)
+    await page.keyboard.up('Shift')
+    expect(await slope()).toBe(9)
+    await page.keyboard.down('Shift')
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+    await page.keyboard.press('Enter')
+    const [x, y] = (await page.locator('#svgcontent path').getAttribute('d')).split('L')[1].trim().split(/[ ,]+/).map(Number)
+    expect(Math.round(Math.atan2(y - 100, x - 100) * 180 / Math.PI)).toBe(15)
+  })
+}
