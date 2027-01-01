@@ -19,6 +19,13 @@ export const applyTheme = (theme: string, rootEl?: Element) => {
 }
 
 /**
+ * The theme `rootEl` shows now. Read this, not the stored `theme` preference: a host may set the class itself, and the
+ * preference is only what the next session starts with.
+ */
+export const themeOf = (rootEl: Element): 'light' | 'dark' =>
+  rootEl.classList.contains('theme-dark') ? 'dark' : 'light'
+
+/**
  * The `.svg_editor` that owns `el`: found by walking up to its
  * `[data-svgedit-root]` container (across shadow-DOM boundaries), falling back
  * to the active editor's root for an element that isn't mounted in one (e.g. a
@@ -42,17 +49,17 @@ export const DIALOG_TOKENS = [
 ]
 
 /**
- * Mirror the owning editor's light/dark theme onto a dialog host as
- * `theme-dark` / `theme-light`. Dialogs are mounted beside `.svg_editor`, not
- * inside it, so they get their design tokens from the dialog-tag selectors in
- * `svgedit.css` (see `tests/unit/dialog-theme-tokens.test.js`); this class is
- * what picks the dark set. Call it each time the dialog opens, since the theme
- * can change between opens.
- * @param host - the dialog custom element
+ * Mirror the owning editor's light/dark theme onto a dialog or menu host as
+ * `theme-dark` / `theme-light`, with the resolved design tokens. Whatever is
+ * mounted outside `.svg_editor` inherits none of them: a custom element is also
+ * listed in the token blocks of `svgedit.css` (see
+ * `tests/unit/dialog-theme-tokens.test.js`), where this class picks the dark set.
+ * Call it each time the surface opens, since the theme can change between opens.
+ * @param host - the dialog or menu element
  */
 export const syncDialogTheme = (host: Element): void => {
   const root = editorRootFor(host)
-  const isDark = !!root?.classList.contains('theme-dark')
+  const isDark = !!root && themeOf(root) === 'dark'
   host.classList.toggle('theme-dark', isDark)
   host.classList.toggle('theme-light', !isDark)
   // A host that overrides tokens on `.svg_editor` (inline or via a stylesheet rule)

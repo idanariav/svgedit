@@ -1,6 +1,6 @@
 // MainMenu.ts — Export, Preferences, Tablet / Mobile mode toggles (`clickTabletMode`, `clickMobileMode`), Hotkey Manager launcher (`tool_hotkeys` → opens `se-hotkey-dialog`), Favorites launcher (`tool_favorites` → opens `se-favorites-dialog`)
 import { applyUiMode, toUiMode, type UiMode } from './uiMode.ts'
-import { applyTheme } from './themeUtil.ts'
+import { applyTheme, themeOf } from './themeUtil.ts'
 import { SESpinInput } from './components/seSpinInput.ts'
 import { frameRegion } from '@svgedit/svgcanvas/core/page-frame.ts'
 
@@ -96,10 +96,9 @@ class MainMenu {
       this.editor.configObj.curConfig.historyMemoryMB = historymemorymb
     }
 
-    if (theme && theme !== (this.editor.configObj.pref('theme') || 'light')) {
+    if (theme && theme !== themeOf(this.editor.$svgEditor)) {
       this.editor.configObj.pref('theme', theme)
       applyTheme(theme, this.editor.$svgEditor)
-      this.editor.$svgEditor.dispatchEvent(new CustomEvent('svgedit-themechange', { detail: { theme } }))
     }
 
     // set ruler / unit settings (grid settings live in the grid-settings popover)
@@ -177,7 +176,7 @@ class MainMenu {
     this.editor.configObj.preferences = true
     const $editDialog = ($req('se-edit-prefs') as unknown) as PrefsDialog
     // Every control is written on each open: what a cancelled edit left in one would be applied by the next OK.
-    $editDialog.theme = this.editor.configObj.pref('theme') || 'light'
+    $editDialog.theme = themeOf(this.editor.$svgEditor)
     $editDialog.showRulers = Boolean(this.editor.configObj.curConfig.showRulers)
     $editDialog.baseUnit = this.editor.configObj.curConfig.baseUnit || 'px'
     $editDialog.scrubFields = String(this.editor.configObj.pref('scrub_numeric_fields')) !== 'false'

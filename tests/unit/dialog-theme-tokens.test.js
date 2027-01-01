@@ -8,6 +8,7 @@ const read = (p) => readFileSync(resolve(process.cwd(), 'src/editor', p), 'utf8'
 // design tokens if svgedit.css lists them in its light + dark token blocks.
 const DIALOGS = {
   'se-color-dialog': 'components/colorPicker/ColorDialog.css.js',
+  'se-eyedropper-menu': 'components/eyedropper/EyedropperActionMenu.css.js',
   'se-palette-dialog': 'components/palette/PaletteDialog.css.js',
   'se-text-prompt-dialog': 'dialogs/seTextPromptDialog.html',
   'se-image-import-dialog': 'dialogs/imageImportDialog.html',
@@ -49,6 +50,22 @@ describe('dialog theme tokens', () => {
       [...readFileSync(join(dir, f), 'utf8').matchAll(/customElements\.define\('([a-z0-9_-]+)'/g)].map((m) => m[1]))
     expect(defined.length).toBeGreaterThan(10)
     expect(defined.filter((t) => !NOT_A_SURFACE.has(t) && !(t in DIALOGS))).toEqual([])
+  })
+
+  // Everything the editor creates from code is mounted outside `.svg_editor` unless it is named here.
+  const INSIDE_EDITOR = new Set(['se-shape-library'])
+  // Mounted outside, and themed by the SePlainAlertDialog it opens.
+  const DELEGATES = new Set(['se-alert-dialog'])
+
+  it('themes every surface the editor creates outside `.svg_editor`', () => {
+    const walk = (dir) => readdirSync(dir).flatMap((n) => {
+      const p = join(dir, n)
+      return statSync(p).isDirectory() ? walk(p) : /\.(js|ts)$/.test(n) ? [p] : []
+    })
+    const created = walk(resolve(process.cwd(), 'src/editor')).flatMap((f) =>
+      [...readFileSync(f, 'utf8').matchAll(/createElement\('(se-[a-z0-9_-]*(?:dialog|menu|popover|library|layers)[a-z0-9_-]*)'/g)].map((m) => m[1]))
+    expect(created).toContain('se-eyedropper-menu')
+    expect(created.filter((t) => !(t in DIALOGS) && !INSIDE_EDITOR.has(t) && !DELEGATES.has(t))).toEqual([])
   })
 
   it('does not bring back the legacy grey dialog skin', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { applyTheme, syncDialogTheme } from '../../src/editor/themeUtil.ts'
+import { applyTheme, syncDialogTheme, themeOf } from '../../src/editor/themeUtil.ts'
 import { setActiveEditor } from '../../src/editor/domScope.ts'
 
 describe('themeUtil.applyTheme', () => {
@@ -67,6 +67,17 @@ describe('themeUtil.applyTheme', () => {
 
   it('is a no-op when no .svg_editor can be resolved', () => {
     expect(() => applyTheme('dark')).not.toThrow()
+  })
+})
+
+describe('themeUtil.themeOf', () => {
+  it('reads the class a host or applyTheme set, light when there is none', () => {
+    const root = document.createElement('div')
+    expect(themeOf(root)).toBe('light')
+    root.className = 'svg_editor theme-dark'
+    expect(themeOf(root)).toBe('dark')
+    applyTheme('light', root)
+    expect(themeOf(root)).toBe('light')
   })
 })
 

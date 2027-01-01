@@ -10,6 +10,7 @@ import { standAlone } from '@svgedit/svgcanvas/core/group-detach.ts'
 import type { Frame } from '@svgedit/svgcanvas/core/group-detach.ts'
 import { withRails } from '@svgedit/svgcanvas/core/text-path-follow.ts'
 import { NS } from '@svgedit/svgcanvas/core/namespaces.ts'
+import { syncDialogTheme, themeOf } from './themeUtil.ts'
 
 /**
  * Handle "Add to Shape Library" context menu action.
@@ -277,6 +278,9 @@ const showAddToLibraryDialog = async (editor: EditorInstance): Promise<AddToLibr
     `
 
     document.body.appendChild(dlg)
+    syncDialogTheme(dlg) // outside `.svg_editor`: its var() colours resolve only once the tokens are copied on
+    // the dark accent is light: dark text on it (as dialogSkin's primary button)
+    if (themeOf(dlg) === 'dark') (dlg.querySelector('#_asl_ok') as HTMLElement).style.color = '#1B1F24'
     dlg.showModal()
     ;(dlg.querySelector('#_asl_label') as HTMLInputElement).focus()
 

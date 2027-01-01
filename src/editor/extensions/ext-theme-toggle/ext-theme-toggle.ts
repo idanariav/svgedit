@@ -11,7 +11,7 @@
  * @license MIT
  */
 
-import { applyTheme } from '../../themeUtil.ts'
+import { applyTheme, themeOf } from '../../themeUtil.ts'
 import { defineFeature } from '../defineFeature.ts'
 
 const name = 'theme_toggle'
@@ -22,7 +22,7 @@ export default defineFeature({
     const { svgCanvas } = svgEditor
     const { $id, $click } = svgCanvas
 
-    const getTheme = () => svgEditor.configObj.pref('theme') || 'light'
+    const getTheme = () => themeOf(svgEditor.$svgEditor)
 
     const iconFor = (theme: string) => theme === 'dark' ? 'light_theme.svg' : 'dark_theme.svg'
     const titleFor = (theme: string) => theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
@@ -40,7 +40,6 @@ export default defineFeature({
       const next = current === 'dark' ? 'light' : 'dark'
       svgEditor.configObj.pref('theme', next)
       applyTheme(next, svgEditor.$svgEditor)
-      updateButton()
     }
 
     return {
@@ -53,8 +52,10 @@ export default defineFeature({
         $id('theme_panel')?.append(buttonTemplate.content.cloneNode(true))
         const toggle = $id('tool_theme_toggle')
         if (toggle) $click(toggle, clickThemeToggle)
-        // The Preferences dialog can change the theme too; keep the icon in sync.
-        svgEditor.$svgEditor?.addEventListener('svgedit-themechange', updateButton)
+        // The Preferences dialog and the host set the class too: the button follows it.
+        const observer = new MutationObserver(updateButton)
+        observer.observe(svgEditor.$svgEditor, { attributeFilter: ['class'] })
+        svgEditor.listenerAbort.signal.addEventListener('abort', () => observer.disconnect())
       }
     }
   }

@@ -13,6 +13,7 @@
 .svg_editor,
 .svg_editor.theme-light,
 se-color-dialog,
+se-eyedropper-menu,
 se-palette-dialog,
 se-text-prompt-dialog,
 se-image-import-dialog,
@@ -142,6 +143,7 @@ se-command-search-dialog {
 /* ── Dark Studio theme ──────────────────────────────────────────────── */
 .svg_editor.theme-dark,
 se-color-dialog.theme-dark,
+se-eyedropper-menu.theme-dark,
 se-palette-dialog.theme-dark,
 se-text-prompt-dialog.theme-dark,
 se-image-import-dialog.theme-dark,

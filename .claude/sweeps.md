@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Light / dark theme (the Preferences choice, the toggle button, a host setting the class, surfaces mounted outside the editor root) | 2027-01-01 | themeUtil.ts, ext-theme-toggle.ts, MainMenu.ts (theme), EyedropperActionMenu.ts, addToShapeLibrary.ts (dialog theme) | |
 | Object outline on hover and Layers object rows (zoom, edit and undo under the outline; `<use>`; opening the panel; thumbnails) | 2027-01-01 | object-highlight.ts, selectTool.ts (hover), layerTree.ts, RightPanel.ts (toggleSidePanel) | |
 | Grid snapping (what a move, a bake and Ungroup do to a drawing with the grid on; pixel snapping read, unchanged) | 2027-01-01 | snap.ts, snap-settings.ts, placement.ts (gridOffset), model-commands.ts (previewDrag), coords.ts (remapElement) | |
 | Colour dialog solid tab (its sliders, fields and preview; what a key pressed in a popover reaches) | 2027-01-01 | SolidPanel.ts, HsvBox.ts, ColorDialog.ts, domScope.ts (ownsKeyEvent) | ee408920 |

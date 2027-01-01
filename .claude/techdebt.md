@@ -413,3 +413,10 @@ changes which point of a circle or an ellipse lands (its box corner instead of i
 With the isometric or triangle grid, a Rectangle or Ellipse drag rounds each axis on its own after the lattice snap
 (`dragBox`, shape-tools.ts), so a corner can leave the node the press took (found by reading).
 
+
+## The colour and palette dialogs mirror the theme class by hand (2027-01-01, theme sweep, found by reading)
+
+`ColorDialog` and `PaletteDialog` (and the shape and font pickers) have their own `_syncTheme`, which sets the class and
+does not copy `DIALOG_TOKENS` as `syncDialogTheme` does. A host that overrides a token on `.svg_editor` reaches every
+other dialog, not these two (they sit outside that element). No host does today. Proper fix: they call
+`syncDialogTheme(this)` and observe `style` beside `class`.

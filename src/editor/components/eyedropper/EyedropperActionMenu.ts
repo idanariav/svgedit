@@ -8,6 +8,7 @@
 
 import { css } from './EyedropperActionMenu.css.js'
 import { positionContextMenu } from '../../dialogs/positionContextMenu.ts'
+import { syncDialogTheme } from '../../themeUtil.ts'
 
 const ACTIONS = [
   { id: 'fill', labelKey: 'eyedropper:menu.fill', fallback: 'Set as fill color', callback: 'onFill' },
@@ -99,6 +100,7 @@ export class SeEyedropperMenu extends HTMLElement {
       a.parentElement?.classList.toggle('disabled', off)
       a.setAttribute('aria-disabled', String(off))
     })
+    syncDialogTheme(this)
     this.classList.add('is-open')
     positionContextMenu(this.$menu, clientX, clientY)
 
