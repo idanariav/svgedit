@@ -612,7 +612,7 @@ export const consolidateRotationFirst = (el: Element): void => {
 }
 
 /** The centre of the element's own box (before its transform), or undefined where it cannot be measured (not rendered). */
-const contentCentre = (el: Element): { x: number, y: number } | undefined => {
+export const contentCentre = (el: Element): { x: number, y: number } | undefined => {
   try {
     const box = (el as SVGGraphicsElement).getBBox?.()
     return box && { x: box.x + box.width / 2, y: box.y + box.height / 2 }

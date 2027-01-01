@@ -563,6 +563,9 @@ export const init = (canvas: SvgCanvas): {
           // recalculateDimensions re-centred the turn with a compensation that is not exact under a mirror: the anchor slid.
           if (operationMode === 'resize' && hasMatrixTransform(tlist)) {
             consolidateRotationFirst(elem)
+            // a group resize leaves one matrix (nothing to fold), a turned shape's turn hidden in it: restated rotation-first
+            const value = normalTransform(elem, Number(/^rotate\(\s*([^\s,)]+)/.exec(oldTransform)?.[1] ?? 0))
+            if (value !== null) restoreTransformAttr(elem, value)
             if ((elem.getAttribute('transform') || '') !== oldTransform) {
               changed = true
             }

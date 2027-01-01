@@ -12,12 +12,23 @@
  */
 import { requireBBox } from './bbox-utils.ts'
 import { transformPoint, getMatrix, getMatrixToContent, getTransformList, transformListToTransform, matrixMultiply } from './math.ts'
-import { restoreTransformAttr, getRotationAngle, normalTransform } from './dom-utils.ts'
+import { leadingAngle, rotationFirst } from './rotation-first.ts'
+import { restoreTransformAttr, getRotationAngle, normalTransform, contentCentre } from './dom-utils.ts'
 import { isDrag } from './pointer-intent.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
 import type { Gesture } from './gesture-session.ts'
-import type { Affine } from './model-commands.ts'
+
+/** What a turn of several keeps of one element from the press. */
+interface GroupStart {
+  matrix: SVGMatrix
+  /** the attribute as it was: what a drag out and back writes again */
+  transform: string | null
+  /** the turn it shows, which the turn of the selection adds to (and which reads a mirrored matrix the right way round) */
+  turn: number
+  /** the centre of its own box, where its rotate() is centred (undefined where it cannot be measured) */
+  centre: { x: number, y: number } | undefined
+}
 
 /** What a rotation keeps from its press to its release. */
 interface RotateState {
@@ -26,7 +37,7 @@ interface RotateState {
   /** what each element's transform was, to put back when the rotation is stated on the model */
   startTransforms: Map<Element, string>
   /** a selection of several turns rigidly about the centre of their union box */
-  group: { center: { x: number, y: number }, bbox: BBox, start: Map<Element, SVGMatrix> } | null
+  group: { center: { x: number, y: number }, bbox: BBox, start: Map<Element, GroupStart> } | null
   /** the pointer's angle about the turn's centre at the press (the turn follows the pointer from there, not from 0) */
   pressAngle: number | null
   /** the press point, to measure `pressAngle` from */
@@ -35,8 +46,6 @@ interface RotateState {
   startAngle: number
   /** the rotation shown through the model (core/model-commands.ts `rotationPlan`) */
   plan: { id: string, cx: number, cy: number } | null
-  /** a rotation of the whole selection shown through the model (`rotationGroupPlan`): each element's transform before it */
-  groupPlan: Map<Element, Affine> | null
   /** the plan was decided (it may be null: the DOM is turned instead) */
   planned: boolean
   /** the press has become a drag (core/pointer-intent.ts): before, the handle turns nothing, and a release turns nothing */
@@ -44,6 +53,18 @@ interface RotateState {
 }
 
 const KIND = 'rotate'
+
+/**
+ * The transform of an element of a selection turned by `angle` about the union centre: the group rotation on top of the
+ * matrix it had at the press, written rotation-first (core/rotation-first.ts), so each element's own selection box, handle
+ * and resize read the turn it shows. Folded into one matrix() the turn was hidden from them, and a resize sheared the shape.
+ */
+const turnedTransform = (start: GroupStart, rotation: SVGMatrix, angle: number): string | null => {
+  if (!angle) return start.transform
+  const m = matrixMultiply(rotation, start.matrix)
+  if (!start.centre) return `matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].join(' ')})`
+  return rotationFirst(m, start.centre, start.turn + angle) || null
+}
 
 /**
  * Rotate a multi-element selection rigidly about its union center by `angle`
@@ -54,32 +75,18 @@ const KIND = 'rotate'
  */
 const rotateGroup = (svgCanvas: SvgCanvas, state: RotateState, angle: number): void => {
   const group = state.group as NonNullable<RotateState['group']>
-  const svgRoot = svgCanvas.getSvgRoot()
   const { x: cx, y: cy } = group.center
-  const rot = svgRoot.createSVGTransform()
+  const rot = svgCanvas.getSvgRoot().createSVGTransform()
   rot.setRotate(angle, cx, cy)
-  const rm = rot.matrix
+  const values = new Map([...group.start].map(([elem, start]) => [elem, turnedTransform(start, rot.matrix, angle)]))
 
-  // Elements with a plain transform are turned in front of the renderer: the model shows each angle
-  if (!state.planned) {
-    state.groupPlan = svgCanvas.rotationGroupPlan([...group.start.keys()])
-    state.planned = true
+  // the model shows each angle; an element without an id cannot be addressed there, so the DOM is turned instead
+  if (state.elems.every((el) => el.id)) {
+    svgCanvas.previewTransforms(values)
+  } else {
+    for (const [elem, value] of values) restoreTransformAttr(elem, value ?? '')
   }
-  const plan = state.groupPlan
-  if (plan) svgCanvas.previewGroupRotation(plan, angle, cx, cy)
-  group.start.forEach((startMatrix, elem) => {
-    if (plan) {
-      svgCanvas.selectorManager.requestSelector(elem).resize()
-      return
-    }
-    const newM = matrixMultiply(rm, startMatrix)
-    const tlist = getTransformList(elem) as SVGTransformList
-    while (tlist.numberOfItems > 0) { tlist.removeItem(0) }
-    const t = svgRoot.createSVGTransform()
-    t.setMatrix(newM)
-    tlist.appendItem(t)
-    svgCanvas.selectorManager.requestSelector(elem).resize()
-  })
+  for (const elem of values.keys()) svgCanvas.selectorManager.requestSelector(elem).resize()
 
   // rotate the group box + grips rigidly about the union center
   svgCanvas.selectorManager.showGroupSelector(group.bbox, angle)
@@ -143,7 +150,10 @@ export const init = (canvas: SvgCanvas): {
       group = {
         center: { x: bbox.x + bbox.width / 2, y: bbox.y + bbox.height / 2 },
         bbox,
-        start: new Map(elems.map((elem) => [elem, transformListToTransform(getTransformList(elem)).matrix]))
+        start: new Map(elems.map((elem) => {
+          const matrix = transformListToTransform(getTransformList(elem)).matrix
+          return [elem, { matrix, transform: elem.getAttribute('transform'), turn: leadingAngle(matrix, getRotationAngle(elem)), centre: contentCentre(elem) }]
+        }))
       }
     }
     const state: RotateState = {
@@ -154,7 +164,6 @@ export const init = (canvas: SvgCanvas): {
       press: ctx.x === undefined || ctx.y === undefined ? null : { x: ctx.x, y: ctx.y },
       startAngle: 0,
       plan: null,
-      groupPlan: null,
       planned: false,
       dragging: false
     }
@@ -252,26 +261,17 @@ export const init = (canvas: SvgCanvas): {
       gesture.cancel('click')
       return
     }
-    if ((state.plan || state.groupPlan) && svgCanvas.snapshotHistory.previewing) {
+    if ((state.plan || state.group) && svgCanvas.snapshotHistory.previewing) {
       // The renderer has been showing the rotation: that is the step
       svgCanvas.snapshotHistory.endPreview('Rotate')
-      if (!state.group) svgCanvas.recalculateAllSelectedDimensions()
     } else {
-      // A rotation of several leaves each element one R·M matrix, the turn hidden in it: restated rotation-first, so the
-      // element's own selection box and handle read the turn it shows
-      if (state.group) {
-        for (const elem of state.elems) {
-          const value = normalTransform(elem)
-          if (value !== null) restoreTransformAttr(elem, value)
-        }
-      }
       // The rotation is stated on the model; an element it cannot state (no id) stays as the DOM has it, which the
       // transaction records just the same
       svgCanvas.commitTransforms('Rotate', state.startTransforms, restoreTransformAttr)
-      // a group rotate leaves each element a baked R·M matrix: recalculateDimensions would try to decompose it
-      // perform recalculation to weed out any stray identity transforms that might get stuck
-      if (!state.group) svgCanvas.recalculateAllSelectedDimensions()
     }
+    // perform recalculation to weed out any stray identity transforms that might get stuck (a group rotate has written
+    // each element rotation-first already: recalculateDimensions would try to decompose it)
+    if (!state.group) svgCanvas.recalculateAllSelectedDimensions()
     gesture.commit()
     refreshSelectors(state)
   }

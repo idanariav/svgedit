@@ -145,7 +145,7 @@ Done: a group takes its front-most member's place (`wrapIds`), Ungroup takes eve
 
 ## Oriented selection box for a rotated multi-selection (deferred 2026-12-16)
 
-After a group rotation the selection box is the axis-aligned union again (it is oriented only during the live turn, `showGroupSelector(angle)`). VectorCraft keeps the rotation: the box and grips stay turned, and a resize scales along the turned axes. It needs a persisted group angle (on the selection, dropped when the selection changes), `showGroupSelector` drawing from it, and `resizeGroup` (`core/event-resize.ts`) scaling in the turned frame (`T·R·S·R⁻¹·T⁻¹`). Risky: it touches every group-resize path and the undo of both. Medium.
+After a group rotation the selection box is the axis-aligned union again (it is oriented only during the live turn, `showGroupSelector(angle)`). VectorCraft keeps the rotation: the box and grips stay turned, and a resize scales along the turned axes. Each element now carries its turn as its leading `rotate()`, so no state needs persisting: VectorCraft's box stands at the angle the selected objects share, else 0 (`Document::bbox_angle`, `crates/doc/src/orient.rs`). It needs `showGroupSelector` drawing from that shared angle, and `resizeGroup` (`core/event-resize.ts`) scaling in the turned frame (`T·R·S·R⁻¹·T⁻¹`). Risky: it touches every group-resize path and the undo of both. Medium.
 
 ## Text parity with VectorCraft (2026-12, `.claude/plans/vectorcraft-compare/text.md`)
 
