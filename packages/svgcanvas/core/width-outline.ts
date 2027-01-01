@@ -168,6 +168,9 @@ export interface OutlineOptions {
   curves?: boolean
 }
 
+/** The stroke attributes a width outline is shaped by: whoever writes one draws the outline again with it. */
+export const OUTLINE_ATTRS = ['stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit']
+
 /**
  * The caps, joins and miter limit a width outline takes from an element's stroke attributes (the element is a filled outline, so
  * the stroke attributes only say how the stroke it stands for was drawn), and its dashes when it has them.

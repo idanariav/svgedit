@@ -38,6 +38,25 @@ describe('width profiles on the canvas', () => {
     element, attr: { id: svgCanvas.getNextId(), stroke: '#336699', 'stroke-width': 10, fill: 'none', ...attr }
   })
 
+  it('a cap, join or miter limit is written with the outline it shapes, in one undo step', () => {
+    const path = make('path', { d: 'M0,0 L100,0' })
+    svgCanvas.selectOnly([path], true)
+    svgCanvas.applyWidthProfile([[0, 1, 1], [1, 1, 1]])
+    const butt = path.getAttribute('d')
+    const before = svgCanvas.undoMgr.getUndoStackSize()
+    svgCanvas.setStrokeAttr('stroke-linecap', 'square')
+    const el = () => document.getElementById(path.id)
+    expect(el().getAttribute('stroke-linecap')).toBe('square')
+    expect(el().getAttribute('d')).toContain('105') // half the width past the end
+    expect(svgCanvas.undoMgr.getUndoStackSize()).toBe(before + 1)
+    svgCanvas.undoMgr.undo()
+    expect(el().getAttribute('d')).toBe(butt)
+    // a stroke without a profile draws its own caps: only the attribute is its business
+    const plain = make('path', { d: 'M0,0 L100,0' })
+    expect(svgCanvas.reshapeWidthStroke(plain, 'stroke-linecap', 'square')).toBe(false)
+    expect(svgCanvas.reshapeWidthStroke(el(), 'opacity', '0.5')).toBe(false)
+  })
+
   it('checkDrawing flags a width stroke that lost its width', () => {
     const flagged = () => svgCanvas.checkDrawing().filter((p) => p.message.includes('se:taper-style'))
     const el = make('path', { d: 'M0,0 L10,0', 'se:taper-style': '2.5|#000000' })

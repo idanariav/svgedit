@@ -51,7 +51,7 @@ import type { AttrView } from './live-stack.ts'
 import { registerAttrValidator, pathDataValidator } from './drawing-invariants.ts'
 import { outlineWithHeads, headMoves, takeHeads } from './width-heads.ts'
 import { HEAD_ALIGN_ATTR } from './arrow-align.ts'
-import { widthOutline, outlineOptionsOf } from './width-outline.ts'
+import { widthOutline, outlineOptionsOf, OUTLINE_ATTRS } from './width-outline.ts'
 import type { OutlineOptions } from './width-outline.ts'
 import { parseDashes } from './dash-fit.ts'
 import { TAPER_ATTR, TAPER_SOURCE_ATTR, TAPER_STYLE_ATTR, TAPER_DASH_ATTR, WIDTH_PROFILE_ATTR, parseProfile, parseTaper, taperStyleOf, parseTaperDash, formatTaperDash, validateTaperDash, formatProfile, validateProfile, endPercents, isProfile } from './width-profile.ts'
@@ -281,6 +281,11 @@ export interface TaperStrokeApi {
   drawWidthProfile(elem: Element, points: Array<[number, number, number]>, keepTips?: boolean): boolean
   /** Draw a width stroke again after its arrowheads changed, writing `attrs` with it; no history. */
   redrawWidthStroke(elem: Element, attrs?: Record<string, string | null>): boolean
+  /**
+   * Write a cap, join or miter limit on a width-profiled stroke together with the outline it shapes; false for any
+   * other element or attribute. No history.
+   */
+  reshapeWidthStroke(elem: Element, attr: string, value: string): boolean
   /** Draw a width stroke at a new stroke width; false for any other element. No history. */
   resizeWidthStroke(elem: Element, width: number): boolean
   /** Give the selected strokes a width profile as one undo step; returns the elements that took it. */
@@ -564,6 +569,11 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     return !!outline
   }
 
+  // Written apart, the two leave `d` stale: the next selection of a stacked element reads that as an edit and drops its
+  // stages. VectorCraft cannot get there, as it computes the outline from the stroke's caps and joins when it paints it.
+  const reshapeWidthStroke = (elem: Element, attr: string, value: string): boolean =>
+    OUTLINE_ATTRS.includes(attr) && elem.hasAttribute(WIDTH_PROFILE_ATTR) && redrawWidthStroke(elem, { [attr]: value })
+
   /** Draw a width stroke (profile, taper or brush) at a new stroke width, which its points are factors of; no history. */
   const resizeWidthStroke = (elem: Element, width: number): boolean => {
     const style = taperStyleOf(elem)
@@ -612,6 +622,7 @@ export const createTaperStroke = (canvas: SvgCanvas): TaperStrokeApi => {
     getWidthProfile,
     widthStrokeAsPath: asPath,
     redrawWidthStroke,
+    reshapeWidthStroke,
     resizeWidthStroke,
     drawWidthProfile,
     applyWidthProfile,

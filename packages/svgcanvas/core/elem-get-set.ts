@@ -23,6 +23,7 @@ import type { Resolution } from '../svgcanvas.ts'
 import type { BBox } from '../svgcanvas.ts'
 import { dropInnerIds } from './copy-elem.ts'
 import { activeStages, planStack, isStackCurrent } from './live-stack.ts'
+import { OUTLINE_ATTRS } from './width-outline.ts'
 import { parseAnchors, anchorsToD, sameInk } from './anchor-path.ts'
 
 /** A bounding box to zoom to, optionally with the zoom/factor to use when the box is empty. */
@@ -617,6 +618,15 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     if (!elems.length) return
     // A fitted or width-profiled stroke's dashes are not a plain attribute: `dash-fit.ts` writes them.
     if (attr === 'stroke-dasharray' && svgCanvas.setDashPattern(String(val), elems)) return
+    // A width-profiled stroke's caps and joins are drawn into its outline, which is redrawn in the same undo step.
+    if (OUTLINE_ATTRS.includes(attr) && elems.some((el) => el.hasAttribute('se:width-profile'))) {
+      svgCanvas.transact(`Change ${attr}`, () => {
+        for (const el of elems) svgCanvas.reshapeWidthStroke(el, attr, String(val))
+        svgCanvas.changeSelectedAttribute(attr, val, elems)
+      })
+      svgCanvas.selectorManager.resizeSelectors(svgCanvas.getSelectedElements().filter(Boolean))
+      return
+    }
     svgCanvas.changeSelectedAttribute(attr, val, elems)
   }
 

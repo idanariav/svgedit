@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { test, expect } from './fixtures.js'
-import { setSvgSource, visitAndApproveStorage } from './helpers.js'
+import { openPanel, setSvgSource, visitAndApproveStorage } from './helpers.js'
 
 // The live stack: corner radius, live effects and a variable-width stroke on one element
 // (corners + width, effects + width), one undo step per change, surviving moves and save/load.
@@ -94,6 +94,63 @@ test.describe('Live stack', () => {
     const refused = await page.evaluate(() => window.svgEditor.svgCanvas.applyLiveEffects([{ name: 'scribble' }]))
     expect(refused).toBeNull()
     expect((await attrs(page, 'sq'))['se:fx-d']).toBeUndefined()
+  })
+
+  // The outline is drawn from the caps and joins: writing one without drawing it again changed nothing on screen, and left a
+  // stacked shape's `d` stale, so the next selection dropped its effect and its width profile.
+  const zigZag = (page) => page.evaluate(() => window.svgEditor.svgCanvas.applyLiveEffects([
+    { name: 'zigZag', params: { size: 12, ridges: 6, relative: false, points: 'corner' } }
+  ]))
+  const markup = (page, id) => page.evaluate((i) => document.getElementById(i).outerHTML, id)
+
+  test('a join picked in the panel redraws a width stroke and keeps its stack', async ({ page }) => {
+    await select(page, 'wave')
+    await widthOn(page)
+    await zigZag(page)
+    const before = await markup(page, 'wave')
+    const d0 = (await attrs(page, 'wave')).d
+    const undo0 = await undoSize(page)
+
+    await openPanel(page, 'appearance')
+    await page.locator('#stroke_linejoin').click()
+    await page.locator('#linejoin_round').click()
+    await expect.poll(async () => (await attrs(page, 'wave'))['stroke-linejoin']).toBe('round')
+    await page.evaluate(() => window.svgEditor.svgCanvas.clearSelection())
+    await select(page, 'wave')
+
+    const a = await attrs(page, 'wave')
+    expect(a.d).not.toBe(d0) // drawn with the round joins
+    expect(a['se:fx-d']).toBe('M100,380 L520,380')
+    expect(a['se:width-profile']).toBeDefined()
+    expect(await stackHealthy(page)).toEqual([])
+    expect(await undoSize(page)).toBe(undo0 + 1)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await markup(page, 'wave')).toBe(before)
+  })
+
+  test('a cap redraws a plain width stroke at once', async ({ page }) => {
+    await select(page, 'wave')
+    await page.evaluate(() => window.svgEditor.svgCanvas.applyWidthProfile([[0, 1, 1], [1, 1, 1]]))
+    const width = () => page.evaluate(() => Math.round(document.getElementById('wave').getBBox().width))
+    expect(await width()).toBe(420)
+    await page.evaluate(() => window.svgEditor.svgCanvas.setStrokeAttr('stroke-linecap', 'square'))
+    expect(await width()).toBe(434) // half the width past each end
+  })
+
+  test('Match strokes on a bordered width stroke keeps its stack', async ({ page }) => {
+    await select(page, 'wave')
+    await widthOn(page)
+    await zigZag(page)
+    await page.evaluate(() => window.svgEditor.svgCanvas.setColor('stroke', '#000000'))
+    await select(page, 'wave')
+    const d0 = (await attrs(page, 'wave')).d
+    await page.evaluate(() => window.svgEditor.commands.run('tool_match_strokes'))
+    await page.evaluate(() => window.svgEditor.svgCanvas.clearSelection())
+    await select(page, 'wave')
+    const a = await attrs(page, 'wave')
+    expect(a.d).not.toBe(d0)
+    expect(a['se:fx-d']).toBe('M100,380 L520,380')
+    expect(await stackHealthy(page)).toEqual([])
   })
 
   test('save → load keeps a stacked element as it was', async ({ page }) => {

@@ -327,7 +327,8 @@ export const createSelectedElem = (canvas: SvgCanvas): SelectedElemApi => {
     const changeAttr = (el: Element, attr: string, val: string): void => {
       const old = el.getAttribute(attr)
       if (old === val) return
-      el.setAttribute(attr, val)
+      // a width-profiled stroke (with a border) takes the caps and joins in its outline too
+      if (!svgCanvas.reshapeWidthStroke(el, attr, val)) el.setAttribute(attr, val)
       changed = true
     }
     for (const el of targets) {
