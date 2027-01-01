@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Palette files (Import / Export palette: other programs' files, comment lines, what an import does to linked objects) | 2027-01-01 | palette-io.ts, paletteCommands.ts, sePalette.ts (replaceColors) | 641bf62b |
 | Node editor's segment model (segment type list and node double-click: straight and curved segments converted over several nodes) | 2026-12-31 | path-method.ts, path-types.ts | a4061104 |
 | Layer commands (merge, flatten, Merge Down / All: comment, hidden, faded and clipped layers; reverse, hide / lock others) | 2026-12-31 | layerCommands.ts, layer-batch.ts (merge, flatten), layer-ops.ts (mergeLayer), inherited-paint.ts | 99f716be |
 | Hoist resources (an imported file's `<defs>`, masks and `<style>`: nested `<defs>`, class rules that paint with a gradient, Ungroup of a group that holds them) | 2026-12-31 | hoist-resources.ts, id-refs.ts, svg-defs.ts (unused defs) | 9962b9c8 |
