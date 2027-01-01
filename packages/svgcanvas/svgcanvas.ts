@@ -149,7 +149,8 @@ import { createTransparency } from './core/transparency.ts'
 import { createGrayscaleDrawing } from './core/grayscale-drawing.ts'
 import { createDrawInside } from './core/draw-inside.ts'
 import { createPaintLayers } from './core/paint-layers.ts'
-import { createPaintPreview } from './core/paint-preview.ts'
+import { createPaintPreview, paintTargets } from './core/paint-preview.ts'
+import type { PaintProperty } from './core/paint-preview.ts'
 import { createSwatches } from './core/swatches.ts'
 import { createObjectHighlight } from './core/object-highlight.ts'
 import { createCutter } from './core/cutter.ts'
@@ -1958,10 +1959,12 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
    */
   setPaintOpacity (type: string, val: number, preventUndo: boolean): void {
     (this.state.style.shape as unknown as Record<string, unknown>)[`${type}_opacity`] = val
+    // the shapes the colour reaches (a group's, not the group: its own opacity loses to theirs)
+    const elems = paintTargets(this.getSelectedElements(), type as PaintProperty)
     if (!preventUndo) {
-      this.changeSelectedAttribute(`${type}-opacity`, val)
+      this.changeSelectedAttribute(`${type}-opacity`, val, elems)
     } else {
-      this.changeSelectedAttributeNoUndo(`${type}-opacity`, val)
+      this.changeSelectedAttributeNoUndo(`${type}-opacity`, val, elems)
     }
   }
 

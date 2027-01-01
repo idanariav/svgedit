@@ -113,12 +113,9 @@ class TopPanel {
           case 'a': {
             // the children's common width, or blank when they differ
             $req('stroke_width').value = selectionStrokeWidth(this.selectedElement)
-            this.editor.bottomPanel.updateColorpickers(false)
             break
           }
           default: {
-            this.editor.bottomPanel.updateColorpickers(false)
-
             $req('stroke_width').value =
               this.selectedElement.getAttribute('stroke-width') || 1
             $req('stroke_style').value = shownDash(this.selectedElement)

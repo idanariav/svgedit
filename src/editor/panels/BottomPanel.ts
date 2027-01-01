@@ -153,14 +153,9 @@ class BottomPanel {
   initSwatches () {
     const { $req, svgCanvas } = this.editor
     $req('palette').addEventListener('slots-change', (e: Event) => {
-      const before = [svgCanvas.getCurShape().fill, svgCanvas.getCurShape().stroke]
       svgCanvas.swatches.recolor((e as CustomEvent).detail.changes)
-      // with nothing selected the paint boxes show the current paint, which followed its slot
-      if (svgCanvas.getSelectedElements().some(Boolean)) return
-      for (const [i, prop] of (['fill', 'stroke'] as const).entries()) {
-        const color = svgCanvas.getCurShape()[prop]
-        if (color !== before[i]) $req(`${prop}_color`).setPaint(new Paint({ alpha: 100, solidColor: color.slice(1) }))
-      }
+      // the current paint follows its slot too, and no `changed` announces that
+      this.updateColorpickers()
     })
   }
 
@@ -248,18 +243,12 @@ class BottomPanel {
     $req('stroke_color').init(this.editor.i18next)
   }
 
-  updateColorpickers (apply?: boolean) {
-    const { $req } = this.editor // container-scoped lookups (see EditorStartup constructor)
-    $req('fill_color').update(
-      this.editor.svgCanvas,
-      this.editor.selectedElement,
-      apply
-    )
-    $req('stroke_color').update(
-      this.editor.svgCanvas,
-      this.editor.selectedElement,
-      apply
-    )
+  /** Fill and stroke swatches follow the selection, and with nothing selected the paint of the next shape drawn. */
+  updateColorpickers () {
+    const { $req, svgCanvas } = this.editor // container-scoped lookups (see EditorStartup constructor)
+    const selected = svgCanvas.getSelectedElements().filter(Boolean)
+    $req('fill_color').show(svgCanvas, selected)
+    $req('stroke_color').show(svgCanvas, selected)
   }
 }
 

@@ -379,7 +379,11 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     svgCanvas.setCurShape(type, val)
     svgCanvas.setCurProperties(`${type}_paint`, { type: 'solidColor' })
     const elems = paintTargets(selectedElements, type)
-    if (elems.length === 0) return
+    if (elems.length === 0) {
+      // only the paint of the next shape changed: nothing else announces it
+      svgCanvas.call('currentPaintChanged')
+      return
+    }
     if (preventUndo) {
       svgCanvas.changeSelectedAttributeNoUndo(type, val, elems)
     } else {

@@ -224,41 +224,47 @@ describe('se-colorpicker', () => {
     expect(spy).toHaveBeenCalledWith(fakePaint)
   })
 
-  it('update() applies paint and dispatches change when apply is true and a paint is returned', () => {
+  const svgNode = (tag, attr = {}, children = []) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
+    for (const [name, value] of Object.entries(attr)) el.setAttribute(name, value)
+    el.append(...children)
+    return el
+  }
+  const canvasWith = (shape) => ({ getCurShape: () => shape, getSvgRoot: () => null })
+  const mountFill = () => {
     const el = mountElement('se-colorpicker')
-    const fakePaint = { type: 'solidColor', solidColor: 'ff0000', alpha: 100 }
-    vi.spyOn(el.paintBox, 'update').mockReturnValue(fakePaint)
-    const setPaintSpy = vi.spyOn(el, 'setPaint')
-    const handler = vi.fn()
-    el.addEventListener('change', handler)
+    el.setAttribute('type', 'fill')
+    el.paintBox.type = 'fill'
+    return el
+  }
+  const next = { fill: '#123456', fill_opacity: 0.5 }
 
-    el.update({}, {}, true)
-
-    expect(setPaintSpy).toHaveBeenCalledWith(fakePaint)
-    expect(handler).toHaveBeenCalledTimes(1)
-    expect(handler.mock.calls[0][0].detail.paint).toBe(fakePaint)
+  it('show() gives the paint of the next shape when there is no shape to read', () => {
+    const el = mountFill()
+    for (const selected of [[], [svgNode('image')]]) {
+      el.show(canvasWith(next), selected)
+      expect(el.paintBox.paint).toMatchObject({ solidColor: '123456', alpha: 50 })
+      expect(el.hasAttribute('mixed')).toBe(false)
+    }
   })
 
-  it('update() does not dispatch change when apply is false', () => {
-    const el = mountElement('se-colorpicker')
-    const fakePaint = { type: 'solidColor', solidColor: 'ff0000', alpha: 100 }
-    vi.spyOn(el.paintBox, 'update').mockReturnValue(fakePaint)
-    const handler = vi.fn()
-    el.addEventListener('change', handler)
-
-    el.update({}, {}, false)
-
-    expect(handler).not.toHaveBeenCalled()
+  it('show() marks differing paints mixed, holding the next paint, until a paint is set', () => {
+    const el = mountFill()
+    el.show(canvasWith(next), [svgNode('rect', { fill: '#ff0000' }), svgNode('rect', { fill: '#0000ff' })])
+    expect(el.hasAttribute('mixed')).toBe(true)
+    expect(el.paintBox.paint.solidColor).toBe('123456')
+    el.setPaint(el.paintBox.paint)
+    expect(el.hasAttribute('mixed')).toBe(false)
   })
 
-  it('update() does not dispatch change when paintBox.update returns null', () => {
-    const el = mountElement('se-colorpicker')
-    vi.spyOn(el.paintBox, 'update').mockReturnValue(null)
-    const handler = vi.fn()
-    el.addEventListener('change', handler)
-
-    el.update({}, {}, true)
-
-    expect(handler).not.toHaveBeenCalled()
+  it('show() reads the shapes of a group, with what they inherit, and not its title, defs or lines', () => {
+    const el = mountFill()
+    const group = svgNode('g', { fill: '#ff0000', 'fill-opacity': '0.4' }, [
+      svgNode('title'), svgNode('defs', {}, [svgNode('rect', { fill: '#00ff00' })]),
+      svgNode('rect'), svgNode('g', {}, [svgNode('polyline')]), svgNode('line', { fill: '#000000' })
+    ])
+    el.show(canvasWith(next), [group])
+    expect(el.paintBox.paint).toMatchObject({ solidColor: 'ff0000', alpha: 40 })
+    expect(el.hasAttribute('mixed')).toBe(false)
   })
 })

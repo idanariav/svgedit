@@ -83,7 +83,7 @@ test.describe('Pattern paint', () => {
       const same = a.getAttribute('fill') === b.getAttribute('fill')
       c.selectOnly([a], true)
       const box = window.svgEditor.$id('fill_color')
-      box.update(c, a) // the picker reads the selection's fill, as it does on a selection change
+      box.show(c, [a]) // the picker reads the selection's fill, as it does on a selection change
       const readBack = box.paintBox.paint?.type ?? null
       const before = c.undoMgr.getUndoStackSize() - steps
       c.undoMgr.undo()
@@ -128,7 +128,7 @@ test.describe('Pattern paint', () => {
     })
     const apply = (opacity) => page.evaluate((opacity) => {
       const picker = window.svgEditor.$id('fill_color')
-      picker.update(window.svgEditor.svgCanvas, document.getElementById('r'))
+      picker.show(window.svgEditor.svgCanvas, [document.getElementById('r')])
       picker.openColorDialog()
       const dialog = document.querySelector('se-color-dialog')
       if (opacity !== null) {
@@ -153,7 +153,7 @@ test.describe('Pattern paint', () => {
       c.selectOnly([document.getElementById('r')], true)
       const picker = window.svgEditor.$id('fill_color')
       const pick = (kind) => {
-        picker.update(c, document.getElementById('r'))
+        picker.show(c, [document.getElementById('r')])
         picker.openColorDialog()
         const root = document.querySelector('se-color-dialog').shadowRoot
         root.querySelector('.cp-tab[data-tab="pattern"]').click()

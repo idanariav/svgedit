@@ -85,6 +85,20 @@ template.innerHTML = `
     border: 3.5px solid currentColor;
     box-shadow: none;
   }
+  /* The selection's shapes differ */
+  :host([mixed]) #block svg {
+    visibility: hidden;
+  }
+  :host([mixed]) #block::after {
+    content: '?';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 600 12px/1 sans-serif;
+    color: var(--muted, #6B7280);
+  }
   /* Hidden label (keep for tooltip/accessibility) */
   #label {
     display: none;
@@ -285,15 +299,22 @@ export class SeColorPicker extends HTMLElement {
     }, { once: true })
   }
 
-  update (svgCanvas: import('@svgedit/svgcanvas').default, selectedElement: Element | null | undefined, apply?: boolean): void {
-    const paint = this.requirePaintBox().update(svgCanvas, selectedElement)
-    if (paint && apply) {
-      this.setPaint(paint)
-      this.dispatchEvent(new CustomEvent('change', { detail: { paint } }))
-    }
+  /**
+   * Show what the swatch stands for: the paint the selection shares, "mixed" when its shapes differ, and with no shape
+   * to read (nothing selected, an image) the paint of the next shape drawn. A mixed swatch holds that paint too, so
+   * the dialog opens on it.
+   */
+  show (svgCanvas: import('@svgedit/svgcanvas').default, selected: readonly (Element | null | undefined)[]): void {
+    const type = this.type as string
+    const shapes = PaintBox.shapes(selected, type)
+    const shared = PaintBox.shared(svgCanvas, selected, type)
+    const paint = shared ?? PaintBox.current(svgCanvas, type)
+    if (paint) this.setPaint(paint)
+    this.toggleAttribute('mixed', shapes.length > 0 && !shared)
   }
 
   setPaint (paint: Paint): void {
+    this.removeAttribute('mixed')
     this.requirePaintBox().setPaint(paint)
   }
 

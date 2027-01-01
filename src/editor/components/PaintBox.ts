@@ -2,10 +2,9 @@
 import Paint from '@svgedit/svgcanvas/core/paint.ts'
 import { parseCss, toHex } from '@svgedit/svgcanvas/core/color.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
-const readOpacity = (el: Element, type: string): number => {
-  const value = Number.parseFloat(el.getAttribute(type + '-opacity') ?? '')
-  return Number.isNaN(value) ? 1 : value
-}
+import { paintTargets } from '@svgedit/svgcanvas/core/paint-preview.ts'
+
+const PAINTED = new Set(['rect', 'circle', 'ellipse', 'line', 'path', 'polygon', 'polyline', 'text', 'textPath'])
 
 /**
  *
@@ -100,71 +99,67 @@ class PaintBox {
   }
 
   /**
+   * The shapes whose `type` paint a swatch reads for `selected`: the ones a pick writes (`paintTargets`, the one list
+   * for colour, opacity and preview), less what draws nothing of its own (a group's `<title>` or `<defs>`, an image).
+   */
+  static shapes (selected: readonly (Element | null | undefined)[], type: string): Element[] {
+    return paintTargets(selected, type === 'stroke' ? 'stroke' : 'fill')
+      .filter((el) => PAINTED.has(el.tagName) && !el.closest('defs,clipPath,mask,marker,pattern,symbol') &&
+        // a line has no area to fill
+        !(type === 'fill' && el.tagName === 'line'))
+  }
+
+  /** The colour and opacity (0-100) `shape` is drawn with: its own, else what it inherits from the groups around it. */
+  static #drawn (svgcanvas: import('@svgedit/svgcanvas').default, shape: Element, type: string): [string, number] {
+    const root = svgcanvas?.getSvgRoot?.()
+    const inherited = (attr: string): string | null => {
+      for (let node: Element | null = shape; node && node !== root; node = node.parentElement) {
+        const value = node.getAttribute(attr)
+        if (value && value !== 'inherit') return value
+      }
+      return null
+    }
+    const opacity = Number.parseFloat(inherited(type + '-opacity') ?? '')
+    const color = inherited(type) ?? (type === 'fill' ? 'black' : 'none')
+    return [color, (Number.isNaN(opacity) ? 1 : opacity) * 100]
+  }
+
+  /**
    * The paint `selectedElement` shows for `type`, or null when it has none of its own to show (a `<use>` or image, a
    * group whose shapes differ). Also the tablet shell's reader.
    */
   static read (svgcanvas: import('@svgedit/svgcanvas').default, selectedElement: Element | null | undefined, type: string): Paint | null {
-    if (!selectedElement) { return null }
+    return PaintBox.shared(svgcanvas, [selectedElement], type)
+  }
 
-    let color: string
-    let opacity: number
-    switch (selectedElement.tagName) {
-      case 'use':
-      case 'image':
-      case 'foreignObject':
-      // These elements don't have fill or stroke, so don't change
-      // the current value
-        return null
-      case 'g':
-      case 'a': {
-        // an object with paint layers reads as its shape; a layer is drawn from its own spec (core/paint-layers.ts)
-        const childs = Array.from(selectedElement.getElementsByTagName('*')).filter((c) => !c.hasAttribute('se:layer'))
-
-        let gPaint = null
-        for (let i = 0, len = childs.length; i < len; i++) {
-          const elem = childs[i]
-          const p = elem.getAttribute(type)
-          if (i === 0) {
-            gPaint = p
-          } else if (gPaint !== p) {
-            gPaint = null
-            break
-          }
-        }
-
-        if (gPaint === null) {
-        // No common color, don't update anything
-          return null
-        }
-        color = gPaint
-        // the opacity they all share, else opaque
-        const opacities = new Set(childs.map((c) => readOpacity(c, type)))
-        opacity = opacities.size === 1 ? [...opacities][0] : 1
-        break
-      } default: {
-        opacity = readOpacity(selectedElement, type)
-
-        const defColor = type === 'fill' ? 'black' : 'none'
-        color = selectedElement.getAttribute(type) || defColor
-      }
+  /** The paint every shape of `elems` shows for `type`, or null when they differ or none has a paint to show. */
+  static shared (svgcanvas: import('@svgedit/svgcanvas').default, elems: readonly (Element | null | undefined)[], type: string): Paint | null {
+    // two gradients that only differ in their id draw the same
+    const key = (p: Paint) => [p.type, p.alpha, p.solidColor, (p.linearGradient ?? p.radialGradient ?? p.pattern)?.outerHTML.replace(/ id="[^"]*"/, '')].join()
+    let first: Paint | null = null
+    // each distinct value is read once: a large selection mostly repeats a few
+    const seen = new Set<string>()
+    for (const shape of PaintBox.shapes(elems, type)) {
+      const [color, opacity] = PaintBox.#drawn(svgcanvas, shape, type)
+      const value = `${color} ${opacity}`
+      if (seen.has(value)) continue
+      seen.add(value)
+      const paint = PaintBox.getPaint(svgcanvas, color, opacity, type)
+      if (first && key(paint) !== key(first)) return null
+      first ??= paint
     }
-
-    return PaintBox.getPaint(svgcanvas, color, opacity * 100, type)
+    return first
   }
 
-  /** The paint every one of `elems` shows for `type`, or null when they differ or one has none of its own to show. */
-  static shared (svgcanvas: import('@svgedit/svgcanvas').default, elems: Element[], type: string): Paint | null {
-    const paints = elems.map((el) => PaintBox.read(svgcanvas, el, type))
-    const key = (p: Paint | null) => p && [p.type, p.alpha, p.solidColor, (p.linearGradient ?? p.radialGradient ?? p.pattern)?.outerHTML].join()
-    const first = paints[0]
-    return first && paints.every((p) => key(p) === key(first)) ? first : null
-  }
-
-  update (svgcanvas: import('@svgedit/svgcanvas').default, selectedElement: Element | null | undefined): Paint | null {
-    const paint = PaintBox.read(svgcanvas, selectedElement, this.type)
-    // update the rect inside #fill_color/#stroke_color
-    if (paint) this.setPaint(paint)
-    return paint
+  /**
+   * The paint of the next shape drawn, or null when it names a gradient or pattern the drawing no longer holds
+   * (`svgCanvas.currentPaint` brings it back on the next draw; the swatch still shows it).
+   */
+  static current (svgcanvas: import('@svgedit/svgcanvas').default, type: string): Paint | null {
+    const shape = svgcanvas.getCurShape() as unknown as Record<string, unknown>
+    const color = shape[type] as string
+    if (color.startsWith('url(#') && !svgcanvas.getRefElem(color)) return null
+    return PaintBox.getPaint(svgcanvas, color, Number(shape[type + '_opacity'] ?? 1) * 100, type)
   }
 }
 

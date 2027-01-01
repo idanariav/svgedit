@@ -375,6 +375,7 @@ class EditorStartup {
 
     // bind the selected event to our function that handles updates to the UI
     this.svgCanvas.bind('selected', this.selectedChanged.bind(this))
+    this.svgCanvas.bind('currentPaintChanged', () => this.bottomPanel.updateColorpickers())
     this.svgCanvas.bind('transition', this.elementTransition.bind(this))
     this.svgCanvas.bind('changed', this.elementChanged.bind(this))
     // Unsaved work is a change to the drawing, announced once from the history (core/document-changes.ts), not every

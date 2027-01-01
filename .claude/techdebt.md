@@ -413,3 +413,21 @@ With the isometric or triangle grid, a Rectangle or Ellipse drag rounds each axi
 does not copy `DIALOG_TOKENS` as `syncDialogTheme` does. A host that overrides a token on `.svg_editor` reaches every
 other dialog, not these two (they sit outside that element). No host does today. Proper fix: they call
 `syncDialogTheme(this)` and observe `style` beside `class`.
+
+## The other paint-tray fields do not return to the next shape's values (2027-01-01, paint swatch sweep, found by reading)
+
+The Fill and Stroke swatches now show the next shape's paint once nothing is selected. Stroke width, dash and opacity
+still hold the last selected object's values (`TopPanel` `strokeFields` / `opacityIdClassFields` return early), while a new
+shape takes `curShape`'s. VectorCraft reads all of them from the selection, else the defaults (`selection_paints`,
+`s.paint`). Give them the same `show(selected)` shape. Small.
+
+## Opacity picked with characters selected changes the whole text (2027-01-01, paint swatch sweep, found by reading)
+
+A run has no opacity of its own (`RUN_ATTRS`, text-runs.ts), so the colour goes to the selected characters and the
+alpha to the `<text>`. VectorCraft refuses it (`characters_have_no_opacity`, crates/engine/src/cmd/paint.rs). Give a
+visible refusal, or make `fill-opacity` / `stroke-opacity` run properties. Small to medium.
+
+## The phone pen colour is written without announcing it (2027-01-01, paint swatch sweep, found by reading)
+
+`MobileShell` sets `curShape.stroke` with `setCurShape`, so the (hidden on a phone) Stroke swatch is only refreshed at the
+next selection change. Have it go through `setColor`, or announce `currentPaintChanged`. Tiny.

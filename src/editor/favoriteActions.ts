@@ -18,7 +18,6 @@ import { t } from './locale.ts'
 import { GROUP_ORDER } from './Hotkeys.ts'
 import { sharedStrokeWidth } from './panels/BottomPanel.ts'
 import { selectedOf } from './commandGates.ts'
-import PaintBox from './components/PaintBox.ts'
 
 /**
  * Icons for actions that have no toolbar button of their own (keyboard-only
@@ -71,10 +70,11 @@ const makeColorControl = (type: ('fill' | 'stroke'), labelKey: string, src: stri
   seed: (el: HTMLElement, editor: EditorInstance) => {
     const picker = el as import('./components/seColorPicker.ts').SeColorPicker
     picker.init(editor.i18next)
-    // the paint the selection shares; where it has none (mixed, an image), what the panel's own picker shows
-    const paint = PaintBox.shared(editor.svgCanvas, selectedOf(editor), type) ??
-      (editor.$req(`${type}_color`) as import('./components/seColorPicker.ts').SeColorPicker).requirePaintBox().paint
-    if (paint) picker.setPaint(paint)
+    picker.show(editor.svgCanvas, selectedOf(editor))
+    // (a gradient no longer in the drawing is only held by the panel's own swatch)
+    const panel = editor.$req(`${type}_color`) as import('./components/seColorPicker.ts').SeColorPicker
+    const held = panel.requirePaintBox().paint
+    if (!picker.requirePaintBox().paint && held) picker.setPaint(held)
   },
   onChange: (editor: EditorInstance) => (evt) => editor.bottomPanel.handleColorPicker(type, evt)
 })

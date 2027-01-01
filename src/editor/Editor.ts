@@ -586,6 +586,7 @@ host restore) leave this false to avoid polluting history.
       // watermark here too — otherwise it lingers after drawing with those
       // tools.
       ['updateCanvasWatermark', () => this.updateCanvasWatermark()],
+      ['bottomPanel.updateColorpickers', () => this.bottomPanel.updateColorpickers()],
       ['emit:selectedChanged', () => this.svgCanvas.call(
         'selectedChanged',
         {
@@ -696,9 +697,7 @@ host restore) leave this false to avoid polluting history.
       // also this updates the history buttons
       ['topPanel.updateContextPanel', () => this.topPanel.updateContextPanel()],
       // In the event a gradient was flipped:
-      ['bottomPanel.updateColorpickers', () => {
-        if (this.selectedElement && mode === 'select') this.bottomPanel.updateColorpickers()
-      }],
+      ['bottomPanel.updateColorpickers', () => this.bottomPanel.updateColorpickers()],
       ['updateCanvasWatermark', () => this.updateCanvasWatermark()],
       ['emit:elementChanged', () => this.svgCanvas.call('elementChanged', { elems })]
     ])
