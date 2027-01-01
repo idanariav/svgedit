@@ -217,7 +217,9 @@ class RightPanel {
     const label = this.editor.$id('props_kind')
     if (!label) return
     const count = multiselected ? this.editor.svgCanvas.getSelectedElements().filter(Boolean).length : elem ? 1 : 0
-    label.textContent = this.editor.i18next.t(`properties.kinds.${kindKey(elem, count)}`, { count })
+    // editing a path's nodes, `elem` is a node grip (a rect): the object is the path
+    const kind = this.editor.svgCanvas.getMode() === 'pathedit' ? 'path' : kindKey(elem, count)
+    label.textContent = this.editor.i18next.t(`properties.kinds.${kind}`, { count })
   }
 
   /** @param e event */

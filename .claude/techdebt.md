@@ -10,6 +10,14 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
+## Node editing reports node grips as the selection (2027-01-01, command-gates sweep)
+
+The canvas's `selected` event carries the node grips while a path is being edited, so `editor.selectedElement` is a grip (a
+`<rect>`) and every consumer has to know it (the panels, the Properties header; the gates read the canvas selection
+instead). The tablet shell does not check: its sheet opens for the grips (seen by reading, not reproduced). The proper
+shape is one selection model that says "these nodes of this path" (VectorCraft's anchor targets). Medium: the event is part
+of what hosts and extensions listen to.
+
 ## A blurred flat line can be clipped while it is being dragged out of flat (2027-01-01)
 
 An axis-aligned line has no box to take a percentage of, so its blur has an absolute region (`core/blur-region.ts`),

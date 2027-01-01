@@ -75,6 +75,15 @@ describe('editor shortcut gates', () => {
     expect(gate('distribute_hcenter')).toBe('Select three or more objects')
   })
 
+  it('in Edit Nodes, align takes two or more selected nodes (the canvas selects no object there)', () => {
+    state.selected = []
+    state.mode = 'pathedit'
+    editor.svgCanvas.pathActions.selectedNodeCount = () => 1
+    expect(gate('align_left')).toBe('Select two or more nodes')
+    editor.svgCanvas.pathActions.selectedNodeCount = () => 2
+    expect(gate('align_left')).toBe(true)
+  })
+
   it('boolean operations take two or more shapes, no text or images', () => {
     state.selected = [svg('rect')]
     expect(gate('bool_union')).toBe('Select two or more shapes')

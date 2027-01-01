@@ -38,8 +38,14 @@ export const needsShapes: Gate = (editor) => {
   return bad ? 'Text and images can’t be combined' : true
 }
 
-/** aligning needs a selection: one object aligns to the page, several to what "Relative to" says */
-export const canAlign: Gate = (editor) => selectedOf(editor).length ? true : 'Select something first'
+/**
+ * aligning needs a selection: one object aligns to the page, several to what "Relative to" says. Editing a path's nodes
+ * the canvas selects no object, and it is the nodes that align: two or more of them.
+ */
+export const canAlign: Gate = (editor) => {
+  if (editor.svgCanvas.getMode() === 'pathedit') return editor.svgCanvas.pathActions.selectedNodeCount() >= 2 ? true : 'Select two or more nodes'
+  return selectedOf(editor).length ? true : 'Select something first'
+}
 
 /** distributing spaces three or more objects (or, editing a path's nodes, three or more selected nodes) evenly */
 export const canDistribute: Gate = (editor) => {

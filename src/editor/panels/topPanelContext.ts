@@ -112,8 +112,7 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
   const isNode = currentMode === 'pathedit'
 
   // The selection-panel dispatch below is one big step: pathedit-node mode
-  // exits it early (skipTail), preserving that original short-circuit
-  // exactly. It's isolated from the reset step before it and the
+  // exits it early (skipTail). It's isolated from the reset step before it and the
   // history-button/layer-menu steps after it, so a throw dispatching on
   // one tagName (e.g. a stale field id in the text branch) can't also
   // leave the undo/redo buttons or layer-name field stuck stale.
@@ -131,6 +130,33 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
       topPanel.setSidepanelVisible('clipmask_panel', false)
     }],
     ['selectionPanels', () => {
+      // Editing a path's nodes: the selection is the nodes (`elem` is one of their grips, or nothing), not an object
+      if (isNode) {
+        $req('tool_add_subpath').pressed = false
+        $req('tool_node_delete').disabled = !topPanel.path.canDeleteNodes
+
+        // Show open/close button based on selected point
+        // setIcon('#tool_openclose_path', path.closed_subpath ? 'open_path' : 'close_path');
+
+        const nodes = topPanel.path.selectedNodeCount()
+        const point = nodes ? topPanel.path.getNodePoint() : null
+        if (point) {
+          const segType = $req('seg_type')
+          if (point.type) {
+            segType.value = String(point.type)
+            segType.removeAttribute('disabled')
+          } else {
+            segType.value = '4'
+            segType.setAttribute('disabled', 'disabled')
+          }
+        }
+        // two or more nodes can be aligned with each other (commandGates.canAlign)
+        topPanel.setSidepanelVisible('sidepanel_align', nodes >= 2)
+        topPanel.editor.commands?.refreshEnablement()
+        skipTail = true
+        return
+      }
+
       if (elem) {
         const elname = elem.nodeName
         const isArcPath = elname === 'path' && elem.hasAttribute('data-arc') && topPanel.editor.svgCanvas.isArcShape(elem)
@@ -141,101 +167,79 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
         const blurval = Number(topPanel.editor.svgCanvas.getBlur(elem)) * 10
         $req('blur').value = blurval
 
-        if (!isNode && currentMode !== 'pathedit') {
-          topPanel.displayTool('selected_panel')
-          topPanel.setSidepanelVisible('sidepanel_transform', true)
-          topPanel.setSidepanelVisible('sidepanel_identity', true)
-          topPanel.setSidepanelVisible('sidepanel_arrange', true)
-          topPanel.setSidepanelVisible('sidepanel_align', true)
-          $req('arrange_switch').style.display = 'none'
-          // Clip & Mask: Feather / Release and the mask row for a clipped or masked object, Make Mask for any other
-          // (clipMaskRow.ts shows which)
-          topPanel.setSidepanelVisible('clipmask_panel', true)
-          if (elem.getAttribute('clip-path') || elem.getAttribute('mask')) {
-            $req('clipmask_feather').value = topPanel.editor.svgCanvas.clipMask.getFeather(elem)
-          }
-          // Elements in this array already have coord fields
-          const hasOwnCoords = ['line', 'circle', 'ellipse'].includes(elname) || isArcPath
-          $req('selected_x').style.display = hasOwnCoords ? 'none' : ''
-          $req('selected_y').style.display = hasOwnCoords ? 'none' : ''
-          if (!hasOwnCoords) {
-            let x: string | number | null | undefined
-            let y: string | number | null | undefined
+        topPanel.displayTool('selected_panel')
+        topPanel.setSidepanelVisible('sidepanel_transform', true)
+        topPanel.setSidepanelVisible('sidepanel_identity', true)
+        topPanel.setSidepanelVisible('sidepanel_arrange', true)
+        topPanel.setSidepanelVisible('sidepanel_align', true)
+        $req('arrange_switch').style.display = 'none'
+        // Clip & Mask: Feather / Release and the mask row for a clipped or masked object, Make Mask for any other
+        // (clipMaskRow.ts shows which)
+        topPanel.setSidepanelVisible('clipmask_panel', true)
+        if (elem.getAttribute('clip-path') || elem.getAttribute('mask')) {
+          $req('clipmask_feather').value = topPanel.editor.svgCanvas.clipMask.getFeather(elem)
+        }
+        // Elements in this array already have coord fields
+        const hasOwnCoords = ['line', 'circle', 'ellipse'].includes(elname) || isArcPath
+        $req('selected_x').style.display = hasOwnCoords ? 'none' : ''
+        $req('selected_y').style.display = hasOwnCoords ? 'none' : ''
+        if (!hasOwnCoords) {
+          let x: string | number | null | undefined
+          let y: string | number | null | undefined
 
-            // Get BBox vals for what has no x / y of its own
-            if (['g', 'polygon', 'polyline', 'path'].includes(elname)) {
-              const bb = topPanel.editor.svgCanvas.getStrokedBBox([elem])
-              if (bb) {
-                ;({ x, y } = bb)
-              }
-            } else {
-              x = elem.getAttribute('x')
-              y = elem.getAttribute('y')
+          // Get BBox vals for what has no x / y of its own
+          if (['g', 'polygon', 'polyline', 'path'].includes(elname)) {
+            const bb = topPanel.editor.svgCanvas.getStrokedBBox([elem])
+            if (bb) {
+              ;({ x, y } = bb)
             }
+          } else {
+            x = elem.getAttribute('x')
+            y = elem.getAttribute('y')
+          }
 
-            /**
-             * Updates the value of an input field if needed
+          /**
+           * Updates the value of an input field if needed
  * @param id - The ID of the input element to be updated.
  * @param newValue - The new numeric value to set in the input field.
-             */
-            const updateValue = (id: string, newValue: number) => {
-              const field = $id(id) as HTMLInputElement | null
-              const currentValue = field?.value ?? '' // Get current value from the field
-              // do nothing if nothing changed...
-              if (parseFloat(currentValue) === newValue) {
-                return
-              }
-              if (field) field.value = String(newValue)
+           */
+          const updateValue = (id: string, newValue: number) => {
+            const field = $id(id) as HTMLInputElement | null
+            const currentValue = field?.value ?? '' // Get current value from the field
+            // do nothing if nothing changed...
+            if (parseFloat(currentValue) === newValue) {
+              return
             }
-
-            updateValue('selected_x', Number(x))
-            updateValue('selected_y', Number(y))
+            if (field) field.value = String(newValue)
           }
 
-          // Elements in this array cannot be converted to a path
-          if (['image', 'text', 'path', 'g', 'use'].includes(elname)) {
-            topPanel.hideTool('tool_topath')
-          } else {
-            topPanel.displayTool('tool_topath')
-          }
-          if (elname === 'path' && !isArcPath) {
-            topPanel.displayTool('tool_path_offset')
-          } else {
-            topPanel.hideTool('tool_path_offset')
-          }
-          // Smoothing refits the path's own nodes and keeps its corners (core/path-fit.js): any path,
-          // a live one at its source (corners, effects, width), or the paths in a group (a tracing).
-          if (smoothTargets([elem]).length) {
-            topPanel.displayTool('tool_smooth_path')
-          } else {
-            topPanel.hideTool('tool_smooth_path')
-          }
-          // Stroke to Path (Expand) needs a visible stroke; on a path it turns a thick line into an outline.
-          if (!topPanel.editor.svgCanvas.hasVisibleStroke(elem)) {
-            topPanel.hideTool('tool_stroke_to_path')
-          } else {
-            topPanel.displayTool('tool_stroke_to_path')
-          }
+          updateValue('selected_x', Number(x))
+          updateValue('selected_y', Number(y))
+        }
+
+        // Elements in this array cannot be converted to a path
+        if (['image', 'text', 'path', 'g', 'use'].includes(elname)) {
+          topPanel.hideTool('tool_topath')
         } else {
-          const point = topPanel.path.getNodePoint()
-          $req('tool_add_subpath').pressed = false
-          $req('tool_node_delete').disabled = !topPanel.path.canDeleteNodes
-
-          // Show open/close button based on selected point
-          // setIcon('#tool_openclose_path', path.closed_subpath ? 'open_path' : 'close_path');
-
-          if (point) {
-            const segType = $req('seg_type')
-            if (point.type) {
-              segType.value = String(point.type)
-              segType.removeAttribute('disabled')
-            } else {
-              segType.value = '4'
-              segType.setAttribute('disabled', 'disabled')
-            }
-          }
-          skipTail = true
-          return
+          topPanel.displayTool('tool_topath')
+        }
+        if (elname === 'path' && !isArcPath) {
+          topPanel.displayTool('tool_path_offset')
+        } else {
+          topPanel.hideTool('tool_path_offset')
+        }
+        // Smoothing refits the path's own nodes and keeps its corners (core/path-fit.js): any path,
+        // a live one at its source (corners, effects, width), or the paths in a group (a tracing).
+        if (smoothTargets([elem]).length) {
+          topPanel.displayTool('tool_smooth_path')
+        } else {
+          topPanel.hideTool('tool_smooth_path')
+        }
+        // Stroke to Path (Expand) needs a visible stroke; on a path it turns a thick line into an outline.
+        if (!topPanel.editor.svgCanvas.hasVisibleStroke(elem)) {
+          topPanel.hideTool('tool_stroke_to_path')
+        } else {
+          topPanel.displayTool('tool_stroke_to_path')
         }
 
         // update contextual tools here

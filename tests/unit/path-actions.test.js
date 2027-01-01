@@ -47,6 +47,7 @@ describe('PathActions', () => {
       selectPt: vi.fn(),
       addPtsToSelection: vi.fn(),
       removePtFromSelection: vi.fn(),
+      announceSelection: vi.fn(),
       clearSelection: vi.fn(),
       setSegType: vi.fn(),
       smoothSelectedNodes: vi.fn(),

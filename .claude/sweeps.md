@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Command gates (`enabled` answers against what the command does, in node edit, text edit, entered group and mixed selections; Align on path nodes) | 2027-01-01 | commandGates.ts, editorShortcuts.ts (GATES), coreCommands.ts (hasSelection) | |
 | Group breadcrumb (Exit, a level or the exit command during a text or node edit; a Layers row picked mid-edit; the layer it names) | 2027-01-01 | contextBreadcrumb.ts, coreCommands.ts (object_exit_isolation), layerTree.ts (enter) | |
 | Parameter forms with a live preview (Transform Each, Split Into Grid, Recolor: typing in a field, OK / Cancel / Escape, an emptied field or 0, the form asked for twice) | 2027-01-01 | seParamsDialog.ts, seRecolorDialog.ts, ext-layout-ops.ts, ext-recolor.ts, transaction.ts (dialogPreview), fieldAutoBlur.ts | |
 | Live stack (corners or effects under a width profile: transforms, save / load, stroke settings, removing a stage; Join / Cap / Match strokes on a width stroke) | 2027-01-01 | live-stack.ts, taper-stroke.ts (reshapeWidthStroke), elem-get-set.ts (setStrokeAttr) | |

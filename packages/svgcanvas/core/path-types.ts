@@ -128,6 +128,7 @@ export interface PathObject {
   /** Records the edit as one undo step and logs it (`detail` is merged into the `path-commit` debug event). */
   endChanges(text?: string, detail?: object): void
   addPtsToSelection(indexes: number | number[]): void
+  announceSelection(): void
 }
 
 export interface PathClassApi {

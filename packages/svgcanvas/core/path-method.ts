@@ -1048,20 +1048,19 @@ export const createPathMethod = (canvas: SvgCanvas): PathMethodApi => {
         }
       })
       this.selected_pts.sort((a, b) => a - b)
-      let i = this.selected_pts.length
-      const grips: Array<SVGRectElement | null> = []
-      grips.length = i
-      // Loop through points to be selected and highlight each
-      while (i--) {
-        const pt = this.selected_pts[i]
-        const seg = this.segs[pt]
-        seg.select(true)
-        grips[i] = seg.ptgrip
-      }
-
-      const closedSubpath = this.subpathIsClosed(this.selected_pts[0])
-      svgCanvas.addPtsToSelection({ grips, closedSubpath })
+      // highlight each selected point
+      for (const pt of this.selected_pts) this.segs[pt].select(true)
+      this.announceSelection()
       this.refreshCtrlPtDisplay()
+    }
+
+    /**
+     * Tell the editor which nodes are selected now (`selected`, carrying their grips): what the panels and the node
+     * commands offer follows from it, so every change of the selection ends here, a node taken out of it included.
+     */
+    announceSelection (): void {
+      const grips = this.selected_pts.map((pt) => this.segs[pt].ptgrip)
+      svgCanvas.addPtsToSelection({ grips, closedSubpath: this.subpathIsClosed(this.selected_pts[0]) })
     }
 
     /** Whether the subpath that holds node `index` ends in a `Z`. */

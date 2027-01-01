@@ -206,3 +206,7 @@ Done: Pencil and Brush are registered tools; live fit preview, options bar, Shif
   Leaving the tool logs "leftPanel.clickSelect … already being dispatched": `tx.cancel()`/`commit()` re-selects, which
   calls `setMode` while the shared `modeEvent` is still dispatching. Harmless today; if that event is ever made fresh
   per dispatch, make `commit()` re-entrant-safe first.
+
+## Edit Nodes: keyboard
+
+- **Arrow keys do not nudge the selected nodes.** The `move_*` commands are for objects and are off in node editing; nodes move by dragging (or Average / Align). VectorCraft nudges the selected anchors with the same arrows.

@@ -18,7 +18,8 @@ import { CommandError, type ParamSpec } from './commands.ts'
 import { refreshToolOptions } from './panels/toolOptionsBar.ts'
 import { PANEL_IDS, type PanelId } from './panels/panelSections.ts'
 
-const hasSelection = (editor: EditorInstance): true | string => (editor.selectedElement || editor.multiselected) ? true : 'No selection'
+// the canvas's selection, not `editor.selectedElement`: editing a path's nodes, that holds a node grip
+const hasSelection = (editor: EditorInstance): true | string => selectedOf(editor).length ? true : 'No selection'
 
 export const registerCoreCommands = (commands: import('./commands.ts').CommandRegistry): void => {
   commands.register({

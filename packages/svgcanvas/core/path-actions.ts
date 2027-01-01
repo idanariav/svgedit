@@ -193,6 +193,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
           path.addPtsToSelection(curPt)
         } else if (seg.selected) {
           path.removePtFromSelection(curPt)
+          path.announceSelection()
         } else {
           path.addPtsToSelection(curPt)
         }
@@ -396,6 +397,9 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
 
         if (Number(rubberBox.getAttribute('width')) <= 2 && Number(rubberBox.getAttribute('height')) <= 2) {
           svgCanvas.pathActions.toSelectMode((evt.target as Element))
+        } else {
+          // the marquee marked the nodes as it went, without a word to the editor
+          path.announceSelection()
         }
 
       // else, move back to select mode
