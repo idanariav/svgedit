@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Group by Row, Column and Overlapping Objects (what is sorted and by which box: frames, entered turned groups, zero-height lines) | 2027-01-01 | group-by.ts, coreCommands.ts (group-by commands) | |
 | Blur field (which shapes a blur draws or clips, a resize, duplicate, Duplicate Layer and ungroup of a blurred object, imported filters) | 2027-01-01 | blur-event.ts, blur-region.ts, layer-ops.ts (Duplicate Layer) | |
 | Fill and stroke swatches (what they show for a selection, a mixed one and none; picking from the quick menu; opacity picked for a group) | 2027-01-01 | PaintBox.ts, seColorPicker.ts, BottomPanel.ts (updateColorpickers), svgcanvas.ts (setPaintOpacity), favoriteActions.ts (colour control) | |
 | Touch and stylus input on the canvas (a second finger, a pinch, a resting palm, a cancelled touch; whose samples a stroke takes) | 2027-01-01 | touch.ts, pen-input.ts, event.ts (abandonPress), ext-cutter.ts (cancel) | |

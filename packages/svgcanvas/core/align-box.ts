@@ -67,8 +67,8 @@ const geometricBox = (elem: Element): BBoxObject | null => {
 export const getPaintedBox = (canvas: Measure, elem: Element, bounds: BoundsMode = 'visual'): BBoxObject | null =>
   bounds === 'geometric' ? geometricBox(elem) : canvas.getStrokedBBoxDefaultVisible([elem]) || null
 
-/** `elem`'s painted box in the space `outer` takes its parent's space to (see `getAlignBox`). */
-const paintedBoxUnder = (canvas: Measure, elem: Element, bounds: BoundsMode, outer: DOMMatrixReadOnly | SVGMatrix): BBoxObject | null => {
+/** `elem`'s painted box in the space `outer` takes its parent's space to (see `getAlignBox`), whatever alignment box it has. */
+export const paintedBoxUnder = (canvas: Measure, elem: Element, bounds: BoundsMode, outer: DOMMatrixReadOnly | SVGMatrix): BBoxObject | null => {
   const { a, b, c, d, e, f } = outer
   if (a === 1 && d === 1 && !b && !c && !e && !f) return getPaintedBox(canvas, elem, bounds)
   // a map that keeps the axes takes a box to the exact box; any other needs the shape measured under it

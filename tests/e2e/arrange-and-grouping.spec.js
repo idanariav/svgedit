@@ -310,6 +310,61 @@ test.describe('Group by Row, Column and Overlapping Objects', () => {
   })
 })
 
+test.describe('Group by: frames and turned groups', () => {
+  const frame = (id, x, y, w, h) => rect(id, x, y, w, h, ' data-frame="1"').replace('fill="#00f"', 'fill="transparent" stroke="#3b82f6"')
+
+  test('a frame is not an object to sort: Select All never chains everything through it', async ({ page }) => {
+    await load(page, doc(frame('f1', 0, 0, 400, 300) + rect('a', 20, 20) + rect('b', 60, 25) + rect('c', 20, 200) + rect('d', 60, 205)))
+    for (const [id, expected] of [
+      ['object_group_rows', [['a', 'b'], ['c', 'd']]],
+      ['object_group_columns', [['a', 'c'], ['b', 'd']]],
+      ['object_group_overlapping', []]
+    ]) {
+      await run(page, 'select_all')
+      expect(await selection(page)).toContain('f1')
+      await run(page, id)
+      const order = await stack(page)
+      expect(order, id).toContain('f1')
+      const groups = []
+      for (const g of order.filter((i) => !['f1', 'a', 'b', 'c', 'd'].includes(i))) groups.push(await stack(page, g))
+      expect(groups, id).toEqual(expected)
+      expect(await selection(page), id).toContain('f1')
+      if (expected.length) await undo(page)
+    }
+  })
+
+  test('a frame and one object are nothing to sort', async ({ page }) => {
+    await load(page, doc(frame('f1', 0, 0, 400, 300) + rect('a', 20, 20)))
+    await select(page, ['f1', 'a'])
+    expect((await row(page, 'object_group_overlapping')).disabledReason).toBe('Select two or more objects')
+  })
+
+  test('a row and a column end at a frame’s edge', async ({ page }) => {
+    await load(page, doc(
+      frame('f1', 0, 0, 200, 200) + frame('f2', 300, 0, 200, 200) +
+      rect('a', 20, 20) + rect('b', 60, 20) + rect('c', 320, 20) + rect('d', 360, 20)
+    ))
+    await select(page, ['a', 'b', 'c', 'd'])
+    await run(page, 'object_group_rows')
+    const groups = []
+    for (const g of (await stack(page)).filter((i) => !['f1', 'f2'].includes(i))) groups.push(await stack(page, g))
+    expect(groups).toEqual([['a', 'b'], ['c', 'd']])
+  })
+
+  test('rows are the rows on the page, inside an entered group that is turned', async ({ page }) => {
+    // on the page the group's local columns are rows
+    await load(page, doc(
+      '<g id="turned" transform="rotate(90 100 100)">' + rect('a', 60, 60) + rect('b', 60, 120) + rect('c', 120, 60) + rect('d', 120, 120) + '</g>'
+    ))
+    const pageRows = () => page.evaluate(() => [...document.getElementById('turned').children].map((g) =>
+      [...g.children].map((e) => e.id)))
+    await page.evaluate(() => window.svgEditor.svgCanvas.setContext(document.getElementById('turned')))
+    await select(page, ['a', 'b', 'c', 'd'])
+    await run(page, 'object_group_rows')
+    expect(await pageRows()).toEqual([['a', 'b'], ['c', 'd']])
+  })
+})
+
 test.describe('Unlock All and Show All by scope', () => {
   const NESTED = `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:se="http://svg-edit.googlecode.com">
     <g class="layer" id="layer1"><title>Layer 1</title>

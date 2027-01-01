@@ -85,7 +85,8 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
       id,
       label,
       group: 'Group',
-      enabled: (editor) => selectedOf(editor).length >= 2 ? true : 'Select two or more objects',
+      // a frame is a page, not an object to sort
+      enabled: (editor) => selectedOf(editor).filter((el) => !el.hasAttribute('data-frame')).length >= 2 ? true : 'Select two or more objects',
       atomic: true,
       run: (editor) => { editor.svgCanvas.groupBy.run(mode) }
     })

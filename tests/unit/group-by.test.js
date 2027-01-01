@@ -24,6 +24,11 @@ describe('clusterBoxes', () => {
     expect(clusterBoxes([box(0, 5, 10, 0), box(30, 5, 10, 0)], 'rows')).toEqual([[0, 1]])
   })
 
+  it('rows: a line with no height at another object’s top edge stays apart, whatever the stacking order', () => {
+    expect(clusterBoxes([box(0, 5, 10, 10), box(30, 5, 10, 0)], 'rows')).toEqual([[0], [1]])
+    expect(clusterBoxes([box(30, 5, 10, 0), box(0, 5, 10, 10)], 'rows')).toEqual([[0], [1]])
+  })
+
   it('overlap: boxes that overlap or touch, chains included, are one pile', () => {
     const boxes = [box(0, 0, 10, 10), box(10, 0, 10, 10), box(20, 5, 10, 10), box(100, 100, 5, 5), box(0, 50, 10, 10)]
     expect(clusterBoxes(boxes, 'overlap')).toEqual([[0, 1, 2], [3], [4]])
