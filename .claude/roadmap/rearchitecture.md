@@ -570,10 +570,9 @@ one frame-conversion module every tool and gesture uses. Size: L.
   connector's document-to-screen conversion no longer reads `#svgcontent`'s own matrix. `tests/unit/frames.test.js`
   round-trips known points.
 - **The grid:** a grid-snapped drag, resize and rotation used to leave the model for the DOM path, because the grid
-  snapped what the bake wrote (`remapElement`). The policy now has `snapEdit`: the coordinates a move writes, for a shape
-  directly in a layer, land on grid points and its sizes on grid steps, in the preview too, so what the drag shows is what
-  it writes. A turned shape and a matrix-placed one move by the snapped delta only, since their geometry is not in the
-  grid's frame. The gesture already snapped the delta and the resize box.
+  snapped what the bake wrote (`remapElement`). That rounding also resized what was only moved or ungrouped, so it is gone:
+  the gesture snaps its own drag, and the policy's `gridOffset` adds one offset to the whole selection so a point of it
+  (a shape directly in a layer, not turned or matrix-placed) stands on the grid, in the preview too.
 - **One merge:** the drag release's two transform-list merges and nudge's are `consolidateTransformList`. They are only
   reached by what the policy cannot place: no id, a value with units, a group with feature data.
 - **Left on purpose:**

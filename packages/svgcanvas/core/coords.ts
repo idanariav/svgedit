@@ -130,7 +130,7 @@ export const createCoords = (canvas: SvgCanvas): CoordsApi => {
     const scalew = (w: number): number => m.a * w
     const scaleh = (h: number): number => m.d * h
     // A font size is written only when the matrix scales: a move leaves the attribute as it is (parsed and written back,
-    // 18pt became 18px, and grid snapping rounded 24 to 20). A size with a unit keeps it, a relative one follows by itself.
+    // 18pt became 18px). A size with a unit keeps it, a relative one follows by itself.
     // `always`: an element with no absolute size of its own (inherited) takes the computed one, scaled.
     const scaleFontSize = (el: Element, always: boolean): void => {
       const s = Math.abs(m.a)
@@ -144,31 +144,9 @@ export const createCoords = (canvas: SvgCanvas): CoordsApi => {
         if (!isNaN(size)) assignAttributes(el, { 'font-size': size * s }, 1000, true)
       }
     }
-    const doSnapping =
-    svgCanvas.getGridSnapping?.() &&
-    (selected?.parentNode?.parentNode as Element | null | undefined)?.localName === 'svg'
-
+    // A bake restates what the transform already shows, so the grid has no say here: gestures snap their own drag
+    // (`previewDrag`, event-resize). Rounding the numbers at this point resized what was only moved or ungrouped.
     const finishUp = () => {
-      if (doSnapping) {
-      // Snap known coordinate pairs together so non-square (isometric /
-      // triangular) lattices land on their nodes; remaining scalar attributes
-      // (width, height, r, …) keep the simple per-axis square snap.
-        const handled = new Set<string>()
-        for (const [xa, ya] of [['x', 'y'], ['cx', 'cy'], ['x1', 'y1'], ['x2', 'y2'], ['fx', 'fy']]) {
-          if (xa in changes && ya in changes) {
-            const sp = svgCanvas.snapPointToGrid(changes[xa] as number, changes[ya] as number)
-            changes[xa] = sp.x
-            changes[ya] = sp.y
-            handled.add(xa)
-            handled.add(ya)
-          }
-        }
-        for (const [attr, value] of Object.entries(changes)) {
-          if (!handled.has(attr) && typeof value === 'number') {
-            changes[attr] = svgCanvas.snapToGrid(value)
-          }
-        }
-      }
       assignAttributes(selected, changes as Record<string, string | number>, 1000, true)
     }
 

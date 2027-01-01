@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planPlacement, moveEdit, moveElement, scaleElement, snapEdit, proportionalScale } from '../../packages/svgcanvas/core/placement.ts'
+import { planPlacement, moveEdit, moveElement, scaleElement, gridOffset, proportionalScale } from '../../packages/svgcanvas/core/placement.ts'
 import { parseSvg } from '../../packages/svgcanvas/core/model/parse.ts'
 import { serializeSvg } from '../../packages/svgcanvas/core/model/serialize.ts'
 
@@ -53,7 +53,7 @@ describe('placement policy', () => {
 })
 
 describe('placement on the grid', () => {
-  const grid = { point: (x, y) => ({ x: Math.round(x / 10) * 10, y: Math.round(y / 10) * 10 }), value: (v) => Math.round(v / 10) * 10 }
+  const grid = { point: (x, y) => ({ x: Math.round(x / 10) * 10, y: Math.round(y / 10) * 10 }) }
   const inLayer = (e) => {
     const svg = el('svg')
     const layer = el('g', { class: 'layer' })
@@ -61,21 +61,22 @@ describe('placement on the grid', () => {
     svg.append(layer)
     return e
   }
+  const moved = (attrs) => ({ attrs: Object.entries(attrs).map(([name, value]) => ({ name, value })) })
 
-  it('puts a shape directly in a layer on grid points, its sizes on grid steps', () => {
-    const r = inLayer(el('rect', { id: 'r' }))
-    expect(snapEdit(r, { x: '43', y: '47', width: '58', height: '40' }, grid)).toEqual({ x: '40', y: '50', width: '60', height: '40' })
-    const c = inLayer(el('circle', { id: 'c' }))
-    expect(snapEdit(c, { cx: '12', cy: '18', r: '6' }, grid)).toEqual({ cx: '10', cy: '20', r: '10' })
+  it.each([
+    ['rect', { x: '43', y: '47', width: '58', height: '4', rx: '2' }],
+    ['circle', { cx: '43', cy: '47', r: '4' }],
+    ['line', { x1: '43', y1: '47', x2: '58', y2: '61' }]
+  ])('answers one offset for a %s, from its own point, and rewrites none of its numbers', (tag, attrs) => {
+    expect(gridOffset(inLayer(el(tag)), moved(attrs), grid)).toEqual({ dx: -3, dy: 3 })
   })
 
-  it('leaves a shape inside a group alone (the grid is not the group\'s) and what is not a number', () => {
+  it('has no say inside a group (the grid is not the group\'s) or for a shape with no such point', () => {
     const g = inLayer(el('g'))
-    const r = el('rect', { id: 'r' })
+    const r = el('rect')
     g.append(r)
-    expect(snapEdit(r, { x: '43', y: '47' }, grid)).toEqual({ x: '43', y: '47' })
-    const p = inLayer(el('path', { id: 'p' }))
-    expect(snapEdit(p, { d: 'M3 3L7 7', transform: null }, grid)).toEqual({ d: 'M3 3L7 7', transform: null })
+    expect(gridOffset(r, moved({ x: '43', y: '47' }), grid)).toBeNull()
+    expect(gridOffset(inLayer(el('path')), moved({ d: 'M3 3L7 7' }), grid)).toBeNull()
   })
 })
 

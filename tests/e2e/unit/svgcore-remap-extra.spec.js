@@ -6,7 +6,7 @@ test.describe('SVG core remap extras', () => {
     await page.waitForFunction(() => Boolean(window.svgHarness))
   })
 
-  test('remapElement handles gradients, text/tspan and paths with snapping', async ({ page }) => {
+  test('remapElement handles gradients, text/tspan and paths, exactly even with the grid on', async ({ page }) => {
     const result = await page.evaluate(() => {
       const NS = 'http://www.w3.org/2000/svg'
       const { coords, utilities, units } = window.svgHarness
@@ -121,8 +121,8 @@ test.describe('SVG core remap extras', () => {
     })
 
     expect(result.text).toEqual({
-      x: '5',
-      y: '5',
+      x: '6',
+      y: '4.5',
       fontSize: '20',
       tspanX: '2',
       tspanY: '7.5',
@@ -130,9 +130,9 @@ test.describe('SVG core remap extras', () => {
     })
     expect(result.rect.fill).toContain('url(#g')
     expect(result.rect.width).toBe('10')
-    expect(result.rect.height).toBe('5')
+    expect(result.rect.height).toBe('6')
     expect(result.rect.x).toBe('-10')
-    expect(result.rect.y).toBe('-5')
+    expect(result.rect.y).toBe('-6')
     expect(result.path.startsWith('M3,')).toBe(true)
     expect(result.path).toContain('a2,6')
   })

@@ -9,7 +9,7 @@
  * @module model-commands
  * @license MIT
  */
-import { parseAffine, affineEdit, strokeForBake, translationEdit, composeAffine as compose, IDENTITY_AFFINE as IDENTITY, planPlacement, scaleElement, turnMatrix, moveElement, snapEdit } from './placement.ts'
+import { parseAffine, affineEdit, strokeForBake, translationEdit, composeAffine as compose, IDENTITY_AFFINE as IDENTITY, planPlacement, scaleElement, turnMatrix, moveElement, gridOffset } from './placement.ts'
 import type { Affine, DragEntry, GridSnap } from './placement.ts'
 import { hidesRotation, rotationFirst } from './rotation-first.ts'
 import { bakeInScratch } from './scratch-bake.ts'
@@ -24,7 +24,7 @@ import type { SVGElementJSON } from '../svgcanvas.ts'
 import { parseMatrix, multiply } from './model/matrix.ts'
 import type { Matrix6 } from './model/matrix.ts'
 import type { ModelElement } from './model/node.ts'
-import { setAttr, getAttr } from './model/node.ts'
+import { setAttr } from './model/node.ts'
 import { geometricBounds } from './model/bounds.ts'
 
 /** The members `model-commands.ts` gives its canvas. */
@@ -425,35 +425,28 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
       svgCanvas.snapshotHistory.amendPreview((root) => centres.reduce((out, [id, transform]) => setAttrsById(out, id, { transform }), root))
     }
   }
-  /** A moved element put on the grid. A text moves its anchor there and its rows go with it; a shape snaps what it writes. */
-  const snapMoved = (before: ModelElement, moved: ModelElement, el: Element, entry: DragEntry, dx: number, dy: number, snap: GridSnap): ModelElement => {
-    const written = findById(moved, el.id) as ModelElement
-    if (el.localName === 'text') {
-      const x = Number(getAttr(written, 'x'))
-      const y = Number(getAttr(written, 'y'))
-      if (!Number.isFinite(x) || !Number.isFinite(y) || (el.parentNode?.parentNode as Element | null)?.localName !== 'svg') return moved
-      const p = snap.point(x, y)
-      return moveElement(before, el.id, entry, dx + p.x - x, dy + p.y - y) ?? moved
-    }
-    const set = Object.fromEntries(written.attrs.map((a) => [a.name, a.value]))
-    return setAttrsById(moved, el.id, snapEdit(el, set, snap))
-  }
-  /** The grid, when it is on: a move's written coordinates land on it (the drag's delta is snapped by the gesture). */
+  /** The grid, when it is on: a move puts the selection on it (`gridOffset`). */
   const grid = (): GridSnap | null => svgCanvas.getGridSnapping?.()
-    ? { point: (x, y) => svgCanvas.snapPointToGrid(x, y), value: (v) => svgCanvas.snapToGrid(v) }
+    ? { point: (x, y) => svgCanvas.snapPointToGrid(x, y) }
     : null
+  /** What the first element with a point of its own needs to stand on the grid after a move by (dx, dy). */
+  const onGrid = (root: ModelElement, plan: Map<Element, DragEntry>, dx: number, dy: number, snap: GridSnap): { dx: number, dy: number } => {
+    for (const [el, entry] of plan) {
+      // a turned shape turns about a centre the grid does not move, and a matrix-placed one keeps its geometry
+      if (entry.matrix || entry.rot) continue
+      const moved = moveElement(root, el.id, entry, dx, dy)
+      const off = moved && gridOffset(el, findById(moved, el.id) as ModelElement, snap)
+      if (off) return { dx: dx + off.dx, dy: dy + off.dy }
+    }
+    return { dx, dy }
+  }
   const previewDrag = (plan: Map<Element, DragEntry>, dx: number, dy: number): void => {
     const snap = grid()
     svgCanvas.snapshotHistory.preview((root) => {
+      // what the drag shows is what it writes: on the grid, before the release
+      const by = snap ? onGrid(root, plan, dx, dy, snap) : { dx, dy }
       let out = root
-      for (const [el, entry] of plan) {
-        // what the drag shows is what it writes: on the grid, before the release (a turned shape turns about a centre the
-        // grid does not move, and a matrix-placed one keeps its geometry: the snapped drag moves those)
-        const gridded = snap && !entry.matrix && !entry.rot ? snap : null
-        const next = moveElement(out, el.id, entry, dx, dy)
-        if (!next) continue
-        out = gridded ? snapMoved(out, next, el, entry, dx, dy, gridded) : next
-      }
+      for (const [el, entry] of plan) out = moveElement(out, el.id, entry, by.dx, by.dy) ?? out
       return out
     })
   }

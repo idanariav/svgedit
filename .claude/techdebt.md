@@ -401,3 +401,15 @@ Neither is a design question VectorCraft answers.
 - `favorites.spec.js` "se-favorites-dialog closed with Escape opens again" failed once under full-suite load (passed 30
   of 30 alone, and in later full runs).
 - `loadSvgString` printed `<svg> attribute x/y: Expected length, ""` twice to the console.
+
+## The grid puts one point of a move on a node, not the selection's box (2027-01-01, grid sweep)
+
+A drag moves the whole selection by one offset so that the first unturned rect, ellipse, line, image or text in it stands
+on the grid by its own corner, centre, first end or anchor (`gridOffset`, placement.ts). A path, polyline, group or turned
+shape dragged alone moves by grid steps and stays as far off the grid as it was. VectorCraft lands an edge of the
+selection's box on a gridline (`MoveSnap::grid_only`, crates/tools/src/select.rs), which serves every kind; adopting it
+changes which point of a circle or an ellipse lands (its box corner instead of its centre), a product choice.
+
+With the isometric or triangle grid, a Rectangle or Ellipse drag rounds each axis on its own after the lattice snap
+(`dragBox`, shape-tools.ts), so a corner can leave the node the press took (found by reading).
+

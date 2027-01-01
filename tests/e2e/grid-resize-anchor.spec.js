@@ -62,3 +62,73 @@ test.describe('resize with grid snapping', () => {
     expect(await rect(page)).toEqual({ x: 200, y: 160, width: 120, height: 70 })
   })
 })
+
+// A move with the grid on once snapped every number it wrote: sizes and corner radii too (a radius under half a step
+// became 0 and the shape vanished), each line end and each selected shape separately. A move changes positions only, by
+// one offset for the whole selection; so does baking a transform (Ungroup).
+test.describe('move with grid snapping', () => {
+  const SHAPES = '<rect id="r" x="203" y="152" width="83" height="44" rx="4" fill="red"/>' +
+    '<circle id="c" cx="104" cy="103" r="4" fill="blue"/><ellipse id="e" cx="404" cy="303" rx="37" ry="23" fill="green"/>' +
+    '<line id="l" x1="302" y1="104" x2="385" y2="147" stroke="black" stroke-width="4"/>'
+  const SIZES = { r: [83, 44, 4], c: [4], e: [37, 23], l: [83, 43] }
+
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate(() => window.svgEditor.setConfig({ gridSnapping: true, snappingStep: 10 }))
+  })
+
+  const drag = (page, ids, grab, along = 0.5) => page.evaluate(([ids, grab, along]) => {
+    const canvas = window.svgEditor.svgCanvas
+    canvas.clearSelection()
+    canvas.selectOnly(ids.map((id) => document.getElementById(id)), true)
+    // document coordinates: the automation scrolls the point into view
+    const b = document.getElementById(grab).getBBox()
+    const at = { x: b.x + b.width * along, y: b.y + b.height * along }
+    window.svgEditor.automation.pointer([{ kind: 'drag', ...at, to: { x: at.x + 40, y: at.y + 30 } }])
+  }, [ids, grab, along])
+
+  const read = (page) => page.evaluate(() => {
+    const n = (id, a) => Number(document.getElementById(id).getAttribute(a))
+    return {
+      sizes: {
+        r: [n('r', 'width'), n('r', 'height'), n('r', 'rx')],
+        c: [n('c', 'r')],
+        e: [n('e', 'rx'), n('e', 'ry')],
+        l: [n('l', 'x2') - n('l', 'x1'), n('l', 'y2') - n('l', 'y1')]
+      },
+      at: { r: [n('r', 'x'), n('r', 'y')], c: [n('c', 'cx'), n('c', 'cy')], e: [n('e', 'cx'), n('e', 'cy')], l: [n('l', 'x1'), n('l', 'y1')] }
+    }
+  })
+
+  for (const id of Object.keys(SIZES)) {
+    test(`a dragged ${id} lands on the grid at its own size`, async ({ page }) => {
+      await load(page, SHAPES)
+      const before = await read(page)
+      await drag(page, [id], id, id === 'l' ? 0.25 : 0.5) // a line is pressed on its stroke, clear of its grips
+      const after = await read(page)
+      expect(after.sizes).toEqual(SIZES)
+      expect(after.at[id]).not.toEqual(before.at[id])
+      expect(after.at[id].map((v) => v % 10)).toEqual([0, 0])
+    })
+  }
+
+  test('a dragged selection keeps its sizes and its spacing', async ({ page }) => {
+    await load(page, SHAPES)
+    const before = await read(page)
+    await drag(page, ['r', 'c', 'e', 'l'], 'r')
+    const after = await read(page)
+    expect(after.sizes).toEqual(SIZES)
+    const offset = (id) => [after.at[id][0] - before.at[id][0], after.at[id][1] - before.at[id][1]]
+    expect(offset('r')).not.toEqual([0, 0])
+    for (const id of ['c', 'e', 'l']) expect(offset(id)).toEqual(offset('r'))
+  })
+
+  // a length written with a unit is beyond the placement policy: the release bakes it through remapElement
+  test('a drag the DOM bake finishes keeps the size too', async ({ page }) => {
+    await load(page, '<rect id="r" x="203px" y="152" width="83" height="44" rx="4" fill="red"/>')
+    await drag(page, ['r'], 'r')
+    const [x, w, h, rx] = await page.evaluate(() => ['x', 'width', 'height', 'rx'].map((a) => parseFloat(document.getElementById('r').getAttribute(a))))
+    expect([w, h, rx]).toEqual([83, 44, 4])
+    expect(x).not.toBe(203)
+  })
+})

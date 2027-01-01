@@ -453,36 +453,29 @@ export const moveEdit = (node: Element | ModelElement, entry: DragEntry, dx: num
 
 export type { Matrix6 }
 
-/** How the grid snaps (`svgCanvas.snapPointToGrid` / `snapToGrid`). */
-export interface GridSnap { point(x: number, y: number): { x: number, y: number }, value(v: number): number }
+/** How the grid snaps a point (`svgCanvas.snapPointToGrid`). */
+export interface GridSnap { point(x: number, y: number): { x: number, y: number } }
 
-/** The coordinate pairs a placement writes, snapped together (a non-square grid's nodes are points, not two axes). */
-const SNAP_PAIRS: Array<[string, string]> = [['x', 'y'], ['cx', 'cy'], ['x1', 'y1'], ['x2', 'y2'], ['fx', 'fy']]
-/** The sizes it writes, snapped on their own. */
-const SNAP_SIZES = ['width', 'height', 'r', 'rx', 'ry']
+/** The point of its own numbers an element stands on the grid by: a corner, a centre, a line's first end, a text's anchor. */
+const GRID_ANCHORS: Array<[string, string]> = [['x', 'y'], ['cx', 'cy'], ['x1', 'y1']]
 
 /**
- * A placement's attributes put on the grid: the coordinates it writes land on grid points and its sizes on grid steps, as the
- * DOM bake did (`remapElement`). Only for a shape directly in a layer (inside a group the grid is not the group's), and only
- * plain numbers (a path's `d` and a polyline's `points` move by the snapped drag, as before).
+ * What a move must add so that `el`, as `moved` has it, stands on the grid, or null when it cannot say: it has no such point
+ * (a path, a polyline: they move by the snapped drag) or is not directly in a layer (inside a group the grid is not the
+ * group's). One offset for the whole selection, never a rewrite of each number: a move changes no size, no radius, no line's
+ * length and no distance between the things moved.
  */
-export const snapEdit = (el: Element, set: Record<string, string | null>, grid: GridSnap): Record<string, string | null> => {
-  if ((el.parentNode?.parentNode as Element | null)?.localName !== 'svg') return set
-  const out = { ...set }
-  const num = (v: string | null | undefined): number | null => (v != null && Number.isFinite(Number(v)) ? Number(v) : null)
-  for (const [xa, ya] of SNAP_PAIRS) {
-    const x = num(out[xa])
-    const y = num(out[ya])
-    if (x === null || y === null) continue
+export const gridOffset = (el: Element, moved: ModelElement, grid: GridSnap): { dx: number, dy: number } | null => {
+  if ((el.parentNode?.parentNode as Element | null)?.localName !== 'svg') return null
+  const attrs = new Map(moved.attrs.map((a) => [a.name, a.value]))
+  for (const [xa, ya] of GRID_ANCHORS) {
+    const x = Number(attrs.get(xa))
+    const y = Number(attrs.get(ya))
+    if (!attrs.has(xa) || !attrs.has(ya) || !Number.isFinite(x) || !Number.isFinite(y)) continue
     const p = grid.point(x, y)
-    out[xa] = String(round6(p.x))
-    out[ya] = String(round6(p.y))
+    return { dx: p.x - x, dy: p.y - y }
   }
-  for (const n of SNAP_SIZES) {
-    const v = num(out[n])
-    if (v !== null) out[n] = String(round6(grid.value(v)))
-  }
-  return out
+  return null
 }
 
 /**

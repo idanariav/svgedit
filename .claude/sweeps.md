@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Grid snapping (what a move, a bake and Ungroup do to a drawing with the grid on; pixel snapping read, unchanged) | 2027-01-01 | snap.ts, snap-settings.ts, placement.ts (gridOffset), model-commands.ts (previewDrag), coords.ts (remapElement) | |
 | Colour dialog solid tab (its sliders, fields and preview; what a key pressed in a popover reaches) | 2027-01-01 | SolidPanel.ts, HsvBox.ts, ColorDialog.ts, domScope.ts (ownsKeyEvent) | ee408920 |
 | Warp live effect and the Distort editor's preview (the object moved, turned or repainted while the editor is open) | 2027-01-01 | warp.ts, ext-live-effects.ts, live-effects.ts (preview) | 845d67d4 |
 | Fitted dashes (the Dash list and Fit button on a group, a mixed selection and a fitted stroke; the default for new shapes) | 2027-01-01 | dash-fit.ts, elem-get-set.ts (setStrokeAttr) | 8e23d75c |
