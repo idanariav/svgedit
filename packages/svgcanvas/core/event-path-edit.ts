@@ -2,7 +2,7 @@
  * Path drawing/editing mode (`path`/`pathedit`) mouse handlers, extracted
  * from the `path`/`pathedit` case of `event.js`'s mouseDown/mouseMove/mouseUp
  * switches. Mostly thin delegates onto `svgCanvas.pathActions`, plus the
- * grid-snap/shift-angle-snap/rubber-band bookkeeping that precedes the
+ * grid-snap/rubber-band bookkeeping that precedes the
  * mouseMove delegate call.
  *
  * A node or control-point drag in `pathedit` is a gesture on the gesture session (core/gesture-session.ts, roadmap R9): the
@@ -14,7 +14,6 @@
 import { createDragIntent } from './pointer-intent.ts'
 import type { DragIntent } from './pointer-intent.ts'
 import { assignAttributes } from './dom-utils.ts'
-import { snapToAngle } from './math.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { Gesture } from './gesture-session.ts'
 
@@ -72,26 +71,6 @@ export const init = (canvas: SvgCanvas): {
       svgCanvas.setStartX(sp.x)
       svgCanvas.setStartY(sp.y)
     }
-    // Shift while an anchor is dragged snaps it to the other nodes' alignment (path-actions.ts), not to an angle
-    const draggingNode = Boolean(svgCanvas.getPathObj()?.dragging && !svgCanvas.getPathObj()?.dragctrl)
-    if (evt.shiftKey && !draggingNode) {
-      // `path.js` never exports a `path` binding (only `init`), so this used
-      // to always take the `else` branch below regardless of drag state --
-      // svgCanvas.getPathObj() is the real accessor for the currently tracked
-      // Path instance.
-      const path = svgCanvas.getPathObj()
-      let x1, y1
-      if (path) {
-        x1 = path.dragging ? path.dragging[0] : svgCanvas.getStartX()
-        y1 = path.dragging ? path.dragging[1] : svgCanvas.getStartY()
-      } else {
-        x1 = svgCanvas.getStartX()
-        y1 = svgCanvas.getStartY()
-      }
-      const xya = snapToAngle(x1, y1, x, y);
-      ({ x, y } = xya)
-    }
-
     if (svgCanvas.getRubberBox()?.getAttribute('display') !== 'none') {
       realX *= zoom
       realY *= zoom

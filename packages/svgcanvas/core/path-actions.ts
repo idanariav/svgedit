@@ -18,6 +18,7 @@ import {
   assignAttributes, restoreAttr
 } from './dom-utils.ts'
 import { getBBox, requireBBox } from './bbox-utils.ts'
+import { snapToAngle } from './math.ts'
 import { collectPathNodeTargets, snapPathNodeToTargets } from './path-node-guides.ts'
 import { nodeGuideMarks } from './snap-overlay.ts'
 import type { AlignOptions, RelativeTo } from './align.ts'
@@ -99,6 +100,9 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     #hasMoved = false
     #segmentDrag: SegmentDrag | null = null
     #downOnPath = false
+    // The selected node a Shift-press landed on: it leaves the selection on release, unless the press became a drag
+    // (Shift then snaps the dragged node, which has to stay selected to move)
+    #toggleOff: number | null = null
     // Whether the node-alignment snap (see mouseMove's smartSnapping branch)
     // applied at any point during the drag currently in progress — reset at
     // drag-start, read (and logged) once at drag-end, since the per-mousemove
@@ -175,6 +179,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       const { id } = evt.target as Element
       this.#downOnPath = false
       this.#segmentDrag = null
+      this.#toggleOff = null
       let curPt
       if (id.startsWith('pathpointgrip_')) {
       // Select this point
@@ -192,8 +197,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
           }
           path.addPtsToSelection(curPt)
         } else if (seg.selected) {
-          path.removePtFromSelection(curPt)
-          path.announceSelection()
+          this.#toggleOff = curPt
         } else {
           path.addPtsToSelection(curPt)
         }
@@ -293,7 +297,25 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         if (this.#segmentDrag) {
           dragSegment(path, this.#segmentDrag, diffX, diffY, svgCanvas.getLinkControlPts())
         } else if (path.dragctrl) {
-          path.moveCtrl(diffX, diffY)
+        // Shift holds the handle to angle steps round its node, as seen in the drawing; `#snapOffset` keeps the
+        // pointer's own position, as for a node below.
+          const seg = path.segs[path.selected_pts[0] as number]
+          const n = path.dragctrl as number
+          const node = n === 1 ? seg?.prev?.item : seg?.item
+          const { matrix, imatrix } = path
+          const toDoc = (p: { x: number, y: number }) => matrix ? transformPoint(p.x, p.y, matrix) : p
+          const item = seg?.item as unknown as Record<string, number>
+          const held = { x: item[`x${n}`] as number, y: item[`y${n}`] as number }
+          const raw = { x: held.x + diffX - this.#snapOffset.x, y: held.y + diffY - this.#snapOffset.y }
+          let to = raw
+          if (snap && node) {
+            const from = toDoc(node)
+            const shown = toDoc(raw)
+            const stepped = snapToAngle(from.x, from.y, shown.x, shown.y)
+            to = imatrix ? transformPoint(stepped.x, stepped.y, imatrix) : stepped
+          }
+          this.#snapOffset = { x: to.x - raw.x, y: to.y - raw.y }
+          path.moveCtrl(to.x - held.x, to.y - held.y)
         } else {
         // Node-alignment guides: when the dragged anchor's x/y lines up with
         // another anchor node of the same path, show a guide line (and ring
@@ -388,9 +410,13 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
         }
         this.#snappedDuringDrag = false
 
-        if (!segment && !evt.shiftKey && !this.#hasMoved) {
+        if (this.#toggleOff !== null && !this.#hasMoved) {
+          path.removePtFromSelection(this.#toggleOff)
+          path.announceSelection()
+        } else if (!segment && !evt.shiftKey && !this.#hasMoved) {
           path.selectPt(lastPt)
         }
+        this.#toggleOff = null
       } else if (rubberBox && rubberBox.getAttribute('display') !== 'none') {
       // Done with multi-node-select
         rubberBox.setAttribute('display', 'none')

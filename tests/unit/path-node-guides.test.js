@@ -22,6 +22,14 @@ describe('path-node-guides', () => {
       ])
     })
 
+    it('leaves out the M a dragged closing node moves with: the same node, not a target', () => {
+      const m = { item: { x: 10, y: 10 } }
+      const path = { segs: [m, { item: { x: 50, y: 10 } }, { item: { x: 10, y: 10 }, mate: { index: 0 } }] }
+
+      expect(collectPathNodeTargets(path, [2])).toEqual([{ x: 50, y: 10, index: 1 }])
+      expect(collectPathNodeTargets(path, [1]).map(t => t.index)).toEqual([0, 2])
+    })
+
     it('skips segments with no coordinates (e.g. a closepath Z segment)', () => {
       const path = {
         segs: [

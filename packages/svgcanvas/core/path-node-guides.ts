@@ -31,20 +31,27 @@ export interface AxisSnap {
 
 /** The edited path: only the segment list is read. */
 interface EditedPath {
-  segs?: Array<{ item?: { x?: unknown, y?: unknown } } | null | undefined>
+  segs?: Array<{ item?: { x?: unknown, y?: unknown }, mate?: { index: number } | null } | null | undefined>
 }
 
 /**
  * Collect the snap targets for a node drag: every anchor node of the path
- * other than the ones being dragged.
+ * other than the ones being dragged. The start of a closed subpath is written twice, by its closing segment (which has
+ * the grip) and by the `M` that is its `mate` and moves with it: dragging the one leaves out the other, which is the same
+ * node and would otherwise be snapped to.
  * @param path - The currently-edited Path instance.
  * @param excludeIndices - Segment indices to leave out (the dragged node(s) themselves).
  */
 export const collectPathNodeTargets = (path: EditedPath | null | undefined, excludeIndices: number[]): NodeTarget[] => {
   const targets: NodeTarget[] = []
   if (!path?.segs) return targets
+  const moving = new Set(excludeIndices)
+  for (const index of excludeIndices) {
+    const mate = path.segs[index]?.mate
+    if (mate) moving.add(mate.index)
+  }
   path.segs.forEach((seg, index) => {
-    if (excludeIndices.includes(index)) return
+    if (moving.has(index)) return
     const pt = seg?.item
     if (!pt || typeof pt.x !== 'number' || typeof pt.y !== 'number') return
     targets.push({ x: pt.x, y: pt.y, index })
