@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Fonts a drawing asks for (the font picker's write, embedding on export and re-export, the missing-font warning, a file opened on another machine) | 2027-01-01 | font-use.ts, Editor.ts (warnMissingFonts), topPanelContext.ts (font note) | 0776894c |
 | Tooltips and status hints (the hover bubble, the browser's own tooltip under it, locale keys in `title`, the hint line of every tool) | 2027-01-01 | tooltips.ts, toolHints.ts, toolHint.ts, components/hostTitle.ts | 36ac9c6b |
 | Colour vision preview (`view_color_vision`: what it hides, crops or changes beyond the colours, by layer, blend mode, zoom and load) | 2027-01-01 | colorVision.ts, interaction-style.ts (root target) | 876b9abf |
 | Palette files (Import / Export palette: other programs' files, comment lines, what an import does to linked objects) | 2027-01-01 | palette-io.ts, paletteCommands.ts, sePalette.ts (replaceColors) | 641bf62b |
