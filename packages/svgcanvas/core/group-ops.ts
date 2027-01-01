@@ -141,7 +141,6 @@ export const createGroupOps = (canvas: SvgCanvas): GroupOpsApi => {
     if (!filter || !blur || !groupBlur) return
     const sum = groupBlur + Number(svgCanvas.getBlur(elem))
     svgCanvas.changeSelectedAttribute('stdDeviation', sum, [blur])
-    svgCanvas.setBlurOffsets(filter, sum)
   }
 
   /**

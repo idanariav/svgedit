@@ -5,6 +5,10 @@
  * @copyright 2011 Jeff Schiller
  */
 import type SvgCanvas from '../svgcanvas.ts'
+import { BLUR_ATTR, blurReach, blurRegion, ownsBlurRegion, plainBlurPrimitive } from './blur-region.ts'
+import type { DocumentChangedDetail } from './document-changes.ts'
+import { paintReach } from './fx-region.ts'
+import { setAttrsById } from './model/edit.ts'
 
 /**
 * Reentrant init: each SvgCanvas instance gets its own copy of these functions,
@@ -15,49 +19,24 @@ import type SvgCanvas from '../svgcanvas.ts'
 */
 /** The members `blur-event.ts` gives its canvas. */
 export interface BlurEventApi {
-  setBlurOffsets(filterElem: Element, stdDev: number): void
   setBlur(val: number): void
 }
 
 export const createBlurEvent = (canvas: SvgCanvas): BlurEventApi => {
   const svgCanvas = canvas
 
-  /**
-  * Sets the `x`, `y`, `width`, `height` values of the filter element in order to
-  * make the blur not be clipped. Removes them if not neeeded.
-  * @param filterElem - The filter DOM element to update
-  * @param stdDev - The standard deviation value on which to base the offset size
-  */
-  const setBlurOffsets = (filterElem: Element, stdDev: number): void => {
-    if (!filterElem || filterElem.nodeType !== 1) {
-      return
-    }
-
-    stdDev = Number(stdDev) || 0
-
-    if (stdDev > 3) {
-      // TODO: Create algorithm here where size is based on expected blur
-      svgCanvas.assignAttributes(filterElem, {
-        x: '-50%',
-        y: '-50%',
-        width: '200%',
-        height: '200%'
-      }, 100)
-    } else {
-      filterElem.removeAttribute('x')
-      filterElem.removeAttribute('y')
-      filterElem.removeAttribute('width')
-      filterElem.removeAttribute('height')
-    }
-  }
-
   /** The effect composer's filter (shadow, outline, glow): a blur on its element is part of it, not a filter of its own. */
   const isComposed = (filter: Element | null): boolean =>
     !!filter && (filter.hasAttribute('data-fx') || /_(fx|shadow)$/.test(filter.id))
 
+  /** Does an element other than `elem` wear the filter `id`? (A duplicated layer once shared its blurs.) */
+  const wornByOthers = (id: string, elem: Element): boolean =>
+    Array.from(svgCanvas.getSvgContent().querySelectorAll('[filter]')).some((el) => el !== elem && el.getAttribute('filter') === `url(#${id})`)
+
   /**
-   * Give `elem` its blur (0: none), through the model: the `{id}_blur` filter is made anew (built detached, so one that
-   * cannot be made leaves nothing behind) and replaces the one it had. The caller's transaction makes it one step.
+   * Give `elem` its blur (0: none), through the model: its own filter, `{id}_blur`, is made anew (built detached, so one
+   * that cannot be made leaves nothing behind) and replaces the one it had. A filter others wear too is left to them.
+   * The caller's transaction makes it one step, and sizes the region when it lands (`followRegions`).
    */
   const applyBlur = (elem: Element, val: number): void => {
     const label = 'Change blur'
@@ -66,12 +45,11 @@ export const createBlurEvent = (canvas: SvgCanvas): BlurEventApi => {
       return
     }
     elem.id ||= svgCanvas.getNextId()
-    const id = `${elem.id}_blur`
-    // past a deviation of 3 the default region clips the blur (see setBlurOffsets)
-    const region: Record<string, string> = val > 3 ? { x: '-50%', y: '-50%', width: '200%', height: '200%' } : {}
+    const named = `${elem.id}_blur`
+    const id = wornByOthers(named, elem) ? svgCanvas.getNextId() : named
     const filter = svgCanvas.buildElementFromJson({
       element: 'filter',
-      attr: { id, ...region },
+      attr: { id, [BLUR_ATTR]: '1' },
       children: [{ element: 'feGaussianBlur', attr: { in: 'SourceGraphic', stdDeviation: String(val) } }]
     })
     if (!filter) return
@@ -92,22 +70,55 @@ export const createBlurEvent = (canvas: SvgCanvas): BlurEventApi => {
 
     // An element wearing the effect composer's filter keeps its effects: the composer takes the blur into that filter
     // (the editor's fx-filter.ts registers itself). Without it the blur is not applied rather than replace the effects.
-    if (isComposed(svgCanvas.getRefElem(elem.getAttribute('filter')))) {
+    const worn = svgCanvas.getRefElem(elem.getAttribute('filter'))
+    if (isComposed(worn)) {
       svgCanvas.composedFilterBlur?.(elem, val)
       return
     }
 
     // One step, recorded as a whole: the drawing changes only inside the transaction, so nothing of it can be taken
     // into the state before it by a press or a 'change' event that lands while it is being made
-    if (val === 0 && !elem.getAttribute('filter')) return
+    // no blur of its own to take off: a filter that is not a blur (an imported drop shadow) is not this field's to remove
+    if (val === 0 && (!elem.getAttribute('filter') || (worn && !plainBlurPrimitive(worn)))) return
     svgCanvas.transact('Change blur', () => applyBlur(elem, val))
   }
+
+  /**
+   * Re-size the region of every blur a change reached (the element wearing it, something in it or around it, or the filter
+   * itself), as part of that change: a move, a resize, a thicker stroke or a duplicate must not leave the blur clipped.
+   */
+  const followRegions = (elems: Element[]): void => {
+    const content = svgCanvas.getSvgContent()
+    const wearers = new Map<Element, Element[]>()
+    for (const el of content.querySelectorAll('[filter]')) {
+      const filter = svgCanvas.getRefElem(el.getAttribute('filter'))
+      if (filter && ownsBlurRegion(filter)) wearers.set(filter, [...wearers.get(filter) ?? [], el])
+    }
+    const todo: Array<{ id: string, set: Record<string, string | null> }> = []
+    for (const [filter, worn] of wearers) {
+      const reached = [filter, ...worn].some((w) => elems.some((e) => w.contains(e) || e.contains(w)))
+      if (!reached) continue
+      const boxes = worn.flatMap((el) => {
+        const box = (el as SVGGraphicsElement).getBBox?.()
+        // all zero: nothing laid out to measure (hidden), so the region stays until it shows
+        if (!box || !(box.x || box.y || box.width || box.height)) return []
+        return [{ box, pad: paintReach(el) + blurReach(filter) }]
+      })
+      if (!boxes.length) continue
+      const set = blurRegion(boxes)
+      if (Object.entries(set).some(([name, value]) => filter.getAttribute(name) !== value)) todo.push({ id: filter.id, set })
+    }
+    if (!todo.length) return
+    svgCanvas.snapshotHistory.derive((root) => todo.reduce((r, t) => setAttrsById(r, t.id, t.set), root))
+  }
+  svgCanvas.bind('documentChanged', (_win: Window, detail: DocumentChangedDetail) => {
+    if (detail?.cause !== 'history') followRegions(detail?.elems ?? [])
+  })
 
   // Expose on the instance; svgcanvas.js relies on these attachments rather
   // than importing the functions by name.
 
   return {
-    setBlurOffsets,
     setBlur
   }
 }

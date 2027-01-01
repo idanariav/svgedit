@@ -7,6 +7,7 @@
  * @license MIT
  */
 
+import { copyFilterFor } from './paper-utils.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import { removeIds, withChildren, moveNextTo, moveToEnd, setAttrsById, appendIdsTo } from './model/edit.ts'
 import { element, text } from './model/node.ts'
@@ -87,6 +88,22 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
     return drawing.getCurrentLayer() as SVGGElement
   }
 
+  /**
+   * Give everything in the copied `layer` its own copy of the filter it wears: a filter is one element's (an effect's
+   * region is sized to it, and changing one wearer's blur or shadow would change the other's).
+   */
+  const ownFilters = (layer: Element): void => {
+    for (const el of [layer, ...Array.from(layer.querySelectorAll('[filter]'))]) {
+      const filter = svgCanvas.getRefElem(el.getAttribute('filter'))
+      if (filter?.localName !== 'filter') continue
+      // `{id}_blur`, `{id}_fx`… stays the copy's by its name
+      const suffix = /_(blur|fx|shadow|filter)$/.exec(filter.id)?.[0]
+      const name = suffix && el.id && !svgCanvas.getElement(el.id + suffix) ? el.id + suffix : svgCanvas.getNextId()
+      const copy = copyFilterFor(filter, '', el.id, svgCanvas, name)
+      svgCanvas.setElementAttributes('Duplicate Layer', el, { filter: `url(#${copy.id})` })
+    }
+  }
+
   const createLayer = (name: string): void => {
     const drawing = svgCanvas.getCurrentDrawing()
     svgCanvas.leaveContext() // what is drawn next goes to the new layer, not into the group that was entered
@@ -102,10 +119,15 @@ export const createLayerOps = (canvas: SvgCanvas): LayerOpsApi => {
    */
   const cloneLayer = (name: string): void => {
   // Clone the current layer and make the cloned layer the new current layer
-    const cloned = svgCanvas
-      .getCurrentDrawing()
-      .cloneLayer(name)
-    const newLayer = cloned ? adoptLayer(cloned, 'Duplicate Layer') : cloned
+    let newLayer: SVGGElement | null = null
+    svgCanvas.transact('Duplicate Layer', () => {
+      const cloned = svgCanvas
+        .getCurrentDrawing()
+        .cloneLayer(name)
+      if (!cloned) return
+      newLayer = adoptLayer(cloned, 'Duplicate Layer')
+      ownFilters(newLayer)
+    })
     if (!newLayer) {
       warn('cloneLayer: no layer returned', null, 'draw')
       return

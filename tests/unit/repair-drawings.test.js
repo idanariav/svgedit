@@ -16,7 +16,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['unquoted-font-family', 'duplicate-font-face', 'nan-opacity', 'undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'dangling-paint', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape', 'empty-id'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['unquoted-font-family', 'duplicate-font-face', 'nan-opacity', 'undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'dangling-paint', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape', 'empty-id', 'collapsed-blur-region'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -571,5 +571,34 @@ describe('repair-drawings: empty-id', () => {
     expect(out.applied).toEqual(['empty-id'])
     expect(out.source).toBe(doc('<rect width="1" data-x=\'id=""\'/><rect id="a" width="1"/>'))
     expect(findings(out.source)).toEqual([])
+  })
+})
+
+describe('repair-drawings: collapsed-blur-region', () => {
+  const findings = (svg) => checkDrawing(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement)
+    .filter((f) => f.code === 'collapsed-blur-region')
+  const blur = (id, extra = '') => `<filter ${extra}id="${id}"><feGaussianBlur in="SourceGraphic" stdDeviation="2"/></filter>`
+
+  it('gives the blur of a flat line, or of a group of them, a region of its own', () => {
+    const bad = doc(`<line id="a" x1="10" y1="20" x2="110" y2="20" stroke="#000" stroke-width="4" filter="url(#a_blur)"/>
+<g id="b" filter="url(#b_blur)"><title>g</title><path d="M50 10L50 90" stroke="#000"/></g>
+<defs>${blur('a_blur')}${blur('b_blur')}</defs>`)
+    expect(findings(bad)).toHaveLength(2)
+    const out = repairSvg(bad)
+    expect(out.applied).toEqual(['collapsed-blur-region'])
+    expect(findings(out.source)).toEqual([])
+    // 2 strokes' width and 3 deviations around the line
+    expect(out.source).toContain('<filter id="a_blur" filterUnits="userSpaceOnUse" x="-4" y="6" width="128" height="28" data-blur="1">')
+    expect(out.source).toContain('<filter id="b_blur" filterUnits="userSpaceOnUse" x="42" y="2" width="16" height="96" data-blur="1">')
+    expect(repairSvg(out.source).applied).toEqual([])
+  })
+
+  it('leaves a blur that draws, and a filter that is not the editor\'s blur', () => {
+    const good = doc(`<rect id="r" width="10" height="10" filter="url(#r_blur)"/>
+<line x1="0" y1="5" x2="9" y2="5" filter="url(#theirs)"/>
+<line id="l" x1="0" y1="5" x2="9" y2="9" filter="url(#l_blur)"/>
+<defs>${blur('r_blur')}${blur('theirs')}${blur('l_blur')}</defs>`)
+    expect(findings(good)).toEqual([])
+    expect(repairSvg(good)).toEqual({ source: good, applied: [] })
   })
 })

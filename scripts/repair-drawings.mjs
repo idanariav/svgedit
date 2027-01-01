@@ -20,6 +20,7 @@ import LZString from 'lz-string'
 import { retracedLine, withoutIdentityItems, unhashedColor, unscaledOffset, EDITOR_CURSOR_RE } from '../packages/svgcanvas/core/drawing-invariants.ts'
 import { fxRoundingDrift } from '../packages/svgcanvas/core/live-effects.ts'
 import { EMBEDDED_FACE_RE, cssFontFamily } from '../packages/svgcanvas/core/font-use.ts'
+import { blurReach, blurRegion, collapsesBoxRegion, ownsBlurRegion, statedBox } from '../packages/svgcanvas/core/blur-region.ts'
 import { init as liveEffectsDistortInit } from '../packages/svgcanvas/core/live-effects-distort.ts'
 import { init as warpInit } from '../packages/svgcanvas/core/warp.ts'
 import { init as distortInit } from '../packages/svgcanvas/core/distort.ts'
@@ -27,6 +28,29 @@ import { init as rotate3dInit } from '../packages/svgcanvas/core/rotate3d.ts'
 
 // the live effects a drawing can name, registered as the canvas registers them
 for (const init of [liveEffectsDistortInit, warpInit, distortInit, rotate3dInit]) init()
+
+/** The element `markup` holds, as far as the `blur-region.ts` readers need one (Node has no DOM). */
+const readTags = (markup) => {
+  const top = { children: [] }
+  const open = [top]
+  for (const [, end, name, attrs, selfClosing] of markup.matchAll(/<(\/?)([a-zA-Z][\w:.-]*)((?:[^<>"'/]|"[^"]*"|'[^']*'|\/(?!>))*)(\/?)>/g)) {
+    if (end) {
+      if (open.length > 1) open.pop()
+      continue
+    }
+    const own = new Map(Array.from(attrs.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g), (a) => [a[1], a[2] ?? a[3]]))
+    const el = {
+      localName: name,
+      children: [],
+      getAttribute: (key) => own.get(key) ?? null,
+      hasAttribute: (key) => own.has(key),
+      querySelectorAll: () => el.children.flatMap((c) => [c, ...c.querySelectorAll()])
+    }
+    open.at(-1).children.push(el)
+    if (!selfClosing) open.push(el)
+  }
+  return top.children[0] ?? null
+}
 
 /**
  * Each entry is `{ name, run(source) => source }`, a narrow text rewrite of one SVG. The earlier
@@ -519,6 +543,45 @@ export const REPAIRS = [
     // names the element again when it needs to.
     name: 'empty-id',
     run: (source) => source.replace(/<[a-zA-Z](?:[^<>"']|"[^"]*"|'[^']*')*>/g, (tag) => tag.replace(/\sid=(?:""|'')/, ''))
+  },
+  {
+    // A blur on a horizontal or vertical line took its region from the line's box, which is empty, so the line was not drawn
+    // (checkDrawing's `collapsed-blur-region`). Gives the filter a region of its own around every flat shape that wears it.
+    name: 'collapsed-blur-region',
+    run: (source) => {
+      return source.replace(/<filter\b[^<>]*(?<!\/)>[\s\S]*?<\/filter>/g, (block) => {
+        const filter = readTags(block)
+        const id = filter?.getAttribute('id')
+        if (!id || filter.getAttribute('filterUnits') === 'userSpaceOnUse' || !ownsBlurRegion(filter)) return block
+        const wearers = []
+        for (const m of source.matchAll(/<([a-zA-Z][\w:-]*)\b(?:[^<>"']|"[^"]*"|'[^']*')*?(\/?)>/g)) {
+          const [tag, name, selfClosing] = m
+          if (!tag.includes(` filter="url(#${id})"`)) continue
+          // a group is read whole, up to its own closing tag
+          let end = m.index + tag.length
+          if (!selfClosing) {
+            const tags = new RegExp(`<(/?)${name}\\b(?:[^<>"']|"[^"]*"|'[^']*')*?(/?)>`, 'g')
+            tags.lastIndex = end
+            for (let depth = 1, t; depth && (t = tags.exec(source));) {
+              depth += t[1] ? -1 : t[2] ? 0 : 1
+              end = tags.lastIndex
+            }
+          }
+          const el = readTags(source.slice(m.index, end))
+          if (el) wearers.push(el)
+        }
+        if (!wearers.some(collapsesBoxRegion)) return block
+        // room for the stroke (its miters and caps too) and for the blur
+        const boxes = wearers.flatMap((el) => {
+          const box = statedBox(el)
+          const widths = [el, ...el.querySelectorAll('*')].map((s) => Number(s.getAttribute('stroke-width') ?? 1) || 0)
+          return box ? [{ box, pad: 2 * Math.max(...widths) + blurReach(filter) }] : []
+        })
+        const region = Object.entries(blurRegion(boxes)).map(([key, value]) => ` ${key}="${value}"`).join('')
+        const open = block.slice(0, block.indexOf('>')).replace(/\s(?:x|y|width|height|data-blur)="[^"]*"/g, '')
+        return `${open}${region} data-blur="1"${block.slice(block.indexOf('>'))}`
+      })
+    }
   }
 ]
 

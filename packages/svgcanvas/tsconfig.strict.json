@@ -30,6 +30,7 @@
   "core/blend-canvas.ts",
   "core/blend.ts",
   "core/blur-event.ts",
+  "core/blur-region.ts",
   "core/boolean-ops.ts",
   "core/brush-model.ts",
   "core/brush-stroke.ts",

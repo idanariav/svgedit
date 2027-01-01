@@ -140,12 +140,16 @@ const unmeasuredReach = (elem: Element): number => {
   }))
 }
 
+/** How far `elem` paints past its geometry box: half its stroke, miter tips, square caps, arrowheads. */
+export const paintReach = (elem: Element): number =>
+  Math.max(strokeWidthOf(elem) / 2, strokeOvershoot(elem), arrowheadReach(elem), unmeasuredReach(elem))
+
 /**
  * `filter`'s absolute region, as attributes: `box` (the filtered element's geometry) padded by what the element paints past
- * it (half its stroke, miter tips, square caps, arrowheads) and then by its effects' reach.
+ * it ({@link paintReach}) and then by its effects' reach.
  */
 export const effectRegion = (filter: Element, elem: Element, box: RegionBox): Record<string, string> => {
-  const pad = Math.max(strokeWidthOf(elem) / 2, strokeOvershoot(elem), arrowheadReach(elem), unmeasuredReach(elem)) + effectPad(filter)
+  const pad = paintReach(elem) + effectPad(filter)
   return {
     filterUnits: 'userSpaceOnUse',
     x: String(box.x - pad),

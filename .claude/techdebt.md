@@ -10,6 +10,23 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
+## A blurred flat line can be clipped while it is being dragged out of flat (2027-01-01)
+
+An axis-aligned line has no box to take a percentage of, so its blur has an absolute region (`core/blur-region.ts`),
+re-derived when a change lands, not during a drag preview that rewrites its geometry (a node or endpoint dragged). The
+release fixes it. Effects filters are the same. Small.
+
+## Blur drawings saved before the region was derived stay clipped until touched (2027-01-01)
+
+Small or thin blurred shapes saved with the default region show a hard edge until something changes them. Only the
+ones that are not drawn at all (flat lines) are repaired by `scripts/repair-drawings.mjs`.
+
+## A blur set on an imported filter replaces it (2027-01-01)
+
+Typing a Blur value for an element wearing a filter that is not a blur (an imported drop shadow) points it at the blur
+alone; only undo brings the other back. Taking it into the effect composer, or greying the field, needs a
+decision. Small.
+
 ## A roll back in the same task as the edit loses node identity (2026-12-31, reproduced)
 
 `SnapshotHistory.render` (`core/snapshot-history.ts`) calls `take()` after `reconcile`, so an element removed earlier in the

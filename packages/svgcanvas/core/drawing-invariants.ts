@@ -29,6 +29,7 @@ import SvgPath from 'svgpath'
 import { NS, isForeignNS } from './namespaces.ts'
 import { MAX_GROUP_DEPTH, groupDepth } from './group-depth.ts'
 import { isLayoutSpace } from './text-space.ts'
+import { collapsesBoxRegion, ownsBlurRegion } from './blur-region.ts'
 
 /**
  * A path the old Pen close made by finishing on its last point: one straight-line subpath, closed, whose points sit on at
@@ -250,6 +251,14 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
     const users = wearers.get(filter.getAttribute('id') ?? '') ?? []
     // silhouettes that are copies of one another, all out of sight in <defs>, are clipped by nothing
     if (users.length > 1 && users.some((el) => !el.closest('defs'))) add('shared-effect-filter', `<filter> "${filter.getAttribute('id')}" sizes its region to one element and ${users.length} wear it`, users[1])
+  }
+
+  // collapsed-blur-region: a blur's default region is a share of the shape's box, which is empty for an axis-aligned
+  // line, so the line was not drawn at all
+  for (const filter of all) {
+    if (filter.localName !== 'filter' || filter.getAttribute('filterUnits') === 'userSpaceOnUse' || !ownsBlurRegion(filter)) continue
+    const hidden = (wearers.get(filter.getAttribute('id') ?? '') ?? []).find((el) => collapsesBoxRegion(el))
+    if (hidden) add('collapsed-blur-region', `<filter> "${filter.getAttribute('id')}" takes its region from a flat shape's box, which hides it`, hidden)
   }
 
   for (const el of all) {

@@ -51,6 +51,7 @@ import type { ModelCommandsApi } from './core/model-commands.ts'
 import type { SelectedElemApi } from './core/selected-elem.ts'
 import { createBlurEvent } from './core/blur-event.ts'
 import type { BlurEventApi } from './core/blur-event.ts'
+import { plainBlurPrimitive } from './core/blur-region.ts'
 import { getReverseNS, NS } from './core/namespaces.ts'
 import {
   assignAttributes,
@@ -69,7 +70,6 @@ import {
   scopedQa,
   scopedQq,
   $click,
-  getFeGaussianBlur,
   stringToHTML,
   insertChildAtIndex
 } from './core/dom-utils.ts'
@@ -1974,29 +1974,16 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
    * @returns stdDeviation blur attribute value (0 when unblurred)
    */
   getBlur (elem: Element): number | string {
-    let val: number | string = 0
-    if (elem) {
-      const filterUrl = elem.getAttribute('filter')
-      if (filterUrl) {
-        const blur = this.getElement(`${elem.id}_blur`)
-        if (blur) {
-          val = (blur.firstChild as Element).getAttribute('stdDeviation') ?? 0
-        } else {
-          const filterElem = this.getRefElem(filterUrl)
-          // The effect composer's filter (shadow / outline / glow) is not a
-          // blur: a glow's feGaussianBlur must not read as the Blur value.
-          const composed = filterElem?.hasAttribute('data-fx') || /_(fx|shadow)$/.test(filterElem?.id || '')
-          // Its own blur is the primitive named `fx_blur` (the composer's blur slice).
-          const blurElem = composed
-            ? Array.from(filterElem?.querySelectorAll('feGaussianBlur') ?? []).find((el) => el.getAttribute('result') === 'fx_blur') ?? null
-            : getFeGaussianBlur(filterElem)
-          if (blurElem !== null) {
-            val = blurElem.getAttribute('stdDeviation') ?? 0
-          }
-        }
-      }
-    }
-    return val
+    const filter = elem ? this.getRefElem(elem.getAttribute('filter')) : null
+    if (!filter) return 0
+    // The effect composer's filter (shadow / outline / glow) is not a blur: a glow's feGaussianBlur must not read as the
+    // Blur value. Its own blur is the primitive named `fx_blur` (the composer's blur slice). Any other filter is a blur
+    // only when that is all it does: an imported drop shadow is not one.
+    const composed = filter.hasAttribute('data-fx') || /_(fx|shadow)$/.test(filter.id)
+    const blur = composed
+      ? Array.from(filter.querySelectorAll('feGaussianBlur')).find((el) => el.getAttribute('result') === 'fx_blur')
+      : plainBlurPrimitive(filter)
+    return blur?.getAttribute('stdDeviation') ?? 0
   }
 
   /**

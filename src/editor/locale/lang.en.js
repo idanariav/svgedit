@@ -641,6 +641,7 @@ export default {
       change_paint_layer: 'Change paint layer',
       remove_paint_layer: 'Remove paint layer',
       move_paint_layer: 'Move paint layer',
+      duplicate_layer: 'Duplicate Layer',
       duplicate_paint_layer: 'Duplicate paint layer',
       outline_stroke: 'Outline stroke',
       stroke_alignment: 'Stroke alignment',
