@@ -20,6 +20,14 @@ template.innerHTML = `
   :host(:hover) {
     background: var(--icon-hover-bg, #EEF1F5);
   }
+  /* unavailable: still focusable and hit-testable, like a disabled se-button */
+  :host([disabled]) {
+    opacity: 0.35;
+    cursor: default;
+  }
+  :host([disabled]:hover) {
+    background: transparent;
+  }
   .item-row {
     display: flex;
     align-items: center;
@@ -68,6 +76,7 @@ export class SeMenuItem extends HTMLElement {
   _onKeyDown: ((e: KeyboardEvent) => void) | undefined
   _unsubscribeHotkeys: (() => void) | undefined
   _shadowRoot: ShadowRoot
+  $row: HTMLDivElement
   $iconWrap: HTMLSpanElement
   $label: HTMLSpanElement
   $shortcut: HTMLSpanElement
@@ -83,10 +92,20 @@ export class SeMenuItem extends HTMLElement {
     // create the shadowDom and insert the template
     this._shadowRoot = this.attachShadow({ mode: 'open' })
     this._shadowRoot.append(template.content.cloneNode(true))
+    this.$row = (this._shadowRoot.querySelector('.item-row') as HTMLDivElement)
     this.$iconWrap = (this._shadowRoot.querySelector('.icon-wrap') as HTMLSpanElement)
     this.$label = (this._shadowRoot.querySelector('.item-label') as HTMLSpanElement)
     this.$shortcut = (this._shadowRoot.querySelector('.item-shortcut') as HTMLSpanElement)
     this.imgPath = requireOwnerEditor(this).configObj.curConfig.imgPath
+
+    // A disabled row swallows its click here, before any other listener on it,
+    // and before `<se-menu>` takes it for a choice and closes.
+    this.addEventListener('click', (e) => {
+      if (this.disabled) {
+        e.stopImmediatePropagation()
+        e.preventDefault()
+      }
+    }, true)
   }
 
   /**
@@ -94,7 +113,7 @@ export class SeMenuItem extends HTMLElement {
  * @returns observed
    */
   static get observedAttributes (): string[] {
-    return ['label', 'src']
+    return ['label', 'src', 'disabled', 'disabled-reason']
   }
 
   /** @function attributeChangedCallback */
@@ -108,11 +127,34 @@ export class SeMenuItem extends HTMLElement {
         this.$label.textContent = t(newValue)
         this._syncShortcut()
         break
+      case 'disabled':
+      case 'disabled-reason':
+        this._syncDisabled()
+        break
       default:
         logError(`unknown attribute: ${name}`, undefined, 'seMenuItem')
         break
     }
   }
+
+  /** Says the row is unavailable, and why (`disabled-reason`, set by the command registry). */
+  _syncDisabled (): void {
+    const reason = this.disabled ? this.getAttribute('disabled-reason') : null
+    if (this.disabled) {
+      this.setAttribute('aria-disabled', 'true')
+    } else {
+      this.removeAttribute('aria-disabled')
+    }
+    if (reason) {
+      this.$row.setAttribute('title', reason)
+    } else {
+      this.$row.removeAttribute('title')
+    }
+  }
+
+  get disabled (): boolean { return this.hasAttribute('disabled') }
+
+  set disabled (value: boolean) { this.toggleAttribute('disabled', value) }
 
   /** The hint at the row's end: the key the action is bound to now, not the one it shipped with. */
   _syncShortcut (): void {

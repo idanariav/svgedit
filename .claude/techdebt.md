@@ -10,6 +10,13 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
+## The Layers menu does not grey what it would refuse (2027-01-01, found by reading)
+
+Its batch entries (`cmenuLayersDialog`, `a[data-command]`) are not `command=` views: they never reflect `enabled`, and
+`RightPanel` swallows the refusal (only a merge or flatten says why). Hide Others on a one-layer drawing, say, does
+nothing. Greying them means asking `isEnabled` per entry, with its params and the highlighted layers, each time the menu
+opens. Small.
+
 ## Leaving Puppet Warp re-dispatches `modeChange` inside itself (2027-01-01, reproduced)
 
 Its `modeChange` listener commits the session, the commit's `changed` reaches `elementChanged`, which re-arms Select with

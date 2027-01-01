@@ -4,6 +4,8 @@
  * `command="<id>"` a click runs `editor.commands.run(id)` instead of whatever
  * the host panel would otherwise bind, and the editor keeps the component's
  * `disabled` state in sync with the command (`CommandRegistry.refreshEnablement`).
+ * A component that takes `command=` therefore implements `disabled` (shown, and
+ * its click swallowed), or a refused command looks available and does nothing.
  * @module commandBinding
  */
 import { ownerEditor } from '../domScope.ts'

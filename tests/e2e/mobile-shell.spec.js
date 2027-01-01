@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { visitAndApproveStorage, dragInDocument } from './helpers.js'
+import { visitAndApproveStorage, dragInDocument, openMainMenu } from './helpers.js'
 
 // The mobile shell opens view-only (nothing in the drawing can change), and Edit gives Pan, Pencil and Text.
 test.describe('Mobile shell', () => {
@@ -32,6 +32,32 @@ test.describe('Mobile shell', () => {
   const rectX = (page) => page.evaluate(() => {
     const r = document.getElementById('r1')
     return [r.getAttribute('x'), r.getAttribute('transform')]
+  })
+
+  test('the main menu greys what the view state refuses, and Edit brings it back', async ({ page }) => {
+    // Every menu row that is a view of a command says what the command says.
+    const rows = () => page.evaluate(() => [...document.querySelectorAll('se-menu-item[command]')].map((el) => {
+      const id = el.getAttribute('command')
+      return { id, refused: window.svgEditor.commands.isEnabled(id) !== true, greyed: el.getAttribute('aria-disabled') === 'true' }
+    }))
+    const popup = page.locator('#main_button #menuPopup')
+    await openMainMenu(page)
+    let all = await rows()
+    expect(all.filter((r) => r.refused !== r.greyed)).toEqual([])
+    expect(all.filter((r) => r.greyed).map((r) => r.id)).toEqual(expect.arrayContaining(['tool_clear', 'tool_save', 'tool_editor_prefs']))
+    expect(all.find((r) => r.id === 'tool_export').greyed).toBe(false)
+
+    // A tap on a greyed row does nothing, and leaves the menu open rather than looking as if it had worked.
+    await page.locator('#tool_editor_prefs').click({ force: true })
+    await expect(popup).toBeVisible()
+    await expect(page.locator('#svg_prefs')).toBeHidden()
+    await expect(page.locator('#tool_clear .item-row')).toHaveAttribute('title', 'view only')
+
+    await page.keyboard.press('Escape')
+    await page.evaluate(() => window.svgEditor.commands.run('mobile_edit_toggle'))
+    all = await rows()
+    expect(all.filter((r) => r.greyed)).toEqual([])
+    await expect(page.locator('#tool_clear .item-row')).not.toHaveAttribute('title', /./)
   })
 
   test('opens in the view state, where nothing can change the drawing', async ({ page }) => {

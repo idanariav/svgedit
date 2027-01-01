@@ -47,6 +47,32 @@ describe('se-menu-item', () => {
     expect(el.$shortcut.textContent).toBe('Ctrl+Z')
   })
 
+  it('shows it is disabled, says why, and swallows its click', () => {
+    const el = mountMenuItem({ label: 'save' })
+    const onClick = vi.fn()
+    const inMenu = vi.fn()
+    el.addEventListener('click', onClick)
+    document.body.addEventListener('click', inMenu)
+
+    el.disabled = true
+    el.setAttribute('disabled-reason', 'view only')
+    expect(el.hasAttribute('disabled')).toBe(true)
+    expect(el.getAttribute('aria-disabled')).toBe('true')
+    expect(el.$row.getAttribute('title')).toBe('view only')
+    el.click()
+    expect(onClick).not.toHaveBeenCalled()
+    expect(inMenu).not.toHaveBeenCalled()
+
+    el.disabled = false
+    el.removeAttribute('disabled-reason')
+    expect(el.hasAttribute('aria-disabled')).toBe(false)
+    expect(el.$row.hasAttribute('title')).toBe(false)
+    el.click()
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(inMenu).toHaveBeenCalledTimes(1)
+    document.body.removeEventListener('click', inMenu)
+  })
+
   it('reads/writes label and src properties via attributes', () => {
     const el = mountMenuItem()
     el.label = 'redo'
