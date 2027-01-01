@@ -38,8 +38,9 @@ export type HsvBoxElement = HTMLDivElement & { hex: string, alpha: number, setHe
  * @param initialHex 6-char hex without #
  * @param initialAlpha 0-100
  * @param currentHex original/current color for the split preview
+ * @param currentAlpha its opacity, 0 when there is no paint
  */
-export function createHsvBox (initialHex: string, initialAlpha: number = 100, currentHex: string | null = null): HsvBoxElement {
+export function createHsvBox (initialHex: string, initialAlpha: number = 100, currentHex: string | null = null, currentAlpha: number = initialAlpha): HsvBoxElement {
   const safeHex = /^[0-9a-fA-F]{6}$/.test(initialHex) ? initialHex : '2962ff'
   const { h: initH, s: initS, v: initV } = hexToHsv(safeHex)
   // `hex` is the canonical exact color; h/s/v are rounded integers kept only
@@ -166,7 +167,9 @@ export function createHsvBox (initialHex: string, initialAlpha: number = 100, cu
     alphaMarker.style.left = `${a}%`
 
     // Preview
-    currentFill.style.background = `#${origHex}`
+    currentFill.style.background = currentAlpha
+      ? `rgba(${Object.values(hexToRgb(origHex)).join()},${currentAlpha / 100})`
+      : 'transparent'
     newFill.style.background = rgbaFull
 
     // Inputs
@@ -209,6 +212,8 @@ export function createHsvBox (initialHex: string, initialAlpha: number = 100, cu
   function makeDrag (el: HTMLElement, onMove: (e: PointerEvent) => void) {
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault()
+      // preventDefault keeps the focus where it was: take it, so the arrow keys after a click are this control's
+      el.focus({ preventScroll: true })
       el.setPointerCapture(e.pointerId)
       onMove(e); _emit() // a click without a drag is a change too
       const move = (me: PointerEvent) => { onMove(me); _emit() }
@@ -241,25 +246,40 @@ export function createHsvBox (initialHex: string, initialAlpha: number = 100, cu
     _updateVisuals()
   })
 
-  // HSV box keyboard navigation
-  hsvBox.addEventListener('keydown', (e) => {
-    const step = e.key.startsWith('Page') ? 10 : 1
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      state.s = Math.min(100, Math.max(0, state.s + (e.key === 'ArrowRight' ? step : -step)))
-    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      state.v = Math.min(100, Math.max(0, state.v + (e.key === 'ArrowUp' ? step : -step)))
-    } else { return }
-    e.preventDefault()
+  // Keyboard navigation: an arrow moves a slider by 1, a Page key by more
+  const clampTo = (v: number, max: number) => Math.min(max, Math.max(0, v))
+  /** @param move apply the key, and say whether it was one of this slider's */
+  function wireKeys (el: HTMLElement, move: (e: KeyboardEvent) => boolean) {
+    el.addEventListener('keydown', (e) => {
+      if (!move(e)) return
+      e.preventDefault()
+      _updateVisuals(); _emit()
+    })
+  }
+
+  wireKeys(hsvBox, (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') state.s = clampTo(state.s + (e.key === 'ArrowRight' ? 1 : -1), 100)
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') state.v = clampTo(state.v + (e.key === 'ArrowUp' ? 1 : -1), 100)
+    else if (e.key === 'PageUp' || e.key === 'PageDown') state.v = clampTo(state.v + (e.key === 'PageUp' ? 10 : -10), 100)
+    else return false
     state.hex = hsvToHex(state.h, state.s, state.v)
-    _updateVisuals(); _emit()
+    return true
   })
 
-  hueStrip.addEventListener('keydown', (e) => {
-    const step = e.key.startsWith('Page') ? 36 : 1
-    if (e.key === 'ArrowUp') { state.h = Math.max(0, state.h - step) } else if (e.key === 'ArrowDown') { state.h = Math.min(360, state.h + step) } else { return }
-    e.preventDefault()
+  // the strip runs from 0° at the top: up is towards it
+  wireKeys(hueStrip, (e) => {
+    const step = ({ ArrowUp: -1, ArrowDown: 1, PageUp: -36, PageDown: 36 } as Record<string, number>)[e.key]
+    if (step === undefined) return false
+    state.h = clampTo(state.h + step, 360)
     state.hex = hsvToHex(state.h, state.s, state.v)
-    _updateVisuals(); _emit()
+    return true
+  })
+
+  wireKeys(alphaStrip, (e) => {
+    const step = ({ ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 } as Record<string, number>)[e.key]
+    if (step === undefined) return false
+    state.a = clampTo(state.a + step, 100)
+    return true
   })
 
   // ── Number input wiring ────────────────────────────────────────────────────

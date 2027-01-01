@@ -116,7 +116,7 @@ export default defineFeature({
         // Escape while the tool is active (and no menu is capturing it)
         // returns to the Select tool.
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && svgCanvas.getMode() === name && ownsInput(svgEditor, e.target)) {
+          if (e.key === 'Escape' && svgCanvas.getMode() === name && ownsInput(svgEditor, e)) {
             svgEditor.leftPanel.clickSelect()
           }
         }, { signal: svgEditor.listenerAbort.signal })

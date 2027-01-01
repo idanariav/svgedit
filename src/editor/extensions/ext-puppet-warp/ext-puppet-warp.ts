@@ -591,7 +591,7 @@ export default defineFeature({
     // hotkey dispatcher may already have switched tools on Escape — which would
     // commit the pose instead of cancelling it. Capture runs first.
     window.addEventListener('keydown', (evt) => {
-      if (svgCanvas.getMode() !== name || !ownsInput(svgEditor, evt.target)) return
+      if (svgCanvas.getMode() !== name || !ownsInput(svgEditor, evt)) return
       if (evt.key === 'Escape') {
         evt.preventDefault()
         cancel()

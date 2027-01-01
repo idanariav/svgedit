@@ -327,7 +327,7 @@ export default defineFeature({
 
         // Finish via Enter, undo the last vertex via Backspace/Delete.
         document.addEventListener('keydown', (evt) => {
-          if (svgCanvas.getMode() !== 'cutter' || !drawing || !ownsInput(svgEditor, evt.target)) return
+          if (svgCanvas.getMode() !== 'cutter' || !drawing || !ownsInput(svgEditor, evt)) return
           if (evt.key === 'Enter') {
             evt.preventDefault()
             finish()

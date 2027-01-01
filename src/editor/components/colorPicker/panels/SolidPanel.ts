@@ -13,9 +13,10 @@ export function createSolidPanel (paint: import('@svgedit/svgcanvas/core/paint.t
   const state = paintToState(paint)
   const hex = state.tab === 'solid' ? (state.hex || '2962ff') : '2962ff'
   const alpha = state.tab === 'solid' ? (state.alpha ?? 100) : 100
-  const origHex = hex
+  // "Current" shows the paint as it is: no paint is nothing, not the colour the picker starts from
+  const none = paint?.type === 'none' || paint?.solidColor === 'none'
 
-  const hsvBox = createHsvBox(hex, alpha, origHex)
+  const hsvBox = createHsvBox(hex, alpha, hex, none ? 0 : alpha)
 
   const panel = document.createElement('div') as import('../PaintModel.ts').PaintPanel
   panel.className = 'cp-body cp-body-solid'

@@ -20,7 +20,7 @@
  * @module Hotkeys
  */
 import { isMac } from '@svgedit/svgcanvas/common/browser'
-import { ownsInput, pageTextSelectedOutside } from './domScope.ts'
+import { ownsInput, ownsKeyEvent, isActiveEditor, pageTextSelectedOutside } from './domScope.ts'
 import { getUserDataAdapter } from './userDataAdapter.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 
@@ -561,7 +561,7 @@ export default class HotkeyManager {
       // plugin) the editor lives inside a container and `<body>` is the host's,
       // so accept either the page body or anything inside this editor's own
       // container. Never steal keystrokes aimed at a focused text field.
-      if (!ownsInput(this.editor, e.target)) return
+      if (!ownsInput(this.editor, e)) return
       // A registered tool (core/tool-registry.js) sees the key before any shortcut, so that a tool's own
       // Delete (a width point, say) is not also "delete the selected shape".
       const combo = pressedCombo(e)
@@ -597,7 +597,9 @@ export default class HotkeyManager {
     // the key first (they all stand down once a field has the focus). A focused control keeps Space and the arrows.
     if (this._textFocus) document.removeEventListener('keydown', this._textFocus, true)
     this._textFocus = (e: KeyboardEvent) => {
-      if (this.editor.svgCanvas?.getMode?.() !== 'textedit' || !editsText(e) || !ownsInput(this.editor, e.target)) return
+      if (this.editor.svgCanvas?.getMode?.() !== 'textedit' || !editsText(e)) return
+      // without the event: typing goes to the text even from a popover's control
+      if (!isActiveEditor(this.editor) || !ownsKeyEvent(this.editor.$container, e.target)) return
       if ((e.key === ' ' || e.key.startsWith('Arrow')) && isFocusControl(e.target)) return
       this.editor.$id('text')?.focus({ preventScroll: true })
     }

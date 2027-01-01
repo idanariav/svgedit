@@ -1,6 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { setActiveEditor, clearActiveEditor, isActiveEditor, ownsInput, unregisterEditorRoot, getActiveRoot, registerEditorRoot, ownerEditor, requireOwnerEditor, modalOpen, ownsKeyEvent as ownsKey } from '../../src/editor/domScope.ts'
 
+/** A keydown as the editor's listeners get it. */
+const key = (target = document.body) => ({ key: 'Delete', metaKey: false, ctrlKey: false, target })
+
 describe('domScope active-editor tracking', () => {
   afterEach(() => {
     // activeEditor is module-level state; reset between tests.
@@ -64,14 +67,14 @@ describe('domScope active-editor tracking', () => {
       const hidden = mount({ shown: false })
       setActiveEditor(hidden)
       expect(isActiveEditor(hidden)).toBe(false)
-      expect(ownsInput(hidden, document.body)).toBe(false)
+      expect(ownsInput(hidden, key())).toBe(false)
     })
 
     it('with no editor active, the one drawing on screen takes it and hidden ones do not', () => {
       const hidden = mount({ shown: false })
       const shown = mount()
-      expect(ownsInput(shown, document.body)).toBe(true)
-      expect(ownsInput(hidden, document.body)).toBe(false)
+      expect(ownsInput(shown, key())).toBe(true)
+      expect(ownsInput(hidden, key())).toBe(false)
     })
 
     it('with no editor active and two drawings on screen, neither takes it', () => {
@@ -91,8 +94,8 @@ describe('domScope active-editor tracking', () => {
     it('an event made outside the drawing is not its input', () => {
       const a = mount()
       const note = document.body.appendChild(document.createElement('p'))
-      expect(ownsInput(a, note)).toBe(false)
-      expect(ownsInput(a, a.$container)).toBe(true)
+      expect(ownsInput(a, key(), note)).toBe(false)
+      expect(ownsInput(a, key(), a.$container)).toBe(true)
       note.remove()
     })
   })

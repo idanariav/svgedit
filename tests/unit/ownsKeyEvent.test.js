@@ -57,4 +57,40 @@ describe('domScope ownsKeyEvent', () => {
     input.focus()
     expect(ownsKeyEvent(container, input)).toBe(false)
   })
+
+  describe('a control of a popover keeps its keys', () => {
+    const popover = (attrs) => {
+      container = makeContainer()
+      const host = document.createElement('div')
+      // the popover in a shadow root, its control slotted from the light DOM, as the settings popovers are
+      host.attachShadow({ mode: 'open' }).innerHTML = `<div ${attrs}><slot></slot><button id="own"></button></div>`
+      const slotted = document.createElement('button')
+      host.append(slotted)
+      container.append(host)
+      return { host, slotted, own: host.shadowRoot.getElementById('own') }
+    }
+    const press = (key, mods = {}) => ({ key, metaKey: false, ctrlKey: false, ...mods })
+
+    it('a bare key, from a control in the shadow root or slotted into it, is not the drawing\'s', () => {
+      const { host, slotted, own } = popover('role="dialog"')
+      own.focus()
+      expect(ownsKeyEvent(container, host, press('Delete'))).toBe(false)
+      slotted.focus()
+      expect(ownsKeyEvent(container, slotted, press('ArrowLeft'))).toBe(false)
+    })
+
+    it('a chord is still the editor\'s, and so is an event that is not a key', () => {
+      const { host, own } = popover('role="dialog"')
+      own.focus()
+      expect(ownsKeyEvent(container, host, press('z', { metaKey: true }))).toBe(true)
+      expect(ownsKeyEvent(container, host, press('z', { ctrlKey: true }))).toBe(true)
+      expect(ownsKeyEvent(container, host, { type: 'copy' })).toBe(true)
+    })
+
+    it('a control outside any popover leaves the key to the editor', () => {
+      const { host, own } = popover('class="tray"')
+      own.focus()
+      expect(ownsKeyEvent(container, host, press('Delete'))).toBe(true)
+    })
+  })
 })

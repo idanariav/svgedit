@@ -606,7 +606,7 @@ class EditorStartup {
     // never dispatch a native `paste` event (e.g. Obsidian/Electron) — see
     // domScope.js's ownsKeyEvent doc for the full history.
     document.addEventListener('keydown', (e) => {
-      if (!ownsInput(this, e.target)) return
+      if (!ownsInput(this, e)) return
       // A registered tool (core/tool-registry.js) sees the key first; Escape rolls its gesture back.
       if (this.svgCanvas.toolKeyDown?.(e)) {
         e.preventDefault()
@@ -708,7 +708,7 @@ class EditorStartup {
       // The paste is this drawing's when focus is in it, or when nothing is focused and the event was aimed at the page
       // itself: not at a note or the text selected in one beside the drawing.
       const focused = document.activeElement
-      if (!ownsInput(this, this.$container.contains(focused) ? focused : e.target)) return
+      if (!ownsInput(this, e, this.$container.contains(focused) ? focused : e.target)) return
       // Let editable fields (inputs, text areas) keep their native paste. `e.target` is retargeted to the shadow host at
       // `document` (a dialog's field, e.g. the image dialog's URL input, would read as `se-image-import-dialog`), so take
       // the event's real origin.
@@ -731,7 +731,7 @@ class EditorStartup {
     // only the async `writeText` in `copySelectedElements` did it, and the browser's own copy of whatever text happened to be
     // selected in the page could take the clipboard instead — so a paste in another drawing found no shapes.
     const onNativeCopy = (e: ClipboardEvent): void => {
-      if (!e.clipboardData || !ownsInput(this, e.target)) return
+      if (!e.clipboardData || !ownsInput(this, e)) return
       // this editor's own Cmd/Ctrl+C / X keydown just ran the copy / cut command (and a cut has already removed the selection)
       const fromKey = performance.now() - this.clipboardKeyAt < 1000
       this.clipboardKeyAt = -Infinity
@@ -779,7 +779,7 @@ class EditorStartup {
       this.svgCanvas.gesture.spaceKey = keypan = false
     }
     document.addEventListener('keyup', (e) => {
-      const owned = ownsInput(this, e.target)
+      const owned = ownsInput(this, e)
       if (e.code.toLowerCase() === 'space') {
         if (keypan || owned) releaseSpace()
         if (owned) e.preventDefault()

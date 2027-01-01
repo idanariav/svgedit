@@ -100,7 +100,7 @@ export const initViewMenu = (editor: EditorInstance): ViewMenu => {
   // On the document: a press on a row leaves the focus on the editor, not in the menu. Escape closes one layer, the
   // popover over the menu before the menu, and the canvas must not also leave the tool.
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !wrap.classList.contains('open') || !ownsInput(editor, e.target)) return
+    if (e.key !== 'Escape' || !wrap.classList.contains('open') || !ownsInput(editor, e)) return
     const popover = openPopover()
     if (!popover) return closeAndRefocus(e)
     e.preventDefault()

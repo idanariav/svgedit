@@ -285,3 +285,81 @@ test.describe('colour popover', () => {
     })
   }
 })
+
+// A key pressed on a control of a popover is that control's, not a shortcut on the drawing behind it (domScope.ts ownsKeyEvent).
+test.describe('colour popover keyboard', () => {
+  const shape = (page) => page.evaluate(() => {
+    const el = document.querySelector('#r1')
+    return el && `${el.getAttribute('x')},${el.getAttribute('y')}`
+  })
+  const value = (page, field) => page.locator(`se-color-dialog [data-field="${field}"] input`).inputValue()
+  const strip = (page, cls) => page.locator(`se-color-dialog .${cls}`)
+
+  test('a click on the square or a strip gives it the arrow keys, and the shape stays put', async ({ page }) => {
+    await setup(page)
+    await open(page)
+    await strip(page, 'cp-hsv').click({ position: { x: 60, y: 60 } })
+    const s = Number(await value(page, 's'))
+    await page.keyboard.press('ArrowRight')
+    expect(Number(await value(page, 's'))).toBe(s + 1)
+    await page.keyboard.press('PageUp')
+    await strip(page, 'cp-hue').click()
+    const h = Number(await value(page, 'h'))
+    await page.keyboard.press('ArrowDown')
+    expect(Number(await value(page, 'h'))).toBe(h + 1)
+    await page.keyboard.press('PageUp')
+    expect(Number(await value(page, 'h'))).toBe(h + 1 - 36)
+    await strip(page, 'cp-alpha').click()
+    const a = Number(await value(page, 'a'))
+    await page.keyboard.press('ArrowLeft')
+    expect(Number(await value(page, 'a'))).toBe(a - 1)
+    await page.keyboard.press('PageDown')
+    expect(Number(await value(page, 'a'))).toBe(a - 11)
+    expect(await shape(page)).toBe('100,100')
+  })
+
+  test('Delete, Backspace and arrows on a focused button leave the drawing alone; Space presses it', async ({ page }) => {
+    await setup(page)
+    await open(page)
+    await page.locator('se-color-dialog .cp-btn-ghost').focus()
+    for (const key of ['Delete', 'Backspace', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(key)
+    expect(await shape(page)).toBe('100,100')
+    await page.keyboard.press('Space')
+    await expect.poll(() => isOpen(page)).toBe(false)
+  })
+
+  test('undo still works from a focused control of the popover', async ({ page }) => {
+    await setup(page)
+    await page.evaluate(() => window.svgEditor.svgCanvas.setPaint('fill', { solidColor: '0000ff' }))
+    await open(page)
+    await page.locator('se-color-dialog .cp-btn-ghost').focus()
+    await page.keyboard.press('ControlOrMeta+z')
+    expect(await fill(page)).toBe('#ff0000')
+  })
+
+  test('Delete on a button of another popover leaves the shape', async ({ page }) => {
+    await setup(page)
+    await page.evaluate(() => {
+      const root = document.querySelector('se-class-select').shadowRoot
+      root.querySelector('[role="dialog"]').style.display = ''
+      root.querySelector('[role="dialog"] button').focus()
+    })
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('ArrowRight')
+    expect(await shape(page)).toBe('100,100')
+  })
+
+  test('the "Current" swatch shows the paint as it is: its opacity, and nothing for no paint', async ({ page }) => {
+    const current = () => page.evaluate(() =>
+      document.querySelector('se-color-dialog').shadowRoot.querySelector('[data-role="current-fill"]').style.background)
+    await setup(page)
+    await page.evaluate(() => window.svgEditor.svgCanvas.setPaint('fill', { solidColor: 'ff0000', alpha: 50 }))
+    await open(page)
+    expect(await current()).toBe('rgba(255, 0, 0, 0.5)')
+    await page.keyboard.press('Escape')
+    await page.evaluate(() => window.svgEditor.svgCanvas.setColor('fill', 'none'))
+    await page.evaluate(() => document.querySelector('#fill_color').setPaint({ type: 'none', alpha: 100 }))
+    await open(page)
+    expect(await current()).toBe('none')
+  })
+})

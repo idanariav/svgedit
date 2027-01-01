@@ -113,6 +113,17 @@ export const modalOpen = (container: Element | null | undefined): boolean =>
   (container instanceof Element && holdsModal(container)) ||
   Array.from(document.body.children).some((el) => (el.tagName === 'DIALOG' || el.tagName.startsWith('SE-')) && holdsModal(el))
 
+/** Whether the focus is on, or in, a control of a popover or dialog: anything inside a `<dialog>` or `role="dialog"`. */
+const focusInDialog = (): boolean => {
+  let el = deepActiveElement()
+  while (el) {
+    if (el.matches('dialog, [role="dialog"]')) return true
+    // up the tree as it is composed: through a slot, and out of a shadow root
+    el = el.assignedSlot ?? el.parentElement ?? (el.getRootNode() as ShadowRoot).host ?? null
+  }
+  return false
+}
+
 /**
  * Whether a document-level key event whose native target is `target` belongs
  * to the editor whose container is `container`: the target is `<body>` (no
@@ -129,10 +140,16 @@ export const modalOpen = (container: Element | null | undefined): boolean =>
  * moment focus leaves `<body>` (e.g. the Cmd/Ctrl+V paste-fallback armer —
  * see pasteFallbackArmer.js — on hosts that never dispatch a native `paste`
  * DOM event, such as Obsidian/Electron).
+ *
+ * Given the keyboard event, a key without Cmd or Ctrl pressed on a control of a popover (a slider's arrows, Delete on one
+ * of its buttons, Space to press it) is that control's, not a shortcut on the drawing behind it. A chord is still the
+ * editor's: undo works with a popover open. (VectorCraft gives an open popup the keys: `dialog_has_keys`, crates/ui-egui.)
  */
-export const ownsKeyEvent = (container: Element, target: EventTarget | null): boolean => {
+export const ownsKeyEvent = (container: Element, target: EventTarget | null, event?: Event): boolean => {
   const owned = target === document.body || target === container || !!container?.contains((target as Node))
-  return owned && !isTypingTarget() && !modalOpen(container)
+  if (!owned || isTypingTarget() || modalOpen(container)) return false
+  const key = event && 'key' in event ? event as KeyboardEvent : null
+  return !key || key.metaKey || key.ctrlKey || !focusInDialog()
 }
 
 /**
@@ -147,9 +164,10 @@ export const pageTextSelectedOutside = (container: Element): boolean => {
 /**
  * Whether a document-level key or clipboard event aimed at `target` is input to `editor`: it is the active editor and the
  * event was made in it, or on the page with nothing focused. Every document listener that acts on a drawing asks this.
+ * @param target where the event counts as made, when that is not its own target
  */
-export const ownsInput = (editor: EditorInstance, target: EventTarget | null): boolean =>
-  isActiveEditor(editor) && ownsKeyEvent(editor.$container, target)
+export const ownsInput = (editor: EditorInstance, event: Event, target: EventTarget | null = event.target): boolean =>
+  isActiveEditor(editor) && ownsKeyEvent(editor.$container, target, event)
 
 /**
  * Resolve the `.svg_editor` root of the currently active editor, for helpers

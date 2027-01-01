@@ -286,7 +286,7 @@ export default defineFeature({
     const onKey = (e: KeyboardEvent) => {
       // Focused-layer navigation doesn't apply in All Layers mode — there's
       // no single focused layer to switch away from.
-      if (!ownsInput(svgEditor, e.target) || subMode === 'all') return
+      if (!ownsInput(svgEditor, e) || subMode === 'all') return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       switch (e.key) {
         case ']': switchLayer(1); break
