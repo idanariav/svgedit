@@ -56,13 +56,20 @@ describe('view_color_vision', () => {
     registerColorVisionCommands(editor.commands)
   })
 
-  it('applies a filter to each layer through the interaction sheet, and writes nothing to the drawing', () => {
+  it('applies one filter to the whole drawing through the interaction sheet, and writes nothing to the drawing', () => {
     const before = content.outerHTML
     editor.commands.run('view_color_vision', { mode: 'deuteranopia' })
     expect(colorVisionOf(editor)).toBe('deuteranopia')
     const css = editor.svgCanvas.interactionStyle.text()
     expect(css).toMatch(/filter: url\(#se-vision-\d+-deuteranopia\)/)
-    expect(css.match(/nth-child/g).length).toBe(2)
+    // the root, not the layers: a filtered layer is isolated from the ones below it, and loses a filter of its own
+    expect(css).toMatch(/> #svgcontent \{ filter:/)
+    expect(css).not.toContain('nth-child')
+    // the region covers the drawing, whatever the box of what is drawn (a level line's has no height)
+    for (const f of svgroot.querySelectorAll('defs[data-se-vision] filter')) {
+      expect(f.getAttribute('filterUnits')).toBe('userSpaceOnUse')
+      expect(Number(f.getAttribute('width'))).toBeGreaterThanOrEqual(1e6)
+    }
     expect(content.outerHTML).toBe(before)
     // the filter lives beside the drawing, not in it, and holds a matrix
     expect(content.querySelector('filter')).toBeNull()

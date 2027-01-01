@@ -37,7 +37,7 @@ export interface InteractionStyle {
 let canvases = 0
 
 /**
- * `el`'s path from `root` as `:nth-child` steps, or null when `el` is not under `root`. `positions` caches each parent's
+ * `el`'s path from `root` as `:nth-child` steps ('' for the root itself), or null when `el` is not under `root`. `positions` caches each parent's
  * child positions, for many paths read from one tree.
  */
 export const pathFrom = (root: Element, el: Element, positions: Map<Element, Map<Element, number>> = new Map()): string | null => {
@@ -54,7 +54,7 @@ export const pathFrom = (root: Element, el: Element, positions: Map<Element, Map
     steps.unshift(`:nth-child(${siblings.get(node)})`)
     node = parent
   }
-  return steps.length ? steps.join(' > ') : null
+  return steps.join(' > ')
 }
 
 /**
@@ -90,7 +90,7 @@ export const createInteractionStyle = (svgroot: Element, content: () => Element 
       const positions = new Map<Element, Map<Element, number>>()
       for (const [name, { targets, declarations, within }] of marks) {
         if (suspended.get(name)) continue
-        const paths = targets().map((el) => pathFrom(root, el, positions)).filter((p): p is string => p !== null).map((p) => `${scope} > ${p}`)
+        const paths = targets().map((el) => pathFrom(root, el, positions)).filter((p): p is string => p !== null).map((p) => p ? `${scope} > ${p}` : scope)
         const selectors = within ? paths.flatMap((p) => within.map((w) => `${p} ${w}`)) : paths
         if (selectors.length) rules.push(`/* ${name} */ ${selectors.join(', ')} { ${declarations} }`)
       }

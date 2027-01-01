@@ -1,7 +1,7 @@
 /**
  * colorVision.ts — a view-only preview of how the drawing looks to a person with colour blindness (the command `view_color_vision`). An SVG
- * `feColorMatrix` filter (`core/color.ts` `VISION_MATRICES`) is applied to the drawing's layers through the canvas's interaction sheet, so
- * nothing is written to the drawing: it is not saved, not exported, not in an undo step. The tools and the colour picker keep showing the
+ * `feColorMatrix` filter (`core/color.ts` `VISION_MATRICES`) is applied to the drawing as a whole through the canvas's interaction sheet,
+ * so nothing is written to the drawing: it is not saved, not exported, not in an undo step. The tools and the colour picker keep showing the
  * true colours.
  *
  * Inspired by VectorCraft (https://github.com/storytold/vectorcraft), `crates/ui-egui/src/panels/color_wheel.rs` (Show Color Vision Preview), MIT OR Apache-2.0.
@@ -14,6 +14,10 @@ import type { VisionMode } from '@svgedit/svgcanvas/core/color.ts'
 const NS = 'http://www.w3.org/2000/svg'
 const MARK = 'color-vision'
 const OFF = 'off'
+
+// A filter's region is measured by default from the box of what it filters, which cuts wide strokes and shadows at the box
+// and draws nothing for a box with no height (a level line). This one covers any drawing (one of 1e9 draws nothing in Chromium).
+const REGION = { filterUnits: 'userSpaceOnUse', x: '-500000', y: '-500000', width: '1000000', height: '1000000' }
 
 /** The mode each editor's canvas is showing */
 const current = new WeakMap<object, VisionMode | typeof OFF>()
@@ -30,6 +34,7 @@ const filterIds = (svgroot: SVGSVGElement): Record<VisionMode, string> => {
       const m = VISION_MATRICES[id]
       const f = svgroot.ownerDocument.createElementNS(NS, 'filter')
       f.setAttribute('id', `se-vision-${n}-${id}`)
+      for (const [name, value] of Object.entries(REGION)) f.setAttribute(name, value)
       f.setAttribute('color-interpolation-filters', 'linearRGB')
       const fe = svgroot.ownerDocument.createElementNS(NS, 'feColorMatrix')
       fe.setAttribute('type', 'matrix')
@@ -49,8 +54,9 @@ export const setColorVision = (editor: EditorInstance, mode: VisionMode | typeof
     canvas.interactionStyle.mark(MARK, () => [], '')
   } else {
     const ids = filterIds(canvas.getSvgRoot())
-    // the layers, not the content root: a mark's rules select the root's descendants
-    canvas.interactionStyle.mark(MARK, () => [...(canvas.getSvgContent()?.children ?? [])].filter((c) => c.tagName === 'g'), `filter: url(#${ids[mode]})`)
+    // the content root, not each layer: a filtered group is isolated, so a Multiply object would stop blending with the layers
+    // below it, and a layer's own filter would be replaced
+    canvas.interactionStyle.mark(MARK, () => [canvas.getSvgContent()], `filter: url(#${ids[mode]})`)
   }
   current.set(editor, mode)
 }

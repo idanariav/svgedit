@@ -2018,7 +2018,8 @@ hr {
    drawing as `se:grayscale="1"` on its root (unnamespaced when set here, in the se namespace when loaded from a file) */
 #svgcontent[se\:grayscale="1"],
 #svgcontent[*|grayscale="1"] {
-  filter: grayscale(1);
+  /* over the colour-vision preview's filter (colorVision.ts): greys are the same to every eye */
+  filter: grayscale(1) !important;
 }
 
 #workarea.wireframe #svgcontent * {
