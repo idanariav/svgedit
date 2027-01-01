@@ -194,8 +194,6 @@ export const createModelCommands = (canvas: SvgCanvas): ModelCommandsApi => {
         if (!selected) continue
         // this will unselect the element and remove the selectedOutline
         svgCanvas.selectorManager.releaseSelector(selected)
-        // Remove the path if present.
-        svgCanvas.removePath_(selected.id)
         // A single-child anchor goes with its child
         const parent = selected.parentNode as Element | null
         const target = parent && parent.tagName === 'a' && parent.childNodes.length === 1 ? parent : selected

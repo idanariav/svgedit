@@ -11,6 +11,7 @@
  * @license MIT
  */
 
+import { transformPoint } from './math.ts'
 import { segCubic, splitCubic, isLineSegment, hasIn, hasOut, segmentCount, anchorsToD, drawsInk } from './anchor-path.ts'
 import {
   fitSingleFrom, sampleCubic, startTangent, endTangent
@@ -19,6 +20,9 @@ import type { Anchor, Cubic, Pt, SubPath } from './anchor-path.ts'
 
 /** A segment of the node editor's `Path#segs`. */
 export interface NodeSeg { type: number, item: Record<string, number> }
+
+/** The path's matrix to the drawing, and back. */
+export interface NodeFrame { matrix: DOMMatrix, imatrix: DOMMatrix }
 
 const same = (a: Pt, b: Pt): boolean => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
 const copyPt = (p: Pt): Pt => ({ x: p.x, y: p.y })
@@ -155,19 +159,27 @@ export const addAnchorPoints = (subpaths: SubPath[]): SubPath[] => {
  * @param selection - `[subpath, anchor]` pairs.
  * @param axis - `h` aligns on a common y (horizontal line),
  *   `v` on a common x, `both` collapses to the centroid.
+ * @param frame - The axes are the drawing's: a turned or skewed path's points are averaged where they show.
  * @returns A new array; the input is untouched.
  */
-export const averageAnchors = (subpaths: SubPath[], selection: Array<[number, number]>, axis: 'h' | 'v' | 'both'): SubPath[] => {
+export const averageAnchors = (subpaths: SubPath[], selection: Array<[number, number]>, axis: 'h' | 'v' | 'both', frame?: NodeFrame | null): SubPath[] => {
   const out = subpaths.map(copySub)
   const picked = selection
     .map(([s, a]) => out[s]?.anchors[a])
     .filter((a): a is Anchor => Boolean(a))
   if (!picked.length) return out
-  const cx = picked.reduce((acc, a) => acc + a.p.x, 0) / picked.length
-  const cy = picked.reduce((acc, a) => acc + a.p.y, 0) / picked.length
+  const shown = (p: Pt): Pt => frame ? transformPoint(p.x, p.y, frame.matrix) : p
+  const points = picked.map((a) => shown(a.p))
+  const cx = points.reduce((acc, p) => acc + p.x, 0) / points.length
+  const cy = points.reduce((acc, p) => acc + p.y, 0) / points.length
   for (const a of new Set(picked)) {
-    const dx = axis === 'h' ? 0 : cx - a.p.x
-    const dy = axis === 'v' ? 0 : cy - a.p.y
+    const p = shown(a.p)
+    const sx = axis === 'h' ? 0 : cx - p.x
+    const sy = axis === 'v' ? 0 : cy - p.y
+    // a shift is a vector: only the linear part of the inverse takes it back to the path's own numbers
+    const inv = frame?.imatrix
+    const dx = inv ? inv.a * sx + inv.c * sy : sx
+    const dy = inv ? inv.b * sx + inv.d * sy : sy
     for (const key of ['p', 'hIn', 'hOut'] as const) {
       a[key] = { x: a[key].x + dx, y: a[key].y + dy }
     }
@@ -358,10 +370,10 @@ export const deleteNodesD = (segs: NodeSeg[], deleted: Iterable<number>): string
  * `d` for a path with the nodes at the given segment indices averaged.
  * @param selected - Segment indices.
  */
-export const averageNodesD = (segs: NodeSeg[], selected: Iterable<number>, axis: 'h' | 'v' | 'both'): string => {
+export const averageNodesD = (segs: NodeSeg[], selected: Iterable<number>, axis: 'h' | 'v' | 'both', frame?: NodeFrame | null): string => {
   const { subpaths, owner } = segsToSubpaths(segs)
   const picks = [...selected].map((i) => owner.get(i)).filter((o): o is [number, number] => Boolean(o))
-  return emit(averageAnchors(subpaths, picks, axis))
+  return emit(averageAnchors(subpaths, picks, axis, frame))
 }
 
 /** `d` for a path with a new anchor in the middle of every segment. */

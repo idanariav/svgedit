@@ -139,7 +139,6 @@ describe('PathActions', () => {
       getMouseTarget: vi.fn(() => pathElement),
       getMouseTargetFromNode: vi.fn((node) => node),
       getElement: vi.fn((id) => svgRoot.querySelector(`#${id}`)),
-      removePath_: vi.fn(),
       recalcRotatedPath: vi.fn(),
       remapElement: vi.fn(),
       addCommandToHistory: vi.fn(),
@@ -369,8 +368,8 @@ describe('PathActions', () => {
     })
 
     it('rebuilds segs from the live pathSegList on every entry, not just on cache miss', () => {
-      // Regression guard: getPath_() caches its Path wrapper by element id for
-      // the whole session. If this element's `d` changed while some other
+      // Regression guard: getPath_() caches its Path wrapper for as long as
+      // the element lives. If this element's `d` changed while some other
       // path was being tracked (e.g. edited, then reverted via undo/redo
       // while a different path was active), the cached segs/grips never got
       // refreshed and could silently disagree with the live pathSegList.

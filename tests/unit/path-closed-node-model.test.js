@@ -58,6 +58,18 @@ describe('closed paths keep one grip per vertex, with the start vertex owned by 
   }
   const pt = (x, y) => ({ x, y })
 
+  it('gives an element its own node wrapper, whatever id an earlier one had', () => {
+    const make = (d) => {
+      const el = svgCanvas.addSVGElementsFromJson({ element: 'path', attr: { id: 'again', d } })
+      return { el, path: svgCanvas.getPath_(el) }
+    }
+    const first = make('M0,0 L10,0')
+    first.el.remove()
+    const second = make('M0,0 L10,0 L10,10')
+    expect(second.path.elem).toBe(second.el)
+    expect(svgCanvas.getPath_(second.el)).toBe(second.path)
+  })
+
   it('closing a drawn path with straight edges emits an explicit lineto-to-start plus Z', () => {
     // 3 points, closed by pressing the start point (300,200)
     let draft = newDraft(pt(300, 200))

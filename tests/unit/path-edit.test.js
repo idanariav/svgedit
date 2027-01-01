@@ -270,6 +270,13 @@ describe('path-edit', function () {
       assert.equal(d, 'M0,10 L10,10 L20,10')
     })
 
+    it('averages along the drawing’s axes when the path is turned', function () {
+      // a quarter turn: the drawing's horizontal is the path's vertical
+      const frame = { matrix: { a: 0, b: 1, c: -1, d: 0, e: 0, f: 0 }, imatrix: { a: 0, b: -1, c: 1, d: 0, e: 0, f: 0 } }
+      const d = averageNodesD(segsOf('M0,0 L10,20 L30,10'), [1, 2], 'h', frame)
+      assert.equal(d, 'M0,0 L20,20 L20,10')
+    })
+
     it('adds anchor points to the whole path', function () {
       assert.equal(addAnchorPointsD(segsOf('M0,0 L10,0 L10,10')), 'M0,0 L5,0 L10,0 L10,5 L10,10')
     })

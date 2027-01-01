@@ -408,8 +408,7 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
 
     toEditMode (element: Element): void {
       const path = svgCanvas.getPath_((element as SVGPathElement))
-      // getPath_() caches this wrapper by element id for the session's whole
-      // lifetime. If `element`'s `d` changed while some other path was being
+      // getPath_() caches this wrapper for as long as its element lives. If `element`'s `d` changed while some other path was being
       // tracked (e.g. a node was added/removed here, then undone/redone while
       // editing a different path), the cached segs/grips never got refreshed
       // and can silently disagree with the live pathSegList. Rebuilding here,

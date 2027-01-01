@@ -173,7 +173,7 @@ A transient mode toolbar, so it stays in the top bar.
 | `tool_node_smooth` / `tool_node_corner` | **Smooth node / Corner node**: one-shots (`pathActions.smoothSelectedNodes()` / `cornerSelectedNodes()` → `Path#setSelectedNodeKind`, `core/path-method.ts`, geometry `setNodeKindD` in `core/node-kind.ts`). Smooth curves each selected node by the **Curvature rule** (`core/curvature-spline.ts`: the handles follow the circle through the node and its neighbours) and Corner takes both handles off; **no anchor moves**, and a node beside a straight segment or an open end is curved too (the old collinear-handle `smoothControlPoints` is gone). A node is smooth only when its two handles are collinear and opposite (`isSmooth`, `anchor-path.ts`): no stored flag |
 | `tool_node_clone` | Clone node |
 | `tool_node_delete` | Delete node: **reconnects** its neighbours and keeps the shape (below); also Backspace / Delete in pathedit |
-| `tool_node_average` | Average selected nodes (ext-path-edit; `se-select` menu Horizontal / Vertical / Both → `averageSelectedNodes('h'\|'v'\|'both')`; needs ≥ 2 nodes) |
+| `tool_node_average` | Average selected nodes (ext-path-edit; `se-select` menu Horizontal / Vertical / Both → `averageSelectedNodes('h'\|'v'\|'both')`; along the drawing’s axes, so a turned path averages as it shows; needs ≥ 2 nodes) |
 | `tool_node_add_anchors` | Add a node at the middle of every segment, shape kept (ext-path-edit, `addAnchorPoints()`) |
 | `tool_openclose_path` | Toggle open / closed |
 | `tool_add_subpath` | Add sub-path |

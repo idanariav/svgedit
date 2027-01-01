@@ -34,12 +34,10 @@ const segData: Record<number, string[]> = {
 
 /** The members `path.ts` gives its canvas. */
 export interface PathStateApi {
-  removePath_(id: string): void
   getPath_(elem: SVGPathElement): PathObject
   setLinkControlPoints(lcp: boolean): void
   reorientGrads(elem: Element, m: DOMMatrix): void
   recalcRotatedPath(): void
-  clearData(): void
   getSegData(): Record<number, string[]>
   /** The path being edited (`null` outside path editing): the node-edit session of `pathActions` (`pathActions.current()`). */
   getPathObj(): PathObject | null
@@ -48,7 +46,7 @@ export interface PathStateApi {
 }
 
 /**
- * Reentrant init: all path state (current path, pathData, pathFuncs,
+ * Reentrant init: all path state (current path, wrappers, pathFuncs,
  * linkControlPts) and the helpers/classes below are created per
  * SvgCanvas instance, closed over `svgCanvas`, so several editors coexist in one
  * realm. The init body (attachments + sub-inits) is at the end of this closure.
@@ -59,24 +57,20 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
 
   let linkControlPts = true
 
-  // Stores references to paths via IDs.
-  // TODO: Make this cross-document happy.
-  let pathData: Record<string, PathObject> = {}
+  // A path's node-editor wrapper, by the element itself: ids are handed out again (New Document, a released id).
+  const pathData = new WeakMap<Element, PathObject>()
 
   const setLinkControlPoints = (lcp: boolean): void => {
     linkControlPts = lcp
   }
 
   const getPath_ = (elem: SVGPathElement) => {
-    let p = pathData[elem.id]
+    let p = pathData.get(elem)
     if (!p) {
-      p = pathData[elem.id] = new svgCanvas.PathClass(elem)
+      p = new svgCanvas.PathClass(elem)
+      pathData.set(elem, p)
     }
     return p
-  }
-
-  const removePath_ = (id: string): void => {
-    if (id in pathData) { delete pathData[id] }
   }
 
   let newcx = 0; let newcy = 0; let oldcx = 0; let oldcy = 0; let angle = 0
@@ -207,10 +201,6 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
   // ====================================
   // Public API starts here
 
-  const clearData = (): void => {
-    pathData = {}
-  }
-
   // Making public for mocking
   const reorientGrads = (elem: Element, m: DOMMatrix): void => {
     const bb = requireBBox(elem)
@@ -271,12 +261,10 @@ export const createPathState = (canvas: SvgCanvas): PathStateApi => {
 
   return {
     // ── init body (relocated here so it runs after the declarations above) ──
-    removePath_,
     getPath_,
     setLinkControlPoints,
     reorientGrads,
     recalcRotatedPath,
-    clearData,
     getSegData: () => { return segData },
     getPathObj: () => svgCanvas.pathActions.current(),
     getPathFuncs: () => { return pathFuncs },

@@ -763,7 +763,6 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
       svgCanvas.setZoom(1)
 
       svgCanvas.clearSelection()
-      svgCanvas.clearData()
       svgCanvas.getSvgRoot().append(svgCanvas.selectorManager.selectorParentGroup)
 
       if (!preventUndo) svgCanvas.undoMgr.record('Change Source')

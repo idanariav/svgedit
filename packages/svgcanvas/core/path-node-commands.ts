@@ -129,22 +129,26 @@ export const createNodeCommands = (svgCanvas: SvgCanvas, session: NodeEditSessio
     if (openPt !== false) {
     // Close this path
 
-      // Create a line going to the previous "M"
-      const newseg = (elem as PathElement).createSVGPathSegLinetoAbs((startItem as PathSegItem).x, (startItem as PathSegItem).y)
-
-      const closer = (elem as PathElement).createSVGPathSegClosePath()
-      if (openPt === path.segs.length - 1) {
-        list.appendItem(newseg)
-        list.appendItem(closer)
-      } else {
-        list.insertItemBefore(closer, openPt)
-        list.insertItemBefore(newseg, openPt)
-      }
+      // Create a line going to the previous "M", unless the subpath already ends there (a second node on the start)
+      const { x, y } = startItem as PathSegItem
+      const atEnd = openPt === path.segs.length - 1
+      const last = list.getItem(atEnd ? openPt as number : (openPt as number) - 1)
+      const meets = Math.abs(last.x - x) < 1e-6 && Math.abs(last.y - y) < 1e-6
+      const added = [
+        ...(meets ? [] : [(elem as PathElement).createSVGPathSegLinetoAbs(x, y)]),
+        (elem as PathElement).createSVGPathSegClosePath()
+      ]
+      const at = atEnd ? list.numberOfItems : openPt as number
+      added.forEach((item, i) => {
+        if (atEnd) list.appendItem(item)
+        else list.insertItemBefore(item, at + i)
+      })
 
       svgCanvas.logDebugEvent?.('path-open-close', {
         elemId: elem.id, index, action: 'close', before: beforeD, after: elem.getAttribute('d')
       })
-      path.init().selectPt((openPt as number) + 1)
+      // the closing node: the subpath's last segment before the Z
+      path.init().selectPt(meets ? at - 1 : at)
       path.endChanges('Close subpath', { index })
       return
     }
@@ -220,7 +224,8 @@ export const createNodeCommands = (svgCanvas: SvgCanvas, session: NodeEditSessio
   const averageSelectedNodes = (axis: 'h' | 'v' | 'both' = 'both'): void => {
     const path = current()
     if (!path || path.selected_pts.length < 2) { return }
-    const newD = averageNodesD(path.segs, path.selected_pts, axis)
+    const frame = path.matrix && path.imatrix ? { matrix: path.matrix, imatrix: path.imatrix } : null
+    const newD = averageNodesD(path.segs, path.selected_pts, axis, frame)
     if (!newD) { return }
     path.storeD()
     path.elem.setAttribute('d', newD)
