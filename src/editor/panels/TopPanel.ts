@@ -123,7 +123,6 @@ class TopPanel {
               this.selectedElement.getAttribute('stroke-width') || 1
             $req('stroke_style').value = shownDash(this.selectedElement)
             $req('stroke_style').setAttribute('value', $req('stroke_style').value)
-            this.updateDashFitButton()
           }
         }
       }],
@@ -164,6 +163,7 @@ class TopPanel {
    * nothing selected they keep their value.
    */
   updateStrokeStyleLists (): void {
+    this.updateDashFitButton()
     const shapes: Element[] = []
     const collect = (el: Element): void => {
       if (el.tagName !== 'g' && el.tagName !== 'a') shapes.push(el)

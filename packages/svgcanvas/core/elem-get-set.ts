@@ -520,7 +520,7 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * When attempting to set a line's width to 0, this changes it to 1 instead.
 * @param val - A number indicating the new stroke width value
 */
-  /** The shapes a stroke-width change reaches: the selected elements, a group by its descendants that are not groups. */
+  /** The shapes a stroke change reaches: the selected elements, a group by its descendants that are not groups. */
   const strokeTargets = (): Element[] => {
     const selectedElements = svgCanvas.getSelectedElements()
     const elems: Element[] = []
@@ -607,24 +607,12 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * @param val - String or number with the attribute value
 */
   const setStrokeAttrMethod = (attr: string, val: string | number): void => {
-    const selectedElements = svgCanvas.getSelectedElements()
     svgCanvas.setCurShape(attr.replace('-', '_') as 'stroke_width', val as number)
-    const elems: Element[] = []
-
-    let i = selectedElements.length
-    while (i--) {
-      const elem = selectedElements[i]
-      if (elem) {
-        if (elem.tagName === 'g') {
-          walkTree(elem, (e) => { if (e.nodeName !== 'g' && !e.hasAttribute('se:layer')) { elems.push(e) } })
-        } else {
-          elems.push(elem)
-        }
-      }
-    }
-    if (elems.length > 0) {
-      svgCanvas.changeSelectedAttribute(attr, val, elems)
-    }
+    const elems = strokeTargets()
+    if (!elems.length) return
+    // A fitted or width-profiled stroke's dashes are not a plain attribute: `dash-fit.ts` writes them.
+    if (attr === 'stroke-dasharray' && svgCanvas.setDashPattern(String(val), elems)) return
+    svgCanvas.changeSelectedAttribute(attr, val, elems)
   }
 
   /**

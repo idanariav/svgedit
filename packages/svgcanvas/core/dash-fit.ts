@@ -300,8 +300,11 @@ export interface DashFitApi {
   dashFitIssue(elem: Element): string | null
   /** Fit the dashes of the elements (or turn the fit off) as one undo step; returns how many changed. */
   setDashFit(on: boolean, elems?: Element[]): number
-  /** Choose a dash pattern for the selection (fitted elements are fitted again); false when nothing is fitted. */
-  setDashPattern(value: string): boolean
+  /**
+   * Choose a dash pattern for shapes (default: the selection) with a fitted or width-profiled stroke among them; false when
+   * there is none. `setStrokeAttr` calls this, with groups already opened into their shapes: pick dashes through it.
+   */
+  setDashPattern(value: string, elems?: Element[]): boolean
 }
 
 export const createDashFit = (canvas: SvgCanvas): DashFitApi => {
@@ -390,23 +393,6 @@ export const createDashFit = (canvas: SvgCanvas): DashFitApi => {
     if (detail?.cause !== 'history') follow(detail?.elems ?? [])
   })
 
-  /**
-   * Whether dashes are fitted on every one of the elements (default: the selection).
-   */
-
-  /**
-   * Fit the dashes of the elements (or turn the fit off), as one undo step. Elements that cannot be
-   * fitted are left alone. Elements default to the selection.
-   * @returns how many elements changed
-   */
-
-  /**
-   * Choose a dash pattern for the selection. Fitted elements take it as their new pattern and are
-   * fitted again; the rest get it as a plain `stroke-dasharray`. One undo step.
-   * @param value a `stroke-dasharray` value, `none` for solid
-   * @returns false when nothing is fitted (the caller sets the attribute as usual)
-   */
-
   return {
     isDashFitted: (elems = svgCanvas.getSelectedElements()) => {
       const list = elems.filter(Boolean)
@@ -430,8 +416,8 @@ export const createDashFit = (canvas: SvgCanvas): DashFitApi => {
       })
       return changed
     },
-    setDashPattern: (value) => {
-      const list = svgCanvas.getSelectedElements().filter(Boolean)
+    setDashPattern: (value, elems = svgCanvas.getSelectedElements()) => {
+      const list = elems.filter(Boolean)
       if (!list.some((el: Element) => el.hasAttribute(DASH_FIT_ATTR) || isProfiled(el))) return false
       const pattern = parseDashes(value)
       svgCanvas.transact('Change dash', () => {

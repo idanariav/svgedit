@@ -254,6 +254,88 @@ test.describe('Fitted dashes', () => {
     })
   })
 
+  // the Dash list's own change event, as a click on one of its styles sends it
+  const pickDash = (page, value) => page.evaluate((v) => {
+    window.svgEditor.$id('stroke_style').dispatchEvent(new CustomEvent('change', { detail: { value: v } }))
+  }, value)
+  const own = (page, id) => page.evaluate((i) => {
+    const el = document.getElementById(i)
+    return { dash: el.getAttribute('stroke-dasharray'), fit: el.getAttribute('se:dash-fit') }
+  }, id)
+  const groupFitted = (page) => page.evaluate(() => {
+    const c = window.svgEditor.svgCanvas
+    c.setDashFit(true, [document.getElementById('ring'), document.getElementById('box')])
+    c.selectOnly([document.getElementById('ring'), document.getElementById('box')], true)
+    c.groupSelectedElements()
+    const group = document.getElementById('ring').parentElement
+    c.selectOnly([group], true)
+    return group.id
+  })
+
+  test('the Dash list reaches the fitted strokes of a selected group: another pattern, then Solid, one step each', async ({ page }) => {
+    await groupFitted(page)
+    const steps = () => page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.getUndoStackSize())
+    const before = await steps()
+    await pickDash(page, '2,2')
+    expect((await own(page, 'ring')).fit).toBe('2,2')
+    expect((await own(page, 'box')).fit).toBe('2,2')
+    expect(await steps()).toBe(before + 1)
+    await expect.poll(() => page.evaluate(() => window.svgEditor.$id('stroke_style').value)).toBe('2,2')
+    await pickDash(page, 'none')
+    expect(await own(page, 'ring')).toEqual({ dash: 'none', fit: null })
+    expect(await own(page, 'box')).toEqual({ dash: 'none', fit: null })
+    expect(await steps()).toBe(before + 2)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect((await own(page, 'box')).fit).toBe('2,2')
+  })
+
+  test('a group selected beside a fitted stroke takes the pattern on its shapes, not on itself', async ({ page }) => {
+    const group = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.setDashFit(true, [document.getElementById('curve')])
+      c.selectOnly([document.getElementById('ring'), document.getElementById('box')], true)
+      c.groupSelectedElements()
+      const g = document.getElementById('ring').parentElement
+      c.selectOnly([document.getElementById('curve'), g], true)
+      return g.id
+    })
+    await pickDash(page, '2,2')
+    expect((await own(page, 'curve')).fit).toBe('2,2')
+    expect((await own(page, 'ring')).dash).toBe('2,2')
+    expect((await own(page, 'box')).dash).toBe('2,2')
+    expect((await own(page, group)).dash).toBeNull()
+  })
+
+  test('a pattern chosen with a fitted stroke selected is also the one new shapes take', async ({ page }) => {
+    await select(page, 'curve')
+    await fitButton(page).click()
+    await pickDash(page, '2,2')
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getCurShape().stroke_dasharray)).toBe('2,2')
+  })
+
+  test('the Fit button is not left pressed when the selection moves to shapes that are not fitted', async ({ page }) => {
+    await select(page, 'curve')
+    await fitButton(page).click()
+    await expect(fitButton(page)).toHaveAttribute('pressed', /.*/)
+    await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('ring'), document.getElementById('box')], true))
+    await expect(fitButton(page)).not.toHaveAttribute('pressed', /.*/)
+    // and it is pressed when every selected stroke is fitted
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.setDashFit(true, [document.getElementById('ring')])
+      c.selectOnly([document.getElementById('curve'), document.getElementById('ring')], true)
+    })
+    await expect(fitButton(page)).toHaveAttribute('pressed', /.*/)
+    // Solid takes the fit away, and the button with it
+    await pickDash(page, 'none')
+    await expect(fitButton(page)).not.toHaveAttribute('pressed', /.*/)
+    await select(page, 'ring')
+    await pickDash(page, '2,2')
+    await fitButton(page).click()
+    await pickDash(page, 'none')
+    await expect(fitButton(page)).not.toHaveAttribute('pressed', /.*/)
+  })
+
   test('the fit survives save and reload of the drawing', async ({ page }) => {
     await select(page, 'curve')
     await fitButton(page).click()

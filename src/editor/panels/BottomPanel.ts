@@ -133,9 +133,7 @@ class BottomPanel {
   }
 
   handleStrokeAttr (type: string, evt: Event) {
-    // A fitted dash takes the new pattern as the one to fit.
     const { value } = (evt as CustomEvent).detail
-    if (type === 'stroke-dasharray' && this.editor.svgCanvas.setDashPattern(value)) return
     this.editor.svgCanvas.setStrokeAttr(type, value)
   }
 

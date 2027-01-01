@@ -205,6 +205,19 @@ describe('on the canvas', () => {
     expect(rect.hasAttribute('stroke-dasharray')).toBe(false)
   })
 
+  it('the stroke attribute writer reaches a fitted stroke inside a selected group', () => {
+    const a = line(100)
+    select(a)
+    svgCanvas.setDashFit(true)
+    svgCanvas.groupSelectedElements()
+    svgCanvas.setStrokeAttr('stroke-dasharray', '4,6')
+    expect(a.getAttribute(DASH_FIT_ATTR)).toBe('4,6')
+    expect(a.parentElement.hasAttribute('stroke-dasharray')).toBe(false)
+    svgCanvas.setStrokeAttr('stroke-dasharray', 'none')
+    expect(a.getAttribute('stroke-dasharray')).toBe('none')
+    expect(a.hasAttribute(DASH_FIT_ATTR)).toBe(false)
+  })
+
   it('a new pattern for fitted dashes is fitted too; none turns the fit off', () => {
     const a = line(100)
     select(a)
