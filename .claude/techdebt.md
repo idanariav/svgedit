@@ -373,3 +373,10 @@ Yield only when the focus came from the keyboard (`:focus-visible`), decided for
 `readHexList` (`core/palette-io.ts`) reads every token of a line, so `#1a1c2c night blue` imports `#1a1c2c` and `blue`.
 Dropping words after a hex would also drop them from a mixed list (`#fff, black`), which is accepted today; decide which
 reading a line gets. None of Lospec's downloads write names this way.
+
+## The colour-vision preview stops Screen-like blends against the page (2027-01-01, colour vision sweep, by reading)
+
+The preview filters `#svgcontent` (`colorVision.ts`), which isolates it from the page background drawn beside it, so a
+Screen or Lighten object over the bare white page shows its own colour instead of white while the preview is on (a
+grayscale drawing's filter does the same). Blends between objects and layers are unaffected. Filtering the page too
+would filter the grips; VectorCraft converts colours in its renderer instead. View only. Small to medium.
