@@ -6,6 +6,7 @@
 import { hexToHsv, hexToRgb, rgbToHex, hsvToHex } from '../../PaintModel.ts'
 import { parseCss, toHex as toHexColor } from '@svgedit/svgcanvas/core/color.ts'
 import type { Rgba } from '@svgedit/svgcanvas/core/color.ts'
+import { dragPointer } from './dragPointer.ts'
 
 // 72 presets in a 12-column grid: 5 rows of saturated colors (one column per hue,
 // one row per lightness level) + 1 row of grays from white to black.
@@ -210,15 +211,12 @@ export function createHsvBox (initialHex: string, initialAlpha: number = 100, cu
 
   // ── Drag helpers ───────────────────────────────────────────────────────────
   function makeDrag (el: HTMLElement, onMove: (e: PointerEvent) => void) {
-    el.addEventListener('pointerdown', (e) => {
-      e.preventDefault()
+    const move = (e: PointerEvent) => { onMove(e); _emit() }
+    dragPointer(el, (down) => {
       // preventDefault keeps the focus where it was: take it, so the arrow keys after a click are this control's
       el.focus({ preventScroll: true })
-      el.setPointerCapture(e.pointerId)
-      onMove(e); _emit() // a click without a drag is a change too
-      const move = (me: PointerEvent) => { onMove(me); _emit() }
-      el.addEventListener('pointermove', move)
-      el.addEventListener('pointerup', () => el.removeEventListener('pointermove', move), { once: true })
+      move(down) // a click without a drag is a change too
+      return { move }
     })
   }
 

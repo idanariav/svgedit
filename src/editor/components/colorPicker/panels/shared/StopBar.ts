@@ -4,6 +4,7 @@
  */
 
 import { interpolateStopColor, alphaToHex, reverseStops, distributeStops } from '../../PaintModel.ts'
+import { dragPointer } from './dragPointer.ts'
 
 const TRASH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
   <path d="M4 7h16"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/>
@@ -89,34 +90,31 @@ export function createStopBar (initialStops: import('../../PaintModel.ts').Gradi
       })
 
       // Drag to reposition
-      chip.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return
-        e.preventDefault()
-        chip.setPointerCapture(e.pointerId)
+      dragPointer(chip, () => {
         const bar = stopsContainer.parentElement as HTMLElement
         const rect = bar.getBoundingClientRect()
         const padding = 8 // matches CSS padding: 0 8px on .cp-stopbar
         let dragged = false
-        const move = (me: PointerEvent) => {
-          const raw = (me.clientX - rect.left - padding) / (rect.width - padding * 2)
-          const pos = Math.round(Math.min(100, Math.max(0, raw * 100)))
-          if (!dragged && pos === Math.round(stop.position)) return
-          dragged = true
-          stop.position = pos
-          chip.style.left = `${pos}%`
-          trackFill.style.background = _gradientCSS()
+        return {
+          move: (me: PointerEvent) => {
+            const raw = (me.clientX - rect.left - padding) / (rect.width - padding * 2)
+            const pos = Math.round(Math.min(100, Math.max(0, raw * 100)))
+            if (!dragged && pos === Math.round(stop.position)) return
+            dragged = true
+            stop.position = pos
+            chip.style.left = `${pos}%`
+            trackFill.style.background = _gradientCSS()
+          },
+          // released or taken away; a press that moved nothing is left to the chip's click
+          end: () => {
+            if (!dragged) return
+            stops.sort((a, b) => a.position - b.position)
+            selectedIndex = stops.indexOf(stop)
+            _render()
+            _emitChange()
+            _emitSelect(selectedIndex)
+          }
         }
-        chip.addEventListener('pointermove', move)
-        // released or taken away; a press that moved nothing is left to the chip's click
-        chip.addEventListener('lostpointercapture', () => {
-          chip.removeEventListener('pointermove', move)
-          if (!dragged) return
-          stops.sort((a, b) => a.position - b.position)
-          selectedIndex = stops.indexOf(stop)
-          _render()
-          _emitChange()
-          _emitSelect(selectedIndex)
-        }, { once: true })
       })
 
       stopsContainer.appendChild(chip)

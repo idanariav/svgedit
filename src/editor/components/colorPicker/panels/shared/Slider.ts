@@ -3,8 +3,11 @@
  * Returns a <div class="cp-slider"> element with getValue/setValue methods.
  */
 
+import { dragPointer } from './dragPointer.ts'
+
 export function createSlider ({ label, min, max, value, unit = '', step = 1 }: { label: string, min: number, max: number, value: number, unit?: string, step?: number }): HTMLDivElement & { getValue():number, setValue(n:number):void } {
-  let current = Math.min(max, Math.max(min, value))
+  // the value as it was given: a loaded paint may hold one off the bar's range or step, and the readout says it
+  let current = value
 
   const el = document.createElement('div') as HTMLDivElement & { getValue():number, setValue(n:number):void }
   el.className = 'cp-slider'
@@ -14,7 +17,7 @@ export function createSlider ({ label, min, max, value, unit = '', step = 1 }: {
       <div class="cp-slider-fill"></div>
       <div class="cp-slider-thumb"></div>
     </div>
-    <span class="cp-slider-readout">${current}${unit}</span>
+    <span class="cp-slider-readout"></span>
   `
 
   const track = el.querySelector('.cp-slider-track') as HTMLDivElement
@@ -23,10 +26,10 @@ export function createSlider ({ label, min, max, value, unit = '', step = 1 }: {
   const readout = el.querySelector('.cp-slider-readout') as HTMLSpanElement
 
   function updateVisuals () {
-    const pct = ((current - min) / (max - min)) * 100
+    const pct = Math.min(100, Math.max(0, (current - min) / (max - min) * 100))
     fill.style.width = `${pct}%`
     thumb.style.left = `${pct}%`
-    readout.textContent = `${current}${unit}`
+    readout.textContent = `${Math.round(current * 100) / 100}${unit}`
   }
 
   function setFromPointer (e: MouseEvent) {
@@ -41,18 +44,10 @@ export function createSlider ({ label, min, max, value, unit = '', step = 1 }: {
     }
   }
 
-  thumb.addEventListener('pointerdown', (e: PointerEvent) => {
-    e.preventDefault()
-    thumb.setPointerCapture(e.pointerId)
-    thumb.addEventListener('pointermove', setFromPointer)
-    thumb.addEventListener('pointerup', () => {
-      thumb.removeEventListener('pointermove', setFromPointer)
-    }, { once: true })
-  })
-
-  track.addEventListener('pointerdown', (e) => {
-    if (e.target === thumb) return
-    setFromPointer(e)
+  // a press on the bar goes there; one on the thumb takes hold of it where it is. Either is dragged from there.
+  dragPointer(track, (down) => {
+    if (down.target !== thumb) setFromPointer(down)
+    return { move: setFromPointer }
   })
 
   updateVisuals()
@@ -62,7 +57,7 @@ export function createSlider ({ label, min, max, value, unit = '', step = 1 }: {
 
   /** @type {function(number):void} */
   el.setValue = (n) => {
-    current = Math.min(max, Math.max(min, Math.round(n / step) * step))
+    current = n
     updateVisuals()
   }
 

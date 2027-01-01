@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Colour dialog drags (the gradient and pattern sliders: a press on the bar, other buttons, touch; the same drags on the colour square, strips, dial, stops and centre; the readout) | 2027-01-01 | Slider.ts, dragPointer.ts, Dial.ts, StopBar.ts, HsvBox.ts (makeDrag), RadialPanel.ts (markers) | |
 | Node editing panel (Average on a turned path, Open / close path, which path's nodes a reused id reaches) | 2027-01-01 | ext-path-edit.ts, path.ts (getPath_), path-node-commands.ts (average, open / close), path-edit.ts (averageAnchors) | |
 | Confirm and alert dialogs (New, Open, revert source: what counts as an answer — dismissal, chords, held keys, the answering letter) | 2027-01-01 | SePlainAlertDialog.ts, seConfirmDialog.ts, seAlertDialog.ts, seSelectDialog.ts | |
 | Group by Row, Column and Overlapping Objects (what is sorted and by which box: frames, entered turned groups, zero-height lines) | 2027-01-01 | group-by.ts, coreCommands.ts (group-by commands) | |

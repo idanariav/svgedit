@@ -424,6 +424,7 @@
 | File | What it is |
 |---|---|
 | `Dial.ts` | Direction dial for linear gradient angle |
+| `dragPointer.ts` | The one press-drag of the colour dialog's controls (sliders, colour square and strips, dial, stops, radial centre): the primary button only, followed for as long as the pointer is down, by mouse, pen or finger |
 | `HarmonyRow.ts` | The colour guide of the solid colour tab: pick a harmony rule (complementary, triad, analogous…) and a strip of the colours that go with the colour being picked appears, or pick "Shades & tints" for the same hue from… |
 | `HsvBox.ts` | HSV color picker with hue strip, alpha strip, numeric inputs, and preset palette |
 | `Slider.ts` | Reusable horizontal slider factory (not a custom element) |

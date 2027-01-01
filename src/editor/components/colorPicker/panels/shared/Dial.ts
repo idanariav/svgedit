@@ -3,6 +3,8 @@
  * Returns a container element with getAngle/setAngle methods.
  */
 
+import { dragPointer } from './dragPointer.ts'
+
 const PRESETS = [
   { angle: 0, label: '↑' },
   { angle: 45, label: '↗' },
@@ -85,20 +87,13 @@ export function createDial (initialAngle: number = 0): HTMLElement & { getAngle(
   }
 
   // Drag on SVG
-  svg.addEventListener('pointerdown', (e: PointerEvent) => {
-    e.preventDefault()
-    svg.setPointerCapture(e.pointerId)
-    angle = _angleFromPointer(e)
-    _updateVisuals()
-    const move = (me: PointerEvent) => {
-      angle = _angleFromPointer(me)
+  dragPointer(svg as SVGElement, (down) => {
+    const move = (e: PointerEvent) => {
+      angle = _angleFromPointer(e)
       _updateVisuals()
     }
-    svg.addEventListener('pointermove', move)
-    svg.addEventListener('lostpointercapture', () => {
-      svg.removeEventListener('pointermove', move)
-      _emitChange()
-    }, { once: true })
+    move(down)
+    return { move, end: _emitChange }
   })
 
   // Preset buttons

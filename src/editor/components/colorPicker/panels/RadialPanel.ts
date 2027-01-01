@@ -5,6 +5,7 @@
 import { createStopBar } from './shared/StopBar.ts'
 import { createSlider } from './shared/Slider.ts'
 import { createHsvBox } from './shared/HsvBox.ts'
+import { dragPointer } from './shared/dragPointer.ts'
 import { paintToState } from '../PaintModel.ts'
 
 export type GradientStop = import('../PaintModel.ts').GradientStop
@@ -89,24 +90,15 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
    */
   function _makeMarkerDraggable (markerEl: HTMLElement, onUpdate: (x: number, y: number) => void) {
     const pt = markerEl.querySelector('.cp-radial-pt') as HTMLElement
-    pt.addEventListener('pointerdown', (e) => {
-      e.preventDefault()
-      pt.setPointerCapture(e.pointerId)
-      const onMove = (me: PointerEvent) => {
+    dragPointer(pt, () => ({
+      move: (me) => {
         const rect = previewWrap.getBoundingClientRect()
         const x = Math.min(1, Math.max(0, (me.clientX - rect.left) / rect.width))
         const y = Math.min(1, Math.max(0, (me.clientY - rect.top) / rect.height))
         onUpdate(x, y)
         _updatePreview()
       }
-      pt.addEventListener('pointermove', onMove)
-      pt.addEventListener('pointerup', () => {
-        pt.removeEventListener('pointermove', onMove)
-      }, { once: true })
-      pt.addEventListener('pointercancel', () => {
-        pt.removeEventListener('pointermove', onMove)
-      }, { once: true })
-    })
+    }))
   }
 
   _makeMarkerDraggable(centerMarker, (x, y) => {
