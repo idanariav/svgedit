@@ -74,3 +74,65 @@ test.describe('Warp effect', () => {
     expect(after.height).toBeCloseTo(40, 0)
   })
 })
+
+// The Distort editor is not modal: the object can still be moved, turned or repainted while it is open, and what is on
+// screen has to be what Apply then writes.
+test.describe('Warp preview while the object changes', () => {
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg">
+      <g class="layer"><title>Layer 1</title>
+        <rect id="banner" x="100" y="200" width="400" height="40" fill="#1e3a8a"/>
+      </g>
+    </svg>`)
+    await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('banner')], true))
+    await openPanel(page, 'effects')
+    await page.evaluate(() => {
+      const add = document.querySelector('#ext-live-effects-add')
+      add.value = 'warp'
+      add.dispatchEvent(new Event('change'))
+    })
+  })
+
+  const LOOK = ['d', 'transform', 'fill', 'stroke', 'stroke-width', 'opacity']
+  const look = (page, selector) => page.evaluate(([sel, names]) => {
+    const el = document.querySelector(sel)
+    return Object.fromEntries(names.map((name) => [name, el.getAttribute(name)]))
+  }, [selector, LOOK])
+  const preview = (page) => look(page, '#svgcontent path[data-se-ephemeral]')
+
+  const changes = {
+    dragged: (page) => page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'drag', x: 300, y: 220, to: { x: 340, y: 300 }, steps: 6 }])),
+    nudged: (page) => page.keyboard.press('ArrowDown'),
+    turned: (page) => page.evaluate(() => window.svgEditor.svgCanvas.setRotationAngle(30)),
+    repainted: (page) => page.evaluate(() => {
+      window.svgEditor.svgCanvas.setColor('fill', '#00ff00')
+      window.svgEditor.svgCanvas.setStrokeWidth(9)
+    })
+  }
+
+  for (const [name, change] of Object.entries(changes)) {
+    test(`the preview of a ${name} object shows what Apply writes`, async ({ page }) => {
+      const opened = await preview(page)
+      await change(page)
+      await expect.poll(() => preview(page)).not.toEqual(opened)
+      const shown = await preview(page)
+      await page.locator('.ext-live-effects-btn-primary').click()
+      expect(await look(page, '#banner')).toEqual(shown)
+      await expect(page.locator('#svgcontent [data-se-ephemeral]')).toHaveCount(0)
+    })
+  }
+
+  // An effect written by something else while the editor is open (the Distort tool, undo) makes the editor's copy stale
+  test('the editor closes when the effects are rewritten under it', async ({ page }) => {
+    await page.locator('.ext-live-effects-btn-primary').click()
+    await page.locator('.ext-live-effects-icon-btn').first().click()
+    // as a tool does: inside its own step, without re-selecting
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.transact('Distort', () => c.applyLiveEffectsTo(document.getElementById('banner'), [{ name: 'warp', params: { style: 'flag', bend: 20 } }]))
+    })
+    await expect(page.locator('#ext-live-effects-editor')).toBeHidden()
+    await expect(page.locator('#svgcontent [data-se-ephemeral]')).toHaveCount(0)
+  })
+})

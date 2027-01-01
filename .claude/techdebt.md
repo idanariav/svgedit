@@ -10,6 +10,15 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
+## Resizing a warped (Arc) shape unevenly lets go to another shape than the drag showed (2027-01-01, reproduced)
+
+A drag scales the drawn `d` through the transform; the release bakes the scale into `se:fx-d` and recomputes. Warp's Arc
+(version 1) bends in the box's real proportions, so the result is not the scaled picture: a 400 x 40 banner with Arc 50
+dragged from its south grip shows 204 px tall and lets go at 139 px (flag and fisheye match exactly, twist within 5 px).
+Closing it is a design choice: recompute during the drag (the preview would need the effect, not a transform), or keep an
+uneven scale on the transform as mirrors, turns and skews already are (the stroke then stretches). Same family: absolute
+size params (Roughen, Zig Zag) are deliberately not rescaled (`live-effects.ts` header).
+
 ## The Layers menu does not grey what it would refuse (2027-01-01, found by reading)
 
 Its batch entries (`cmenuLayersDialog`, `a[data-command]`) are not `command=` views: they never reflect `enabled`, and

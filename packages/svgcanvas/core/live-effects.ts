@@ -42,11 +42,11 @@
  */
 
 import type SvgCanvas from '../svgcanvas.ts'
-import { EPHEMERAL_ATTR } from './history.js'
 import { registerAttrValidator, registerElementCheck, pathDataValidator } from './drawing-invariants.ts'
 import { warn } from '../common/logger.ts'
 import { getPathDFromElement, pathFromShape, swapForPath } from './path-utils.ts'
 import { registerGeometryRemap } from './geometry-remap-registry.ts'
+import { showStandIns } from './preview-stand-in.ts'
 import { remapFrameParams } from './fx-frame.ts'
 import { parseAnchors, anchorsToD, anchorBBox, sameAnchorGeometry, CLOSE_TOL } from './anchor-path.ts'
 import type { SubPath } from './anchor-path.ts'
@@ -501,20 +501,39 @@ export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
   }
 
   // --- preview session (no undo) -----------------------------------------
-  // The selected element is hidden and a throwaway <path> clone shows the
-  // result, so previewing never touches the real element (a rect can't hold
-  // a baked `d`) and cancelling is just removing the clone. The hiding is a
-  // mark on the interaction sheet (roadmap R11), so a save mid-preview never
-  // writes it.
-  let session: { elem: Element, clone: Element } | null = null
-  svgCanvas.interactionStyle.mark('live-effect-source',
-    () => session?.elem.isConnected ? [session.elem] : [], 'visibility: hidden !important')
+  // A stand-in (`preview-stand-in.ts`) shows the result, so previewing never
+  // touches the real element (a rect can't hold a baked `d`) and cancelling is
+  // just removing the copy. It is rebuilt whenever the element changes under it
+  // (moved, turned, repainted): the preview is what Apply would write.
+  let clearPreview: (() => void) | null = null
+  let previewed: Element | null = null
 
   const endPreview = () => {
-    if (!session) return
-    session.clone.remove()
-    session = null
-    svgCanvas.interactionStyle.refresh()
+    clearPreview?.()
+    clearPreview = null
+    previewed = null
+  }
+
+  /** Draw `stack` over `elem` as it is now. Leaves the preview that is up when the stack cannot be computed. */
+  const showPreview = (elem: Element, stack: FxEntry[]): void => {
+    // a source the element was edited away from is what `reconcileLiveEffects` drops: read it the same way, writing nothing
+    const src = elem.hasAttribute(FX_SOURCE_ATTR) && !isStacked(elem) && !isFxCurrent(elem)
+      ? normalizeD(getPathDFromElement(elem) || '')
+      : getSource(elem)
+    const d = src && planFx(elem, src, stack)?.d
+    if (!d || !getPathDFromElement(elem)) return
+    const paint = strokeOutputOf(stack)
+    endPreview()
+    previewed = elem
+    clearPreview = showStandIns(svgCanvas.interactionStyle, 'live-effect-source',
+      [[elem, { d, ...(paint ? hatchPaint(elem, paint.width) : originalStyle(elem)) },
+        (el) => pathFromShape(el, getPathDFromElement(el) as string)]],
+      () => {
+        // the stand-in is gone already; a removed element, or one that takes no effects any more, gets none
+        clearPreview = null
+        previewed = null
+        if (elem.isConnected && canApplyLiveEffect(elem)) showPreview(elem, stack)
+      })
   }
 
   /**
@@ -524,28 +543,9 @@ export const createLiveEffects = (canvas: SvgCanvas): LiveEffectsApi => {
   const previewLiveEffects = (stack: FxStackInput): void => {
     const elem = getSelected()
     if (!canApplyLiveEffect(elem)) return
-    if (session && session.elem !== elem) endPreview()
+    if (previewed !== elem) endPreview()
     reconcileLiveEffects(elem)
-    const src = getSource(elem)
-    const clean = writableStack(stack)
-    const d = src && planFx(elem, src, clean)?.d
-    if (!d) return
-    if (!session) {
-      const base = getPathDFromElement(elem)
-      if (!base) return
-      const clone = pathFromShape(elem, base)
-      for (const a of [...clone.attributes]) {
-        if (a.name === 'id' || a.name.startsWith('se:')) clone.removeAttribute(a.name)
-      }
-      clone.setAttribute('pointer-events', 'none')
-      clone.setAttribute(EPHEMERAL_ATTR, '')
-      elem.after(clone)
-      session = { elem, clone }
-      svgCanvas.interactionStyle.refresh()
-    }
-    session.clone.setAttribute('d', d)
-    const paint = strokeOutputOf(clean)
-    setAttrs(session.clone, paint ? hatchPaint(elem, paint.width) : originalStyle(elem))
+    showPreview(elem, writableStack(stack))
   }
 
   /** Discard the current preview (no undo step). */

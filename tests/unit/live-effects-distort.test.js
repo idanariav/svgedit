@@ -365,12 +365,13 @@ describe('live-effects-distort', function () {
       const rect = addRect()
       svgCanvas.selectOnly([rect], true)
       svgCanvas.previewLiveEffects([{ name: 'scribble', params: { strokeWidth: 5 } }])
-      const clone = rect.nextElementSibling
+      let clone = rect.nextElementSibling
       assert.equal(clone.getAttribute('fill'), 'none')
       assert.equal(clone.getAttribute('stroke'), '#ff0000')
       assert.equal(clone.getAttribute('stroke-width'), '5')
       assert.equal(rect.getAttribute('fill'), '#ff0000')
       svgCanvas.previewLiveEffects([{ name: 'roughen', params: {} }])
+      clone = rect.nextElementSibling
       assert.equal(clone.getAttribute('fill'), '#ff0000')
       assert.equal(clone.getAttribute('stroke-width'), '2')
       svgCanvas.cancelLiveEffectsPreview()

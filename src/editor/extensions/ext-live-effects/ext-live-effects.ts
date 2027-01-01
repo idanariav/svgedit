@@ -40,7 +40,8 @@ export default defineFeature({
 
     const tr = (key: string) => svgEditor.i18next.t(`${name}:${key}`)
 
-    let editing: { index: number, stack: FxEntry[] } | null = null
+    // `elem` and `fx` are what the editor's copy of the stack was read from
+    let editing: { index: number, stack: FxEntry[], elem: Element | null, fx: string | null } | null = null
 
     const randomSeed = () => 1 + Math.floor(Math.random() * 1e9)
 
@@ -146,7 +147,8 @@ export default defineFeature({
       if (!def) return
       svgCanvas.cancelLiveEffectsPreview()
       // Work on a copy so Cancel leaves the element untouched.
-      editing = { index, stack: stack.map((e) => ({ name: e.name, params: { ...e.params } })) }
+      const elem = selectedElem()
+      editing = { index, stack: stack.map((e) => ({ name: e.name, params: { ...e.params } })), elem, fx: elem?.getAttribute('se:fx') ?? null }
       const working = editing.stack[index]
       const host = $req(`${P}-editor`)
       const title = document.createElement('div')
@@ -234,7 +236,9 @@ export default defineFeature({
     })
 
     svgCanvas.bind('elementChanged', (_win: Window) => {
-      // Undo/redo and canvas-side rewrites change the stack in place.
+      // Undo/redo and canvas-side rewrites change the stack in place: the editor's copy is then stale. Any other change
+      // (a move, a new paint) keeps it open, the preview following the element.
+      if (editing && (selectedElem() !== editing.elem || (editing.elem?.getAttribute('se:fx') ?? null) !== editing.fx)) cancelEdit()
       if (!editing) refresh()
     })
 

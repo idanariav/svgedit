@@ -27,19 +27,20 @@ export const cloneDrawn = (el: Element): Element => {
 /**
  * @param style The canvas's interaction sheet.
  * @param mark Name of the mark that hides the elements (one preview per name at a time).
- * @param entries Each element with the attributes its stand-in gets (null = absent).
+ * @param entries Each element with the attributes its stand-in gets (null = absent) and, where the result is another kind
+ *   of element, the shape those attributes go on (the element itself, cloned, otherwise).
  * @param onStale Called once if an element is changed or removed under its stand-in; the preview is already gone then.
  * @returns Takes the preview off the screen.
  */
 export const showStandIns = (
   style: InteractionStyle,
   mark: string,
-  entries: Array<[Element, Record<string, string | null>]>,
+  entries: Array<[Element, Record<string, string | null>, ((elem: Element) => Element)?]>,
   onStale: () => void
 ): (() => void) => {
   const shown = new Map<Element, Element>()
-  for (const [elem, attrs] of entries) {
-    const copy = elem.cloneNode(true) as Element
+  for (const [elem, attrs, shape] of entries) {
+    const copy = shape ? shape(elem) : elem.cloneNode(true) as Element
     for (const [name, value] of Object.entries(attrs)) {
       if (value == null) copy.removeAttribute(name)
       else copy.setAttribute(name, value)

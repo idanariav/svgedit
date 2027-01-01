@@ -318,20 +318,38 @@ describe('live-effects', function () {
       select(rect)
       const before = svgCanvas.undoMgr.getUndoStackSize()
       svgCanvas.previewLiveEffects([{ name: 'fxshift', params: { dx: 40 } }])
-      const clone = rect.nextElementSibling
+      let clone = rect.nextElementSibling
       assert.equal(clone.tagName, 'path')
       assert.ok(clone.getAttribute('d').startsWith('M50,20'))
       assert.equal(rect.hasAttribute('visibility'), false) // hidden by the interaction sheet, not on the drawing
-      assert.match(svgCanvas.interactionStyle.text(), /\/\* live-effect-source \*\/ .* \{ visibility: hidden !important \}/)
-      assert.ok(!svgCanvas.getSvgString().includes('hidden'))
+      assert.match(svgCanvas.interactionStyle.text(), /\/\* live-effect-source \*\/ .* \{ opacity: 0 !important \}/)
+      assert.ok(!svgCanvas.getSvgString().includes('opacity'))
       assert.equal(clone.hasAttribute('id'), false)
       svgCanvas.previewLiveEffects([{ name: 'fxshift', params: { dx: 60 } }])
+      clone = rect.nextElementSibling
+      assert.equal(rect.parentNode.querySelectorAll('path').length, 1) // the earlier stand-in is gone
       assert.ok(clone.getAttribute('d').startsWith('M70,20'))
       svgCanvas.cancelLiveEffectsPreview()
       assert.equal(clone.isConnected, false)
       assert.equal(rect.hasAttribute('visibility'), false)
       assert.ok(!svgCanvas.interactionStyle.text().includes('live-effect-source'))
       assert.equal(svgCanvas.undoMgr.getUndoStackSize(), before)
+    })
+
+    it('follows the element: a change under the preview redraws it, a removal ends it', async function () {
+      const rect = addRect()
+      select(rect)
+      svgCanvas.previewLiveEffects([{ name: 'fxshift', params: { dx: 40 } }])
+      rect.setAttribute('x', '100')
+      rect.setAttribute('fill', '#abcdef')
+      await new Promise((resolve) => setTimeout(resolve))
+      const clone = rect.nextElementSibling
+      assert.ok(clone.getAttribute('d').startsWith('M140,20'))
+      assert.equal(clone.getAttribute('fill'), '#abcdef')
+      rect.remove()
+      await new Promise((resolve) => setTimeout(resolve))
+      assert.equal(clone.isConnected, false)
+      assert.ok(!svgCanvas.interactionStyle.text().includes('live-effect-source'))
     })
 
     it('leaves a pre-existing visibility value as it was on cancel and on apply', function () {
