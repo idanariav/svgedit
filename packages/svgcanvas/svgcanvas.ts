@@ -1670,10 +1670,13 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     this.setCursorHint(null)
     this.toolModeChanged?.(previousMode, name)
 
-    // fires modeChange event for the editor
-    if (this.modeEvent) {
-      document.dispatchEvent(this.modeEvent)
-    }
+    // fires modeChange event for the editor (one event for all: hosts tell their own editor's apart by identity). A listener
+    // may set the mode again while it is being dispatched (Puppet Warp commits its pose, which re-arms Select): the event
+    // cannot be dispatched inside itself, so that one is sent once this one is done
+    const event = this.modeEvent
+    if (!event) return
+    if (event.eventPhase) queueMicrotask(() => document.dispatchEvent(event))
+    else document.dispatchEvent(event)
   }
 
   /**

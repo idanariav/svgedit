@@ -2,7 +2,7 @@
 import cMenuLayersDialog from './cmenuLayersDialog.html'
 import { contextMenuCss } from './contextMenu.css.js'
 import { dismissContextMenu, positionContextMenu } from './positionContextMenu.ts'
-import { closestRoot } from '../domScope.ts'
+import { closestRoot, ownerEditor } from '../domScope.ts'
 import { syncDialogTheme } from '../themeUtil.ts'
 import { $click } from '@svgedit/svgcanvas/core/dom-utils.ts'
 
@@ -125,6 +125,25 @@ export class SeCMenuLayerDialog extends HTMLElement {
     this.setAttribute('leftclick', String(value))
   }
 
+  /**
+   * Grey what would do nothing now, asked as the menu opens (VectorCraft enables each Layers menu row the same way,
+   * crates/ui-egui/src/panels/layers/controls.rs). A command says so itself; the four older entries go by the layers.
+   */
+  _grey (): void {
+    const editor = ownerEditor(this)
+    if (!editor) return
+    const drawing = editor.svgCanvas.getCurrentDrawing()
+    const count = drawing.getNumLayers()
+    const bottom = drawing.getCurrentLayerName() === drawing.getLayerName(0)
+    const set = (link: HTMLAnchorElement, off: boolean) => link.parentElement?.classList.toggle('disabled', off)
+    set(this.$deleteLink, count < 2)
+    set(this.$mergeAllLink, count < 2)
+    set(this.$mergeDownLink, bottom)
+    this.$dialog.querySelectorAll<HTMLAnchorElement>('a[data-command]:not(.swatch)').forEach((link) => {
+      set(link, editor.commands.isEnabled(link.dataset.command as string, link.dataset.params ? JSON.parse(link.dataset.params) : {}) !== true)
+    })
+  }
+
   disconnectedCallback (): void {
     this._listeners?.abort()
   }
@@ -139,6 +158,7 @@ export class SeCMenuLayerDialog extends HTMLElement {
     const onMenuOpenHandler = (e: MouseEvent) => {
       e.preventDefault()
       syncDialogTheme(current)
+      current._grey()
       positionContextMenu(current.$dialog, e.clientX, e.clientY, -126)
     }
     this._listeners = new AbortController()
@@ -153,6 +173,10 @@ export class SeCMenuLayerDialog extends HTMLElement {
       this.dispatchEvent(triggerEvent)
       current.$dialog.style.display = 'none'
     }
+    // a greyed row does nothing and leaves the menu open
+    this.$dialog.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('li.disabled')) { e.stopPropagation(); e.preventDefault() }
+    }, { capture: true, signal: this._listeners.signal })
     if (this._workarea !== undefined) {
       this._workarea?.addEventListener('contextmenu', onMenuOpenHandler)
       if (this.getAttribute('leftclick') === 'true') {

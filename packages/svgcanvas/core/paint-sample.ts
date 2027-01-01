@@ -20,6 +20,8 @@ export interface SampledColor {
   prop: 'fill' | 'stroke'
   /** it is a gradient's colour at the point, not a plain paint */
   fromGradient: boolean
+  /** how much of `hex` shows, 0..1: the paint's own alpha, its fill or stroke opacity, and the opacity of it and its groups */
+  opacity: number
 }
 
 /** The paint an element has, inherited from its groups when it sets none (`null`: nothing up to the root sets it). */
@@ -29,6 +31,23 @@ export const effectivePaint = (el: Element, prop: 'fill' | 'stroke'): string | n
     if (v && v !== 'inherit') return v
   }
   return null
+}
+
+/** An opacity attribute or style as 0..1; one that is unset or unreadable hides nothing. */
+const amount = (value: string | null): number => {
+  const n = parseFloat(value ?? '')
+  return Number.isFinite(n) ? Math.min(1, Math.max(0, value!.trim().endsWith('%') ? n / 100 : n)) : 1
+}
+
+const shownOpacity = (el: Element, prop: 'fill' | 'stroke'): number => {
+  let out = 1
+  let own: string | null = null
+  for (let n: Element | null = el; n && n.tagName.toLowerCase() !== 'svg'; n = n.parentElement) {
+    // a group's opacity applies to all of it; fill- and stroke-opacity are inherited, so the nearest one counts
+    if (!n.classList.contains('layer')) out *= amount(paintValue(n, 'opacity'))
+    own ??= paintValue(n, `${prop}-opacity`)
+  }
+  return out * amount(own)
 }
 
 /** Where along the gradient a point of the element's local space falls, 0..1 after the spread method. */
@@ -63,7 +82,7 @@ const paintColor = (scope: ParentNode, el: Element, prop: 'fill' | 'stroke', poi
   const value = effectivePaint(el, prop) ?? (prop === 'fill' ? '#000000' : null)
   if (!value || value === 'none') return null
   const solid = parseCss(value)
-  if (solid && solid.a > 0) return { hex: toHex([solid.r, solid.g, solid.b]), prop, fromGradient: false }
+  if (solid && solid.a > 0) return { hex: toHex([solid.r, solid.g, solid.b]), prop, fromGradient: false, opacity: solid.a * shownOpacity(el, prop) }
   const grad = gradientOf(scope, el, prop) ?? (/^url\(/.test(value) ? findById(scope, /#([^'")\s]+)/.exec(value)?.[1] ?? '') : null)
   if (!grad || !/^(linear|radial)Gradient$/.test(grad.tagName)) return null
   // a gradient that cannot be placed (no box to lay it out on) still has colours: give its middle
@@ -71,8 +90,9 @@ const paintColor = (scope: ParentNode, el: Element, prop: 'fill' | 'stroke', poi
   const stops = model?.stops ?? readStops(scope, grad)
   if (!stops.length) return null
   const t = model && point ? gradientParam(scope, model, point) : 0.5
-  const hex = normalizeOpaque(colorAt(stops, t).color)
-  return hex ? { hex, prop, fromGradient: true } : null
+  const stop = colorAt(stops, t)
+  const hex = normalizeOpaque(stop.color)
+  return hex ? { hex, prop, fromGradient: true, opacity: stop.opacity * shownOpacity(el, prop) } : null
 }
 
 /**

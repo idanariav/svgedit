@@ -124,6 +124,11 @@ const focusInDialog = (): boolean => {
   return false
 }
 
+/** Whether one of the editor's menus (the main menu, a right-click menu) is open: it has the keys then, wherever focus is. */
+const menuOpen = (container: Element): boolean =>
+  Array.from(container?.querySelectorAll?.('se-menu, se-cmenu_canvas-dialog, se-cmenu-layers') ?? [])
+    .some((host) => Array.from(host.shadowRoot?.querySelectorAll('[role="menu"], .contextMenu') ?? []).some((menu) => menu.checkVisibility?.() ?? false))
+
 /**
  * Whether a document-level key event whose native target is `target` belongs
  * to the editor whose container is `container`: the target is `<body>` (no
@@ -142,14 +147,15 @@ const focusInDialog = (): boolean => {
  * DOM event, such as Obsidian/Electron).
  *
  * Given the keyboard event, a key without Cmd or Ctrl pressed on a control of a popover (a slider's arrows, Delete on one
- * of its buttons, Space to press it) is that control's, not a shortcut on the drawing behind it. A chord is still the
- * editor's: undo works with a popover open. (VectorCraft gives an open popup the keys: `dialog_has_keys`, crates/ui-egui.)
+ * of its buttons, Space to press it) is that control's, not a shortcut on the drawing behind it; so is one pressed while a
+ * menu is open. A chord is still the editor's: undo works with a popover open. (VectorCraft gives an open popup the keys:
+ * `dialog_has_keys`, and a focused or open menu: `canvas_has_keys`, crates/ui-egui.)
  */
 export const ownsKeyEvent = (container: Element, target: EventTarget | null, event?: Event): boolean => {
   const owned = target === document.body || target === container || !!container?.contains((target as Node))
   if (!owned || isTypingTarget() || modalOpen(container)) return false
   const key = event && 'key' in event ? event as KeyboardEvent : null
-  return !key || key.metaKey || key.ctrlKey || !focusInDialog()
+  return !key || key.metaKey || key.ctrlKey || !(focusInDialog() || menuOpen(container))
 }
 
 /**

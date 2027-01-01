@@ -1,6 +1,16 @@
 import { test, expect } from './fixtures.js'
 import { openPanel, setSvgSource, visitAndApproveStorage } from './helpers.js'
 
+const addWarp = async (page) => {
+  await openPanel(page, 'effects')
+  await page.evaluate(() => {
+    const add = document.querySelector('#ext-live-effects-add')
+    add.value = 'warp'
+    add.dispatchEvent(new Event('change'))
+  })
+  await page.locator('.ext-live-effects-btn-primary').click()
+}
+
 // Warp through the Effects panel: a new warp takes the current map (version 1), a saved one keeps the map it was made with.
 test.describe('Warp effect', () => {
   test.beforeEach(async ({ page }) => {
@@ -13,15 +23,6 @@ test.describe('Warp effect', () => {
     await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('banner')], true))
   })
 
-  const addWarp = async (page) => {
-    await openPanel(page, 'effects')
-    await page.evaluate(() => {
-      const add = document.querySelector('#ext-live-effects-add')
-      add.value = 'warp'
-      add.dispatchEvent(new Event('change'))
-    })
-    await page.locator('.ext-live-effects-btn-primary').click()
-  }
   const banner = (page) => page.evaluate(() => {
     const el = document.getElementById('banner')
     const box = el.getBBox()
@@ -134,5 +135,23 @@ test.describe('Warp preview while the object changes', () => {
     })
     await expect(page.locator('#ext-live-effects-editor')).toBeHidden()
     await expect(page.locator('#svgcontent [data-se-ephemeral]')).toHaveCount(0)
+  })
+
+  test('a resize drag shows the arc the release writes', async ({ page }) => {
+    await addWarp(page)
+    const grip = await page.locator('#selectorGrip_resize_s').boundingBox()
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 80, { steps: 6 })
+    // what is painted mid-drag: the stand-in, the shape itself being hidden
+    const during = await page.evaluate(() => {
+      const el = document.getElementById('banner')
+      const shown = el.nextElementSibling
+      return { hidden: getComputedStyle(el).opacity, height: shown?.getBoundingClientRect().height }
+    })
+    await page.mouse.up()
+    const after = await page.evaluate(() => document.getElementById('banner').getBoundingClientRect().height)
+    expect(during.hidden).toBe('0')
+    expect(Math.abs(during.height - after)).toBeLessThan(2)
   })
 })

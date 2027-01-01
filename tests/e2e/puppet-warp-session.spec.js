@@ -108,6 +108,17 @@ test.describe('puppet warp session', () => {
     await page.evaluate(async (doc) => window.svgEditor.loadFromString(doc), DOC)
     expect(await state(page)).toMatchObject({ mode: 'select', tx: false, undo: 0 })
   })
+
+  // leaving by another mode change: the commit inside `modeChange` re-arms Select, which sent the same event inside itself
+  test('leaving with a pose sends modeChange without an error', async ({ page }) => {
+    const errors = []
+    page.on('console', (m) => { if (/InvalidState|dispatch/.test(m.text())) errors.push(m.text()) })
+    page.on('pageerror', (e) => errors.push(e.message))
+    await warp(page)
+    await page.evaluate(() => window.svgEditor.svgCanvas.setMode('select'))
+    expect((await state(page)).undo).toBe(1)
+    expect(errors).toEqual([])
+  })
 })
 
 // The pin overlay shares the drawing's box, which a canvas resize moves.

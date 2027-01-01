@@ -674,3 +674,18 @@ test.describe('Layer batch commands', () => {
     await page.evaluate(() => { document.querySelector('#svgcontent > g.layer:nth-of-type(2) > title').textContent = 'Second' }) // keep the final drawing check clean
   })
 })
+
+test.describe('Layers menu greys what it would refuse', () => {
+  test('on a one-layer drawing', async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await openPanel(page, 'layers')
+    await page.locator('#layerlist td.layername').first().click({ button: 'right' })
+    const menu = page.locator('se-cmenu-layers#se-cmenu-layers-list')
+    for (const row of ['[data-command="layer_hide_others"]', '[data-command="layer_flatten"]', '#se-layer-delete', '#se-merge-down', '#se-merge-all']) {
+      await expect(menu.locator(`li:has(${row})`)).toHaveClass(/disabled/)
+    }
+    await expect(menu.locator('li:has(#se-layer-rename)')).not.toHaveClass(/disabled/)
+    await menu.locator('#se-layer-delete').click({ force: true })
+    await expect(menu.locator('#cmenu_layers')).toBeVisible()
+  })
+})

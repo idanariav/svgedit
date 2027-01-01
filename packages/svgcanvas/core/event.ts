@@ -347,6 +347,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
         const resize = eventResize.current()
         const gesture = resize ?? move ?? marquee
         const drag = resize ? resize.state : move ? move.state : null
+        resize?.state.clearBaked?.()
         gesture?.detach()
         try {
           eventSelect.up(evt, { selectedElements, operationMode, pendingMove, tempJustSelected, moved, clickSelect, drag })

@@ -21,10 +21,20 @@ import '../../components/eyedropper/EyedropperActionMenu.ts'
 import '../../components/palette/PaletteDialog.ts'
 import { closestRoot, ownsInput } from '../../domScope.ts'
 import { sampleColor } from '@svgedit/svgcanvas/core/paint-sample.ts'
+import { parseCss, toHex } from '@svgedit/svgcanvas/core/color.ts'
 import { copyStyle, styleObjectOf } from '../../styleCopy.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 
 const name = 'eyedropper'
+
+/** `hex` at `opacity` over the page colour (white when the page has no plain colour), mixed per channel as a browser does. */
+const mixOver = (hex: string, opacity: number, page: string | null | undefined): string => {
+  if (opacity >= 1) return hex
+  const back = parseCss(page ?? '') ?? { r: 255, g: 255, b: 255 }
+  const front = parseCss(hex)
+  if (!front) return hex
+  return toHex([front.r, front.g, front.b].map((v, i) => Math.round(v * opacity + [back.r, back.g, back.b][i] * (1 - opacity))) as [number, number, number])
+}
 
 export default defineFeature({
   name,
@@ -78,7 +88,10 @@ export default defineFeature({
           host.querySelector('se-palette-dialog')?.remove()
           const dialog = document.createElement('se-palette-dialog')
           dialog.i18next = svgEditor.i18next
-          dialog.backgroundHex = hex
+          // the palette is made against what is seen: a see-through paint is mixed with the page colour first (VectorCraft's
+          // `over`, crates/color/src/wcag.rs). Art between the two is not read.
+          const page = svgCanvas.getSvgRoot().querySelector('#canvasBackground rect')?.getAttribute('fill')
+          dialog.backgroundHex = mixOver(hex, sampled?.opacity ?? 1, page)
           host.appendChild(dialog)
         },
         // The clicked shape's whole look onto the selection, or the selection's onto the clicked shape.

@@ -146,17 +146,15 @@ export function generatePalette ({
 
   const hueMaxChromas: number[] = []
   const shortlists: Candidate[][] = []
-  const meetsFloorFlags: boolean[] = []
 
   targetHues.forEach(({ h, name }) => {
     const { curve, hueMaxChroma } = buildHueCurve(h, backgroundHex, preferredChroma)
-    const { shortlist, meetsFloor } = shortlistCandidates(curve, hueMaxChroma, effectiveMinContrast, {
+    const { shortlist } = shortlistCandidates(curve, hueMaxChroma, effectiveMinContrast, {
       purpose,
       hueName: name
     })
     hueMaxChromas.push(hueMaxChroma)
     shortlists.push(shortlist)
-    meetsFloorFlags.push(meetsFloor)
   })
 
   const hueNames = targetHues.map((t) => t.name)
@@ -185,7 +183,8 @@ export function generatePalette ({
       hex,
       oklch: toOklchString(hex),
       contrast: pick.contrast,
-      meetsContrastFloor: meetsFloorFlags[i]
+      // against the floor typed, also where the search is held to less (Illustrations): a miss is always said
+      meetsContrastFloor: pick.contrast >= minContrast
     }
   })
 }

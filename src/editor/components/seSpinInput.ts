@@ -565,6 +565,9 @@ export class SESpinInput extends HTMLElement {
   }
 
   /** @function get */
+  /** The tooltip as composed (name and shortcut): what the bubble shows over the field's label. */
+  get tooltip (): string | null { return this.$div.getAttribute('title') }
+
   get title (): string {
     return this.getAttribute('title') as string
   }

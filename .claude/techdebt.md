@@ -10,29 +10,6 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
-## Resizing a warped (Arc) shape unevenly lets go to another shape than the drag showed (2027-01-01, reproduced)
-
-A drag scales the drawn `d` through the transform; the release bakes the scale into `se:fx-d` and recomputes. Warp's Arc
-(version 1) bends in the box's real proportions, so the result is not the scaled picture: a 400 x 40 banner with Arc 50
-dragged from its south grip shows 204 px tall and lets go at 139 px (flag and fisheye match exactly, twist within 5 px).
-Closing it is a design choice: recompute during the drag (the preview would need the effect, not a transform), or keep an
-uneven scale on the transform as mirrors, turns and skews already are (the stroke then stretches). Same family: absolute
-size params (Roughen, Zig Zag) are deliberately not rescaled (`live-effects.ts` header).
-
-## The Layers menu does not grey what it would refuse (2027-01-01, found by reading)
-
-Its batch entries (`cmenuLayersDialog`, `a[data-command]`) are not `command=` views: they never reflect `enabled`, and
-`RightPanel` swallows the refusal (only a merge or flatten says why). Hide Others on a one-layer drawing, say, does
-nothing. Greying them means asking `isEnabled` per entry, with its params and the highlighted layers, each time the menu
-opens. Small.
-
-## Leaving Puppet Warp re-dispatches `modeChange` inside itself (2027-01-01, reproduced)
-
-Its `modeChange` listener commits the session, the commit's `changed` reaches `elementChanged`, which re-arms Select with
-`setMode` while the same event object is still being dispatched: `InvalidStateError` in the console (seen leaving it via
-New). `runSteps` catches it and the mode is already right, so nothing visible breaks; the later `modeChange` listeners do
-not hear the inner switch. The fix is to commit after the dispatch, or for `setMode` to make a fresh event.
-
 ## A roll back in the same task as the edit loses node identity (2026-12-31, reproduced)
 
 `SnapshotHistory.render` (`core/snapshot-history.ts`) calls `take()` after `reconcile`, so an element removed earlier in the
@@ -395,27 +372,19 @@ Yield only when the focus came from the keyboard (`:focus-visible`), decided for
 
 `readHexList` (`core/palette-io.ts`) reads every token of a line, so `#1a1c2c night blue` imports `#1a1c2c` and `blue`.
 Dropping words after a hex would also drop them from a mixed list (`#fff, black`), which is accepted today; decide which
-reading a line gets. None of Lospec's downloads write names this way.
+reading a line gets. None of Lospec's downloads write names this way. VectorCraft reads no plain hex list (its libraries are
+`.vcswatches`, `.gpl`, `.ase`), so it gives no answer here.
 
 ## The colour-vision preview stops Screen-like blends against the page (2027-01-01, colour vision sweep, by reading)
 
 The preview filters `#svgcontent` (`colorVision.ts`), which isolates it from the page background drawn beside it, so a
 Screen or Lighten object over the bare white page shows its own colour instead of white while the preview is on (a
 grayscale drawing's filter does the same). Blends between objects and layers are unaffected. Filtering the page too
-would filter the grips; VectorCraft converts colours in its renderer instead. View only. Small to medium.
+would filter the grips. VectorCraft converts colours in its renderer, art and paper but not the grips; an SVG filter
+shares that split with nothing here, as a blend cannot reach out of a filtered group. View only. Small to medium.
 
-## The parts of a component outside its inner box show its name without the key (2027-01-01, tooltips sweep)
+## The Matching Palette mixes a see-through fill with the page, not with the art between (2027-01-01)
 
-A `se-button`'s rounded corners and a spin field's label are the host, not the shadow element that carries the composed
-tooltip, so they show the host's words alone: no shortcut, no `tip-detail`, no disabled reason. Closing it needs each
-component to cover its host with its tooltip, or `tooltips.ts` to know where each component composes it. Small.
-
-## The Matching Palette's floor is not the one typed for Illustrations (2027-01-01, palette sweep)
-
-`generatePalette` holds Illustrations to 0.85 of Min. contrast (harmony over contrast), and a swatch between the two
-carries no note: at 4.5 it can be 3.8:1. Deciding whether the field is a hard floor there, or the dialog should say it is
-softened, is a product choice. Small.
-
-The palette is also made against the sampled colour alone: a fill with `fill-opacity` is shown mixed with what is under
-it, and the floor is measured against the unmixed hex (`paint-sample.ts` reads no opacity). VectorCraft mixes it first
-(`over`, `crates/color/src/wcag.rs`). Small to medium.
+`ext-eyedropper` mixes the sampled paint at its opacity over the page colour. A shape lying on other art is seen over that
+art instead; VectorCraft draws the scene with the object hidden and reads the pixel (`color.contrast`,
+`crates/engine/src/cmd/colorcmds.rs`). That needs a rendered read-back. Small to medium.

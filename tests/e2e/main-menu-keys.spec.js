@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { visitAndApproveStorage, openMainMenu } from './helpers.js'
+import { visitAndApproveStorage, openMainMenu, setSvgSource } from './helpers.js'
 
 test.describe('Main menu rows', () => {
   test.beforeEach(async ({ page }) => {
@@ -31,5 +31,20 @@ test.describe('Main menu rows', () => {
     await page.evaluate(() => window.svgEditor.hotkeys.resetAll())
     await expect(hint('tool_command_search')).toHaveText(/K$/)
     await expect(hint('tool_export')).toHaveText('')
+  })
+})
+
+test.describe('Keys while the main menu is open', () => {
+  test('Delete and the arrows leave the selected shape alone', async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await setSvgSource(page, '<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>L</title><rect id="kept" x="100" y="100" width="100" height="80" fill="#f00"/></g></svg>')
+    await page.evaluate(() => window.svgEditor.svgCanvas.selectOnly([document.getElementById('kept')], true))
+    await page.locator('se-menu #popupToggle').focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Delete')
+    const rect = page.locator('#svgcontent #kept')
+    await expect(rect).toHaveAttribute('x', '100')
+    await expect(rect).not.toHaveAttribute('transform', /./)
   })
 })

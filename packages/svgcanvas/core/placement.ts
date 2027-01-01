@@ -217,7 +217,7 @@ export const translationEdit = (el: Element, mx: number, my: number): Record<str
 const ROTATE = /^rotate\(\s*(-?[\d.eE+-]+)[\s,]+(-?[\d.eE+-]+)[\s,]+(-?[\d.eE+-]+)\s*\)\s*(.*)$/
 const isGroupTag = (tag: string): boolean => tag === 'g' || tag === 'a'
 /** It keeps data of a feature (arrow trim, effects, …) that a rewrite of its geometry would have to follow. */
-const hasFeatureData = (el: Element): boolean => Array.from(el.attributes).some((a) => a.name.startsWith('se:') || a.name.startsWith('data-se'))
+export const hasFeatureData = (el: Element): boolean => Array.from(el.attributes).some((a) => a.name.startsWith('se:') || a.name.startsWith('data-se'))
 
 /**
  * A drag entry for an element turned by `rotate(angle cx cy)` first, or null. A shape has nothing after the rotation (its

@@ -620,3 +620,15 @@ test.describe('Text styles', () => {
     expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
   })
 })
+
+test('a family a host sets with a number in its name is one CSS reads', async ({ page }) => {
+  await visitAndApproveStorage(page)
+  await setSvgSource(page, '<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>L</title><text id="t" x="100" y="100" font-family="serif">Hi</text></g></svg>')
+  const family = await page.evaluate(() => {
+    const c = window.svgEditor.svgCanvas
+    const el = document.getElementById('t')
+    c.changeSelectedAttribute('font-family', 'Exo 2', [el])
+    return el.getAttribute('font-family')
+  })
+  expect(family).toBe("'Exo 2'")
+})

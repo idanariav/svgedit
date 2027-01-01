@@ -5,6 +5,7 @@
  * @license MIT
  * @copyright 2011 Jeff Schiller
  */
+import { cssFontFamily } from './font-use.ts'
 import { createDocumentChanges } from './document-changes.ts'
 import type SvgCanvas from '../svgcanvas.ts'
 import type { HistoryCommand } from '../svgcanvas.ts'
@@ -58,6 +59,9 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
     return clone
   }
 
+  /** A family as CSS reads it, whoever writes it (a host too): VectorCraft quotes every one where it writes it out. */
+  const writable = (attr: string, val: string | number): string | number => attr === 'font-family' ? cssFontFamily(String(val)) : val
+
   /**
 * This function makes the changes to the elements. It does not add the change
 * to the history stack.
@@ -66,6 +70,7 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
 * @param elems The DOM elements to apply the change to
 */
   const changeSelectedAttributeNoUndoMethod = (attr: string, newValue: string | number, elems: Element[]): void => {
+    newValue = writable(attr, newValue)
     if (attr === 'id') {
     // if the user is changing the id, then de-select the element first
     // change the ID, then re-select it with the new ID
@@ -222,6 +227,7 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
   const changeSelectedAttributeMethod = (attr: string, val: string | number, elems: Element[]): void => {
     const selectedElements = svgCanvas.getSelectedElements()
     elems = elems || selectedElements
+    val = writable(attr, val)
     // A plain attribute is an edit of the model (core/model-commands.ts); what needs the DOM's help goes the old way below
     if (svgCanvas.changeSelectedAttributeByModel(attr, val, elems)) return
     svgCanvas.undoMgr.beginUndoableChange(attr, elems)

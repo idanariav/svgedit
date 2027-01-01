@@ -76,3 +76,16 @@ test.describe('tooltip text', () => {
     expect(await nativeTitleAt(page, tool.x + tool.width / 2, tool.y + tool.height / 2)).toMatch(/^Select.*\[V\]$/)
   })
 })
+
+test('the corner of a tool button shows the shortcut as its middle does', async ({ page }) => {
+  await setup(page)
+  const box = await page.locator('#tool_select').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  const bubble = page.locator('.se-tooltip[data-open]')
+  await expect(bubble).toBeVisible()
+  const middle = await bubble.textContent()
+  await page.mouse.move(2, 2)
+  await page.mouse.move(box.x + 1, box.y + 1)
+  await expect(bubble).toBeVisible()
+  expect(await bubble.textContent()).toBe(middle)
+})

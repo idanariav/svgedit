@@ -17,7 +17,9 @@
 import { requireBBox } from './bbox-utils.ts'
 import { consolidateRotationFirst, getRotationAngle } from './dom-utils.ts'
 import { getMatrixToContent, hasMatrixTransform, getTransformList, transformBox, transformListToTransform, matrixMultiply } from './math.ts'
-import { proportionalScale } from './placement.ts'
+import { proportionalScale, hasFeatureData } from './placement.ts'
+import { bakeInScratch } from './scratch-bake.ts'
+import { showStandIns } from './preview-stand-in.ts'
 import { toCurrentGroupLocalDelta } from './event-group-context.ts'
 import { isDrag } from './pointer-intent.ts'
 import { boxToContent } from './snap-targets.ts'
@@ -57,6 +59,8 @@ export interface ResizeState {
    * a grip that wobbled once left its working `translate scale(1 1) translate` in the drawing)
    */
   dragging: boolean
+  /** takes down the stand-ins that show a feature shape as the release will write it */
+  clearBaked?: (() => void) | null
   /** what smart snapping needs of the box being scaled (null: a turned or skewed shape, a transformed group, is not snapped) */
   snapFrame: ScaleSnapFrame | null
 }
@@ -68,6 +72,25 @@ export interface ResizeState {
 interface ScaleSnapFrame { box: Box, margin: { l: number, t: number, r: number, b: number }, fixed: boolean }
 
 const KIND = 'resize'
+
+/** Paint servers and silhouettes a bake could copy into `<defs>`: the preview's copy goes without them and keeps the element's. */
+const NOT_PREVIEWED = ['fill', 'stroke', 'clip-path', 'mask', 'filter']
+
+/**
+ * A feature (live effect, corner radius…) is computed on the geometry and keeps its sizes, so a scaled shape is not the
+ * scaled picture: show each one as the release will write it. VectorCraft previews a drag by running the command itself
+ * (crates/tools/src/select.rs), with effects computed on the result.
+ */
+const showBaked = (svgCanvas: SvgCanvas, state: ResizeState): void => {
+  state.clearBaked?.()
+  const entries: Array<[Element, Record<string, string | null>]> = []
+  for (const el of state.elems) {
+    if (!el.isConnected || !hasFeatureData(el)) continue
+    const changes = bakeInScratch(svgCanvas, el, NOT_PREVIEWED)
+    if (changes?.d) entries.push([el, changes])
+  }
+  state.clearBaked = entries.length ? showStandIns(svgCanvas.interactionStyle, 'resize-baked', entries, () => {}) : null
+}
 
 interface DownContext { x: number, y: number, selectedElements: Element[], mouseTarget: Element }
 interface MoveContext { selected: Element, x: number, y: number, svgRoot: SVGSVGElement, selectedElements: Element[] }
@@ -210,6 +233,8 @@ const resizeGroup = (svgCanvas: SvgCanvas, state: ResizeState, x: number, y: num
     svgCanvas.selectorManager.requestSelector(elem).resize()
   })
 
+  showBaked(svgCanvas, state)
+
   // redraw the group box scaled about the same pivot
   svgCanvas.selectorManager.showGroupSelector({
     x: ax + (bx - ax) * sx,
@@ -298,6 +323,7 @@ export const init = (canvas: SvgCanvas): {
       state,
       label: state.area ? 'Resize text box' : 'position',
       onCancel: () => {
+        state.clearBaked?.()
         svgCanvas.showSnapOverlay?.(null)
         svgCanvas.snap.end()
         svgCanvas.stretch.cancel()
@@ -485,6 +511,7 @@ export const init = (canvas: SvgCanvas): {
     }
 
     svgCanvas.selectorManager.requestSelector(selected).resize()
+    showBaked(svgCanvas, state)
     // Live readout for the dimension panels — mirrors the anchor-based
     // scale transform being applied above so panels track the in-progress
     // resize instead of the pre-drag value (baked into attributes only at

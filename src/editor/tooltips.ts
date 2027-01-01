@@ -48,7 +48,8 @@ export const initTooltips = (root: Element, host: Element, signal?: AbortSignal)
   host.append(tip)
 
   let anchor: Element | null = null
-  /** the text taken from the anchor's `title` */ let text: string = ''
+  /** the anchor's own `title`, to put back */ let held = ''
+  /** what the bubble says */ let text: string = ''
   let timer: ReturnType<typeof setTimeout> | undefined
   let shown = false
   let lastClosed = 0
@@ -87,9 +88,9 @@ export const initTooltips = (root: Element, host: Element, signal?: AbortSignal)
       delete tip.dataset.open
       lastClosed = Date.now()
     }
-    if (anchor && !anchor.getAttribute('title')) anchor.setAttribute('title', text)
+    if (anchor && !anchor.getAttribute('title')) anchor.setAttribute('title', held)
     anchor = null
-    text = ''
+    held = text = ''
   }
 
   const onOver = (e: PointerEvent) => {
@@ -100,7 +101,9 @@ export const initTooltips = (root: Element, host: Element, signal?: AbortSignal)
     release()
     if (!owner) return
     anchor = owner
-    text = owner.getAttribute('title') ?? ''
+    held = owner.getAttribute('title') ?? ''
+    // a component's host (a button's corners, a field's label) says what the control inside it says, as one widget does
+    text = (owner as Element & { tooltip?: string | null }).tooltip || held
     owner.setAttribute('title', '')
     const warm = wasShown || Date.now() - lastClosed < WARM_WINDOW
     timer = setTimeout(show, warm ? WARM_DELAY : DELAY)

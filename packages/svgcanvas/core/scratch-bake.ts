@@ -17,23 +17,24 @@ import { EPHEMERAL_ATTR } from './history.js'
  * The attribute changes (a string sets, `null` removes) the bake of `el`'s current transform makes, or null when `el` cannot be
  * baked this way.
  */
-export const bakeInScratch = (svgCanvas: SvgCanvas, el: Element): Record<string, string | null> | null => {
+export const bakeInScratch = (svgCanvas: SvgCanvas, el: Element, ignore: string[] = []): Record<string, string | null> | null => {
   const parent = el.parentNode as Element | null
   if (!parent || el.children.length) return null
   const scratch = el.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g')
   scratch.setAttribute(EPHEMERAL_ATTR, '')
   const copy = el.cloneNode(true) as Element
   copy.removeAttribute('id') // the copy is not the element: nothing may find it by id
+  for (const name of ignore) copy.removeAttribute(name)
   scratch.append(copy)
   parent.append(scratch)
   try {
     svgCanvas.recalculateDimensions(copy)
     const changes: Record<string, string | null> = {}
     for (const { name, value } of Array.from(copy.attributes)) {
-      if (name !== 'id' && el.getAttribute(name) !== value) changes[name] = value
+      if (name !== 'id' && !ignore.includes(name) && el.getAttribute(name) !== value) changes[name] = value
     }
     for (const { name } of Array.from(el.attributes)) {
-      if (name !== 'id' && !copy.hasAttribute(name)) changes[name] = null
+      if (name !== 'id' && !ignore.includes(name) && !copy.hasAttribute(name)) changes[name] = null
     }
     return changes
   } finally {

@@ -21,15 +21,21 @@ describe('effectivePaint', () => {
 })
 
 describe('sampleColor', () => {
+  it('says how much of the colour shows: alpha, paint opacity and the opacity of the groups above', () => {
+    const doc = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg"><g class="layer" opacity="0.1"><g opacity="0.5" fill-opacity="0.5"><rect id="a" fill="rgba(0,0,0,0.8)"/></g></g></svg>', 'image/svg+xml')
+    // a layer's opacity is not the object's colour: 0.8 alpha, 0.5 group, 0.5 inherited fill-opacity
+    expect(sampleColor(doc.documentElement, doc.querySelector('#a')).opacity).toBeCloseTo(0.2)
+  })
+
   it('gives the fill of a solid shape, in any CSS syntax', () => {
     const svg = drawing('', '<rect id="a" fill="rebeccapurple"/><rect id="b" fill="hsl(120 100% 25%)"/><rect id="c" style="fill:#abc"/>')
-    expect(sampleColor(svg, svg.querySelector('#a'))).toEqual({ hex: '#663399', prop: 'fill', fromGradient: false })
+    expect(sampleColor(svg, svg.querySelector('#a'))).toEqual({ hex: '#663399', prop: 'fill', fromGradient: false, opacity: 1 })
     expect(sampleColor(svg, svg.querySelector('#b')).hex).toBe('#008000')
     expect(sampleColor(svg, svg.querySelector('#c')).hex).toBe('#aabbcc')
   })
   it('takes the stroke when the fill is none, and never invents black', () => {
     const svg = drawing('', '<path id="a" fill="none" stroke="#ff0000"/><path id="b" fill="none"/><rect id="c"/>')
-    expect(sampleColor(svg, svg.querySelector('#a'))).toEqual({ hex: '#ff0000', prop: 'stroke', fromGradient: false })
+    expect(sampleColor(svg, svg.querySelector('#a'))).toEqual({ hex: '#ff0000', prop: 'stroke', fromGradient: false, opacity: 1 })
     expect(sampleColor(svg, svg.querySelector('#b'))).toBeNull()
     // a shape that sets no fill is SVG's black, and that is what it shows
     expect(sampleColor(svg, svg.querySelector('#c')).hex).toBe('#000000')
@@ -42,7 +48,7 @@ describe('sampleColor', () => {
   it('gives a gradient fill its colour at the clicked point', () => {
     const svg = drawing(GRAD, '<rect id="a" width="100" height="50" fill="url(#g)"/>')
     const a = svg.querySelector('#a')
-    expect(sampleColor(svg, a, { point: { x: 0, y: 10 }, box: BOX })).toEqual({ hex: '#000000', prop: 'fill', fromGradient: true })
+    expect(sampleColor(svg, a, { point: { x: 0, y: 10 }, box: BOX })).toEqual({ hex: '#000000', prop: 'fill', fromGradient: true, opacity: 1 })
     expect(sampleColor(svg, a, { point: { x: 100, y: 10 }, box: BOX }).hex).toBe('#ffffff')
     const mid = sampleColor(svg, a, { point: { x: 50, y: 10 }, box: BOX }).hex
     expect(mid).toBe('#808080')

@@ -212,6 +212,9 @@ export class ToolButton extends HTMLElement {
     }
   }
 
+  /** The tooltip as composed (name, shortcut, reason): what the bubble shows over the parts of the host outside the button. */
+  get tooltip (): string | null { return this.$div.getAttribute('title') }
+
   get title (): string { return (this.getAttribute('title') as string) }
 
   set title (value: string) { this.setAttribute('title', value) }

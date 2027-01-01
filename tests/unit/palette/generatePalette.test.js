@@ -27,10 +27,9 @@ describe('generatePalette', () => {
       it(`[${bgName}/${purpose}] every color meets the contrast floor or is explicitly flagged degraded`, () => {
         const minContrast = 4.5
         const palette = generatePalette({ backgroundHex, purpose, minContrast })
-        const effectiveFloor = purpose === 'illustrations' ? minContrast * 0.85 : minContrast
         palette.forEach((p) => {
           if (p.meetsContrastFloor) {
-            expect(p.contrast).toBeGreaterThanOrEqual(effectiveFloor - 1e-6)
+            expect(p.contrast).toBeGreaterThanOrEqual(minContrast - 1e-6)
           } else {
             // Degraded case must still be documented, not silently wrong.
             expect(typeof p.contrast).toBe('number')

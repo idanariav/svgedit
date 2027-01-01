@@ -23,6 +23,7 @@ describe('ext-eyedropper', () => {
       $id: vi.fn((id) => (id === 'tools_left' ? toolsLeft : document.getElementById(id))),
       $req: vi.fn((id) => (id === 'tools_left' ? toolsLeft : document.getElementById(id))),
       getMode: vi.fn(() => 'eyedropper'),
+      getSvgRoot: vi.fn(() => document.createElementNS('http://www.w3.org/2000/svg', 'svg')),
       getSelectedElements: vi.fn(() => []),
       transact: vi.fn((label, fn) => fn()),
       paintLayers: { applyAppearance: vi.fn() },

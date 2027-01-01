@@ -205,7 +205,7 @@ export class SePaletteDialog extends HTMLElement {
       const degraded = document.createElement('div')
       degraded.className = 'pd-swatch-degraded'
       // cut off, never rounded up: a ratio short of the floor must not read as the floor
-      degraded.textContent = `${(Math.floor(color.contrast * 100) / 100).toFixed(2)}:1 (best achievable)`
+      degraded.textContent = `${(Math.floor(color.contrast * 100) / 100).toFixed(2)}:1 (below ${this._minContrast}:1)`
       card.append(degraded)
     }
 
