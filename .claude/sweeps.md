@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Touch and stylus input on the canvas (a second finger, a pinch, a resting palm, a cancelled touch; whose samples a stroke takes) | 2027-01-01 | touch.ts, pen-input.ts, event.ts (abandonPress), ext-cutter.ts (cancel) | |
 | The side panel's text fields (ID, group label, frame name, Image URL, font settings: when a value is committed, focus while typing, what a rename keeps linked) | 2027-01-01 | seInput.ts, fieldAutoBlur.ts, TopPanel.ts (setImageURL, attrChanger id), undo.ts (renameElement) | |
 | Turning several objects with the rotate handle (what each is written as, a drag out and back, the turn followed into group resize, move, nudge and a second turn) | 2027-01-01 | event-rotate.ts, model-commands.ts (previewTransforms), event-select.ts (resize release) | |
 | Light / dark theme (the Preferences choice, the toggle button, a host setting the class, surfaces mounted outside the editor root) | 2027-01-01 | themeUtil.ts, ext-theme-toggle.ts, MainMenu.ts (theme), EyedropperActionMenu.ts, addToShapeLibrary.ts (dialog theme) | |

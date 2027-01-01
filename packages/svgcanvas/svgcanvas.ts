@@ -763,7 +763,6 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     container.append(this.svgroot)
     // The actual element that represents the final output SVG element.
     this.svgContent = this.svgdoc.createElementNS(NS.SVG, 'svg') as unknown as SVGSVGElement
-    touchInit(this)
     clearSvgContentElement(this)
     // Current `draw.Drawing` object.
     this.randIdsMode = draw.RandomizeModes.LET_DOCUMENT_DECIDE // set by randomizeIds()
@@ -771,6 +770,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
 
     // Created before the core inits so their document/window listeners can use its signal.
     this.destroyAbort = new AbortController()
+    touchInit(this)
     this.frames = createFrames(this)
     // The editor's interaction state on the drawing, as CSS outside it (roadmap R11): only the layers that take presses do
     // (the current one, or every one in All Layers mode); the in-group dimming is marked by `draw.ts`.

@@ -228,9 +228,18 @@ export default defineFeature({
         if (active) cancel()
         removePreviewPath()
       },
+      // A press taken back (a pinch, a lost focus) takes only its own vertex: the line the clicks before it placed stays.
+      // Leaving the tool drops the line (`deactivate`).
       cancel (ctx) {
         toolCtx = ctx
-        if (active) cancel()
+        if (!active) return
+        if (!drawing) {
+          cancel()
+          return
+        }
+        if (pulling) points.pop()
+        pulling = null
+        updatePreviewPath()
       },
 
       pointerDown (ctx, ev) {

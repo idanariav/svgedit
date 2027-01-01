@@ -218,7 +218,7 @@
 | `text-style.ts` | Styling the text: the characters selected while a text is edited, or the whole selected text; and the spacing and box of a text (leading, paragraph spacing, indent, inset, columns, fitting the box) |
 | `text-wrap.ts` | Greedy line breaking for area text |
 | `tool-registry.ts` | Tool contract: `svgCanvas.registerTool({ id, pointerDown, pointerMove, pointerUp, … })` |
-| `touch.ts` | Http://ross.posterous.com/2008/08/19/iphone-touch-events-in-javascript/ |
+| `touch.ts` | Touch on the canvas: a finger or a stylus drives the editor as the mouse does (synthetic mouse events), and on a touch shell two fingers pinch and pan |
 | `transaction.ts` | Undo transactions: `begin → (mutate freely / preview) → commit \| cancel` |
 | `transform-each.ts` | Transform Each: scale, move, rotate and reflect every selected object about **its own** reference point (one of nine points of its own bounding box), optionally with a random amount per object and optionally on copies |
 | `transform-origin.ts` | CSS transforms on loaded content, restated as the `transform` attribute: a `transform-origin` is folded into it and a flat CSS `transform` is rewritten in its syntax |

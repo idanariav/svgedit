@@ -348,14 +348,6 @@ ext-opensave's Save branch use `showSourceEditor()`. Latent in it: `attributeCha
 `value`, so reopening after Cancel keeps the abandoned text in the box (Save would apply it), and "Toggle dynamic size"
 overwrites typed edits. Fix both if it is ever given a way in; otherwise delete it. Small.
 
-## Pinch on a touch shell commits the stroke the first finger started (2026-12-31, Pencil sweep)
-
-`core/touch.ts` "aborts" the first finger's gesture when the second lands by sending a `mouseup` with no coordinates, which
-is a release at the window's top-left corner: with the Pencil armed in tablet mode a pinch leaves a long stray path to that
-corner (seen with synthetic `TouchEvent`s). Other drawing modes get the same release. Fix: roll the gesture back
-(`cancelGesture`) instead of releasing it, after checking how each built-in mode that is not on the gesture session
-abandons a press.
-
 ## A Pencil Shift / Alt straight line ignores grid snapping (2026-12-31, Pencil sweep)
 
 `core/pencil-tool.ts` takes `rawX` / `rawY` for the line's ends, as for a freehand stroke. VectorCraft keeps freehand ends

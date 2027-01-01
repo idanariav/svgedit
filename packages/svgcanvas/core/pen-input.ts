@@ -9,6 +9,9 @@
  * `ev.samples`; a tool never listens for pointer events itself. Pressure and tilt are only reported for a pen: a mouse
  * reports 0.5 while a button is down and a finger a made-up value, which would thin every line drawn with them.
  *
+ * A stroke's samples are one pointer's, as its mouse events are (`touch.ts`): while it is down, what other contacts
+ * report (a resting palm, a second finger) is not part of it. A stylus outranks whatever landed before it.
+ *
  * `getCoalescedEvents` is not Baseline: it is feature-detected, and without it each pointer event is its own sample.
  *
  * @module pen-input
@@ -82,14 +85,24 @@ export const createPenInput = (target: EventTarget, signal?: AbortSignal): PenIn
     if (buffer.length > MAX_BUFFER) buffer = buffer.slice(-MAX_BUFFER)
   }
 
+  /** The pointer whose stroke this is, while it is down. */
+  let owner: { id: number, type: string } | null = null
+  const owns = (pe: PointerEvent): boolean => !owner || owner.id === pe.pointerId
+
   const onDown = (e: Event): void => {
     const pe = e as PointerEvent
+    const outranks = pe.pointerType === 'pen' && owner?.type !== 'pen'
+    // a second primary pointer of the same type cannot be: the owner's release never arrived
+    const stale = pe.isPrimary && pe.pointerType === owner?.type
+    if (!owns(pe) && !outranks && !stale) return
+    owner = { id: pe.pointerId, type: pe.pointerType }
     buffer = []
     state = stateOf(pe)
     buffer.push(sampleOf(pe))
   }
   const onMove = (e: Event): void => {
     const pe = e as PointerEvent
+    if (!owns(pe)) return
     state = stateOf(pe)
     // a hover (nothing pressed, a pen not touching) is not part of any stroke
     if (pe.buttons === 0 && !(pe.pointerType === 'pen' && pe.pressure > 0)) {
@@ -102,6 +115,14 @@ export const createPenInput = (target: EventTarget, signal?: AbortSignal): PenIn
   const opts = { passive: true, capture: true, signal } as AddEventListenerOptions
   target.addEventListener('pointerdown', onDown, opts)
   target.addEventListener('pointermove', onMove, opts)
+  // the release may land anywhere
+  const onUp = (e: Event): void => {
+    if (owner?.id === (e as PointerEvent).pointerId) owner = null
+  }
+  for (const on of [target, window]) {
+    on.addEventListener('pointerup', onUp, opts)
+    on.addEventListener('pointercancel', onUp, opts)
+  }
 
   return {
     take () {

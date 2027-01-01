@@ -93,10 +93,23 @@ describe('touch adapter', () => {
 
     expect(mouseDown).toBe(0)
 
+    // one finger presses and moves; a contact that never pressed moves nothing
+    svgroot.dispatch('touchstart', {
+      type: 'touchstart',
+      touches: [{ identifier: 3 }],
+      changedTouches: [{ target, identifier: 3, clientX: 1, clientY: 2 }],
+      preventDefault: vi.fn()
+    })
+    svgroot.dispatch('touchmove', {
+      type: 'touchmove',
+      changedTouches: [{ target, identifier: 4, clientX: 9, clientY: 10 }],
+      preventDefault: vi.fn()
+    })
+    expect(mouseMove).toBe(0)
     svgroot.dispatch('touchmove', {
       type: 'touchmove',
       changedTouches: [
-        { target, clientX: 9, clientY: 10, screenX: 11, screenY: 12 }
+        { target, identifier: 3, clientX: 9, clientY: 10, screenX: 11, screenY: 12 }
       ],
       preventDefault: vi.fn()
     })
@@ -144,6 +157,7 @@ describe('touch adapter', () => {
     // Canvas B must still translate an ordinary single touch.
     let mouseMove = 0
     target.addEventListener('mousemove', () => { mouseMove++ })
+    otherRoot.dispatch('touchstart', { type: 'touchstart', touches: [pt], changedTouches: [pt], preventDefault: vi.fn() })
     otherRoot.dispatch('touchmove', {
       type: 'touchmove',
       touches: [pt],
@@ -171,5 +185,39 @@ describe('touch adapter', () => {
     expect(workarea.scrollTop).toBe(90)
     expect(zoomAtPoint).toHaveBeenCalledWith(1, 70, 10)
     raf.mockRestore()
+  })
+
+  const finger = (target, identifier, x, extra) => ({ target, identifier, clientX: x, clientY: 0, screenX: x, screenY: 0, ...extra })
+  const setup = (shell) => {
+    const root = createSvgRoot()
+    const target = document.createElement('div')
+    root.closest = () => ({ classList: { contains: () => shell } })
+    root.dispatchEvent = (e) => target.dispatchEvent(e)
+    const abandonPress = vi.fn()
+    initTouch({ svgroot: root, abandonPress, getZoom: () => 1, zoomAtPoint: vi.fn() })
+    const seen = []
+    for (const type of ['mousedown', 'mousemove', 'mouseup']) target.addEventListener(type, (e) => seen.push(`${type} ${e.clientX}`))
+    const send = (type, changed, touches) => root.dispatch(type, { type, changedTouches: changed, touches, preventDefault: vi.fn() })
+    return { target, send, seen, abandonPress }
+  }
+
+  it('lets a stylus take over from a resting palm, and ignores the palm while it presses', () => {
+    const { target, send, seen, abandonPress } = setup(true)
+    const palm = finger(target, 1, 900)
+    const stylus = finger(target, 2, 10, { touchType: 'stylus' })
+    send('touchstart', [palm], [palm])
+    send('touchstart', [stylus], [palm, stylus])
+    expect(abandonPress).toHaveBeenCalledWith('stylus landed')
+    send('touchmove', [finger(target, 1, 901)], [palm, stylus])
+    send('touchmove', [finger(target, 2, 20, { touchType: 'stylus' })], [palm, stylus])
+    send('touchend', [stylus], [palm])
+    expect(seen).toEqual(['mousedown 900', 'mouseup 900', 'mousedown 10', 'mousemove 20', 'mouseup 10'])
+  })
+
+  it('takes a new press when the last one never ended', () => {
+    const { target, send, seen } = setup(false)
+    send('touchstart', [finger(target, 1, 1)], [finger(target, 1, 1)])
+    send('touchstart', [finger(target, 2, 5)], [finger(target, 2, 5)])
+    expect(seen).toEqual(['mousedown 1', 'mousedown 5'])
   })
 })

@@ -4,6 +4,7 @@
  * @license MIT
  * @copyright 2011 Jeff Schiller
  */
+import { hideRubberBandBox } from './marquee-view.ts'
 import {
   cleanupElement,
   releasePreviewPointer
@@ -58,6 +59,8 @@ export interface EventApi {
   // View
   /** Zoom to `zoomlevel`, keeping the point under (clientX, clientY) fixed. */
   zoomAtPoint(zoomlevel: number, clientX: number, clientY: number): void
+  /** Take back the press that is on: it ends with nothing drawn or moved (a pinch, a touch the system cancelled). */
+  abandonPress(why: string): void
   /** What a click at the pointer would select (the hover outline); null for nothing, a grip or outside Select. */
   pressTargetUnder(evt: MouseEvent): Element | null
   /** The E key during a marquee: take what the other rule would (touching / enclosed). False when no marquee is under way. */
@@ -280,9 +283,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     } catch (err) {
       logPress('pointer-up', evt)
       logError('mouseUpEvent failed; resetting drag state', err, 'event')
-      svgCanvas.cancelGesture('error')
-      svgCanvas.setStarted(false)
-      svgCanvas.stretch.cancel()
+      abandonPress('error')
     } finally {
       // A release always ends the gesture (core/gesture-session.ts): one its handler did not commit is rolled back. A right-button
       // release is not the gesture's own (it began with the primary button) and leaves it be.
@@ -295,6 +296,15 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
   const DBLCLICK_MODES = new Set(['select', 'textedit', 'pathedit'])
   /** The mode the latest press began in (a finished path's release switches to select before the dblclick arrives). */
   let pressMode = 'select'
+
+  const abandonPress = (why: string): void => {
+    svgCanvas.cancelGesture(why)
+    svgCanvas.setStarted(false)
+    svgCanvas.stretch.cancel()
+    // the Zoom tool's box is no gesture's
+    const box = svgCanvas.getRubberBox()
+    if (box) hideRubberBandBox(box)
+  }
 
   const mouseUpEventImpl = (evt: MouseEvent): void => {
     evt.preventDefault()
@@ -997,6 +1007,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     mouseOutEvent,
     DOMMouseScrollEvent,
     zoomAtPoint,
+    abandonPress,
     invertMarquee: eventSelect.invertMarquee,
     pressTargetUnder
   }

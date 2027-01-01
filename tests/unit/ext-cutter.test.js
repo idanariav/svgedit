@@ -273,14 +273,20 @@ describe('ext-cutter', () => {
     expect(svgCanvas.cutShapes).not.toHaveBeenCalled()
   })
 
-  it('a cancelled gesture (Escape, an error) tears the line down and forgets it', () => {
+  it('a press taken back (a pinch, a lost focus) takes only its own vertex', () => {
     click(100, 100)
     click(150, 80)
-    tool.cancel(ctx)
+    tool.pointerDown(ctx, ev(200, 100))
+    tool.cancel(ctx) // the gesture was cancelled: no release follows
 
-    expect(overlay.querySelector('#cutter_preview_line')).toBeNull()
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    expect(svgCanvas.cutShapes).not.toHaveBeenCalled()
+    expect(svgCanvas.cutShapes).toHaveBeenCalledWith([{ x: 100, y: 100 }, { x: 150, y: 80 }])
+  })
+
+  it('a first press taken back starts no line', () => {
+    tool.pointerDown(ctx, ev(100, 100))
+    tool.cancel(ctx)
+    expect(overlay.querySelector('#cutter_preview_line')).toBeNull()
   })
 
   it('the preview is a tool overlay, never in the drawing', () => {
