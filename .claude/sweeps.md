@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Command buttons and menu rows (`command=` views of a registry command: click dispatch, greying, what a refused one shows) | 2027-01-01 | commandBinding.ts, seMenuItem.ts, commands.ts (refreshEnablement) | 5497f76c |
 | New Document (`tool_clear`, `svgCanvas.clear()`: the blank page's size and zoom, what is carried over from the drawing before, the current paint) | 2027-01-01 | clear.ts, current-paint.ts, ext-opensave.ts (New) | 91864596 |
 | Matching palette (the eyedropper's generator and its dialog: what it claims about contrast, the two formats, the contrast field, the modal) | 2027-01-01 | generatePalette.ts, oklchColor.ts, paletteObjectives.ts, PaletteDialog.ts | fef87c05 |
 | Fonts a drawing asks for (the font picker's write, embedding on export and re-export, the missing-font warning, a file opened on another machine) | 2027-01-01 | font-use.ts, Editor.ts (warnMissingFonts), topPanelContext.ts (font note) | 0776894c |
