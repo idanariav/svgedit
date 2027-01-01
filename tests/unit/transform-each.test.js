@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
-  multiply, referenceFraction, resolveAmounts, eachMatrix, decompose, REFERENCE_POINTS
+  multiply, referenceFraction, resolveAmounts, eachMatrix, decompose, REFERENCE_POINTS, transformEach
 } from '../../packages/svgcanvas/core/transform-each.ts'
 
 const apply = (m, x, y) => ({ x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] })
@@ -135,5 +135,14 @@ describe('decompose', () => {
     expect(decompose(multiply(compose({ angle: 30, sx: 1, sy: 1 }), [2, 0, 0, 1, 0, 0]).map((v, i) => (i < 4 ? v : 0)))).not.toBeNull() // rotate after stretch is fine
     expect(decompose(multiply([2, 0, 0, 1, 0, 0], compose({ angle: 30, sx: 1, sy: 1 })))).toBeNull() // stretch after rotate skews
     expect(decompose([0, 0, 0, 1, 0, 0])).toBeNull()
+  })
+})
+
+describe('transformEach', () => {
+  it('refuses a scale of 0 before it copies or writes anything', () => {
+    const canvas = { getSelectedElements: () => [{}], transact: vi.fn() }
+    expect(transformEach(canvas, { scaleH: 0, copy: true })).toEqual([])
+    expect(transformEach(canvas, { scaleV: 0 })).toEqual([])
+    expect(canvas.transact).not.toHaveBeenCalled()
   })
 })

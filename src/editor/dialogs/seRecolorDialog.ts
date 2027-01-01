@@ -187,6 +187,8 @@ export class SeRecolorDialog extends HTMLElement {
   }
 
   open (opts: RecolorOptions): void {
+    // asked for over an open one (a host runs the command again): that one ends first, and its preview goes back
+    if (this.opened) this.dismiss()
     this._opts = opts
     this._picked.clear()
     this._finished = false
@@ -365,7 +367,8 @@ export class SeRecolorDialog extends HTMLElement {
       if (hex) hex.textContent = targets[i]
     })
     this.$ok.disabled = !this._rows.length
-    this._opts?.onChange(this._plan())
+    // not after OK or Cancel: closing blurs the focused field, which fires its `change`
+    if (!this._finished) this._opts?.onChange(this._plan())
   }
 }
 

@@ -6,14 +6,15 @@
  * Grid** (replace one shape with rows × columns of rectangles). The maths lives in
  * `@svgedit/svgcanvas/core/transform-each.js` and `core/split-grid.js`; `se-params-dialog` is only a form.
  *
- * Every edit in a dialog previews the result inside an undo transaction (the previous preview is rolled back
- * first); OK commits it as one undo step, Cancel or Escape rolls it back.
+ * Every edit in a dialog previews the result inside an undo transaction (`dialogPreview`: the previous preview is
+ * rolled back first); OK commits it as one undo step, Cancel or Escape rolls it back.
  *
  * @license Apache-2.0
  */
 import '../../dialogs/seParamsDialog.ts'
 import { splitIntoGrid as splitGrid, canSplitIntoGrid } from '@svgedit/svgcanvas/core/split-grid.ts'
 import { transformEach as transformEachOf } from '@svgedit/svgcanvas/core/transform-each.ts'
+import { dialogPreview } from '@svgedit/svgcanvas/core/transaction.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { placeSection } from '../../panels/panelSections.ts'
 
@@ -54,27 +55,16 @@ export default defineFeature({
  * @param apply runs the operation (inside the preview transaction)
      */
     const openForm = (kind: string, fields: Array<Omit<import('../../dialogs/seParamsDialog.ts').ParamField, 'label'>>, apply: (values: Record<string, unknown>) => void) => {
-      let tx: { commit(): unknown, cancel(): void } | null = null
-      const rollBack = () => {
-        tx?.cancel()
-        tx = null
-      }
+      const preview = dialogPreview(svgCanvas, tr(`${kind}.undo`))
       const label = (key: string) => tr(`${kind}.dialog.${key}`)
       dialogElement().open({
         title: label('title'),
         okLabel: label('ok'),
         cancelLabel: label('cancel'),
         fields: fields.map((f) => ({ ...f, label: label(f.id) })),
-        onChange (values: Record<string, unknown>) {
-          rollBack()
-          tx = svgCanvas.beginTransaction(tr(`${kind}.undo`), { preview: true })
-          apply(values)
-        },
-        onOk () {
-          tx?.commit()
-          tx = null
-        },
-        onCancel: rollBack
+        onChange: (values: Record<string, unknown>) => preview.show(() => apply(values)),
+        onOk: preview.commit,
+        onCancel: preview.cancel
       })
     }
 

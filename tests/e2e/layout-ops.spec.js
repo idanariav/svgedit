@@ -50,6 +50,91 @@ test.describe('Layout tools', () => {
   }, id)
   const center = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
 
+  /** Type into a field of the open dialog with the real keyboard, over what it holds. */
+  const type = async (page, id, text) => {
+    await page.locator(`se-params-dialog #pd_${id}`).focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type(text)
+  }
+  const inTransaction = (page) => page.evaluate(() => window.svgEditor.svgCanvas.inTransaction())
+  const dialogClosed = (page) => expect.poll(() => page.evaluate(() => document.querySelector('se-params-dialog').opened)).toBe(false)
+
+  test('a number of several digits is typed whole: the preview leaves the field focused', async ({ page }) => {
+    const a0 = await box(page, 'a')
+    await select(page, 'a')
+    await run(page, 'tool_transform_each')
+    await type(page, 'scaleH', '250')
+    await expect(page.locator('se-params-dialog #pd_scaleH')).toBeFocused()
+    expect((await box(page, 'a')).w).toBeCloseTo(a0.w * 2.5, 1)
+    await page.keyboard.press('Escape')
+    await dialogClosed(page)
+  })
+
+  for (const end of ['Escape', 'pd_cancel', 'Enter']) {
+    test(`after typing in the form, ${end} leaves no transaction open and later edits are saved`, async ({ page }) => {
+      const a0 = await box(page, 'a')
+      const steps = await undoSize(page)
+      await select(page, 'a')
+      await run(page, 'tool_split_grid')
+      await type(page, 'rows', '12')
+      await type(page, 'rows', '3')
+      if (end === 'pd_cancel') await press(page, end)
+      else await page.keyboard.press(end)
+      await dialogClosed(page)
+      await expect.poll(() => inTransaction(page)).toBe(false)
+      if (end === 'Enter') {
+        expect(await undoSize(page)).toBe(steps + 1)
+        await undo(page)
+      }
+      expect(await undoSize(page)).toBe(steps)
+      expect(await box(page, 'a')).toEqual(a0)
+      await select(page, 'b')
+      await page.evaluate(() => window.svgEditor.svgCanvas.moveSelectedElements(17, 0))
+      expect(await undoSize(page)).toBe(steps + 1)
+      expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSvgString())).toContain('x="317"')
+    })
+  }
+
+  test('an emptied field previews its starting value, not 0', async ({ page }) => {
+    const a0 = await box(page, 'a')
+    const steps = await undoSize(page)
+    await select(page, 'a')
+    await run(page, 'tool_transform_each')
+    await type(page, 'scaleH', '')
+    expect(await box(page, 'a')).toEqual(a0)
+    await page.keyboard.press('Enter')
+    await dialogClosed(page)
+    expect(await box(page, 'a')).toEqual(a0)
+    expect(await undoSize(page)).toBe(steps)
+  })
+
+  test('a scale of 0 % is refused: the object is not flattened out of sight', async ({ page }) => {
+    const a0 = await box(page, 'a')
+    const steps = await undoSize(page)
+    await select(page, 'a')
+    await run(page, 'tool_transform_each')
+    await type(page, 'scaleH', '0')
+    await setField(page, 'copy', true)
+    await press(page, 'pd_ok')
+    expect(await box(page, 'a')).toEqual(a0)
+    expect(await page.evaluate(() => document.querySelectorAll('#svgcontent rect').length)).toBe(3)
+    expect(await undoSize(page)).toBe(steps)
+  })
+
+  test('opening the form again takes the first preview back', async ({ page }) => {
+    const a0 = await box(page, 'a')
+    await select(page, 'a')
+    await run(page, 'tool_transform_each')
+    await type(page, 'moveH', '30')
+    await run(page, 'tool_transform_each')
+    expect(await box(page, 'a')).toEqual(a0)
+    await page.keyboard.press('Escape')
+    await dialogClosed(page)
+    await expect.poll(() => inTransaction(page)).toBe(false)
+    expect(await box(page, 'a')).toEqual(a0)
+  })
+
   test('Transform Each scales every object about its own centre, in one undo step', async ({ page }) => {
     const a0 = await box(page, 'a')
     const b0 = await box(page, 'b')

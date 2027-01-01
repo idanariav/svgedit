@@ -61,6 +61,27 @@ test.describe('Recolor Artwork', () => {
     expect(info.enabled).toBe(true)
   })
 
+  for (const end of ['Escape', 'rc_cancel']) {
+    test(`typing a colour count keeps the field; ${end} then leaves no transaction or preview behind`, async ({ page }) => {
+      const before = await attr(page, 'a', 'fill')
+      const undo0 = await undoSize(page)
+      await recolor(page)
+      const field = page.locator('#se-recolor-dialog #rc_reduce')
+      await field.focus()
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.type('1')
+      await expect(field).toBeFocused()
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.type('2')
+      await expect(field).toHaveValue('2')
+      if (end === 'Escape') await page.keyboard.press(end)
+      else await click(page, end)
+      await expect.poll(() => page.evaluate(() => window.svgEditor.svgCanvas.inTransaction())).toBe(false)
+      expect(await attr(page, 'a', 'fill')).toBe(before)
+      expect(await undoSize(page)).toBe(undo0)
+    })
+  }
+
   test('with nothing selected it recolors the whole drawing, as one undo step', async ({ page }) => {
     await page.evaluate(() => window.svgEditor.svgCanvas.clearSelection())
     const undo0 = await undoSize(page)

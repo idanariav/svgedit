@@ -212,6 +212,8 @@ export const transformEach = (
   rng: () => number = Math.random
 ): Element[] => {
   if (!svgCanvas.getSelectedElements().filter(Boolean).length) return []
+  // A scale of 0 flattens every object out of sight and out of reach: refused, as VectorCraft does
+  if (params.scaleH === 0 || params.scaleV === 0) return []
   const at = referenceFraction(params.origin)
   let done: Element[] = []
   svgCanvas.transact('Transform each', () => {

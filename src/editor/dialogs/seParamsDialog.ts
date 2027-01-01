@@ -113,6 +113,8 @@ export class SeParamsDialog extends HTMLElement {
   }
 
   open (opts: ParamsOptions): void {
+    // a form asked for over an open one (a host runs the command again) ends that one first: its preview goes back
+    if (this.opened) this.dismiss()
     this._opts = opts
     this._fields = opts.fields
     this._finished = false
@@ -122,7 +124,12 @@ export class SeParamsDialog extends HTMLElement {
     this.$fields.replaceChildren(...opts.fields.map((f) => this._build(f)))
     syncDialogTheme(this)
     this.$dialog.showModal()
-    this._opts.onChange?.(this.values())
+    this._changed()
+  }
+
+  /** Tell the opener of an edit. Not after OK or Cancel: closing blurs the field, which fires its `change`. */
+  _changed (): void {
+    if (!this._finished) this._opts?.onChange?.(this.values())
   }
 
   /** @returns the current value of every field */
@@ -135,7 +142,8 @@ export class SeParamsDialog extends HTMLElement {
       }
       const input = this.$fields.querySelector(`#pd_${f.id}`) as HTMLInputElement | HTMLSelectElement
       if (f.type === 'checkbox') out[f.id] = (input as HTMLInputElement).checked
-      else if (f.type === 'number') out[f.id] = readLength(f.unit, Number(input.value) || 0)
+      // an emptied field (or a lone "-") is no number yet: it stands for where the field started, not for 0
+      else if (f.type === 'number') out[f.id] = input.value === '' ? Number(f.value) : readLength(f.unit, input.value)
       else out[f.id] = input.value
     }
     return out
@@ -185,7 +193,7 @@ export class SeParamsDialog extends HTMLElement {
         grid.append(radio)
       }
       wrap.append(text, grid)
-      wrap.addEventListener('change', () => this._opts?.onChange?.(this.values()))
+      wrap.addEventListener('change', () => this._changed())
       return wrap
     } else {
       control = document.createElement('input')
@@ -197,8 +205,8 @@ export class SeParamsDialog extends HTMLElement {
       wrap.append(text, control)
     }
     control.id = `pd_${f.id}`
-    control.addEventListener('input', () => this._opts?.onChange?.(this.values()))
-    control.addEventListener('change', () => this._opts?.onChange?.(this.values()))
+    control.addEventListener('input', () => this._changed())
+    control.addEventListener('change', () => this._changed())
     return wrap
   }
 }

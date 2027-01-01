@@ -111,6 +111,50 @@ export interface TransactionApi {
   unconfirmedBase(): ModelElement | null
 }
 
+/** The live preview of a dialog with OK and Cancel (`dialogPreview`). */
+export interface DialogPreview {
+  /** Take the last preview back and show `apply`'s instead. */
+  show: (apply: () => void) => void
+  /** Keep what shows, as one undo step. */
+  commit: () => void
+  /** Take the preview back. */
+  cancel: () => void
+}
+
+/**
+ * One preview transaction at a time for a dialog. A `show` that arrives while one is being applied or taken back is
+ * ignored (it is the same form talking back, through a focus or selection event): a second transaction begun there would
+ * nest in the first, and since only one handle is kept, the other would stay open for good, with every later edit
+ * swallowed by it and left out of saves.
+ */
+export const dialogPreview = (canvas: Pick<SvgCanvas, 'beginTransaction'>, label: string): DialogPreview => {
+  let tx: { commit: () => unknown, cancel: () => void } | null = null
+  let busy = false
+  const cancel = (): void => {
+    const shown = tx
+    tx = null
+    shown?.cancel()
+  }
+  return {
+    show (apply) {
+      if (busy) return
+      busy = true
+      try {
+        cancel()
+        tx = canvas.beginTransaction(label, { preview: true })
+        apply()
+      } finally {
+        busy = false
+      }
+    },
+    commit () {
+      tx?.commit()
+      tx = null
+    },
+    cancel
+  }
+}
+
 export const createTransaction = (canvas: SvgCanvas): TransactionApi => {
   const svgCanvas = canvas
   const undoMgr = svgCanvas.undoMgr

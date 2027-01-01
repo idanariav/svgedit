@@ -14,6 +14,7 @@
  */
 import { collectColors, applyColors } from '@svgedit/svgcanvas/core/recolor.ts'
 import { BLEND_ATTR } from '@svgedit/svgcanvas/core/blend-canvas.ts'
+import { dialogPreview } from '@svgedit/svgcanvas/core/transaction.ts'
 import { paintFollowersOf } from '@svgedit/svgcanvas/core/paint-followers.ts'
 import { defineFeature, addFeatureLocale } from '../defineFeature.ts'
 import { placeSection } from '../../panels/panelSections.ts'
@@ -56,11 +57,7 @@ export default defineFeature({
       if (!els.length) return
       const scope = svgCanvas.getSvgContent()
       const uses = collectColors(scope, els)
-      let tx: { cancel: () => void, commit: () => void } | null = null
-      const rollBack = () => {
-        tx?.cancel()
-        tx = null
-      }
+      const preview = dialogPreview(svgCanvas, tr('undo'))
       const labels = Object.fromEntries(DIALOG_LABELS.map((key) => [key, tr(`dialog.${key}`)]))
       const strip = svgEditor.$container?.querySelector('se-palette') as (HTMLElement & { exportColors?: () => string[] }) | null | undefined
       dialogElement().open({
@@ -68,20 +65,17 @@ export default defineFeature({
         labels,
         palette: strip?.exportColors?.() ?? [],
         onChange (plan: Map<string, string>) {
-          rollBack()
-          if (!plan.size) return
-          tx = svgCanvas.beginTransaction(tr('undo'), { preview: true })
-          applyColors(scope, els, plan, () => svgCanvas.getNextId())
-          // a blend's steps follow its keys now, so the preview is what OK keeps
-          for (const g of scope.querySelectorAll('g')) {
-            if (g.hasAttribute(BLEND_ATTR) && els.some((el) => el.contains(g) || g.contains(el))) svgCanvas.refreshBlend(g)
-          }
+          if (!plan.size) return preview.cancel()
+          preview.show(() => {
+            applyColors(scope, els, plan, () => svgCanvas.getNextId())
+            // a blend's steps follow its keys now, so the preview is what OK keeps
+            for (const g of scope.querySelectorAll('g')) {
+              if (g.hasAttribute(BLEND_ATTR) && els.some((el) => el.contains(g) || g.contains(el))) svgCanvas.refreshBlend(g)
+            }
+          })
         },
-        onOk () {
-          tx?.commit()
-          tx = null
-        },
-        onCancel: rollBack
+        onOk: preview.commit,
+        onCancel: preview.cancel
       })
     }
 

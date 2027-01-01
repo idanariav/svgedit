@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Parameter forms with a live preview (Transform Each, Split Into Grid, Recolor: typing in a field, OK / Cancel / Escape, an emptied field or 0, the form asked for twice) | 2027-01-01 | seParamsDialog.ts, seRecolorDialog.ts, ext-layout-ops.ts, ext-recolor.ts, transaction.ts (dialogPreview), fieldAutoBlur.ts | |
 | Live stack (corners or effects under a width profile: transforms, save / load, stroke settings, removing a stage; Join / Cap / Match strokes on a width stroke) | 2027-01-01 | live-stack.ts, taper-stroke.ts (reshapeWidthStroke), elem-get-set.ts (setStrokeAttr) | |
 | Colour dialog drags (the gradient and pattern sliders: a press on the bar, other buttons, touch; the same drags on the colour square, strips, dial, stops and centre; the readout) | 2027-01-01 | Slider.ts, dragPointer.ts, Dial.ts, StopBar.ts, HsvBox.ts (makeDrag), RadialPanel.ts (markers) | |
 | Node editing panel (Average on a turned path, Open / close path, which path's nodes a reused id reaches) | 2027-01-01 | ext-path-edit.ts, path.ts (getPath_), path-node-commands.ts (average, open / close), path-edit.ts (averageAnchors) | |

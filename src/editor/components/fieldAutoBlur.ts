@@ -9,6 +9,9 @@
  *     user leaves it: a pause mid-word must not send the rest of the word to the drawing),
  *   - `blurActiveField` is called on deselection so a field never outlives its
  *     element's selection.
+ * Both leave a field inside an open `<dialog>` alone: it belongs to the dialog, not to the selection. A dialog that
+ * previews by rolling back empties the selection for a moment, and a blur there takes the field from under the typing
+ * (and fires its `change` inside the rollback).
  *
  * @module fieldAutoBlur
  */
@@ -19,12 +22,12 @@ export const FIELD_IDLE_BLUR_MS = 3000
 /**
  * Blur whatever input currently holds focus, descending through shadow roots to
  * reach the real focused node (panel fields live several shadow roots deep).
- * No-op when focus is already on the body.
+ * No-op when focus is already on the body, or in an open dialog.
  */
 export const blurActiveField = (): void => {
   let el = document.activeElement
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
-  if (el && el !== document.body && typeof (el as HTMLElement).blur === 'function') (el as HTMLElement).blur()
+  if (el && el !== document.body && !el.closest('dialog[open]') && typeof (el as HTMLElement).blur === 'function') (el as HTMLElement).blur()
 }
 
 /**

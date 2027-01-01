@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import SvgCanvas from '../../packages/svgcanvas/svgcanvas.ts'
+import { dialogPreview } from '../../packages/svgcanvas/core/transaction.ts'
 import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
 import { setLogSink, setLogLevel, LogLevel } from '../../packages/svgcanvas/common/logger.ts'
 
@@ -49,6 +50,31 @@ describe('undo transactions', () => {
 
   afterEach(() => {
     document.body.textContent = ''
+  })
+
+  describe('dialogPreview', () => {
+    const paint = (fill) => () => rect.setAttribute('fill', fill)
+
+    it('ignores a show that arrives while one is applied or taken back, so nothing is left open', () => {
+      const preview = dialogPreview(canvas, 'Preview')
+      preview.show(paint('#010101'))
+      // the form talking back from inside the apply (a focus or selection event)
+      preview.show(() => { paint('#020202')(); preview.show(paint('#030303')) })
+      expect(rect.getAttribute('fill')).toBe('#020202')
+      preview.cancel()
+      expect(canvas.inTransaction()).toBe(false)
+      expect(rect.getAttribute('fill')).toBe('#f00')
+      expect(undoSize()).toBe(0)
+    })
+
+    it('commits what shows as one step', () => {
+      const preview = dialogPreview(canvas, 'Preview')
+      preview.show(paint('#010101'))
+      preview.show(paint('#020202'))
+      preview.commit()
+      expect(canvas.inTransaction()).toBe(false)
+      expect(undoSize()).toBe(1)
+    })
   })
 
   describe('a domless command (the canvas background: no snapshot holds it)', () => {
