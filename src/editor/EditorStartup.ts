@@ -133,7 +133,6 @@ class EditorStartup {
   topShortcutBadges: ReturnType<typeof initToolShortcutBadges> | undefined
   enableToolCancel: boolean
   /** 'toolbars' while a toolbar field has focus, 'canvas' after */ uiContext: string
-  defaultImageURL: string
   modeEvent: unknown
   /** Messages sent before the extensions finished loading. */ messageQueue: unknown[]
   extensionsAdded: boolean
@@ -361,7 +360,6 @@ class EditorStartup {
 
     const { undoMgr } = this.svgCanvas
     this.exportWindow = null
-    this.defaultImageURL = `${this.configObj.curConfig.imgPath}/logo.svg`
     const zoomInIcon = 'crosshair'
     const zoomOutIcon = 'crosshair'
     this.uiContext = 'toolbars'

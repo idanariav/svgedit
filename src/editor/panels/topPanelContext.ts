@@ -350,12 +350,13 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
               setTimeout(() => { if (topPanel.editor.svgCanvas.getMode() === 'textedit') $req('text').focus() }, 100)
             }
             // text
-          } else if (
-            tagName === 'image' &&
-            topPanel.editor.svgCanvas.getMode() === 'image'
-          ) {
-            topPanel.editor.svgCanvas.setImageURL(topPanel.editor.svgCanvas.getHref(elem) ?? '')
-            // image
+          } else if (tagName === 'image') {
+            const href = topPanel.editor.svgCanvas.getHref(elem) ?? ''
+            if (topPanel.editor.svgCanvas.getMode() === 'image') topPanel.editor.svgCanvas.setImageURL(href)
+            // the field shows this image's address; an embedded picture has none to edit
+            $req('image_url').value = href
+            if (href.startsWith('data:')) topPanel.hideTool('image_url')
+            else topPanel.displayTool('image_url')
           } else if (tagName === 'g' || tagName === 'use') {
             topPanel.displayTool('container_panel')
             const title = topPanel.editor.svgCanvas.getTitle()

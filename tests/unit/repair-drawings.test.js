@@ -16,7 +16,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['unquoted-font-family', 'duplicate-font-face', 'nan-opacity', 'undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'dangling-paint', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['unquoted-font-family', 'duplicate-font-face', 'nan-opacity', 'undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'dangling-paint', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape', 'empty-id'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -557,5 +557,19 @@ describe('repair-drawings: dangling-paint', () => {
     const bad = doc(`${kept}<rect id="b" fill="url(#svg_90)" stroke="url(#svg_91)"/>`)
     expect(repair.run(bad)).toBe(doc(`${kept}<rect id="b" fill="none" stroke="none"/>`))
     expect(repair.run(repair.run(bad))).toBe(repair.run(bad))
+  })
+})
+
+describe('repair-drawings: empty-id', () => {
+  const findings = (svg) => checkDrawing(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement)
+    .filter((f) => f.code === 'empty-id')
+
+  it('takes a blank id off and leaves every other one', () => {
+    const bad = doc('<rect id="" width="1" data-x=\'id=""\'/><rect id="a" width="1"/>')
+    expect(findings(bad)).toHaveLength(1)
+    const out = repairSvg(bad)
+    expect(out.applied).toEqual(['empty-id'])
+    expect(out.source).toBe(doc('<rect width="1" data-x=\'id=""\'/><rect id="a" width="1"/>'))
+    expect(findings(out.source)).toEqual([])
   })
 })

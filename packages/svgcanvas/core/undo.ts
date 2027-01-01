@@ -12,7 +12,7 @@ import type { HistoryCommand } from '../svgcanvas.ts'
 import * as hstry from './history.js'
 import { BBOX_AFFECTING_ATTRS } from './history.js'
 import {
-  attributeValue, getRotationAngle, setHref
+  attributeValue, getRotationAngle, remapReferences, setHref
 } from './dom-utils.ts'
 import { getBBox as utilsGetBBox } from './bbox-utils.ts'
 import { SnapshotHistory } from './snapshot-history.ts'
@@ -63,6 +63,25 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
   const writable = (attr: string, val: string | number): string | number => attr === 'font-family' ? cssFontFamily(String(val)) : val
 
   /**
+   * Give `elem` a new id and point everything that named the old one at it (a text on this path, a connector, a clip, a
+   * paint), so a rename breaks no link. The filter that is `elem`'s own by its name (`{id}_blur`, …) is renamed with it:
+   * left behind, a later element of the old name would take it over.
+   */
+  const renameElement = (elem: Element, newId: string): void => {
+    const oldId = elem.id
+    elem.id = newId
+    if (!oldId) return
+    const idMap: Record<string, string> = { [oldId]: newId }
+    const filter = svgCanvas.getRefElem(elem.getAttribute('filter'))
+    const suffix = filter?.id.startsWith(`${oldId}_`) ? filter.id.slice(oldId.length) : ''
+    if (filter && /^_(blur|fx|shadow|filter)$/.test(suffix) && !svgCanvas.getElement(newId + suffix)) {
+      idMap[filter.id] = newId + suffix
+      filter.id = newId + suffix
+    }
+    remapReferences([svgCanvas.getSvgContent()], idMap)
+  }
+
+  /**
 * This function makes the changes to the elements. It does not add the change
 * to the history stack.
 * @param attr Attribute name
@@ -79,7 +98,7 @@ export const createUndo = (canvas: SvgCanvas): UndoApi => {
       const oldId = elem.id
       if (oldId !== newValue) {
         svgCanvas.clearSelection()
-        elem.id = String(newValue)
+        renameElement(elem, String(newValue))
         svgCanvas.addToSelection([elem], true)
         svgCanvas.call('elementRenamed', { elem, oldId, newId: newValue })
       }

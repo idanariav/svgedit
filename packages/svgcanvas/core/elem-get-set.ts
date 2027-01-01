@@ -32,7 +32,8 @@ interface ZoomAndBBox { zoom: number, bbox: ZoomBox }
 
 /** The members `elem-get-set.ts` gives its canvas. */
 export interface ElemGetSetApi {
-  setImageURL(val: string): void
+  /** Point `target` (the first selected element when not given) at another picture. */
+  setImageURL(val: string, target?: Element): void
   setLinkURL(val: string): void
   setRectRadius(val: number | string): void
   makeHyperlink(url: string): void
@@ -620,9 +621,8 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * a new URL is given.
 * @param val - String with the image URL/path
 */
-  const setImageURLMethod = (val: string): void => {
-    const selectedElements = svgCanvas.getSelectedElements()
-    const elem = selectedElements[0]
+  const setImageURLMethod = (val: string, target?: Element): void => {
+    const elem = target ?? svgCanvas.getSelectedElements()[0]
     if (!elem) { return }
 
     const attrs = {
@@ -656,8 +656,8 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       elem.setAttribute('width', String(img.width))
       elem.setAttribute('height', String(img.height))
 
-      const selector = svgCanvas.selectorManager.requestSelector(elem)
-      selector && selector.resize()
+      // a box is drawn only round what is selected
+      if (svgCanvas.getSelectedElements().includes(elem)) svgCanvas.selectorManager.requestSelector(elem)?.resize()
 
       changed = true
       finalize()

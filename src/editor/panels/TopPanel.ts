@@ -846,44 +846,39 @@ class TopPanel {
   }
 
   /**
-   * Set a selected image's URL.
-   * @function module:SVGthis.setImageURL
+   * Point the selected image at the address typed into its Image URL field. The picture is loaded first: an address that
+   * does not load, or a blank one, leaves the image as it is. It goes to the image the field showed, even when the
+   * selection has moved on by the time it has loaded (leaving the field is how the address is committed).
+   * @param url the new address
    */
   setImageURL (url: string): void {
-    const { $req } = this.editor // container-scoped lookups (see EditorStartup constructor)
     const { editor } = this
+    const { $req, svgCanvas } = editor
+    const [elem] = svgCanvas.getSelectedElements()
+    if (elem?.tagName !== 'image') return
+    const showCurrent = () => {
+      if (svgCanvas.getSelectedElements()[0] !== elem) return
+      const href = svgCanvas.getHref(elem) ?? ''
+      $req('image_url').value = href
+      // an embedded picture has no address to edit
+      if (href.startsWith('data:')) this.hideTool('image_url')
+      else this.displayTool('image_url')
+    }
     if (!url) {
-      url = editor.defaultImageURL
+      showCurrent()
+      return
     }
-    editor.svgCanvas.setImageURL(url)
-    $req('image_url').value = url
-
-    if (url.startsWith('data:')) {
-      // data URI found
-      this.hideTool('image_url')
-    } else {
-      // regular URL
-      const promised = editor.svgCanvas.embedImage(url)
-      // eslint-disable-next-line promise/catch-or-return
-      promised
-        // eslint-disable-next-line promise/always-return
-        .then(
-          () => {
-            // switch into "select" mode if we've clicked on an element
-            editor.svgCanvas.setMode('select')
-            editor.svgCanvas.selectOnly(
-              editor.svgCanvas.getSelectedElements(),
-              true
-            )
-          },
-          error => {
-            logError('error =', error, 'TopPanel')
-            seAlert(editor.i18next.t('tools.no_embed'))
-            editor.svgCanvas.deleteSelectedElements()
-          }
-        )
-      this.displayTool('image_url')
-    }
+    svgCanvas.embedImage(url).then(
+      () => {
+        if (elem.isConnected) svgCanvas.setImageURL(url, elem)
+        showCurrent()
+      },
+      (error: unknown) => {
+        logError('error =', error, 'TopPanel')
+        seAlert(editor.i18next.t('tools.no_embed'))
+        showCurrent()
+      }
+    )
   }
 
   updateTitle (title?: string | undefined) {

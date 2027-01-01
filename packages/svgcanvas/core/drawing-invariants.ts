@@ -215,6 +215,11 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
     if (verdict !== true) add('se-attr-parse', `<${svgContent.localName}> ${attr.name}="${attr.value.slice(0, 60)}": ${verdict}`, svgContent)
   }
 
+  // empty-id: the ID field emptied used to write a blank id, which nothing can name
+  for (const el of all) {
+    if (el.getAttribute('id') === '') add('empty-id', `<${el.localName}> has a blank id`, el)
+  }
+
   // duplicate-id
   const ids = new Map<string, number>()
   for (const el of all) {

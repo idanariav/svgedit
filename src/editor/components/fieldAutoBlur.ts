@@ -5,7 +5,8 @@
  * (see Hotkeys.js). A focused panel field (stroke width, dimensions, …) keeps
  * focus indefinitely after an edit, so tool shortcuts and Delete get swallowed
  * by the input instead of reaching the canvas. These helpers give focus back:
- *   - `attachIdleBlur` blurs a field after a short idle period,
+ *   - `attachIdleBlur` blurs a number field after a short idle period (a text field, `se-input`, keeps focus until the
+ *     user leaves it: a pause mid-word must not send the rest of the word to the drawing),
  *   - `blurActiveField` is called on deselection so a field never outlives its
  *     element's selection.
  *

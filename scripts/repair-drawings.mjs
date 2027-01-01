@@ -513,6 +513,12 @@ export const REPAIRS = [
       const children = kept.match(child)
       return children ? `<${tag}${attrs}>${children.join('')}</${tag}>` : `<${tag}${attrs}/>`
     })
+  },
+  {
+    // Emptying the ID field wrote `id=""` onto the element (checkDrawing's `empty-id`). Takes the blank id off; the editor
+    // names the element again when it needs to.
+    name: 'empty-id',
+    run: (source) => source.replace(/<[a-zA-Z](?:[^<>"']|"[^"]*"|'[^']*')*>/g, (tag) => tag.replace(/\sid=(?:""|'')/, ''))
   }
 ]
 

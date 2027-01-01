@@ -191,11 +191,12 @@ spins are retired). A feature-sized piece of work, not started.
 key and `resolveUnit` (`ext-repeat.ts`) would take them as one repeat's sources. Found by reading; reproduce first. A copy
 would need a fresh key for the copied set. Small.
 
-## A typed text field is one undo step per keystroke (2026-12-24)
+## A number field lets go of the keys after a 3 s pause (2027-01-01)
 
-`se-input` (element id, layer / group title, frame name, image URL, font features) reports on every keyup, so each
-keystroke is its own step. `se-spin-input` folds a visit's keystrokes (`undoMgr.coalesce`); the text field cannot reuse
-that for an id, because the key holds the selected ids and a rename changes them. Small.
+`se-spin-input` blurs itself when left alone (`fieldAutoBlur.ts`), so that Delete and tool keys reach the drawing after
+an edit. A user who pauses mid-number and presses Backspace deletes the selected object instead of a digit (undoable).
+`se-input` no longer does this. Needs a decision: drop the idle blur for number fields too (Enter / Escape and a press
+on the canvas already release them), or keep the handy release. Small.
 
 ## Blend treats a closed two-anchor path as open when pairing (2026-12-25, not reproduced)
 

@@ -259,28 +259,11 @@ class Editor extends EditorStartup {
    *  @lends module:SVGEditor~Actions */
   /** editor shortcuts init */
   setAll (): void {
-    const { $req } = this // container-scoped lookup (see EditorStartup constructor)
-
     // All keyboard-shortcut dispatch (editor-level and component buttons) is
     // owned by the central HotkeyManager. register() installs a single document
     // keydown listener and removes any previously-registered one, so re-init
     // does not stack listeners.
     this.hotkeys.register()
-
-    // Misc additional actions
-
-    // Make 'return' keypress trigger the change event
-    const elements = this.$container.getElementsByClassName('attr_changer') // scoped to this editor
-    Array.from(elements).forEach(function (element) {
-      element.addEventListener('keydown', function (evt) {
-        evt.currentTarget?.dispatchEvent(new Event('change'))
-        evt.preventDefault()
-      })
-    })
-    $req('image_url').addEventListener('keydown', function (evt) {
-      evt.currentTarget?.dispatchEvent(new Event('change'))
-      evt.preventDefault()
-    })
   }
 
   /**

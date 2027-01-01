@@ -1,6 +1,5 @@
 // seInput.ts — `<se-input>` — Text input with icon/label
 import { t } from '../locale.ts'
-import { attachIdleBlur } from './fieldAutoBlur.ts'
 import { takeHostTitle } from './hostTitle.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 
@@ -88,20 +87,26 @@ export class SEInput extends HTMLElement {
     this.$event = new CustomEvent('change')
     this.$input = (this._shadowRoot.querySelector('input') as HTMLInputElement)
     // bound here, not on connect: the toolbars move their controls, and each move would add the listeners again
-    // Only a changed text reports: the browser's change on blur repeats what the keyup reported, by when the selection may
-    // be another one; a key release that edited nothing (Tab, Shift, the Cmd of Cmd+Z) reports nothing.
-    const report = (e: Event) => {
+    // The field holds text (a name, an id, an address): it is committed whole, by Enter or by leaving it, never by the
+    // keystroke, and it keeps focus while the user pauses. A value the app writes meanwhile (the selection changed) drops
+    // what was typed, so it never lands on another object. (VectorCraft's text fields: `events.committed`, `edit_target`.)
+    // Only a changed text reports: a second change of one already reported says nothing.
+    this.$input.addEventListener('change', (e) => {
       e.preventDefault()
-      const typed = (e.target as HTMLInputElement).value
+      const typed = this.$input.value
       if (typed === this._settled) return
       this.value = typed
       this.dispatchEvent(this.$event)
-    }
-    this.$input.addEventListener('change', report)
-    this.$input.addEventListener('keyup', report)
-    // Release focus after a short idle period so tool shortcuts / Delete reach
-    // the canvas instead of being swallowed by this field.
-    attachIdleBlur(this)
+    })
+    // Enter commits and Escape gives up, and both hand the keys back to the drawing; neither is a shortcut there too.
+    this.$input.addEventListener('keydown', (e) => {
+      if ((e.key !== 'Enter' && e.key !== 'Escape') || e.isComposing) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.key === 'Escape') this.$input.value = this._settled
+      else this.$input.dispatchEvent(new Event('change'))
+      this.$input.blur()
+    })
   }
 
   /**

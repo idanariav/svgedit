@@ -61,32 +61,54 @@ describe('se-input', () => {
     expect(el.size).toBe('4')
   })
 
-  it('dispatches a change event and updates value on input change/keyup', () => {
+  it('reports a typed value once, when it is committed and not by the keystroke', () => {
     const el = mountElement('se-input')
     const handler = vi.fn()
     el.addEventListener('change', handler)
 
+    el.$input.value = 'typ'
+    el.$input.dispatchEvent(new KeyboardEvent('keyup', { key: 'p' }))
+    expect(handler).not.toHaveBeenCalled()
     el.$input.value = 'typed'
     el.$input.dispatchEvent(new Event('change'))
-
+    el.$input.dispatchEvent(new Event('change'))
     expect(el.value).toBe('typed')
     expect(handler).toHaveBeenCalledTimes(1)
-
-    el.$input.value = 'typed2'
-    el.$input.dispatchEvent(new Event('keyup'))
-    expect(el.value).toBe('typed2')
-    expect(handler).toHaveBeenCalledTimes(2)
   })
 
-  it('the change a blur adds to a value its keyup already reported reports nothing', () => {
+  it('Enter commits and Escape gives up; both leave the field and stop there', () => {
     const el = mountElement('se-input')
     const handler = vi.fn()
+    const outside = vi.fn()
     el.addEventListener('change', handler)
-    el.$input.value = 'abc'
-    el.$input.dispatchEvent(new Event('keyup'))
+    document.addEventListener('keydown', outside)
+    const press = (key) => el.$input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }))
+
+    el.value = 'old'
+    el.$input.focus()
+    el.$input.value = 'half'
+    press('Escape')
+    expect(el.value).toBe('old')
+    expect(handler).not.toHaveBeenCalled()
+    expect(el.shadowRoot.activeElement).toBe(null)
+
+    el.$input.focus()
+    el.$input.value = 'new'
+    press('Enter')
     expect(handler).toHaveBeenCalledTimes(1)
-    el.$input.dispatchEvent(new Event('change'))
-    expect(handler).toHaveBeenCalledTimes(1)
+    expect(el.shadowRoot.activeElement).toBe(null)
+    expect(outside).not.toHaveBeenCalled()
+    document.removeEventListener('keydown', outside)
+  })
+
+  it('keeps focus however long the typing pauses', () => {
+    vi.useFakeTimers()
+    const el = mountElement('se-input')
+    el.$input.focus()
+    el.$input.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+    vi.advanceTimersByTime(60000)
+    expect(el.shadowRoot.activeElement).toBe(el.$input)
+    vi.useRealTimers()
   })
 
   it('a value the app put in the field is not reported by a later native change', () => {

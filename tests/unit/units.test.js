@@ -80,6 +80,9 @@ describe('units', function () {
     assert.equal(isValidUnit('id', 'newId', document.getElementById('uniqueId')), true)
     assert.equal(isValidUnit('id', 'uniqueId'), false)
     assert.equal(isValidUnit('id', 'uniqueId', document.getElementById('nonUniqueId')), false)
+    // an id names the element in url(#id) and href: blank, spaced or bracketed ones cannot
+    for (const bad of ['', 'my box', 'a)b', '1st', '#x']) assert.equal(isValidUnit('id', bad), false, bad)
+    for (const good of ['_a', 'road-2.b', 'תיבה']) assert.equal(isValidUnit('id', good), true, good)
   })
 
   it('Test svgedit.units.convertUnit()', function () {

@@ -60,7 +60,6 @@ const makeTopPanel = (container, elem, extraSvgCanvas = {}) => {
     $qa,
     selectedElement: elem,
     multiselected: false,
-    defaultImageURL: '',
     configObj: { curConfig: { baseUnit: 'px' } },
     svgCanvas: {
       getRotationAngle: () => 0,
@@ -130,25 +129,26 @@ describe('TopPanel: make_link button visibility (class-selector fix)', () => {
 })
 
 describe('TopPanel: image_url field visibility (class-selector fix)', () => {
-  it('hides image_url for a data URI', () => {
+  const withImage = async (url) => {
     const container = buildContainer()
-    const topPanel = makeTopPanel(container, null)
+    const image = createSvgEl('image')
+    let href = './old.png'
+    const topPanel = makeTopPanel(container, image, {
+      getSelectedElements: () => [image],
+      getHref: () => href,
+      setImageURL: (next) => { href = next },
+      embedImage: () => Promise.resolve()
+    })
+    topPanel.setImageURL(url)
+    await Promise.resolve()
+    return container.querySelector('.image_url').style.display
+  }
 
-    topPanel.setImageURL('data:image/png;base64,AAAA')
-
-    expect(container.querySelector('.image_url').style.display).toBe('none')
+  it('hides image_url for a data URI', async () => {
+    expect(await withImage('data:image/png;base64,AAAA')).toBe('none')
   })
 
-  it('shows image_url for a regular URL', () => {
-    const container = buildContainer()
-    const topPanel = makeTopPanel(container, null, {
-      embedImage: () => Promise.resolve(),
-      setMode: () => {},
-      selectOnly: () => {}
-    })
-
-    topPanel.setImageURL('https://example.com/image.png')
-
-    expect(container.querySelector('.image_url').style.display).not.toBe('none')
+  it('shows image_url for a regular URL', async () => {
+    expect(await withImage('https://example.com/image.png')).not.toBe('none')
   })
 })

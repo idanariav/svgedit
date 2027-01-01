@@ -186,7 +186,7 @@ Plus [common attributes](#common-attributes-all-shapes). **No x/y panel** (text 
 |------------|-------------|---------------|-------|
 | `image_width` | `width` | `width` | px |
 | `image_height` | `height` | `height` | px |
-| `image_url` | `image_url` | `href` / `xlink:href` | URL text input |
+| `image_url` | `image_url` | `href` / `xlink:href` | Linked pictures only (hidden for an embedded `data:` one). Committed by Enter or leaving the field; an address that does not load, or a blank one, leaves the image as it is |
 | `tool_trace_image` | — | — | **Convert to editable SVG** button — vectorizes the raster into editable `<path>`s with the pure tracer in `core/trace/` (`dialogs/traceImage.ts` + `se-trace-dialog`); not an attribute editor |
 
 Plus [common attributes](#common-attributes-all-shapes) including **x/y position**.
@@ -315,7 +315,7 @@ These controls are always available when any element is selected.
 
 | Control ID | SVG Attribute / Property | Range |
 |------------|--------------------------|-------|
-| `elem_id` | `id` | Free text |
+| `elem_id` | `id` | An unused XML name (a blank or spaced one is refused). A rename takes along what names the element (`url(#id)`, `href`, `se:` id attributes, its own `{id}_blur` / `_fx` filter), one undo step |
 | `elem_class` | `class` | **`<se-class-select>`** style-preset picker (not free text). Scope-filtered dropdown of saved classes + save/update popover + delete. Picking a class **stamps the preset's captured attributes inline** onto the selection (one undo step) and tags `class="<name>"`. Does **not** go through `attrChanger` — see `seClassSelect.ts` / `classLibrary.ts` |
 | `angle` | `transform: rotate(…)` | −180 to 180°, step 5 |
 | `blur` | `filter: blur(…)` | 0–100, step 5 (multiplied ×10 to compute σ) |

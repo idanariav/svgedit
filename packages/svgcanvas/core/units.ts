@@ -196,7 +196,8 @@ export const createUnits = (elementContainer: ElementContainer): Units => {
     }
     if (attr === 'id') {
       // if we're trying to change the id, make sure it's not already present in the doc
-      // and the id value is valid.
+      // and the id value is valid: an XML name, so `url(#id)` and `href` can name it (a blank or spaced one cannot be)
+      if (!/^[\p{L}_][\p{L}\p{M}\p{N}_.-]*$/u.test(val)) return false
 
       let result = false
       // because getElement() can throw an exception in the case of an invalid id

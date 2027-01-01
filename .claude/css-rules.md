@@ -141,6 +141,8 @@ The host is `display: flex; flex-direction: column; align-items: stretch`, so th
 - **Arc quick-pick chips** (`svgedit.css`): `.arc_field` (flex column) wraps the arc `se-spin-input` and a `.arc_presets` row of `.arc_preset` buttons (22 px, `--field-bg` / `--field-border`, hover → accent).
 
 ### `se-input`, `se-select` ([seInput.ts](../src/editor/components/seInput.ts), [seSelect.ts](../src/editor/components/seSelect.ts))
+`se-input` reports `change` only when the text is committed (Enter, or leaving the field; Escape gives it up), so a
+consumer gets one whole value and one undo step. It never blurs itself while the user pauses.
 The same single-field + stacked-label treatment as `se-spin-input` (`.top-label` + `.field`, same hover and `focus-within` states). The native `<input>` / `<select>` is transparent and fills the field; `se-select` is `appearance: none` with a built-in `.chev` chevron at the right edge. A `src` icon is a leading glyph only when there is no `label`.
 
 ### `se-font-select` ([seFontSelect.ts](../src/editor/components/seFontSelect.ts))
