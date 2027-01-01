@@ -3,6 +3,7 @@ import { t } from '../locale.ts'
 import { fetchSvgEl } from './svgIconLoader.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { requireOwnerEditor } from '../domScope.ts'
+import { takeHostTitle } from './hostTitle.ts'
 
 const template = document.createElement('template')
 template.innerHTML = `
@@ -115,7 +116,7 @@ export class SeListItem extends HTMLElement {
         this._loadIcon(newValue)
         break
       case 'title':
-        this.$menuitem.setAttribute('title', t(newValue))
+        if (!takeHostTitle(this, newValue)) this.$menuitem.setAttribute('title', t(newValue))
         break
       case 'img-height':
         // handled in _loadIcon via the attr at load time

@@ -5,6 +5,7 @@ import { fetchSvgEl } from './svgIconLoader.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { ownerEditor, requireOwnerEditor } from '../domScope.ts'
 import { onCommandClick } from './commandBinding.ts'
+import { takeHostTitle } from './hostTitle.ts'
 
 const template = document.createElement('template')
 template.innerHTML = `
@@ -137,6 +138,8 @@ export class ToolButton extends HTMLElement {
     if (oldValue === newValue) return
     switch (name) {
       case 'title':
+        if (!takeHostTitle(this, newValue)) this._syncTooltip()
+        break
       case 'tip-detail':
       case 'disabled-reason':
         this._syncTooltip()
@@ -176,7 +179,8 @@ export class ToolButton extends HTMLElement {
    */
   _syncTooltip () {
     const title = this.getAttribute('title')
-    if (title === null) return
+    // none, or held back while the pointer is on the component: the tooltip drawn last stays
+    if (!title) return
     const text = boundTooltipText(t(title), this.getAttribute('shortcut'), ownerEditor(this)?.hotkeys, this.id)
     const reason = this.disabled ? this.getAttribute('disabled-reason') : null
     // `tip-detail`: a second line about what the button would do now ("Next: Corner radius" under Undo)

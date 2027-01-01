@@ -1,6 +1,7 @@
 // seText.ts — `<se-text>` — themed text label driven by its `text` / `value` attributes
 import { t } from '../locale.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
+import { takeHostTitle } from './hostTitle.ts'
 const template = document.createElement('template')
 template.innerHTML = `
   <style>
@@ -47,7 +48,7 @@ export class SeText extends HTMLElement {
         this.$div.textContent = t(newValue)
         break
       case 'title':
-        this.$div.setAttribute('title', t(newValue))
+        if (!takeHostTitle(this, newValue)) this.$div.setAttribute('title', t(newValue))
         break
       case 'style':
         this.$div.style = newValue

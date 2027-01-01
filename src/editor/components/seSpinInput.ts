@@ -6,6 +6,7 @@ import { attachIdleBlur } from './fieldAutoBlur.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { ownerEditor, requireOwnerEditor } from '../domScope.ts'
 import { showLength, readLength } from '../displayUnits.ts'
+import { takeHostTitle } from './hostTitle.ts'
 
 // Press-and-hold auto-repeat: first repeat after HOLD_DELAY_MS, then every
 // HOLD_INTERVAL_MS until the mouse is released or the limit is reached.
@@ -266,7 +267,7 @@ export class SESpinInput extends HTMLElement {
     if (oldValue === newValue) return
     switch (name) {
       case 'title':
-        {
+        if (!takeHostTitle(this, newValue)) {
           const shortcut = this.getAttribute('shortcut')
           this.$div.setAttribute('title', tooltipText(t(newValue), shortcut))
         }

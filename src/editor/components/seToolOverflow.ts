@@ -6,6 +6,7 @@ import { requireOwnerEditor } from '../domScope.ts'
 import { dismissOnOutsidePress, placeBeside } from './popoverPlacement.ts'
 import { OTHER_CATEGORY, TOOL_CATEGORIES } from '../toolCategories.ts'
 import { toolLabel } from './seFlyingButton.ts'
+import { takeHostTitle } from './hostTitle.ts'
 
 /**
  * `<se-tool-overflow>` — the left panel's "Additional tools" drawer.
@@ -206,7 +207,7 @@ export class ToolOverflow extends HTMLElement {
     if (oldValue === newValue) return
     switch (name) {
       case 'title':
-        this.$button.setAttribute('title', t(newValue))
+        if (!takeHostTitle(this, newValue)) this.$button.setAttribute('title', t(newValue))
         break
       case 'opened':
         this.$overall.classList.toggle('open', Boolean(newValue))

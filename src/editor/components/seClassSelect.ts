@@ -13,6 +13,7 @@ import {
 } from '../classLibrary.ts'
 import { adoptPaints, classValue, paintServersOf, stampClass } from '../classApply.ts'
 import { ownerEditor, requireOwnerEditor } from '../domScope.ts'
+import { takeHostTitle } from './hostTitle.ts'
 
 /**
  * Replacement for the old free-text class input. Presents the saved class
@@ -316,6 +317,7 @@ class SeClassSelect extends HTMLElement {
     document.addEventListener('click', this.handleClose, { signal: this._globalAbort.signal })
     const label = this.getAttribute('label')
     if (label) this.$label.textContent = t(label)
+    takeHostTitle(this, this.getAttribute('title'))
     const title = this.getAttribute('title')
     if (title) this.$select.setAttribute('title', t(title))
     this._loadIcons()

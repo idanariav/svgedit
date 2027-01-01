@@ -5,6 +5,7 @@ import { fetchSvgEl } from './svgIconLoader.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { ownerEditor, requireOwnerEditor } from '../domScope.ts'
 import { dismissOnOutsidePress, placeBeside } from './popoverPlacement.ts'
+import { takeHostTitle } from './hostTitle.ts'
 
 /**
  * A tool's name for a menu row: its command's label, else its title, without the usage hint some carry (a bracketed
@@ -218,7 +219,7 @@ export class FlyingButton extends HTMLElement {
     if (oldValue === newValue) return
     switch (name) {
       case 'title':
-        this._syncTooltip()
+        if (!takeHostTitle(this, newValue)) this._syncTooltip()
         break
       case 'pressed':
         this.$overall.classList.toggle('pressed', newValue !== null)
@@ -328,7 +329,7 @@ export class FlyingButton extends HTMLElement {
       return
     }
     const title = this.getAttribute('title')
-    if (title === null) return
+    if (!title) return
     this.$button.setAttribute('title', boundTooltipText(t(title), this.getAttribute('shortcut'), ownerEditor(this)?.hotkeys, this.id))
   }
 

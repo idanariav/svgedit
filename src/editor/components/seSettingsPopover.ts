@@ -1,6 +1,7 @@
 // seSettingsPopover.ts — `SeSettingsPopover` — shared base for the seven toolbar-button-plus-popover settings components below (incl
 import { fetchSvgEl } from './svgIconLoader.ts'
 import { requireOwnerEditor } from '../domScope.ts'
+import { takeHostTitle } from './hostTitle.ts'
 
 /**
  * @class SeSettingsPopover
@@ -103,7 +104,7 @@ export class SeSettingsPopover extends HTMLElement {
   attributeChangedCallback (name: string, oldValue: string | null, newValue: string | null): void {
     if (name === 'src' && newValue && newValue !== oldValue) {
       this._loadIcon(newValue)
-    } else if (name === 'title' && newValue && newValue !== oldValue) {
+    } else if (name === 'title' && newValue && newValue !== oldValue && !takeHostTitle(this, newValue)) {
       this.$trigger.setAttribute('title', newValue)
     }
   }

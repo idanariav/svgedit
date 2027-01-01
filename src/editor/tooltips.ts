@@ -2,9 +2,10 @@
 /**
  * Hover tooltips for the editor chrome: a short-delay replacement for the browser's native `title` tooltip, which waits
  * about a second (longer on some platforms) and sometimes never shows. Components keep authoring a plain `title`
- * attribute; while the pointer rests on an element that has one, the text is held back (so the native tooltip cannot
- * also appear) and drawn in a single bubble that comes up after `DELAY` ms, or at once while moving between neighbouring
- * tools. The `title` is put back when the pointer leaves.
+ * attribute; while the pointer rests on an element that has one, the text is held back and drawn in a single bubble that
+ * comes up after `DELAY` ms, or at once while moving between neighbouring tools. The `title` is put back when the pointer
+ * leaves. Held back means left **empty**, not removed: the browser shows the title of the nearest ancestor (shadow roots
+ * crossed) that has one, and an empty one ends that search, so no native tooltip comes up under the bubble.
  * @module tooltips
  */
 
@@ -19,13 +20,14 @@ const MARGIN = 6
  * The element under the pointer (shadow DOM included) that carries a tooltip, innermost first; none over the name of a
  * flyout or drawer row, which is written out.
  * @param root where to stop looking
+ * @param held the element whose title is held back now, which still owns its tooltip
  */
-const tooltipOwner = (e: Event, root: Element): Element | null => {
+const tooltipOwner = (e: Event, root: Element, held: Element | null): Element | null => {
   for (const node of e.composedPath()) {
     if (node === root) break
     // a menu row whose name is written out (`data-label`) needs no tooltip over that name
     if (node instanceof Element && node.hasAttribute('data-label') && node.closest('se-flyingbutton > *, #tools_overflow > *') === node) return null
-    if (node instanceof Element && node.getAttribute('title')) return node
+    if (node instanceof Element && (node === held || node.getAttribute('title'))) return node
   }
   return null
 }
@@ -92,14 +94,14 @@ export const initTooltips = (root: Element, host: Element, signal?: AbortSignal)
 
   const onOver = (e: PointerEvent) => {
     if (e.pointerType === 'touch') return
-    const owner = tooltipOwner(e, root)
+    const owner = tooltipOwner(e, root, anchor)
     if (owner === anchor) return
     const wasShown = shown
     release()
     if (!owner) return
     anchor = owner
     text = owner.getAttribute('title') ?? ''
-    owner.removeAttribute('title')
+    owner.setAttribute('title', '')
     const warm = wasShown || Date.now() - lastClosed < WARM_WINDOW
     timer = setTimeout(show, warm ? WARM_DELAY : DELAY)
   }

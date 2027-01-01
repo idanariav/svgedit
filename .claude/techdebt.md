@@ -380,3 +380,9 @@ The preview filters `#svgcontent` (`colorVision.ts`), which isolates it from the
 Screen or Lighten object over the bare white page shows its own colour instead of white while the preview is on (a
 grayscale drawing's filter does the same). Blends between objects and layers are unaffected. Filtering the page too
 would filter the grips; VectorCraft converts colours in its renderer instead. View only. Small to medium.
+
+## The parts of a component outside its inner box show its name without the key (2027-01-01, tooltips sweep)
+
+A `se-button`'s rounded corners and a spin field's label are the host, not the shadow element that carries the composed
+tooltip, so they show the host's words alone: no shortcut, no `tip-detail`, no disabled reason. Closing it needs each
+component to cover its host with its tooltip, or `tooltips.ts` to know where each component composes it. Small.

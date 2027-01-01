@@ -171,7 +171,7 @@ export class SeColorPicker extends HTMLElement {
         this.setAttribute('title', t(newValue))
         break
       case 'type':
-        this.$label.setAttribute('title', 'config.pick_paint_opavity')
+        this.$label.setAttribute('title', t('config.pick_paint_opavity'))
         break
       case 'config-change_xxx_color':
         this.$label.setAttribute('title', newValue)

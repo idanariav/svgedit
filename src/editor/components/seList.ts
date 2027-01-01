@@ -4,6 +4,7 @@ import { fetchSvgEl } from './svgIconLoader.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { requireOwnerEditor } from '../domScope.ts'
 import type { SeListItem } from './seListItem.ts'
+import { takeHostTitle } from './hostTitle.ts'
 
 const template = document.createElement('template')
 template.innerHTML = `
@@ -260,7 +261,7 @@ export class SeList extends HTMLElement {
     if (oldValue === newValue) return
     switch (name) {
       case 'title':
-        this.$dropdown.setAttribute('title', t(newValue))
+        if (!takeHostTitle(this, newValue)) this.$dropdown.setAttribute('title', t(newValue))
         break
       case 'label':
         this.$label.textContent = t(newValue)

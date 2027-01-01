@@ -25,7 +25,7 @@ describe('tooltips', () => {
 
   it('shows the title text after a short delay and holds the native title back meanwhile', () => {
     over(btn)
-    expect(btn.hasAttribute('title')).toBe(false)
+    expect(btn.getAttribute('title')).toBe('')
     expect(visible()).toBe(false)
     vi.advanceTimersByTime(400)
     expect(visible()).toBe(true)
@@ -106,5 +106,26 @@ describe('tooltips', () => {
     abort.abort()
     expect(host.querySelector('.se-tooltip')).toBeNull()
     expect(btn.getAttribute('title')).toBe('Rectangle (R)')
+  })
+})
+
+describe('tooltips and inherited titles', () => {
+  it('holds a title back as an empty one, so no ancestor title shows natively, and keeps the bubble while moving inside', () => {
+    vi.useFakeTimers()
+    document.body.innerHTML = '<div id="root"><div id="outer" title="Outer"><div id="btn" title="Rectangle (R)"><span id="icon"></span></div></div></div>'
+    const root = document.getElementById('root')
+    const btn = document.getElementById('btn')
+    const ctl = initTooltips(root, root)
+    const over = (el) => el.dispatchEvent(new Event('pointerover', { bubbles: true, composed: true }))
+    over(btn)
+    vi.advanceTimersByTime(400)
+    expect(btn.getAttribute('title')).toBe('')
+    over(document.getElementById('icon'))
+    const tip = root.querySelector('.se-tooltip')
+    expect(tip.dataset.open).toBeDefined()
+    expect(tip.textContent).toBe('Rectangle (R)')
+    ctl.destroy()
+    expect(btn.getAttribute('title')).toBe('Rectangle (R)')
+    vi.useRealTimers()
   })
 })

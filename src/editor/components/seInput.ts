@@ -1,6 +1,7 @@
 // seInput.ts — `<se-input>` — Text input with icon/label
 import { t } from '../locale.ts'
 import { attachIdleBlur } from './fieldAutoBlur.ts'
+import { takeHostTitle } from './hostTitle.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 
 const template = document.createElement('template')
@@ -116,7 +117,7 @@ export class SEInput extends HTMLElement {
     if (oldValue === newValue) return
     switch (name) {
       case 'title':
-        this.$div.setAttribute('title', `${t(newValue)}`)
+        if (!takeHostTitle(this, newValue)) this.$div.setAttribute('title', `${t(newValue)}`)
         break
       case 'src':
         // seInput doesn't typically show an icon; silently ignore

@@ -3,6 +3,7 @@ import { t } from '../locale.ts'
 import { fetchSvgEl } from './svgIconLoader.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 import { ownerEditor } from '../domScope.ts'
+import { takeHostTitle } from './hostTitle.ts'
 const template = document.createElement('template')
 template.innerHTML = `
 <style>
@@ -154,7 +155,7 @@ export class SeSelect extends HTMLElement {
         this._loadIcon(newValue)
         break
       case 'title':
-        this.$select.setAttribute('title', t(newValue))
+        if (!takeHostTitle(this, newValue)) this.$select.setAttribute('title', t(newValue))
         break
       case 'disabled':
         if (newValue === null) {

@@ -22,6 +22,7 @@ import { closestRoot, ownerEditor } from '../domScope.ts'
 import { t } from '../locale.ts'
 import { escapeCloses } from './popoverPlacement.ts'
 import { fetchSvgEl } from './svgIconLoader.ts'
+import { takeHostTitle } from './hostTitle.ts'
 
 const SEARCH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-3.5-3.5"/></svg>'
 const CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 9l6 6 6-6"/></svg>'
@@ -156,7 +157,7 @@ export class SeFontSelect extends HTMLElement {
         this._loadIcon(newVal)
         break
       case 'title':
-        this._trigger?.setAttribute('title', t(newVal))
+        if (!takeHostTitle(this, newVal)) this._trigger?.setAttribute('title', t(newVal))
         break
       case 'options':
         this._labels = newVal === '' ? [] : newVal.split(',').map((o: string) => t(o))

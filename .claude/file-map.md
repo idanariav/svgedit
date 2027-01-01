@@ -364,6 +364,7 @@
 |---|---|
 | `commandBinding.ts` | Lets a component act as a *view* of a registry command: with `command="<id>"` a click runs `editor.commands.run(id)` instead of whatever the host panel would otherwise bind, and the editor keeps the component's… |
 | `fieldAutoBlur.ts` | Release keyboard focus held by panel input fields |
+| `hostTitle.ts` | What an `se-*` element does with its own `title` attribute, which templates write as a locale key |
 | `index.ts` | Imports every custom-element component so that each registers itself |
 | `PaintBox.ts` | `<se-paint-box>` — Fill/stroke paint control |
 | `popoverPlacement.ts` | Places a toolbar popover (a flyout, the Additional tools drawer, the options bar's "⋯") beside or under its button, inside the editor's own box, and closes it on a press elsewhere |

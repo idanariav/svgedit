@@ -2,6 +2,7 @@
 import { tooltipText } from '../Hotkeys.ts'
 import { getIconDataUri } from '../images/iconRegistry.ts'
 import { closestRoot, requireOwnerEditor } from '../domScope.ts'
+import { takeHostTitle } from './hostTitle.ts'
 import { error as logError } from '@svgedit/svgcanvas/common/logger.ts'
 
 /**
@@ -216,7 +217,7 @@ export class ExplorerButton extends HTMLElement {
     if (oldValue === newValue) return
     switch (name) {
       case 'title':
-        {
+        if (!takeHostTitle(this, newValue)) {
           const shortcut = this.getAttribute('shortcut')
           this.$button.setAttribute('title', tooltipText(newValue, shortcut))
         }
