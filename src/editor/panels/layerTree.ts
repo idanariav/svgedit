@@ -322,7 +322,9 @@ export class LayerTree {
   /** The drawing changed: redraw the thumbnails of the rows it touched (all of them when it does not say which). */
   redrawThumbs (changed: Element[]): void {
     const table = this.table
-    if (!table || table.offsetParent === null) return
+    if (!table) return
+    // not on screen, where no thumbnail can be measured: the rows are built again when they are shown
+    if (table.offsetParent === null) { this.sig = ''; this.dirty = true; return }
     for (const tr of this.objectTrs()) {
       const el = tr._el
       if (!changed.length || changed.some((c) => c === el || c.contains(el) || el.contains(c))) this.drawThumb(tr)

@@ -369,6 +369,8 @@ class RightPanel {
   toggleSidePanel (displayFlag?: boolean | undefined) {
     this.editor.$svgEditor.classList.toggle('open', displayFlag)
     this.syncRail()
+    // the object rows are not kept current while the panel is put away: list them once it is on screen
+    if (this.activeTab === 'layers') this.layerTree.refresh()
   }
 
   /** Give every section of the Properties tab the panel it belongs to (`data-panel`), which the flyout filters by. */

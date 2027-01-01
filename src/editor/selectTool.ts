@@ -27,7 +27,8 @@ export const initSelectTool = (editor: EditorInstance): void => {
   let measuring = false
 
   const outline = (el: Element | null): void => {
-    if (el === hovered) return
+    // (the same object again is drawn again when the Layers panel used the outline meanwhile)
+    if (el === hovered && (!el || svgCanvas.objectHighlight.current() === el)) return
     // the Layers panel may be showing a row's object: never take that down
     if (hovered && svgCanvas.objectHighlight.current() === hovered) svgCanvas.objectHighlight.show(null)
     hovered = el

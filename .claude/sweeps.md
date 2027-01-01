@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Object outline on hover and Layers object rows (zoom, edit and undo under the outline; `<use>`; opening the panel; thumbnails) | 2027-01-01 | object-highlight.ts, selectTool.ts (hover), layerTree.ts, RightPanel.ts (toggleSidePanel) | |
 | Grid snapping (what a move, a bake and Ungroup do to a drawing with the grid on; pixel snapping read, unchanged) | 2027-01-01 | snap.ts, snap-settings.ts, placement.ts (gridOffset), model-commands.ts (previewDrag), coords.ts (remapElement) | |
 | Colour dialog solid tab (its sliders, fields and preview; what a key pressed in a popover reaches) | 2027-01-01 | SolidPanel.ts, HsvBox.ts, ColorDialog.ts, domScope.ts (ownsKeyEvent) | ee408920 |
 | Warp live effect and the Distort editor's preview (the object moved, turned or repainted while the editor is open) | 2027-01-01 | warp.ts, ext-live-effects.ts, live-effects.ts (preview) | 845d67d4 |
