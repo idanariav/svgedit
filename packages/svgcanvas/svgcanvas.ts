@@ -100,6 +100,8 @@ import type { RecalculateApi } from './core/recalculate.ts'
 import { createSelect } from './core/select.ts'
 import type { SelectApi } from './core/select.ts'
 import { clearSvgContentElement } from './core/clear.ts'
+import { createCurrentPaint } from './core/current-paint.ts'
+import type { CurrentPaint } from './core/current-paint.ts'
 import { createBooleanOps } from './core/boolean-ops.ts'
 import { createPathOffset } from './core/path-offset.ts'
 import type { PathOffsetApi } from './core/path-offset.ts'
@@ -498,6 +500,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   declare paintLayers: import('./core/paint-layers.ts').PaintLayers
   declare paintPreview: import('./core/paint-preview.ts').PaintPreview
   declare swatches: import('./core/swatches.ts').SwatchesApi
+  declare currentPaint: CurrentPaint
   /** The outline of one object drawn above everything, for finding a covered one (`core/object-highlight.ts`). */
   declare objectHighlight: import('./core/object-highlight.ts').ObjectHighlight
   /** The key object of a multi-selection, the reference Align lines the others up to (core/key-object.ts). */
@@ -875,6 +878,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     this.paintLayers = createPaintLayers(this)
     this.paintPreview = createPaintPreview(this)
     this.swatches = createSwatches(this)
+    this.currentPaint = createCurrentPaint(this)
     this.objectHighlight = createObjectHighlight(this)
     this.keyObject = createKeyObject(this)
     this.selectOps = createSelectOps(this)
@@ -1568,6 +1572,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
 
   setCurShape<K extends keyof StyleProps> (key: K, value: StyleProps[K] | null) {
     this.state.style.shape[key] = value as StyleProps[K]
+    if (key === 'fill' || key === 'stroke') this.currentPaint.keep(key, value)
   }
 
   getContentW () {
@@ -1683,6 +1688,12 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     this.clearSelection()
     // clear the svgcontent node
     clearSvgContentElement(this)
+    // the page is the blank one's size, not the last drawing's (the size is cached beside the attributes; updateCanvas
+    // writes it back), and at 100% as a loaded drawing is
+    const [width, height] = this.getCurConfig().dimensions as [number, number]
+    this.contentW = width
+    this.contentH = height
+    this.setZoom(1)
     // create new document
     this.current_drawing_ = new draw.Drawing(this.svgContent, undefined, this.randIdsMode)
     // create empty first layer

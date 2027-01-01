@@ -156,7 +156,7 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
         y1: ev.y,
         x2: ev.x,
         y2: ev.y,
-        stroke: style.stroke,
+        stroke: svgCanvas.currentPaint.use('stroke'),
         'stroke-width': Number(style.stroke_width) === 0 ? 1 : style.stroke_width,
         'stroke-dasharray': style.stroke_dasharray,
         'stroke-linejoin': style.stroke_linejoin,

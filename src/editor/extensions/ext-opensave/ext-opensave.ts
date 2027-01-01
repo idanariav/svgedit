@@ -92,14 +92,12 @@ export default defineFeature({
     svgEditor.workarea.addEventListener('drop', importImage)
 
     const clickClear = async function () {
-      const [x, y] = svgEditor.configObj.curConfig.dimensions
       const ok = await seConfirm(svgEditor.i18next.t('notification.QwantToClear'))
       if (ok === 'Cancel') {
         return
       }
       svgEditor.leftPanel.clickSelect()
       svgEditor.svgCanvas.clear()
-      svgEditor.svgCanvas.setResolution(x, y)
       svgEditor.updateCanvas(true)
       svgEditor.zoomImage()
       svgEditor.rightPanel.populateLayers()

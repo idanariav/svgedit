@@ -160,7 +160,7 @@ export const createPencilTool = (canvas: SvgCanvas, settings: () => PencilSettin
       s.preview = svgCanvas.buildElementFromJson({
         element: 'path',
         curStyles: true,
-        attr: { id: PREVIEW_ID, d, fill: s.settings.fill ? svgCanvas.getColor('fill') : 'none', 'stroke-linecap': 'round', opacity: 0.6 }
+        attr: { id: PREVIEW_ID, d, fill: s.settings.fill ? svgCanvas.currentPaint.use('fill') : 'none', 'stroke-linecap': 'round', opacity: 0.6 }
       })
       if (!s.preview) return
       assignAttributes(s.preview, { 'pointer-events': 'none' })
@@ -251,7 +251,7 @@ export const createPencilTool = (canvas: SvgCanvas, settings: () => PencilSettin
     curStyles: true,
     attr: {
       d,
-      fill: s.settings.fill ? svgCanvas.getColor('fill') : 'none',
+      fill: s.settings.fill ? svgCanvas.currentPaint.use('fill') : 'none',
       'data-freehand': '1'
     }
   })

@@ -16,7 +16,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['unquoted-font-family', 'duplicate-font-face', 'nan-opacity', 'undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['unquoted-font-family', 'duplicate-font-face', 'nan-opacity', 'undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'dangling-paint', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -546,5 +546,16 @@ describe('repair-drawings: fonts', () => {
   it('leaves a quoted or plain family, and other style rules, as they are', () => {
     const good = doc(`<defs>${style(`${face('&#x27;Exo 2&#x27;')}.a{fill:red}`)}</defs><text font-family="&#x27;Exo 2&#x27;">a</text><text font-family="Times New Roman, serif">b</text>`)
     expect(repairSvg(good)).toEqual({ source: good, applied: [] })
+  })
+})
+
+describe('repair-drawings: dangling-paint', () => {
+  const repair = REPAIRS.find((r) => r.name === 'dangling-paint')
+
+  it('turns an editor-made paint that is gone into none, and leaves the ones that paint', () => {
+    const kept = '<defs><linearGradient id="svg_2"/></defs><rect id="a" fill="url(#svg_2)" stroke="url(#imported) red"/><rect fill="url(#theirs)"/>'
+    const bad = doc(`${kept}<rect id="b" fill="url(#svg_90)" stroke="url(#svg_91)"/>`)
+    expect(repair.run(bad)).toBe(doc(`${kept}<rect id="b" fill="none" stroke="none"/>`))
+    expect(repair.run(repair.run(bad))).toBe(repair.run(bad))
   })
 })

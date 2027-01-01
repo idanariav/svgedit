@@ -98,7 +98,7 @@ export default defineFeature({
     const params = () => svgCanvas.getBrushParams() as unknown as Record<string, unknown>
     const kind = (): string => String(params().kind ?? 'calligraphic')
     const paint = (): string => {
-      const c = svgCanvas.getColor('stroke')
+      const c = svgCanvas.currentPaint.use('stroke')
       return c && c !== 'none' ? String(c) : '#000000'
     }
 

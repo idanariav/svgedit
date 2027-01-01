@@ -28,6 +28,7 @@ describe('ext-brush', () => {
       getMode: () => 'brush',
       getBrushParams: () => brushParams,
       getColor: () => '#000000',
+      currentPaint: { use: () => '#000000' },
       getNextId: () => 'brush_1',
       svgroot: document.createElement('div'),
       buildElementFromJson: ({ attr }) => {

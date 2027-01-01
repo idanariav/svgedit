@@ -339,6 +339,17 @@ export const REPAIRS = [
       source.includes(`id="${id}"`) ? attr : '')
   },
   {
+    // A gradient or pattern left as the current paint was written on shapes drawn in a drawing that did not hold it (after
+    // New or Open, or undoing the step that made it; checkDrawing's `dangling-ref`). The paint is lost and already draws
+    // nothing, so it becomes `none`: the picture is unchanged, and the shape can be selected and painted again.
+    name: 'dangling-paint',
+    run: (source) => {
+      const ids = new Set(Array.from(source.matchAll(/\sid="([^"]*)"/g), (m) => m[1]))
+      return source.replace(/<[a-zA-Z](?:[^<>"']|"[^"]*"|'[^']*')*>/g, (tag) =>
+        tag.replace(/(\s(?:fill|stroke)=")url\(#(svg_\d+)\)(")/g, (whole, open, id, close) => ids.has(id) ? whole : `${open}none${close}`))
+    }
+  },
+  {
     // An arrowhead picked for a line that took its stroke from its group was painted fill="null" stroke="null"
     // (checkDrawing's `null-paint`). Both are ignored by every renderer, so dropping them leaves the picture unchanged; the
     // head takes the line's colour at the line's next edit.

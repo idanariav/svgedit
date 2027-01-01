@@ -14,6 +14,7 @@
  */
 
 import { cssFontFamily } from '@svgedit/svgcanvas/core/font-use.ts'
+import { importDefinitions } from '@svgedit/svgcanvas/core/current-paint.ts'
 import { TEXT_ATTRS, nextClassString, type ClassPreset } from './classLibrary.ts'
 import { readStyle, refont, styleObjectOf, styleSourceOf, styleTargetsOf } from './styleCopy.ts'
 import { baseElementOf, type AppearanceSpec } from '@svgedit/svgcanvas/core/paint-layers.ts'
@@ -51,44 +52,11 @@ export const paintServersOf = (canvas: Canvas, preset: ClassPreset): string | un
     : undefined
 }
 
-/** Whether two definitions draw the same thing, whatever they are called. */
-const sameDefinition = (a: Element, b: Element): boolean => {
-  const bare = (el: Element) => {
-    const copy = el.cloneNode(true) as Element
-    copy.removeAttribute('id')
-    // a parsed copy declares its namespaces, the drawing's own node does not
-    for (const attr of Array.from(copy.attributes)) if (attr.name === 'xmlns' || attr.prefix === 'xmlns') copy.removeAttributeNode(attr)
-    return copy
-  }
-  return bare(a).isEqualNode(bare(b))
-}
-
 /** The preset's definitions in this drawing (imported when it has none like them): their saved id to the one here. */
 const importPaintServers = (canvas: Canvas, markup: string): Map<string, string> => {
-  const ids = new Map<string, string>()
   const parsed = new DOMParser().parseFromString(
     `<svg xmlns="${NS.SVG}" xmlns:xlink="${NS.XLINK}" xmlns:se="${NS.SE}">${markup}</svg>`, 'image/svg+xml')
-  const incoming = Array.from(parsed.documentElement.children).map((d) => canvas.getDOMDocument().importNode(d, true) as Element)
-  // dependencies come first, so a definition's own references are already known
-  for (const def of incoming) {
-    const saved = def.getAttribute('id') ?? ''
-    for (const node of [def, ...Array.from(def.querySelectorAll('*'))]) {
-      for (const attr of Array.from(node.attributes)) {
-        const url = PAINT_REF.exec(attr.value)?.[1]
-        const href = attr.localName === 'href' && attr.value.startsWith('#') ? attr.value.slice(1) : undefined
-        if (url && ids.has(url)) attr.value = `url(#${ids.get(url)})`
-        else if (href && ids.has(href)) attr.value = `#${ids.get(href)}`
-      }
-    }
-    const defs = canvas.findDefs()
-    const twin = Array.from(defs.children).find((d) => d.id && sameDefinition(d, def))
-    if (!twin) {
-      def.setAttribute('id', canvas.getNextId())
-      defs.append(def)
-    }
-    ids.set(saved, (twin ?? def).id)
-  }
-  return ids
+  return importDefinitions(canvas, Array.from(parsed.documentElement.children).map((d) => canvas.getDOMDocument().importNode(d, true) as Element))
 }
 
 /**

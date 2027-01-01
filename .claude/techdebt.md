@@ -10,6 +10,13 @@ When adding an entry: say what it is, why it wasn't done now, and roughly
 how big/risky it is. When an item is finally addressed, delete its entry
 (git history keeps the record).
 
+## Leaving Puppet Warp re-dispatches `modeChange` inside itself (2027-01-01, reproduced)
+
+Its `modeChange` listener commits the session, the commit's `changed` reaches `elementChanged`, which re-arms Select with
+`setMode` while the same event object is still being dispatched: `InvalidStateError` in the console (seen leaving it via
+New). `runSteps` catches it and the mode is already right, so nothing visible breaks; the later `modeChange` listeners do
+not hear the inner switch. The fix is to commit after the dispatch, or for `setMode` to make a fresh event.
+
 ## A roll back in the same task as the edit loses node identity (2026-12-31, reproduced)
 
 `SnapshotHistory.render` (`core/snapshot-history.ts`) calls `take()` after `reconcile`, so an element removed earlier in the

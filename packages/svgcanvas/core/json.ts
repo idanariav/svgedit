@@ -126,8 +126,8 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
       const curOpacity = Number(curShape.opacity)
       const opacity = Number.isFinite(curOpacity) ? (curOpacity / 2) : 0.5
       assignAttributes(shape, {
-        fill: curShape.fill,
-        stroke: curShape.stroke,
+        fill: attrs.fill ?? svgCanvas.currentPaint.use('fill'),
+        stroke: attrs.stroke ?? svgCanvas.currentPaint.use('stroke'),
         'stroke-width': curShape.stroke_width,
         'stroke-dasharray': curShape.stroke_dasharray,
         'stroke-linejoin': curShape.stroke_linejoin,
@@ -180,8 +180,8 @@ export const createJson = (canvas: SvgCanvas): JsonApi => {
       const curOpacity = Number(curShape.opacity)
       const opacity = Number.isFinite(curOpacity) ? (curOpacity / 2) : 0.5
       assignAttributes(shape, {
-        fill: curShape.fill,
-        stroke: curShape.stroke,
+        fill: data.attr?.fill ?? svgCanvas.currentPaint.use('fill'),
+        stroke: data.attr?.stroke ?? svgCanvas.currentPaint.use('stroke'),
         'stroke-width': curShape.stroke_width,
         'stroke-dasharray': curShape.stroke_dasharray,
         'stroke-linejoin': curShape.stroke_linejoin,

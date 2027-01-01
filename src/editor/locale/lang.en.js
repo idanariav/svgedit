@@ -623,6 +623,7 @@ export default {
     jump_to: 'Go back (or forward) to this step',
     // A step name is looked up by its slug (`stepSlug`, src/editor/historyLabels.ts); one that is not here is shown as written.
     steps: {
+      add_paint: 'Add paint',
       change_text: 'Edit text',
       change_stroke_width: 'Change stroke-width',
       delete_point: 'Delete point',
