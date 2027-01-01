@@ -40,14 +40,14 @@ test.describe('Tool cursors', () => {
     })
     const move = (x, y) => page.evaluate(([px, py]) => window.svgEditor.automation.pointer([{ kind: 'move', x: px, y: py }]), [x, y])
     const state = () => page.evaluate(() => ({ hint: window.svgEditor.svgCanvas.getCursorHint(), cursor: window.svgEditor.workarea.style.cursor }))
+    // the hover settles once per frame
     await move(400, 400)
-    expect(await state()).toEqual({ hint: null, cursor: 'auto' })
+    await expect.poll(state).toEqual({ hint: null, cursor: 'auto' })
     await move(140, 130)
-    const over = await state()
-    expect(over.hint).toBe('move')
-    expect(over.cursor).toMatch(/^url\(.*\) 16(px)? 16(px)?, crosshair$/)
+    await expect.poll(async () => (await state()).hint).toBe('move')
+    expect((await state()).cursor).toMatch(/^url\(.*\) 16(px)? 16(px)?, crosshair$/)
     await move(400, 400)
-    expect(await state()).toEqual({ hint: null, cursor: 'auto' })
+    await expect.poll(state).toEqual({ hint: null, cursor: 'auto' })
   })
 
   test('a different glyph per tool', async ({ page }) => {

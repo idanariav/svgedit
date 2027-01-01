@@ -62,10 +62,18 @@ export interface EventApi {
   zoomAtPoint(zoomlevel: number, clientX: number, clientY: number): void
   /** Take back the press that is on: it ends with nothing drawn or moved (a pinch, a touch the system cancelled). */
   abandonPress(why: string): void
-  /** What a click at the pointer would select (the hover outline); null for nothing, a grip or outside Select. */
-  pressTargetUnder(evt: MouseEvent): Element | null
+  /** What a press at the pointer would do (the hover outline and cursor); null outside Select or while a press is on. */
+  pressUnder(evt: MouseEvent): HoverPress | null
   /** The E key during a marquee: take what the other rule would (touching / enclosed). False when no marquee is under way. */
   invertMarquee(): boolean
+}
+
+/** What a select-mode press where the pointer is would do. */
+export interface HoverPress {
+  /** what a click would select; null for nothing or a grip (a grip has its own cursor) */
+  target: Element | null
+  /** what a drag would do: move `target` (or the selection), turn the selection (beside a corner grip), or neither */
+  cursor: 'move' | 'rotate' | null
 }
 
 export const createEvent = (canvas: SvgCanvas): EventApi => {
@@ -634,8 +642,8 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
   /**
    * What a select-mode press at `evt` is on: the native hit `hit`, ranked by the press rules (core/press-target.ts: prefer a
    * selected element under it, a stroke within reach, an area text's empty box, the selection's box, Alt's select-behind).
-   * `x` / `y` are the press in the space the drawing is edited in (the entered group's). The press and the hover share it, so
-   * what the hover outlines is what a click would select.
+   * `x` / `y` are the press in document units. The press and the hover share it, so what the hover outlines is what a click
+   * would select.
    */
   const pressTargetFor = (evt: MouseEvent, hit: Element, x: number, y: number): PressTarget => {
     const svgRoot = svgCanvas.getSvgRoot()
@@ -665,8 +673,10 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
           return text ? svgCanvas.getMouseTargetFromNode(text) : null
         },
         inSelectionBox: (sel) => {
+          // the box of an entered group's children is in the group's own space
+          const p = toCurrentGroupLocalPoint(svgCanvas, x, y)
           const bb = svgCanvas.getStrokedBBoxDefaultVisible(sel)
-          return Boolean(bb && x >= bb.x && x <= bb.x + bb.width && y >= bb.y && y <= bb.y + bb.height)
+          return Boolean(bb && p.x >= bb.x && p.x <= bb.x + bb.width && p.y >= bb.y && p.y <= bb.y + bb.height)
         },
         rotateGripAt: () => rotateGripNear(evt.clientX, evt.clientY),
         isOpenPath: isOpenShape
@@ -675,22 +685,48 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
   }
 
   /**
-   * What a click at the pointer would select, for the hover outline: the press rules at `evt`, with no editing context entered
-   * or left. Null outside Select, over the selection's grips or empty canvas, or while a press is on.
+   * The press as the editing context sees it: ranked inside the entered group first, which a press leaves only when it is
+   * on nothing of the group's (so a stroke within reach, the selection's box and its rotate zone work there as they do on
+   * a layer). On an object outside the group the box and the zone do not claim the press. A Ctrl/Cmd press never leaves,
+   * and neither does one in a mask being edited: that is left by Escape or its thumbnail.
    */
-  const pressTargetUnder = (evt: MouseEvent): Element | null => {
+  const pressInContext = (evt: MouseEvent, hit: Element, x: number, y: number): { press: PressTarget, leaves: boolean } => {
+    const press = pressTargetFor(evt, hit, x, y)
+    const group = svgCanvas.getCurrentGroup()
+    if (!group || svgCanvas.getCurrentMode() !== 'select' || spaceHostOf(group) || evt.metaKey || evt.ctrlKey) {
+      return { press, leaves: false }
+    }
+    if (press.target === svgCanvas.selectorManager.selectorParentGroup && press.rule !== 'rotate-zone') return { press, leaves: false }
+    if (press.rule === 'selection-box' || press.rule === 'rotate-zone') {
+      // what is outside the group takes no presses while dimmed (core/draw.ts): ask again without the dimming
+      const resume = svgCanvas.interactionStyle.suspend('context-dim')
+      const under = document.elementFromPoint(evt.clientX, evt.clientY)
+      resume()
+      const content = svgCanvas.getSvgContent()
+      return { press, leaves: !!under && under !== content && content.contains(under) && !group.contains(under) && !Layer.isLayer(under) }
+    }
+    return { press, leaves: press.target !== group && !group.contains(press.target) }
+  }
+
+  /**
+   * What a press at the pointer would do, for the hover outline and the cursor: the press rules at `evt`, with no editing
+   * context entered or left. Null outside Select, while a press is on or Space holds the canvas to pan.
+   */
+  const pressUnder = (evt: MouseEvent): HoverPress | null => {
     if (svgCanvas.getCurrentMode() !== 'select' || svgCanvas.activeGesture() || svgCanvas.gesture.spaceKey) return null
+    const nothing: HoverPress = { target: null, cursor: null }
     const screenToDoc = svgCanvas.frames.screenToDoc()
     if (!screenToDoc) return null
-    const pt = transformPoint(evt.clientX, evt.clientY, screenToDoc)
-    let { x, y } = pt
-    if (isCreateInCurrentGroup(svgCanvas)) ({ x, y } = toCurrentGroupLocalPoint(svgCanvas, x, y))
+    const { x, y } = transformPoint(evt.clientX, evt.clientY, screenToDoc)
     // read from the point, not from `evt.target`: the hover also asks again with the same point when a key changes (Alt)
     let hit = svgCanvas.getMouseTargetFromNode(document.elementFromPoint(evt.clientX, evt.clientY))
-    if (!hit) return null
+    if (!hit) return nothing
     if (hit.tagName === 'a' && hit.childNodes.length === 1) hit = hit.firstChild as Element
-    const { target } = pressTargetFor(evt, hit, x, y)
-    return target === svgCanvas.getSvgRoot() || target === svgCanvas.selectorManager.selectorParentGroup ? null : target
+    const { press, leaves } = pressInContext(evt, hit, x, y)
+    if (press.rule === 'rotate-zone' && !leaves) return { target: null, cursor: 'rotate' }
+    const { target } = press
+    if (leaves || target === svgCanvas.getSvgRoot() || target === svgCanvas.selectorManager.selectorParentGroup) return nothing
+    return { target, cursor: 'move' }
   }
 
   const mouseDownEventImpl = (evt: MouseEvent): void => {
@@ -765,37 +801,25 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       }
     }
 
-    // Exit in-group editing when a click lands outside the current group (empty
-    // canvas or another element). Without this the editor stays trapped in the
-    // group's context after drilling in, so every later click selects an
-    // individual child instead of the whole group — making the group feel
-    // "destroyed". Mirrors Excalidraw, where clicking outside clears
-    // editingGroupId. Clicks on a child inside the group, on its selection grips,
-    // or a Ctrl/Cmd drill-in (handled above) keep the context.
-    // A mask being edited is left by Escape or its thumbnail, not by a press beside its shapes: everything there is
-    // either the masked element (which takes no presses then) or dimmed, and the press deselects or starts a marquee.
-    const curGroup = svgCanvas.getCurrentGroup()
-    if (
-      curGroup && svgCanvas.getCurrentMode() === 'select' && !spaceHostOf(curGroup) &&
-    !evt.metaKey && !evt.ctrlKey &&
-    mouseTarget !== svgCanvas.selectorManager.selectorParentGroup &&
-    mouseTarget !== curGroup && !curGroup.contains(mouseTarget)
-    ) {
+    // What the press is on: the native hit, ranked by the press rules (core/press-target.ts: prefer a selected element under
+    // it, a stroke within reach, an area text's empty box, the selection's box). A press on nothing of the entered group
+    // leaves it (so the editor is not left trapped after a drill-in), and is ranked again outside.
+    const inContext = pressInContext(evt, mouseTarget, x, y)
+    let { press } = inContext
+    if (inContext.leaves) {
       svgCanvas.leaveContext()
       mouseTarget = svgCanvas.getMouseTarget(evt)
+      press = pressTargetFor(evt, mouseTarget, x, y)
     }
 
     // A right-click opens the menu; it is not the tool's press. The tool, the path or text being edited and a drawing in
     // progress stay as they are; what is under the pointer is selected for the menu to act on.
     if (rightClick) {
-      if (!inEditSession()) selectForMenu(pressTargetFor(evt, mouseTarget, x, y).target)
+      if (!inEditSession()) selectForMenu(press.target)
       return
     }
 
-    // What the press is on: the native hit, ranked by the press rules (core/press-target.ts: prefer a selected element under
-    // it, a stroke within reach, an area text's empty box, the selection's box). `clickSelect` is what the release selects
-    // when the press never became a drag (event-select.ts `up`).
-    const press = pressTargetFor(evt, mouseTarget, x, y)
+    // `clickSelect` is what the release selects when the press never became a drag (event-select.ts `up`).
     mouseTarget = press.target
     const clickSelect = press.clickSelect
     pressRule = press.rule
@@ -1021,6 +1045,6 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     zoomAtPoint,
     abandonPress,
     invertMarquee: eventSelect.invertMarquee,
-    pressTargetUnder
+    pressUnder
   }
 }

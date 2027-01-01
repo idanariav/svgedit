@@ -21,8 +21,12 @@ const SYSTEM_CURSORS = {
   text: 'text'
 }
 
-/** Hints that are a system cursor in every tool: a handle to drag, one being dragged, a thing a click picks. */
+/** The cursor of a press that turns the selection: over the rotate grip and just outside a corner grip. */
+export const ROTATE_CURSOR = `url("${getIconDataUri('rotate.svg')}") 12 12, auto`
+
+/** Hints that mean the same in every tool: a handle to drag, one being dragged, a thing a click picks, a turn. */
 const SYSTEM_HINT_CURSORS = {
+  rotate: ROTATE_CURSOR,
   grab: 'grab',
   grabbing: 'grabbing',
   pointer: 'pointer'

@@ -109,8 +109,8 @@ Pencil (`fhpath_continue`), the Width tool (`width_add` on the stroke, `grab` on
 a side handle), the Corners widgets and the Distort corner handles (`grab`, `grabbing` while dragging), the Gradient tool (`grab` on a
 stop or handle, `gradient_add` on the bar where a press adds a stop, `grabbing` while dragging), Blend (`pointer` over a shape or
 blend a click picks), Puppet warp (`grabbing` while a pin is dragged; the legacy hook has no hover, so no `grab` before the press),
-and the select tool's move cursor (`select_move_cursor.svg`: `EditorStartup`'s select-mode mousemove sets `move` over a selectable
-shape or inside the selection's box). Core never touches artwork (layering guard).
+and the select tool's move and turn cursors (`select_move_cursor.svg`, `ROTATE_CURSOR`; `selectTool.ts`'s hover asks
+`svgCanvas.pressUnder` what a drag there would do). Core never touches artwork (layering guard).
 Remaining: Puppet warp's `grab` over a pin needs a hover hook in the legacy extension path; Shape builder (regions under the pointer)
 and the Cutter / Smooth / Eyedropper have no hover hint; Image has no mode, so no cursor; cursors are not shown on touch (tablet) anyway.
 

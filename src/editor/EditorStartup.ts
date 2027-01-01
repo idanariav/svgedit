@@ -17,7 +17,7 @@ import SvgCanvas from '@svgedit/svgcanvas'
 import Rulers from './Rulers.ts'
 import { applyTheme } from './themeUtil.ts'
 import { applyUiMode } from './uiMode.ts'
-import { cursorForMode } from './toolCursors.ts'
+import { cursorForMode, ROTATE_CURSOR } from './toolCursors.ts'
 import { getExtension } from './extensions/extensionRegistry.ts'
 import { setActiveEditor, ownsInput, deepActiveElement, pageTextSelectedOutside, registerEditorRoot } from './domScope.ts'
 import { createPasteFallbackArmer } from './pasteFallbackArmer.ts'
@@ -389,6 +389,8 @@ class EditorStartup {
     this.svgCanvas.bind('exported', this.exportHandler.bind(this))
     this.svgCanvas.bind('contentRemoved', this.contentRemoved.bind(this))
     this.svgCanvas.bind('zoomed', this.zoomChanged.bind(this))
+    // the rotate grip's own cursor (core/select.ts names the property)
+    this.workarea.style.setProperty('--rotate-cursor', ROTATE_CURSOR)
     // A tool says what is under the pointer (a pen end to carry on, a width point): its cursor follows.
     this.svgCanvas.bind('cursorHint', (_win, hint: string | null) => {
       this.cursorHint = hint
@@ -530,36 +532,6 @@ class EditorStartup {
 
       if (evt.type === 'mouseup') { panning = false }
       return false
-    })
-    // Show the move cursor whenever a left-click at the pointer would move
-    // something: over a selectable element (would be selected then moved) or
-    // anywhere inside the current selection's bbox (bbox-drag). Only in select
-    // mode while not already dragging/panning, so it never fights the
-    // drawing/resize/rotate cursors.
-    $req('svgcanvas').addEventListener('mousemove', (evt) => {
-      const canv = this.svgCanvas
-      if (panning || canv.gesture.spaceKey || canv.getStarted() || canv.getMode() !== 'select') { return }
-      const svgRoot = canv.getSvgRoot()
-      const target = canv.getMouseTarget(evt)
-      let movable = target && target !== svgRoot &&
-        target !== canv.selectorManager.selectorParentGroup
-      // Over empty canvas: still movable if the pointer is inside the current
-      // selection's bounding box (matches the bbox-drag behaviour in mouseDown).
-      if (!movable) {
-        const sel = canv.getSelectedElements().filter(Boolean)
-        if (sel.length) {
-          let l = Infinity; let t = Infinity; let r = -Infinity; let b = -Infinity
-          for (const el of sel) {
-            const rect = el.getBoundingClientRect()
-            l = Math.min(l, rect.left); t = Math.min(t, rect.top)
-            r = Math.max(r, rect.right); b = Math.max(b, rect.bottom)
-          }
-          movable = evt.clientX >= l && evt.clientX <= r &&
-            evt.clientY >= t && evt.clientY <= b
-        }
-      }
-      // The 'move' hint swaps in the select tool's move cursor (cursors/select_move_cursor.svg, see toolCursors.js).
-      this.svgCanvas.setCursorHint(movable ? 'move' : null)
     })
     $req('svgcanvas').addEventListener('mousedown', (evt) => {
       this.enableToolCancel = false

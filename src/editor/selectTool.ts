@@ -70,13 +70,19 @@ export const initSelectTool = (editor: EditorInstance): void => {
     measuring = show
   }
 
-  /** Where a click would land, outlined unless it is already selected (its own box says so) or a grip, or nothing. */
+  /**
+   * Where a click would land, outlined unless it is already selected (its own box says so) or a grip, or nothing; and the
+   * cursor for what a drag there would do.
+   */
   const settle = (): void => {
     frame = 0
     const hover = pending
     pending = null
     if (!hover || svgCanvas.getMode() !== 'select' || svgCanvas.activeGesture()) { outline(null); measure({ x: -1, y: -1 }, null); return }
-    const target = svgCanvas.pressTargetUnder(hover.evt)
+    const press = svgCanvas.pressUnder(hover.evt)
+    // a button held without a gesture is a pan or a context menu: the cursor is theirs
+    if (press && !hover.evt.buttons) svgCanvas.setCursorHint(press.cursor)
+    const target = press?.target ?? null
     outline(target && !svgCanvas.getSelectedElements().includes(target) ? target : null)
     if (hover.evt.altKey) measure(hover, target)
     else measure({ x: -1, y: -1 }, null)
@@ -96,17 +102,17 @@ export const initSelectTool = (editor: EditorInstance): void => {
     measure({ x: -1, y: -1 }, null)
   }
 
-  // Alt going down or up changes what is shown (the measures, and which object a click would pick) without the pointer moving
-  const onAlt = (e: KeyboardEvent): void => {
-    if (e.key !== 'Alt' || !last || svgCanvas.getMode() !== 'select') return
-    const alt = e.type === 'keydown'
-    const evt = new MouseEvent('mousemove', { clientX: last.evt.clientX, clientY: last.evt.clientY, altKey: alt, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey })
+  // Alt or Shift going down or up changes what is shown (the measures, which object a click would pick, whether the
+  // selection's box takes a press) without the pointer moving
+  const onModifier = (e: KeyboardEvent): void => {
+    if ((e.key !== 'Alt' && e.key !== 'Shift') || !last || svgCanvas.getMode() !== 'select') return
+    const evt = new MouseEvent('mousemove', { clientX: last.evt.clientX, clientY: last.evt.clientY, altKey: e.altKey, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey })
     schedule({ evt, x: last.x, y: last.y })
   }
   const abort = svgCanvas.destroyAbort?.signal
   svgCanvas.getSvgRoot().ownerDocument.addEventListener('mousedown', stopHover, { capture: true, ...(abort ? { signal: abort } : {}) })
-  window.addEventListener('keydown', onAlt, abort ? { signal: abort } : undefined)
-  window.addEventListener('keyup', onAlt, abort ? { signal: abort } : undefined)
+  window.addEventListener('keydown', onModifier, abort ? { signal: abort } : undefined)
+  window.addEventListener('keyup', onModifier, abort ? { signal: abort } : undefined)
 
   svgCanvas.registerTool({
     id: 'select',

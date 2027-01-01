@@ -9,6 +9,7 @@ When each component was last swept for bugs. A **random** sweep skips any compon
 
 | Component | Last swept | Files | Commits |
 |---|---|---|---|
+| Tool cursors (what the Select cursor promises against what a press does; the rotate grip's cursor; presses inside an entered group) | 2027-01-01 | toolCursors.ts, selectTool.ts (hover), event.ts (pressInContext, pressUnder), select.ts (rotate grip) | |
 | Brush colorization (paint and stroke settings, Copy style and presets on a brushed path; the ways into its group) | 2027-01-01 | brush-colorize.ts, paint-preview.ts (paintLeavesOf), styleCopy.ts (brushed targets) | |
 | Node drags with Shift and the alignment guides (a selected node Shift-dragged, the start node of a closed path, Shift on a curve handle) | 2027-01-01 | path-node-guides.ts, path-actions.ts (node and handle drag) | |
 | Left tool column (categories and slots; who has the keys after a click, a drag or keyboard focus; the shape library's fields inside the column) | 2027-01-01 | toolCategories.ts, toolDragReorder.ts | |

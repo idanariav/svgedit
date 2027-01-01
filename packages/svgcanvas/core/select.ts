@@ -535,7 +535,8 @@ export const createSelect = (canvas: SvgCanvas): SelectApi => {
           r: gripRadius,
           stroke: '#22C',
           'stroke-width': 2,
-          style: `cursor:url(${svgCanvas.curConfig.imgPath}/rotate.svg) 12 12, auto;`
+          // the host gives the artwork (the editor sets it on its work area, toolCursors.ts); no file is fetched
+          style: 'cursor:var(--rotate-cursor, auto);'
         }
       })
       this.selectorGripsGroup.append(this.rotateGrip)

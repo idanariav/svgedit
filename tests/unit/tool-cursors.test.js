@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { cursorForMode as cursorOf } from '../../src/editor/toolCursors.ts'
+import { cursorForMode as cursorOf, ROTATE_CURSOR } from '../../src/editor/toolCursors.ts'
 
 const cursorDir = path.resolve(__dirname, '../../src/editor/images/cursors')
 const read = (mode) => fs.readFileSync(path.join(cursorDir, `${mode}_cursor.svg`), 'utf8')
@@ -81,6 +81,11 @@ describe('tool cursors (cursorForMode)', () => {
       expect(cursorOf(mode, 'grabbing'), mode).toBe('grabbing')
       expect(cursorOf(mode, 'pointer'), mode).toBe('pointer')
     }
+  })
+
+  it('the turn cursor is the same in every tool and carries its artwork (no file for a host to serve)', () => {
+    expect(cursorOf('select', 'rotate')).toBe(ROTATE_CURSOR)
+    expect(ROTATE_CURSOR).toMatch(/^url\("data:image\/svg\+xml;utf8,.+"\) 12 12, auto$/)
   })
 
   it('keeps the system cursors and the default for the select mode', () => {
