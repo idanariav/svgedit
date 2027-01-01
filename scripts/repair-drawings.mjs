@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import LZString from 'lz-string'
 import { retracedLine, withoutIdentityItems, unhashedColor, unscaledOffset, EDITOR_CURSOR_RE } from '../packages/svgcanvas/core/drawing-invariants.ts'
 import { fxRoundingDrift } from '../packages/svgcanvas/core/live-effects.ts'
+import { EMBEDDED_FACE_RE, cssFontFamily } from '../packages/svgcanvas/core/font-use.ts'
 import { init as liveEffectsDistortInit } from '../packages/svgcanvas/core/live-effects-distort.ts'
 import { init as warpInit } from '../packages/svgcanvas/core/warp.ts'
 import { init as distortInit } from '../packages/svgcanvas/core/distort.ts'
@@ -35,6 +36,28 @@ for (const init of [liveEffectsDistortInit, warpInit, distortInit, rotate3dInit]
  * @type {Repair[]}
  */
 export const REPAIRS = [
+  {
+    // The font library wrote a family as it was named, and CSS drops one with a digit-led word (`Press Start 2P`, `Exo 2`):
+    // the text was drawn in another font, and so was an export's @font-face (checkDrawing's `unquoted-font-family`). Quotes it.
+    name: 'unquoted-font-family',
+    run: (source) => source
+      .replace(/<[a-zA-Z](?:[^<>"']|"[^"]*"|'[^']*')*>/g, (tag) => tag.replace(/(\sfont-family=")([^"&]*)(")/, (whole, open, value, close) =>
+        open + cssFontFamily(value) + close))
+      .replace(EMBEDDED_FACE_RE, (rule, family) => family.includes('&') ? rule : rule.replace(family, cssFontFamily(family)))
+  },
+  {
+    // Every export of a file that was exported and opened again added another copy of each embedded font (checkDrawing's
+    // `duplicate-font-face`). Keeps the first copy of each, and drops a <style> left empty. Run after the quoting above.
+    name: 'duplicate-font-face',
+    run: (source) => {
+      const seen = new Set()
+      return source.replace(/(?:\n[ \t]*)?<style\b[^<>]*(?<!\/)>([\s\S]*?)<\/style>/g, (whole, css) => {
+        const kept = css.replace(EMBEDDED_FACE_RE, (face) => seen.has(face) || !seen.add(face) ? '' : face)
+        if (kept === css) return whole
+        return kept.trim() ? whole.replace(css, () => kept) : ''
+      })
+    }
+  },
   {
     // Ungroup (and Duplicate / Copy out of a group) multiplied an opacity written as a percentage by the text, leaving
     // `opacity="NaN"` (checkDrawing's `bad-number`). Every renderer ignores it, so dropping it leaves the picture as drawn.

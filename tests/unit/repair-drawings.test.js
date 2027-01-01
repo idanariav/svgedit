@@ -16,7 +16,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['nan-opacity', 'undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['unquoted-font-family', 'duplicate-font-face', 'nan-opacity', 'undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -525,5 +525,26 @@ describe('repair-drawings: nan-opacity', () => {
     expect(checkDrawing(new DOMParser().parseFromString(bad, 'image/svg+xml').documentElement).map((v) => v.code)).toContain('bad-number')
     expect(repairSvg(bad)).toEqual({ source: fixed, applied: ['nan-opacity'] })
     expect(checkDrawing(new DOMParser().parseFromString(fixed, 'image/svg+xml').documentElement)).toEqual([])
+  })
+})
+
+describe('repair-drawings: fonts', () => {
+  const face = (family) => `@font-face{font-family:${family};font-style:normal;font-weight:normal;src:url(data:font/woff2;base64,AAAA);}`
+  const codes = (source) => checkDrawing(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement).map((v) => v.code)
+  const style = (css) => `<style type="text/css">${css}</style>`
+
+  it('quotes a family CSS drops, keeps one copy of an embedded font and drops the style left empty', () => {
+    const file = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" id="svgcontent">${inner.replace(/<text[\s\S]*/, '')}<g class="layer"><title>L</title>${inner.slice(inner.indexOf('<text'))}</g></svg>`
+    const bad = file(`<defs>\n ${style(face('Exo 2'))}\n ${style(face('Exo 2') + face('Lobster'))}\n ${style(face('Lobster'))}\n </defs><text font-family="Exo 2">a</text>`)
+    expect(codes(bad)).toEqual(['duplicate-font-face', 'duplicate-font-face', 'unquoted-font-family'])
+    const out = repairSvg(bad)
+    expect(out.applied).toEqual(['unquoted-font-family', 'duplicate-font-face'])
+    expect(out.source).toBe(file(`<defs>\n ${style(face("'Exo 2'"))}\n ${style(face('Lobster'))}\n </defs><text font-family="'Exo 2'">a</text>`))
+    expect(codes(out.source)).toEqual([])
+  })
+
+  it('leaves a quoted or plain family, and other style rules, as they are', () => {
+    const good = doc(`<defs>${style(`${face('&#x27;Exo 2&#x27;')}.a{fill:red}`)}</defs><text font-family="&#x27;Exo 2&#x27;">a</text><text font-family="Times New Roman, serif">b</text>`)
+    expect(repairSvg(good)).toEqual({ source: good, applied: [] })
   })
 })

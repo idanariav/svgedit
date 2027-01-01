@@ -24,6 +24,7 @@
  * @license MIT
  */
 
+import { EMBEDDED_FACE_RE, cssFontFamily } from './font-use.ts'
 import SvgPath from 'svgpath'
 import { NS, isForeignNS } from './namespaces.ts'
 import { MAX_GROUP_DEPTH, groupDepth } from './group-depth.ts'
@@ -205,6 +206,7 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
   }
 
   const all = Array.from(svgContent.querySelectorAll('*'))
+  const seenFaces = new Set<string>()
 
   // se-attr-parse on the drawing root itself (descendants are checked in the loop below)
   for (const attr of Array.from(svgContent.attributes)) {
@@ -386,6 +388,23 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
     if (inline && (EDITOR_POINTER_RE.test(inline) || DIMMED_STYLE_RE.test(inline) ||
         (tag === 'g' && el.classList.contains('layer') && LAYER_POINTER_RE.test(inline)))) {
       add('editor-pointer-events', `<${tag}> style="${inline.length > 60 ? inline.slice(0, 60) + '…' : inline}" holds the editor's pointer-events state`, el)
+    }
+
+    // unquoted-font-family: a family CSS cannot read unquoted (`Press Start 2P`): the declaration is dropped and the text is
+    // drawn in the inherited font. The font library once wrote names as they were.
+    const family = el.getAttribute('font-family')
+    if (family && cssFontFamily(family) !== family) {
+      add('unquoted-font-family', `<${tag}> font-family="${family.slice(0, 60)}" is not a CSS font family`, el)
+    }
+
+    // duplicate-font-face: a second copy of an embedded font. Every export of a file that was exported and opened again
+    // once added one.
+    if (tag === 'style') {
+      const faces = el.textContent?.match(EMBEDDED_FACE_RE) ?? []
+      const repeated = faces.filter((face) => seenFaces.size === seenFaces.add(face).size)
+      if (repeated.length) {
+        add('duplicate-font-face', 'an embedded font is held more than once', el.parentElement ?? el)
+      }
     }
 
     // creation-fade: the fade-in of a new shape (an `<animate>` of its opacity, begun from script) saved in the drawing. The

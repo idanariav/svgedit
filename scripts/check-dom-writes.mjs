@@ -34,7 +34,9 @@ const EXEMPT = new Set(['packages/svgcanvas/core/model-render.ts', 'packages/svg
   'packages/svgcanvas/core/width-heads.ts',
   // these rewrite only content on its way in (a load, an import), before the history has it
   'packages/svgcanvas/core/page-frame.ts', 'packages/svgcanvas/core/transform-origin.ts', 'packages/svgcanvas/core/text-space.ts',
-  'packages/svgcanvas/core/percent-opacity.ts'])
+  'packages/svgcanvas/core/percent-opacity.ts',
+  // the fonts of an export go into its copy of the drawing
+  'packages/svgcanvas/core/font-use.ts'])
 const WRITE = /\.(?:setAttribute|setAttributeNS|removeAttribute|removeAttributeNS|append|appendChild|prepend|insertBefore|insertAdjacentElement|removeChild|replaceChild|replaceWith|replaceChildren|before|after)\s*\(|\.remove\s*\(\s*\)/g
 
 /** Count the DOM-writing calls in a source text, comments excluded. */

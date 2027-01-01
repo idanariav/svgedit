@@ -7,6 +7,7 @@
  * @copyright 2010 Alexis Deveria, 2010 Pavol Rusnak, 2010 Jeff Schiller, 2021 OptimistikSAS
  *
  */
+import { cssFontFamily } from './core/font-use.ts'
 import { drawnOpacity, opacityEdits } from './core/group-opacity.ts'
 import { createInteractionStyle, type InteractionStyle } from './core/interaction-style.ts'
 import { createFrames, type Frames } from './core/frames.ts'
@@ -1455,7 +1456,9 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   }
 
   setCurText<K extends keyof StyleProps> (key: K, value: StyleProps[K] | null) {
-    this.state.style.text[key] = value as StyleProps[K]
+    // what a new text takes: a family read from an old drawing or a preset is made valid CSS on the way in
+    const next = key === 'font_family' && typeof value === 'string' ? cssFontFamily(value) : value
+    this.state.style.text[key] = next as StyleProps[K]
   }
 
   setFreehand (key: 'minx' | 'miny' | 'maxx' | 'maxy', value: number) {

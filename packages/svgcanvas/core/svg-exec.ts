@@ -25,7 +25,7 @@ import { PAGE_SCALE_ATTR, getPageScale, setPageScale, outputLength, shiftPage } 
 import { isGrayscaleRoot, GRAYSCALE_FILTER } from './grayscale-drawing.ts'
 import { isGecko } from '../common/browser.ts'
 import { isLayoutSpace } from './text-space.ts'
-import { usedFontFamilies } from './font-use.ts'
+import { embedFonts } from './font-use.ts'
 import { NS, isForeignNS } from './namespaces.ts'
 import * as draw from './draw.ts'
 import { getParents, getClosest } from '../common/util.ts'
@@ -135,42 +135,9 @@ export const createSvgExec = (canvas: SvgCanvas): SvgExecApi => {
  * fonts and would otherwise fall back to a default family).
  * @param svgContent =svgCanvas.getSvgContent()] - The SVG root to embed into
  */
-  const embedUsedFonts = (svgContent: SVGSVGElement = svgCanvas.getSvgContent()): SVGStyleElement | null => {
+  const embedUsedFonts = (svgContent: SVGSVGElement): SVGStyleElement | null => {
     const fonts = svgCanvas.getEncodableFonts()
-    if (!fonts || !Object.keys(fonts).length) return null
-
-    // Every family a text or run names, a stack's later entries too (`"Lobster", cursive` embeds Lobster)
-    const used = new Set(usedFontFamilies(svgContent))
-
-    const faces: string[] = []
-    used.forEach(family => {
-      const base64 = fonts[family]
-      if (base64) {
-      // Unquoted family name + no format() keeps the payload free of XML-special
-      // characters (', ", <, >, &), so it survives serialization without entity
-      // escaping and renders whether the SVG is opened standalone or inlined.
-      // CSS permits multi-word unquoted family names and an optional format().
-        faces.push(
-        `@font-face{font-family:${family};font-style:normal;font-weight:normal;` +
-        `src:url(data:font/woff2;base64,${base64});}`
-        )
-      }
-    })
-    if (!faces.length) return null
-
-    // Find (or create) the <defs> within the supplied root, not the live document.
-    let defs = svgContent.getElementsByTagNameNS(NS.SVG, 'defs')[0]
-    if (!defs) {
-      defs = svgContent.ownerDocument.createElementNS(NS.SVG, 'defs')
-      svgContent.insertBefore(defs, svgContent.firstChild)
-    }
-    const style = svgContent.ownerDocument.createElementNS(NS.SVG, 'style')
-    style.setAttribute('type', 'text/css')
-    // base64 + CSS punctuation contain no XML-special chars, so a text node
-    // serializes intact (createCDATASection is unsupported in HTML documents)
-    style.textContent = faces.join('')
-    defs.appendChild(style)
-    return style
+    return fonts && Object.keys(fonts).length ? embedFonts(svgContent, fonts) : null
   }
 
   // the prefix each other app's namespace is written under, for the drawing being serialized

@@ -6,6 +6,7 @@
  * @license MIT
  */
 
+import { cssFontFamily } from './font-use.ts'
 import { anchorPercent, setStartOffset } from './text-path.ts'
 import { getTextWithNewlines, setMultilineText } from './dom-utils.ts'
 import { isBoldWeight } from './text-style.ts'
@@ -503,7 +504,8 @@ export const createTextAttrs = (canvas: SvgCanvas): TextAttrsApi => {
 * Set the new font family.
 * @param val - String with the new font family
 */
-  const setFontFamilyMethod = (val: string): void => {
+  const setFontFamilyMethod = (name: string): void => {
+    const val = cssFontFamily(name)
     const textElements = getSelectedTextElements()
     svgCanvas.setCurText('font_family', val)
     if (svgCanvas.setTextRangeStyle({ 'font-family': val }, 'Font')) return

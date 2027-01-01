@@ -79,7 +79,7 @@
 | `event-zoom.ts` | Zoom-mode (rubber-band marquee zoom) mouse handlers, extracted from the `zoom` case of `event.js`'s mouseDown/mouseMove/mouseUp switches |
 | `event.ts` | Pointer and wheel dispatch for the canvas: press, move, release and double-click are routed to the per-mode `event-*` handlers, with the debug log and the creation epilogue |
 | `extension-hooks.ts` | Registry of extension hook names, with the payload each one receives |
-| `font-use.ts` | Which fonts a drawing's texts ask for, and whether this machine can draw them: the list the exporter embeds from and the "font is not installed" warning reads |
+| `font-use.ts` | Which fonts a drawing's texts ask for, and whether this machine can draw them: the list the exporter embeds from and the "font is not installed" warning reads, and their `@font-face` rules in an exported file |
 | `frames.ts` | The coordinate frames of the canvas, in one place (roadmap R12): screen (client px), document units (`#svgcontent`'s user space, where layers and the tool overlay live), the space a press draws in (the entered group's,… |
 | `freehand-stroke.ts` | Freehand stroke helpers, DOM-free: what the Pencil, the Brush and the Blob Brush share between the pointer and the path |
 | `fx-frame.ts` | The shared frame of a live effect that spans a group (Free / Perspective Distort, 3D Rotate): eight hidden params on each member's entry (`FRAME_KEYS`) giving the affine map from the member's own coordinates to the… |

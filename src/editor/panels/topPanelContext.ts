@@ -9,7 +9,7 @@ import { refreshToolOptions } from './toolOptionsBar.ts'
 import { updateClipMaskRow } from './clipMaskRow.ts'
 import { updateBlendModeRow } from './blendModeRow.ts'
 import { updateAppearancePanel } from './appearancePanel.ts'
-import { missingFontsOf, stacksOf } from '@svgedit/svgcanvas/core/font-use.ts'
+import { missingFontsOf, parseFontStack, stacksOf } from '@svgedit/svgcanvas/core/font-use.ts'
 import { refreshTextStyles } from './textStyles.ts'
 import { smoothTargets } from '@svgedit/svgcanvas/core/path-simplify.ts'
 
@@ -319,7 +319,10 @@ export const updateContextPanel = (topPanel: import('./TopPanel.ts').default): v
             $req('tool_text_valign').style.display = areaTexts.length ? '' : 'none'
             showTypography(topPanel, areaTexts)
             if (areaTexts.length) $req('tool_text_valign').value = topPanel.editor.svgCanvas.getTextValign(areaTexts[0])
-            $req('tool_font_family').value = elem.getAttribute('font-family') ?? ''
+            // a family quoted for CSS is the picker's plain name
+            const family = elem.getAttribute('font-family') ?? ''
+            const stack = parseFontStack(family)
+            $req('tool_font_family').value = stack.length === 1 ? stack[0] : family
             showFontNote(topPanel, elem)
             // what the text is drawn with: no attribute is `start`, and a parent or a style declaration may set it
             $req('tool_text_anchor').setAttribute('value', getComputedStyle(elem).textAnchor || 'start')

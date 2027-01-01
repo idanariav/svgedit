@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { parseFontStack, fontStacks, usedFontFamilies, isGenericFamily, isFontAvailable, missingFonts } from '../../packages/svgcanvas/core/font-use.ts'
+import { parseFontStack, fontStacks, usedFontFamilies, isGenericFamily, isFontAvailable, missingFonts, cssFontFamily, fontFaceRule, EMBEDDED_FACE_RE } from '../../packages/svgcanvas/core/font-use.ts'
+import { checkDrawing } from '../../packages/svgcanvas/core/drawing-invariants.ts'
+import { adoptPaints } from '../../src/editor/classApply.ts'
 
 const svg = (inner) => {
   const root = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -52,5 +54,46 @@ describe('font-use', () => {
       const root = svg('<text font-family="Nope, Helvetica">a</text><text font-family="Gone, sans-serif">b</text>')
       expect(missingFonts(root)).toEqual(['Gone'])
     })
+  })
+})
+
+describe('cssFontFamily', () => {
+  it('quotes a family CSS cannot read unquoted', () => {
+    expect(cssFontFamily('Press Start 2P')).toBe("'Press Start 2P'")
+    expect(cssFontFamily('Exo 2, cursive')).toBe("'Exo 2', cursive")
+    expect(cssFontFamily('Brygada 1918')).toBe("'Brygada 1918'")
+  })
+
+  it('leaves a valid value as it was written, and one that holds more than names', () => {
+    for (const value of ['Lobster', 'Times New Roman', 'Arial,sans-serif', "'Exo 2', serif", '"Press Start 2P"', '-apple-system', 'var(--x 2)', 'Exo 2 !important', '']) {
+      expect(cssFontFamily(value)).toBe(value)
+    }
+  })
+
+  it('writes a face rule that the embedded-face pattern reads back, old unquoted ones too', () => {
+    const rule = fontFaceRule('Exo 2', 'AAAA')
+    expect(rule).toContain("font-family:'Exo 2';")
+    expect([...rule.matchAll(EMBEDDED_FACE_RE)].map((m) => m[1])).toEqual(["'Exo 2'"])
+    const old = rule.replace("'Exo 2'", 'Exo 2')
+    expect([...old.matchAll(EMBEDDED_FACE_RE)].map((m) => m[1])).toEqual(['Exo 2'])
+  })
+})
+
+describe('checkDrawing font rules', () => {
+  const codes = (inner) => checkDrawing(svg(inner)).map((f) => f.code)
+
+  it('flags a family CSS drops and a second copy of an embedded font', () => {
+    const face = fontFaceRule('Lobster', 'AAAA')
+    const layer = (inner) => `<g class="layer"><title>L</title>${inner}</g>`
+    expect(codes(layer('<text font-family="Exo 2">a</text>'))).toEqual(['unquoted-font-family'])
+    expect(codes(`<defs><style>${face}</style><style>${face}</style></defs>`)).toEqual(['duplicate-font-face'])
+    expect(codes(`<defs><style>${face}</style></defs>${layer('<text font-family="\'Exo 2\'">a</text>')}`)).toEqual([])
+  })
+})
+
+describe('a class preset with a family saved unquoted', () => {
+  it('is applied with it quoted', () => {
+    expect(adoptPaints({}, { name: 'title', attrs: { 'font-family': 'Exo 2', 'font-size': '20' } }).attrs)
+      .toEqual({ 'font-family': "'Exo 2'", 'font-size': '20' })
   })
 })

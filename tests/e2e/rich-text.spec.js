@@ -383,6 +383,88 @@ test.describe('Fonts', () => {
   })
 })
 
+// A font picked from the library must be drawn, on the canvas and in the exported file, whatever its name, and the file
+// must not grow by another copy of the font every time it is exported and opened again.
+test.describe('Embedded fonts', () => {
+  const font = readFileSync(join(process.cwd(), 'tests/e2e/fixtures/fonts/inter-latin.woff2')).toString('base64')
+  const FAMILY = 'Press Start 2P'
+
+  test.beforeEach(async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await page.evaluate(() => {
+      window.svgEditor.configObj.pref('uiMode', 'desktop', true)
+      document.querySelector('.svg_editor')?.classList.remove('ui-tablet')
+    })
+    await setSvgSource(page, `<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><g class="layer"><title>L</title>
+      <text id="t" x="40" y="100" font-size="32" font-family="serif">Hello wWiIlL</text>
+    </g></svg>`)
+    await page.evaluate(async ([family, b64]) => {
+      window.svgEditor.svgCanvas.setEncodableFont(family, b64)
+      const face = new FontFace(family, `url(data:font/woff2;base64,${b64})`)
+      await face.load()
+      document.fonts.add(face)
+      window.svgEditor.svgCanvas.selectOnly([document.getElementById('t')], true)
+    }, [FAMILY, font])
+  })
+
+  const pick = (page) => page.evaluate((family) => {
+    document.getElementById('tool_font_library').dispatchEvent(new CustomEvent('font-pick', { detail: { family } }))
+  }, FAMILY)
+  const exported = (page) => page.evaluate(() => {
+    const canvas = window.svgEditor.svgCanvas
+    canvas.setSvgOption('apply', true)
+    const svg = canvas.svgCanvasToString()
+    canvas.setSvgOption('apply', false)
+    return svg
+  })
+  // the families the file's @font-face rules declare, as CSS reads them (a rule CSS rejects declares none)
+  const declared = (page, svg) => page.evaluate((source) => {
+    const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync([...doc.querySelectorAll('style')].map((s) => s.textContent).join(''))
+    return [...sheet.cssRules].map((r) => r.style.getPropertyValue('font-family').replace(/["']/g, ''))
+  }, svg)
+
+  test('a family with a digit-led word is drawn, shown in the picker and declared in the export', async ({ page }) => {
+    await pick(page)
+    const r = await page.evaluate(() => ({
+      computed: getComputedStyle(document.getElementById('t')).fontFamily,
+      shown: document.getElementById('tool_font_family').value
+    }))
+    expect(r.computed).toContain(FAMILY)
+    expect(r.shown).toBe(FAMILY)
+    expect(await declared(page, await exported(page))).toEqual([FAMILY])
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
+  })
+
+  test('a family read from an old drawing or a class preset is written as CSS reads it', async ({ page }) => {
+    const r = await page.evaluate((family) => {
+      const canvas = window.svgEditor.svgCanvas
+      canvas.setCurText('font_family', family)
+      return canvas.getCurText('font_family')
+    }, FAMILY)
+    expect(r).toBe(`'${FAMILY}'`)
+  })
+
+  test('exporting and opening again keeps one copy of the font, and none once it is no longer used', async ({ page }) => {
+    await pick(page)
+    let svg = await exported(page)
+    for (let i = 0; i < 2; i++) {
+      await setSvgSource(page, svg)
+      svg = await exported(page)
+    }
+    expect(await declared(page, svg)).toEqual([FAMILY])
+    await page.evaluate(() => {
+      const canvas = window.svgEditor.svgCanvas
+      canvas.selectOnly([document.getElementById('t')], true)
+      canvas.setFontFamily('serif')
+    })
+    const without = await exported(page)
+    expect(without).not.toContain('@font-face')
+    expect(without).not.toContain('<style')
+  })
+})
+
 test.describe('Text to outlines', () => {
   const font = readFileSync(join(process.cwd(), 'tests/e2e/fixtures/fonts/inter-latin.woff2')).toString('base64')
 

@@ -13,6 +13,7 @@
  * @module classApply
  */
 
+import { cssFontFamily } from '@svgedit/svgcanvas/core/font-use.ts'
 import { TEXT_ATTRS, nextClassString, type ClassPreset } from './classLibrary.ts'
 import { readStyle, refont, styleObjectOf, styleSourceOf, styleTargetsOf } from './styleCopy.ts'
 import { baseElementOf, type AppearanceSpec } from '@svgedit/svgcanvas/core/paint-layers.ts'
@@ -106,7 +107,8 @@ export const adoptPaints = (canvas: Canvas, preset: ClassPreset): ClassPreset =>
   const attrs: Record<string, string> = {}
   for (const [attr, value] of Object.entries(preset.attrs ?? {})) {
     const next = resolve(value)
-    if (next !== null) attrs[attr] = next
+    // (a preset saved from a text before family names were quoted holds one CSS drops)
+    if (next !== null) attrs[attr] = attr === 'font-family' ? cssFontFamily(next) : next
   }
   const appearance: AppearanceSpec | undefined = preset.appearance && {
     ...preset.appearance,
