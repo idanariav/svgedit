@@ -643,7 +643,8 @@ export class SEPalette extends HTMLElement {
 
   /**
    * Make `hexes` the palette: they take the strip's slots in order (after "none") and the slots left over are taken out, as an editor
-   * does with the remove button. Drawing objects linked to a slot follow its new colour (`slots-change`), as for an edit of one swatch.
+   * does with the remove button: each keeps its colour, so the objects linked to it do not change. Drawing objects linked to a slot
+   * that gets a colour follow it (`slots-change`), as for an edit of one swatch.
    * @param hexes `#rrggbb`
    * @returns how many fit (the strip has a fixed number of slots)
    */
@@ -654,7 +655,10 @@ export class SEPalette extends HTMLElement {
       const next: Overrides = {}
       used.forEach((hex, k) => { next[k + 1] = hex })
       const removed: number[] = []
-      for (let i = used.length + 1; i < DEFAULT_PALETTE.length; i++) removed.push(i)
+      for (let i = used.length + 1; i < DEFAULT_PALETTE.length; i++) {
+        removed.push(i)
+        if (this.isCustomised(i)) next[i] = this._overrides[i]
+      }
       if (removed.length) next[REMOVED_KEY] = removed
       this._overrides = next
     })

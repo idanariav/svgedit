@@ -77,6 +77,17 @@ describe('palette export / import', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY))[1]).toBe('#ff0000')
   })
 
+  it('a slot it takes out keeps its colour, and announces no change', () => {
+    strip._changeColors(() => { strip._overrides[20] = '#123456' })
+    const changes = []
+    strip.addEventListener('slots-change', (e) => changes.push(...e.detail.changes))
+    importPaletteText(editor, 'ff0000\n00ff00')
+    expect(strip.isRemoved(20)).toBe(true)
+    expect(strip.getColor(20)).toBe('#123456')
+    expect(changes.map((c) => c.id)).toEqual(['p1', 'p2'])
+    expect(strip.exportColors()).toEqual(['#ff0000', '#00ff00'])
+  })
+
   it('tells linked objects the slots changed, once, with the old and the new colour', () => {
     const changes = []
     strip.addEventListener('slots-change', (e) => changes.push(...e.detail.changes))

@@ -1,6 +1,6 @@
 /**
  * Palette files: read and write a list of colours as a GIMP / Inkscape / Krita palette (`.gpl`), a plain list of hex colours (`.hex`,
- * `.txt`: one per line, as Lospec writes them) or JSON (an array, or `{ name, colors }`), so a limited palette can be carried between
+ * `.txt`: one per line), a Paint.NET palette (`.txt`, `AARRGGBB`, read only) or JSON (an array, or `{ name, colors }`), so a limited palette can be carried between
  * drawings and vaults, or into another tool. Colours are written as `#rrggbb`; on reading, any CSS colour is accepted and transparent ones
  * are skipped (a palette holds paints, not alpha).
  *
@@ -85,12 +85,27 @@ const readJson = (text: string): PaletteFile => {
   return { name, colors }
 }
 
+const PAINT_NET_HEADER = /^;\s*paint\.net palette/i
+
+/** Paint.NET's `.txt` (the "TXT" download of Lospec): `;` comments, then one `AARRGGBB` per line. */
+const readPaintNet = (text: string): PaletteFile => {
+  const colors: PaletteColor[] = []
+  for (const line of text.split(/\r?\n/)) {
+    // only the opaque ones: a palette holds paints, not alpha
+    const m = /^ff([0-9a-f]{6})$/i.exec(line.trim())
+    const c = m && asColor(m[1])
+    if (c) colors.push(c)
+  }
+  return { name: '', colors }
+}
+
 const readHexList = (text: string): PaletteFile => {
   const colors: PaletteColor[] = []
   // one colour per line, or several separated by commas / spaces; a line that holds a function colour is kept whole
   for (const line of text.split(/\r?\n/)) {
     const t = line.trim().replace(/^[-*]\s+/, '')
-    if (!t || t.startsWith('//') || t.startsWith(';')) continue
+    // a comment: `//`, `;`, or a `#` that no hex colour follows directly (`# Warm gold` names no colour)
+    if (!t || t.startsWith('//') || t.startsWith(';') || /^#(\s|$)/.test(t)) continue
     const whole = asColor(t)
     if (whole) { colors.push(whole); continue }
     // a function colour (`rgb(0 255 0)`) is one token, whatever it holds
@@ -113,6 +128,7 @@ export const readPalette = (text: string, fileName = ''): PaletteFile => {
   const trimmed = body.trimStart()
   let file: PaletteFile
   if (/^GIMP Palette/i.test(trimmed)) file = readGpl(trimmed)
+  else if (PAINT_NET_HEADER.test(trimmed)) file = readPaintNet(trimmed)
   else if (/^[[{]/.test(trimmed) || /\.json$/i.test(fileName)) file = readJson(trimmed)
   else file = readHexList(body)
   if (!file.colors.length) throw new Error('No colours found in this palette file')

@@ -133,7 +133,7 @@
 | `paint-preview.ts` | What a fill or stroke colour reaches, and how a colour being picked is shown before it is applied |
 | `paint-sample.ts` | Paint sampling: the solid colour an element shows at a point, for the eyedropper |
 | `paint.ts` | Fill, stroke, color management |
-| `palette-io.ts` | Palette files: read and write a list of colours as a GIMP / Inkscape / Krita palette (`.gpl`), a plain list of hex colours (`.hex`, `.txt`: one per line, as Lospec writes them) or JSON (an array, or `{ name, colors }`),… |
+| `palette-io.ts` | Palette files: read and write a list of colours as a GIMP / Inkscape / Krita palette (`.gpl`), a plain list of hex colours (`.hex`, `.txt`: one per line), a Paint.NET palette (`.txt`, `AARRGGBB`, read only) or JSON (an… |
 | `paper-utils.ts` | Shared paper.js helpers for the boolean/geometry tools (boolean-ops, cutter, path-offset, shape-builder, taper-stroke, path-simplify) |
 | `paste-elem.ts` | Paste handler |
 | `path-actions.ts` | Path-drawing and path-editing gestures (the Pen, the node editor's mouse handling, node delete / add / align) and the path-data converters |

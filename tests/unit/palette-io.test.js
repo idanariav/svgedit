@@ -32,6 +32,13 @@ describe('readPalette', () => {
     const p = readPalette('# my colours\n\nff0000\n#00ff00\n// skip\n0000FF\n')
     expect(p.colors.map((c) => c.hex)).toEqual(['#ff0000', '#00ff00', '#0000ff'])
   })
+  it('reads a Paint.NET palette, the .txt Lospec downloads: AARRGGBB, opaque ones only', () => {
+    const p = readPalette(';paint.net Palette File\r\n;Palette Name: Two\r\n;Colors: 3\r\nFF1a1c2c\r\n80ff0000\r\nff5D275D\r\n', 'two.txt')
+    expect(p).toEqual({ name: 'two', colors: [{ hex: '#1a1c2c' }, { hex: '#5d275d' }] })
+  })
+  it('a "# " comment line adds no colour, whatever words it holds', () => {
+    expect(readPalette('# Sunset gold and tan\n#\nff0000\n').colors).toEqual([{ hex: '#ff0000' }])
+  })
   it('reads colours separated by commas or spaces, and any CSS syntax', () => {
     const p = readPalette('#f00, rgb(0 255 0) rebeccapurple\nhsl(240 100% 50%)')
     expect(p.colors.map((c) => c.hex)).toEqual(['#ff0000', '#00ff00', '#663399', '#0000ff'])

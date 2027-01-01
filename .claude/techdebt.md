@@ -367,3 +367,9 @@ a button reached with Tab only answers Enter (the menu's rows handle both themse
 the menu trigger, so the fix cannot simply yield to any focused control: it would break Space-drag right after a click.
 Yield only when the focus came from the keyboard (`:focus-visible`), decided for every toolbar control at once. Small.
 
+
+## A hex list line that names its colour adds the named colour too (2027-01-01, palette files sweep)
+
+`readHexList` (`core/palette-io.ts`) reads every token of a line, so `#1a1c2c night blue` imports `#1a1c2c` and `blue`.
+Dropping words after a hex would also drop them from a mixed list (`#fff, black`), which is accepted today; decide which
+reading a line gets. None of Lospec's downloads write names this way.
