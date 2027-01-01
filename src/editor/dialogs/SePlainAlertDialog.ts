@@ -36,10 +36,10 @@ template.innerHTML = `
  * @class SePlainAlertDialog
  * A single-question modal: shows the host element's light-DOM content and a
  * row of choice buttons (one per string in `choices`), resolving via
- * `whenClosed()` to `{ choice }` — the clicked button's label, the choice
- * matching a pressed first-letter key, or (on Escape) nothing, mirroring
- * `keyChoice` being set instead. `choices`/`open()`/`close()`/`opened`/
- * `whenClosed()`/`keyChoice` are the public surface its four consumers
+ * `whenClosed()` to `{ choice }` — the clicked button's label or the choice
+ * matching a pressed first-letter key, and no choice when it is dismissed
+ * (Escape, a back button, `close()`). `choices`/`open()`/`close()`/`opened`/
+ * `whenClosed()` are the public surface its four consumers
  * (seAlertDialog, seConfirmDialog, sePromptDialog, seSelectDialog) use.
  */
 export default class SePlainAlertDialog extends HTMLElement {
@@ -47,7 +47,6 @@ export default class SePlainAlertDialog extends HTMLElement {
   $dialog: HTMLDialogElement
   $buttonContainer: HTMLDivElement
   _choices: string[]
-  keyChoice: string | null
   _pendingResult: { choice: string; } | undefined
   _autoAttached: boolean
   _closeResolvers: ((value: { choice?: string; } | PromiseLike<{ choice?: string; }>) => void)[]
@@ -59,24 +58,22 @@ export default class SePlainAlertDialog extends HTMLElement {
     this.$dialog = (this._shadowRoot.querySelector('dialog') as HTMLDialogElement)
     this.$buttonContainer = (this._shadowRoot.querySelector('#choiceButtonContainer') as HTMLDivElement)
     this._choices = ['OK']
-    this.keyChoice = null
     this._pendingResult = undefined
     this._autoAttached = false
     this._closeResolvers = []
 
-    // Lets the user pick a choice by its initial letter; Escape records a
-    // 'Cancel' keyChoice for callers to fall back on (native showModal()
-    // already closes on Escape on its own).
+    // Lets the user pick a choice by its initial letter. A chord (Cmd/Ctrl+O is Open), a key held since before the
+    // dialog opened or an input method's key is no answer: these dialogs guard what throws the drawing away.
     this.$dialog.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        this.keyChoice = 'Cancel'
-        this._pendingResult = undefined
-        return
-      }
+      if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault() // nor may it press the focused button
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
       const key = e.key.length === 1 && e.key.toLowerCase()
       if (!key) return
       const choice = this._choices.find(c => c[0]?.toLowerCase() === key)
-      if (choice) this.close({ choice })
+      if (!choice) return
+      // closing gives the focus back at once: without this the letter is typed into the field that takes it
+      e.preventDefault()
+      this.close({ choice })
     })
 
     this.$buttonContainer.addEventListener('click', (e) => {
@@ -125,7 +122,6 @@ export default class SePlainAlertDialog extends HTMLElement {
    * this element ad hoc); if auto-attached, it's removed again on close.
    */
   open (): void {
-    this.keyChoice = null
     this._pendingResult = undefined
     if (!this.isConnected) {
       document.body.appendChild(this)

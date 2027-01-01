@@ -7,7 +7,8 @@ const seConfirm = async (text: string, choices?: string[]): Promise<string | und
   dialog.choices = (choices === undefined) ? ['Ok', 'Cancel'] : choices
   dialog.open()
   const response = await dialog.whenClosed()
-  return dialog.keyChoice ?? response.choice
+  // dismissed without an answer, by whatever means, is Cancel: a caller goes on only when told to
+  return response.choice ?? 'Cancel'
 }
 
 window.seConfirm = seConfirm

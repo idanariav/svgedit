@@ -448,3 +448,9 @@ visible refusal, or make `fill-opacity` / `stroke-opacity` run properties. Small
 
 `MobileShell` sets `curShape.stroke` with `setCurShape`, so the (hidden on a phone) Stroke swatch is only refreshed at the
 next selection change. Have it go through `setColor`, or announce `currentPaintChanged`. Tiny.
+
+## A confirm dialog outlives a destroyed editor (2027-01-01, dialog sweep, found by reading)
+
+`seConfirm` / `seAlert` append their dialog to `<body>` and `Editor.destroy()` does not close it, so a host that closes
+the view while a question is open leaves a modal up, and its OK runs New or Open on the dead editor. Not reproduced in a
+host. Dismiss the editor's open questions (as Cancel) from `destroy()`; the dialog needs to know its editor. Small.
