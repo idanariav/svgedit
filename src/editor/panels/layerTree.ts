@@ -27,6 +27,7 @@ import {
 } from '@svgedit/svgcanvas/core/object-state.ts'
 import { fetchSvgEl } from '../components/svgIconLoader.ts'
 import { LayerKeyboard } from './layerKeyboard.ts'
+import { endEditSession } from '../contextBreadcrumb.ts'
 import { isDrag } from '@svgedit/svgcanvas/core/pointer-intent.ts'
 import { displayCopy } from '@svgedit/svgcanvas/core/object-highlight.ts'
 import type { DocumentChangedDetail } from '@svgedit/svgcanvas/core/document-changes.ts'
@@ -367,6 +368,8 @@ export class LayerTree {
     let layer = el.parentNode as Element | null
     while (layer && !c.isLayer(layer)) layer = (layer.parentNode as Element | null)
     if (!layer) return
+    // first, or the edit's own way out leaves the group entered here
+    endEditSession(this.editor)
     const drawing = c.getCurrentDrawing()
     if (drawing.getCurrentLayer() !== layer) {
       c.leaveContext()

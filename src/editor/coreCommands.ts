@@ -13,7 +13,7 @@ import { canPaste, needsSelection, selectedOf } from './commandGates.ts'
 import { alignBoxChild, canBeAlignBox, isAlignBoxMark } from '@svgedit/svgcanvas/core/align-box.ts'
 import type { GroupByMode } from '@svgedit/svgcanvas/core/group-by.ts'
 import { isExpandableGroup, OBJECT_SCOPES, type ObjectScope } from '@svgedit/svgcanvas/core/object-state.ts'
-import { parentContext } from './contextBreadcrumb.ts'
+import { crumbTrail, goToLevel } from './contextBreadcrumb.ts'
 import { CommandError, type ParamSpec } from './commands.ts'
 import { refreshToolOptions } from './panels/toolOptionsBar.ts'
 import { PANEL_IDS, type PanelId } from './panels/panelSections.ts'
@@ -138,13 +138,11 @@ export const registerCoreCommands = (commands: import('./commands.ts').CommandRe
     group: 'Group',
     enabled: (editor) => editor.svgCanvas.getCurrentGroup() ? true : 'No group is being edited',
     run: (editor) => {
-      const canvas = editor.svgCanvas
-      const group = canvas.getCurrentGroup()
+      const group = editor.svgCanvas.getCurrentGroup()
       if (!group) return
       // one level up, to the group around it, or out to the layer
-      const up = parentContext(group, canvas.getCurrentDrawing().getCurrentLayer())
-      if (up) canvas.setContext(up)
-      else canvas.leaveContext()
+      const trail = crumbTrail(group)
+      goToLevel(editor, trail[trail.length - 2].el)
     }
   })
   // Alignment box (core/align-box.ts): the child of a group that align, distribute and smart snapping measure it by.

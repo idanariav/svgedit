@@ -554,10 +554,10 @@ export const createTextActions = (canvas: SvgCanvas): TextActionsApi => {
       svgCanvas.setCurrentMode(relock ? 'text' : 'select')
 
       // Text-editing a text element inside a group is entered implicitly (the
-      // double-click that reaches the text also drills into the group), and
-      // this fork hides the layer/group breadcrumb, so the user has no
-      // indication they're still "inside" that group once done editing. Left
-      // alone, currentGroup (and the siblings dimmed/disabled by setContext())
+      // double-click that reaches the text also drills into the group), so the
+      // user does not think of themselves as "inside" that group once done
+      // editing (the editor ends this edit before it changes level,
+      // contextBreadcrumb.ts). Left alone, currentGroup (and the siblings dimmed/disabled by setContext())
       // stays stuck that way, and the next new shape drawn silently lands
       // inside that stale group instead of the current layer. Mirrors the
       // identical fix in path-actions.js's toSelectMode(). Drawing inside a shape and editing a mask are contexts the user
