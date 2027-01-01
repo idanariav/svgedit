@@ -16,7 +16,7 @@ const repairs = [{ name: 'NaN tspan coordinates', run: dropNaNTspanCoords }]
 
 describe('repair-drawings: machinery', () => {
   it('ships only the current repairs (they are deleted once run)', () => {
-    expect(REPAIRS.map((r) => r.name)).toEqual(['unquoted-font-family', 'duplicate-font-face', 'nan-opacity', 'undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'dangling-paint', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-leftover', 'shape-in-shape', 'text-in-shape', 'empty-id', 'collapsed-blur-region'])
+    expect(REPAIRS.map((r) => r.name)).toEqual(['unquoted-font-family', 'duplicate-font-face', 'nan-opacity', 'undefined-element', 'stray-draw-inside-art', 'crop-box-leak', 'lost-text-rail', 'clip-content', 'editor-pointer-events', 'dimmed-leak', 'retraced-path', 'mask-feather-lost', 'fx-rounding-drift', 'identity-transform', 'editor-cursor-style', 'resource-in-layer', 'text-whitespace', 'layer-name-escaped', 'gradient-stop-value', 'duplicate-inner-id', 'repainted-paint-layer', 'dangling-marker', 'dangling-paint', 'null-marker-paint', 'zero-width-stroke', 'active-content', 'shared-effect-filter', 'brush-spine-shown', 'brush-leftover', 'shape-in-shape', 'text-in-shape', 'empty-id', 'collapsed-blur-region'])
     const any = doc('<rect/>')
     expect(repairSvg(any)).toEqual({ source: any, applied: [] })
   })
@@ -600,5 +600,27 @@ describe('repair-drawings: collapsed-blur-region', () => {
 <defs>${blur('r_blur')}${blur('theirs')}${blur('l_blur')}</defs>`)
     expect(findings(good)).toEqual([])
     expect(repairSvg(good)).toEqual({ source: good, applied: [] })
+  })
+})
+
+describe('repair-drawings: brush-spine-shown', () => {
+  const run = (inner) => repairSvg(doc(inner), REPAIRS.filter((r) => r.name === 'brush-spine-shown'))
+  const brushed = (spine) => `<g se:art-brush="art()"><g display="none" se:art-src="1"/><g se:art-out="1"/>${spine}</g>`
+  const codes = (svg) => checkDrawing(new DOMParser().parseFromString(svg.replace('<svg ', '<svg xmlns:se="http://svg-edit.googlecode.com" '), 'image/svg+xml').documentElement).map((f) => f.code)
+
+  it('hides the centre line again, whether its opacity was changed or removed', () => {
+    for (const shown of ['<path d="M0,0 L9,9" opacity="0.5" se:art-spine="1"/>', '<path d="M0,0 L9,9" se:art-spine="1"/>']) {
+      expect(codes(doc(brushed(shown)))).toContain('brush-spine-shown')
+      const { source, applied } = run(brushed(shown))
+      expect(applied).toEqual(['brush-spine-shown'])
+      expect(source).toContain('opacity="0"')
+      expect(source).not.toContain('opacity="0.5"')
+      expect(codes(source)).not.toContain('brush-spine-shown')
+    }
+  })
+
+  it('leaves a hidden centre line and other paths alone', () => {
+    const fine = doc(brushed('<path d="M0,0 L9,9" opacity="0" se:art-spine="1"/>') + '<path d="M0,0" opacity="0.5"/>')
+    expect(repairSvg(fine, REPAIRS.filter((r) => r.name === 'brush-spine-shown'))).toEqual({ source: fine, applied: [] })
   })
 })

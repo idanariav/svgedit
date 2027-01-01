@@ -4,6 +4,7 @@
  * @license MIT
  * @copyright 2011 Jeff Schiller
  */
+import { brushSpineOf } from './art-brush-canvas.ts'
 import { hideRubberBandBox } from './marquee-view.ts'
 import {
   cleanupElement,
@@ -458,6 +459,17 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
     // context (its shapes are hit through copies in an overlay, whose parents are not the drawing's)
     if (parent === svgCanvas.getCurrentGroup() || spaceHostOf(svgCanvas.getCurrentGroup())) { return }
 
+    // A brushed path is a path: a double-click edits its nodes. Entering its group would hand over the hidden centre line
+    // and the generated art as objects.
+    const spine = brushSpineOf(mouseTarget)
+    if (spine) {
+      if (svgCanvas.getCurrentMode() === 'select') {
+        svgCanvas.selectOnly([spine], true)
+        svgCanvas.pathActions.toEditMode(spine as SVGPathElement)
+      }
+      return
+    }
+
     // Enter the group non-destructively: we keep the group's transform on the
     // <g> and edit children in the group's local coordinate space (mapped via
     // getMatrixToContent / toCurrentGroupLocalDelta). Previously a rotated group
@@ -742,7 +754,7 @@ export const createEvent = (canvas: SvgCanvas): EventApi => {
       svgCanvas.getCurrentMode() === 'select' && (evt.metaKey || evt.ctrlKey) &&
     !rightClick && !evt.shiftKey && !spaceHostOf(svgCanvas.getCurrentGroup()) &&
     (mouseTarget.tagName === 'g' || mouseTarget.tagName === 'a') &&
-    mouseTarget !== svgCanvas.getCurrentGroup()
+    mouseTarget !== svgCanvas.getCurrentGroup() && !brushSpineOf(mouseTarget)
     ) {
       if (svgCanvas.getCurrentGroup()) { svgCanvas.leaveContext() }
       svgCanvas.setContext(mouseTarget)

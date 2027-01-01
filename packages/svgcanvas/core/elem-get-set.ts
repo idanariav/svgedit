@@ -7,13 +7,13 @@
 
 import SvgPath from 'svgpath'
 import Paint from './paint.ts'
-import { paintTargets } from './paint-preview.ts'
+import { paintTargets, paintLeavesOf } from './paint-preview.ts'
 import { hasRunOverride, clearRunOverrides } from './text-rows.ts'
 import { readPattern, findPattern } from './pattern-paint.ts'
 import { NS } from './namespaces.ts'
 import { createTextAttrs } from './text-attrs.ts'
 import {
-  walkTree, getHref, setHref
+  getHref, setHref
 } from './dom-utils.ts'
 import { getUnits } from './units.ts'
 import { getParents } from '../common/util.ts'
@@ -526,25 +526,14 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
 * When attempting to set a line's width to 0, this changes it to 1 instead.
 * @param val - A number indicating the new stroke width value
 */
-  /** The shapes a stroke change reaches: the selected elements, a group by its descendants that are not groups. */
+  /** The shapes a stroke change reaches: the selected elements, a group by its `paintLeavesOf`. */
   const strokeTargets = (): Element[] => {
     const selectedElements = svgCanvas.getSelectedElements()
     const elems: Element[] = []
-    const addNonG = (e: Element): void => {
-      if (e.nodeName !== 'g' && !e.hasAttribute('se:layer')) {
-        elems.push(e)
-      }
-    }
     let i = selectedElements.length
     while (i--) {
       const elem = selectedElements[i]
-      if (elem) {
-        if (elem.tagName === 'g') {
-          walkTree(elem, addNonG)
-        } else {
-          elems.push(elem)
-        }
-      }
+      if (elem) elems.push(...(elem.tagName === 'g' ? paintLeavesOf(elem) : [elem]))
     }
     return elems
   }

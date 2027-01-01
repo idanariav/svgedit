@@ -508,12 +508,12 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
       // background/layer/content clicks, which we treat as "nothing to select".
       const target = !selPath && svgCanvas.getMouseTargetFromNode(elem)
       this.#session = null
-      if (selPath) {
-        svgCanvas.call('selected', [pathElem])
-        svgCanvas.addToSelection([pathElem], true)
-      } else if (target && target !== svgCanvas.getSvgRoot()) {
-        svgCanvas.call('selected', [target])
-        svgCanvas.addToSelection([target], true)
+      const next = selPath ? pathElem : target
+      if (next && next !== svgCanvas.getSvgRoot()) {
+        // the centre line of a brushed path is no object of its own: what is set next belongs to the brushed group
+        const object = svgCanvas.getArtBrushGroup?.(next as Element) ?? next as Element
+        svgCanvas.call('selected', [object])
+        svgCanvas.addToSelection([object], true)
       }
     }
 

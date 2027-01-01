@@ -294,6 +294,19 @@ export const brushParts = (group: Element | null): BrushParts | null => {
 }
 
 /**
+ * The centre line of a brushed group (null for anything else). It is the one part that holds the object's own paint and
+ * stroke settings: the artwork copy is the brush's, and the art is made from it. Whatever paints or restyles a group goes
+ * to this line and nowhere else inside it (VectorCraft keeps the brush art out of the object altogether).
+ */
+export const brushSpineOf = (elem: Element): Element | null => brushParts(elem)?.spine ?? null
+
+/** The brushed group `elem` is or lies in. */
+export const brushObjectOf = (elem: Element | null): Element | null => {
+  for (let el = elem; el; el = el.parentElement) if (brushParts(el)) return el
+  return null
+}
+
+/**
  * The brushed group `elem` is, or the spine of.
  */
 export const brushGroupOf = (elem: Element | null | undefined): Element | null => {
@@ -307,7 +320,7 @@ export const brushGroupOf = (elem: Element | null | undefined): Element | null =
  */
 const signature = (p: Pick<BrushParts, 'group' | 'spine' | 'src'>): string => `${p.spine.getAttribute('d')}|${p.group.getAttribute(BRUSH_ATTR)}|${strokeOf(p)}|${p.src.innerHTML}`
 
-/** The colour the art is colorized toward: the group's own stroke when it has one (what the stroke picker sets on a selected group), else the spine's. */
+/** The colour the art is colorized toward: the spine's stroke (what the stroke picker writes), unless something put one on the group itself. */
 const strokeOf = (p: Pick<BrushParts, 'group' | 'spine'>): string => p.group.getAttribute('stroke') || p.spine.getAttribute('stroke') || ''
 
 /**

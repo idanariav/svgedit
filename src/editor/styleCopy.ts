@@ -33,6 +33,7 @@ import { TAPER_ATTR, TAPER_DASH_ATTR, parseTaperDash, taperStyleOf } from '@svge
 import { movedSwatchLink } from '@svgedit/svgcanvas/core/swatches.ts'
 import { WRAP_ATTR, appearanceOf, baseElementOf, type AppearanceSpec } from '@svgedit/svgcanvas/core/paint-layers.ts'
 import { NS } from '@svgedit/svgcanvas/core/namespaces.ts'
+import { brushSpineOf, brushObjectOf } from '@svgedit/svgcanvas/core/art-brush-canvas.ts'
 import { DASH_FIT_ATTR, DASH_FIT_OFFSET_ATTR } from '@svgedit/svgcanvas/core/dash-fit.ts'
 import { relayoutText, getAreaBox } from '@svgedit/svgcanvas/core/text-rows.ts'
 import { isAreaText, hasEditorRows, getInset, columnWidth, TEXT_ASCENT } from '@svgedit/svgcanvas/core/text-frame.ts'
@@ -110,9 +111,14 @@ export const styleSourceOf = (el: Element): Element | null => {
   return null
 }
 
-/** Objects to restyle: the element's own, or the shapes inside a group. */
+/** The node that holds an object's paint: a layered object's base, a brushed group's centre line, else the object. */
+export const paintNodeOf = (object: Element): Element => brushSpineOf(object) ?? baseElementOf(object)
+
+/** Objects to restyle: the element's own, or the shapes inside a group. A brushed group is one object. */
 export const styleTargetsOf = (el: Element): Element[] => {
   const object = styleObjectOf(el)
+  const brushed = brushObjectOf(object)
+  if (brushed) return [brushed]
   if (object.hasAttribute(WRAP_ATTR) || !GROUP_TAGS.has(tag(object))) return [object]
   return [...object.children].filter((c) => !NOT_SHAPES.has(tag(c))).flatMap(styleTargetsOf)
 }
@@ -270,7 +276,7 @@ export const copyStyle = (editor: EditorInstance, source: Element, targets: Elem
   if (!from) return 0
   const fromPaint = baseElementOf(from)
   const shapes = [...new Set(targets.filter(Boolean).flatMap(styleTargetsOf))]
-    .filter((el) => el !== from && !baseElementOf(el).hasAttribute(TAPER_ATTR))
+    .filter((el) => el !== from && !paintNodeOf(el).hasAttribute(TAPER_ATTR))
   if (!shapes.length) return 0
   // A clicked run shows its own overrides; a clicked part of a layered object stands for the object.
   const style = readStyle(tag(from) === 'text' && from.contains(source) ? source : fromPaint, from)
@@ -280,7 +286,7 @@ export const copyStyle = (editor: EditorInstance, source: Element, targets: Elem
   const stack = NO_PAINT_TAGS.has(tag(fromPaint)) ? null : appearanceOf(from) ?? PLAIN
   svgCanvas.transact('Copy style', () => {
     for (const shape of shapes) {
-      const paint = baseElementOf(shape)
+      const paint = paintNodeOf(shape)
       const isText = TEXT_TAGS.has(tag(paint))
       // The target's own fit would redraw its old pattern over whatever is written here.
       if (style.has('stroke-dasharray') && paint.hasAttribute(DASH_FIT_ATTR)) svgCanvas.setDashFit(false, [paint])
@@ -297,7 +303,8 @@ export const copyStyle = (editor: EditorInstance, source: Element, targets: Elem
       copyMarkers(svgCanvas, fromPaint, paint)
       // the stack last: it wraps a bare shape, and the object's own look then belongs to the wrapper
       let object = shape
-      if (stack && !isText) {
+      // (a brushed group has no paint of its own to stack on)
+      if (stack && !isText && !brushSpineOf(shape)) {
         const selected = svgCanvas.getSelectedElements().includes(shape)
         svgCanvas.paintLayers.applyAppearance(stack, shape)
         object = styleObjectOf(svgCanvas.getElement(paint.id) ?? shape)

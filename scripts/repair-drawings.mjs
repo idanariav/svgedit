@@ -436,6 +436,17 @@ export const REPAIRS = [
     }
   },
   {
+    // Copy style onto a brushed path, and the opacity field after node editing one, wrote over the `opacity="0"` that hides
+    // its centre line (checkDrawing's `brush-spine-shown`).
+    name: 'brush-spine-shown',
+    run: (source) => source.replace(/<path\b[^<>]*?\sse:art-spine="[^"]*"[^<>]*?>/g, (tag) => {
+      if (/\sopacity="0"/.test(tag)) return tag
+      return /\sopacity="[^"]*"/.test(tag)
+        ? tag.replace(/\sopacity="[^"]*"/, ' opacity="0"')
+        : tag.replace(/\s*(\/?)>$/, ' opacity="0"$1>')
+    })
+  },
+  {
     // Ungroup on a brushed path set the brush's own machinery free beside its art: a hidden copy of the artwork and the
     // invisible spine (checkDrawing's `brush-leftover`). Both go, and the art's group loses its mark. One that was since
     // shown, or that something else points at, stays and only loses the mark.

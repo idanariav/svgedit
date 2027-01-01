@@ -333,6 +333,9 @@ export const checkDrawing = (svgContent: Element): Finding[] => {
     // brushed group (Ungroup once set all three free, until 2026-12): objects nobody can see, left in the drawing
     const part = ['se:art-src', 'se:art-out', 'se:art-spine'].find((name) => el.hasAttribute(name))
     if (part && !el.parentElement?.hasAttribute('se:art-brush')) add('brush-leftover', `<${tag}> has ${part} outside a brushed group`, el)
+    // brush-spine-shown: the centre line of a brushed path is hidden by its opacity, which Copy style, and the opacity field
+    // after node editing, once wrote over (until 2027-01)
+    else if (part === 'se:art-spine' && el.getAttribute('opacity') !== '0') add('brush-spine-shown', `<${tag}> is the centre line of a brushed path and is not hidden`, el)
 
     // text-in-shape: a shape holding words or rows, which nothing draws (typing reached whatever was selected while a text
     // was being edited, until 2026-12)

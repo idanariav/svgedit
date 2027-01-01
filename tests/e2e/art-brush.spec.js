@@ -398,4 +398,149 @@ test.describe('Art and pattern brushes', () => {
     expect(await undoSize(page)).toBe(undo0)
     await expect(page.getByText('Release the text from this path')).toBeVisible()
   })
+
+  /** The paint of the hidden artwork, the drawn art and the centre line of brushed group `id`. */
+  const parts = (page, id) => page.evaluate((i) => {
+    const g = document.getElementById(i)
+    const kid = (name) => [...g.children].find((c) => c.hasAttribute(name))
+    const paint = (el) => Object.fromEntries(['fill', 'stroke', 'stroke-width', 'fill-opacity', 'opacity'].map((a) => [a, el.getAttribute(a)]))
+    return {
+      group: paint(g),
+      src: paint(kid('se:art-src').firstElementChild),
+      out: paint(kid('se:art-out').firstElementChild),
+      spine: paint(kid('se:art-spine'))
+    }
+  }, id)
+  const inkBrush = async (page) => {
+    await page.evaluate(() => {
+      window.svgEditor.svgCanvas.addSVGElementsFromJson({ element: 'rect', attr: { id: 'ink', x: 20, y: 520, width: 20, height: 8, fill: '#000000' } })
+    })
+    return makeBrush(page, 'art', 'ink')
+  }
+
+  test('paint and stroke settings on a brushed path are its own, never the artwork\'s, in a group too', async ({ page }) => {
+    const brush = await inkBrush(page)
+    await apply(page, brush, 'wave')
+    const before = await parts(page, 'wave')
+    for (const target of ['wave', 'outer']) {
+      if (target === 'outer') {
+        await page.evaluate(() => {
+          const c = window.svgEditor.svgCanvas
+          c.selectOnly([document.getElementById('wave'), document.getElementById('line')], true)
+          c.groupSelectedElements()
+          c.getSelectedElements()[0].id = 'outer'
+        })
+      }
+      await select(page, target)
+      const colour = target === 'wave' ? '#ff0000' : '#00ff00'
+      await page.evaluate((colour) => {
+        const c = window.svgEditor.svgCanvas
+        c.setColor('stroke', colour)
+        c.setColor('fill', '#0000ff')
+        c.setPaintOpacity('fill', 0.5)
+        c.setStrokeWidth(9)
+        c.stepStrokeWidth(1)
+      }, colour)
+      const now = await parts(page, 'wave')
+      expect(now.src).toEqual(before.src)
+      expect(now.out).toEqual(before.out)
+      expect(now.spine).toMatchObject({ stroke: colour, fill: '#0000ff', 'stroke-width': '10', opacity: '0' })
+    }
+    // so colouring the art by the stroke afterwards starts from the art as it was drawn
+    await select(page, 'wave')
+    await page.evaluate(() => window.svgEditor.svgCanvas.setArtBrushOptions({ colorize: 'tints' }))
+    expect((await parts(page, 'wave')).out.fill).toBe('#00ff00')
+    const undo0 = await undoSize(page)
+    await page.evaluate(() => window.svgEditor.svgCanvas.setColor('stroke', '#ff0000'))
+    expect((await parts(page, 'wave')).out.fill).toBe('#ff0000')
+    expect(await undoSize(page)).toBe(undo0 + 1)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect((await parts(page, 'wave')).out.fill).toBe('#00ff00')
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
+  })
+
+  test('a colour still being picked is not painted over the art', async ({ page }) => {
+    const brush = await inkBrush(page)
+    await apply(page, brush, 'wave')
+    await select(page, 'wave')
+    const shown = await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.paintPreview.show('stroke', { type: 'solidColor', solidColor: 'ff0000', alpha: 100 })
+      const g = document.getElementById('wave')
+      const stroke = getComputedStyle([...g.children].find((k) => k.hasAttribute('se:art-out')).firstElementChild).stroke
+      c.paintPreview.clear('stroke')
+      return stroke
+    })
+    expect(shown).toBe('none')
+  })
+
+  test('the eyedropper and a style preset restyle a brushed path as one object: artwork kept, centre line hidden', async ({ page }) => {
+    const brush = await inkBrush(page)
+    await apply(page, brush, 'wave')
+    const before = await parts(page, 'wave')
+    await page.evaluate(() => {
+      window.svgEditor.svgCanvas.addSVGElementsFromJson({ element: 'rect', attr: { id: 'look', x: 500, y: 40, width: 60, height: 60, fill: '#ff00ff', stroke: '#00ff00', 'stroke-width': 4, opacity: 0.5 } })
+    })
+    await select(page, 'wave')
+    await run(page, 'tool_eyedropper')
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 530, y: 70 }]))
+    await page.getByText('Apply style to selection').click()
+    let now = await parts(page, 'wave')
+    expect(now.src).toEqual(before.src)
+    expect(now.out).toEqual(before.out)
+    expect(now.group.opacity).toBe('0.5')
+    expect(now.spine).toMatchObject({ stroke: '#00ff00', 'stroke-width': '4', opacity: '0' })
+
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.getElement('look').setAttribute('stroke', '#ff8800')
+      c.getElement('look').setAttribute('opacity', '0.8')
+      c.selectOnly([c.getElement('look')], true)
+      const control = window.svgEditor.$id('elem_class')
+      control.refresh(c.getElement('look'))
+      control.openSave()
+      control.$name.value = 'look'
+      control.save()
+      c.selectOnly([c.getElement('wave')], true)
+      control.refresh(c.getElement('wave'))
+      control.applyClass('look')
+    })
+    now = await parts(page, 'wave')
+    expect(now.src).toEqual(before.src)
+    expect(now.group.opacity).toBe('0.8')
+    expect(now.spine).toMatchObject({ stroke: '#ff8800', opacity: '0' })
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.checkDrawing())).toEqual([])
+  })
+
+  test('leaving node editing selects the brushed object, so what is set next stays off the hidden centre line', async ({ page }) => {
+    const brush = await inkBrush(page)
+    await apply(page, brush, 'wave')
+    await select(page, 'wave')
+    await run(page, 'brush_edit_path')
+    await page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      c.pathActions.toSelectMode(document.getElementById('wave').querySelector('[se\\:art-spine]'))
+    })
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getSelectedElements().map((e) => e.id))).toEqual(['wave'])
+    await page.evaluate(() => {
+      const field = document.getElementById('opacity')
+      field.value = 50
+      field.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(await parts(page, 'wave')).toMatchObject({ group: { opacity: '0.5' }, spine: { opacity: '0' } })
+  })
+
+  test('a double-click on a brushed path edits its nodes, and Cmd-click never enters it', async ({ page }) => {
+    const brush = await inkBrush(page)
+    await apply(page, brush, 'line')
+    await page.evaluate(() => window.svgEditor.svgCanvas.clearSelection())
+    const state = () => page.evaluate(() => {
+      const c = window.svgEditor.svgCanvas
+      return { mode: c.getMode(), entered: c.getCurrentGroup()?.id ?? null, selected: c.getSelectedElements().filter(Boolean).map((e) => e.id) }
+    })
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'click', x: 200, y: 240, modifiers: { meta: true } }]))
+    expect(await state()).toMatchObject({ entered: null, selected: ['line'] })
+    await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'dblclick', x: 200, y: 240 }]))
+    expect((await state()).mode).toBe('pathedit')
+  })
 })

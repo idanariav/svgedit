@@ -16,7 +16,7 @@
 import { cssFontFamily } from '@svgedit/svgcanvas/core/font-use.ts'
 import { importDefinitions } from '@svgedit/svgcanvas/core/current-paint.ts'
 import { TEXT_ATTRS, nextClassString, type ClassPreset } from './classLibrary.ts'
-import { readStyle, refont, styleObjectOf, styleSourceOf, styleTargetsOf } from './styleCopy.ts'
+import { paintNodeOf, readStyle, refont, styleObjectOf, styleSourceOf, styleTargetsOf } from './styleCopy.ts'
 import { baseElementOf, type AppearanceSpec } from '@svgedit/svgcanvas/core/paint-layers.ts'
 import { TAPER_ATTR } from '@svgedit/svgcanvas/core/width-profile.ts'
 import { DASH_FIT_ATTR } from '@svgedit/svgcanvas/core/dash-fit.ts'
@@ -123,11 +123,11 @@ export const stampClass = (editor: EditorInstance, elem: Element, name: string, 
   const { svgCanvas } = editor
   let object = styleObjectOf(elem)
   if (preset) {
-    const shapes = styleTargetsOf(object).filter((s) => !baseElementOf(s).hasAttribute(TAPER_ATTR))
-    for (const shape of shapes) writeAttrs(svgCanvas, baseElementOf(shape), preset.attrs)
+    const shapes = styleTargetsOf(object).filter((s) => !paintNodeOf(s).hasAttribute(TAPER_ATTR))
+    for (const shape of shapes) writeAttrs(svgCanvas, paintNodeOf(shape), preset.attrs)
     if (preset.attrs.opacity !== undefined) set(object, 'opacity', preset.attrs.opacity)
     // the stack after the paint: it wraps a bare shape, and the object's own look then belongs to the wrapper
-    if (preset.appearance && shapes.length === 1 && shapes[0] === object && !isText(object)) {
+    if (preset.appearance && shapes.length === 1 && shapes[0] === object && !isText(object) && paintNodeOf(object) === baseElementOf(object)) {
       const id = baseElementOf(object).id
       const selected = svgCanvas.getSelectedElements().includes(object)
       svgCanvas.paintLayers.applyAppearance(preset.appearance, object)

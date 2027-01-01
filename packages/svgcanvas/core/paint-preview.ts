@@ -12,7 +12,7 @@
  * @license MIT
  */
 
-import { walkTree } from './dom-utils.ts'
+import { brushSpineOf } from './art-brush-canvas.ts'
 import { NS } from './namespaces.ts'
 import { paintFollowersOf } from './paint-followers.ts'
 import type Paint from './paint.ts'
@@ -21,22 +21,33 @@ import type SvgCanvas from '../svgcanvas.ts'
 export type PaintProperty = 'fill' | 'stroke'
 
 /** `paintTargets`' rule for what lies inside a group, as CSS: a preview of a big group is then one rule. */
-const IN_GROUP = ':not(g):not([*|layer]):not([se\\:layer])'
+const IN_GROUP = ':not(g):not([*|layer]):not([se\\:layer]):not([*|art-src] *, [se\\:art-src] *, [*|art-out] *, [se\\:art-out] *)'
 /** and, for a stroke, the layers that draw an aligned or blended one (core/paint-layers.ts) */
 const STROKE_LAYER = ['[*|layer="base-stroke"]', '[se\\:layer="base-stroke"]']
 
 /**
- * The elements a `type` colour paints for this selection: a group by its descendants that are not groups (a generated paint
- * layer is drawn from its own spec, core/paint-layers.ts), and a line or polyline selected itself takes no fill.
+ * The shapes in `group` that a paint or stroke setting reaches: its descendants that are not groups. A generated paint
+ * layer is drawn from its own spec (core/paint-layers.ts), and a brushed group takes the setting on its centre line alone.
+ */
+export const paintLeavesOf = (group: Element): Element[] => {
+  const spine = brushSpineOf(group)
+  if (spine) return [spine]
+  return Array.from(group.children).flatMap((el) => [
+    ...paintLeavesOf(el),
+    ...(el.nodeName === 'g' || el.hasAttribute('se:layer') ? [] : [el])
+  ])
+}
+
+/**
+ * The elements a `type` colour paints for this selection: a group by its `paintLeavesOf`, and a line or polyline selected
+ * itself takes no fill.
  */
 export const paintTargets = (selected: readonly (Element | null | undefined)[], type: PaintProperty): Element[] => {
   const out: Element[] = []
   for (const elem of selected) {
     if (!elem) continue
     if (elem.tagName === 'g') {
-      walkTree(elem, (e: Element) => {
-        if (e.nodeName !== 'g' && !e.hasAttribute('se:layer')) out.push(e)
-      })
+      out.push(...paintLeavesOf(elem))
     } else if (type !== 'fill' || (elem.tagName !== 'polyline' && elem.tagName !== 'line')) {
       out.push(elem)
     }
