@@ -384,6 +384,9 @@ off the grid but snaps its straight lines to it (`crates/tools/src/draw2/gesture
 a button reached with Tab only answers Enter (the menu's rows handle both themselves). A mouse click leaves the focus on
 the menu trigger, so the fix cannot simply yield to any focused control: it would break Space-drag right after a click.
 Yield only when the focus came from the keyboard (`:focus-visible`), decided for every toolbar control at once. Small.
+The left tool column no longer has either half (`toolDragReorder.ts` releases the focus after a mouse press and consumes
+the keys of a keyboard-focused tool): the same rule, in one shared place, would do for the top bar and the menu trigger.
+(`:focus-visible` is not enough: Chrome turns it on at the first key after a click.)
 
 
 ## A hex list line that names its colour adds the named colour too (2027-01-01, palette files sweep)

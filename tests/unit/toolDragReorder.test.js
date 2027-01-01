@@ -270,6 +270,22 @@ describe('initToolDragReorder', () => {
       expect(placed).toEqual(['y'])
     })
 
+    it('a key the toolbar uses reaches nothing else; a chord and a key from inside a tool pass', () => {
+      const heard = []
+      const listen = (e) => heard.push(e.key)
+      document.addEventListener('keydown', listen)
+      press(items[1], ' ', 'ArrowDown', 'Escape')
+      expect(heard).toEqual([])
+      items[1].dispatchEvent(keyEvent('keydown', 'ArrowDown', { metaKey: true }))
+      // a field in a popover the tool hosts, in its shadow tree
+      const field = document.createElement('input')
+      items[1].attachShadow({ mode: 'open' }).append(field)
+      field.dispatchEvent(keyEvent('keydown', ' ', { composed: true }))
+      expect(heard).toEqual(['ArrowDown', ' '])
+      expect(items[1].classList.contains('se-grabbed')).toBe(false)
+      document.removeEventListener('keydown', listen)
+    })
+
     it('picking a tool up and putting it straight back places nothing', () => {
       press(items[1], ' ', ' ')
       expect(placed).toEqual([])

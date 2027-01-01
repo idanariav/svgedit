@@ -33,6 +33,11 @@
  * A visually-hidden live region announces grabs/moves/drops for screen
  * readers, since the moves themselves are plain DOM reordering with no
  * visible focus change to narrate otherwise.
+ *
+ * Who has the keys (VectorCraft: one owner at a time, `canvas_has_keys`, crates/ui-egui): a tool reached with the
+ * keyboard keeps the keys the toolbar uses to itself, so the drawing does not also nudge or pan; a mouse press never
+ * leaves a tool holding them, it hands them back to the editor on release; and a key made in a field or on a control a
+ * tool hosts in a popover (the shape library) is that control's, not the toolbar's.
  */
 
 const isBefore = (evt: MouseEvent, targetEl: Element) => {
@@ -222,30 +227,38 @@ export const initToolDragReorder = ({ container, overflowHost, onChange, onPlace
 
   const onKeyDown = (evt: KeyboardEvent) => {
     const el = evt.target as HTMLElement
-    if (!(el instanceof Element) || !focusable().includes(el)) return
+    // `composedPath()[0]`: a key made inside a tool's shadow root reaches here retargeted to the tool
+    if (!(el instanceof Element) || evt.composedPath()[0] !== el || !focusable().includes(el)) return
+    // a chord (undo, save, the browser's own) is not the toolbar's
+    if (evt.metaKey || evt.ctrlKey || evt.altKey) return
+    // what the toolbar does with a key, nothing else does too (the document's hotkeys and Space-pan)
+    const consume = () => {
+      evt.preventDefault()
+      evt.stopPropagation()
+    }
 
     if (grabbed === el) {
       if (evt.key === 'Escape') {
-        evt.preventDefault()
+        consume()
         cancelGrabbed()
       } else if (evt.key === ' ' || evt.key === 'Spacebar') {
-        evt.preventDefault()
+        consume()
         dropGrabbed()
       } else if (evt.key === 'ArrowUp' || evt.key === 'ArrowDown') {
-        evt.preventDefault()
+        consume()
         moveGrabbed(el, evt.key === 'ArrowUp' ? -1 : 1)
       }
       return
     }
 
     if (evt.key === ' ' || evt.key === 'Spacebar') {
-      evt.preventDefault()
+      consume()
       setGrabbed(el)
     } else if (evt.key === 'Enter') {
-      evt.preventDefault()
+      consume()
       el.click()
     } else if (evt.key === 'ArrowUp' || evt.key === 'ArrowDown') {
-      evt.preventDefault()
+      consume()
       const flat = focusable()
       const next = flat[flat.indexOf(el) + (evt.key === 'ArrowUp' ? -1 : 1)] as HTMLElement
       if (next) {
@@ -272,6 +285,25 @@ export const initToolDragReorder = ({ container, overflowHost, onChange, onPlace
     }, 0)
   }
 
+  // --- A mouse press gives the keys back --------------------------------
+
+  // The press itself focuses the tool (preventing that would also prevent the drag), so the release moves the focus to
+  // the editor, where a press on the canvas leaves it.
+  const releaseFocus = () => {
+    const active = document.activeElement as HTMLElement | null
+    // not a control inside one: a popover's field or button keeps the focus it was given
+    if (!active || !focusable().includes(active) || active.shadowRoot?.activeElement?.matches('input, textarea, select')) return
+    const root = container.closest<HTMLElement>('[data-svgedit-root]')
+    if (root) root.focus({ preventScroll: true })
+    else active.blur()
+  }
+
+  container.addEventListener('mousedown', (evt) => {
+    // a press in a popover or dialog a tool holds is that popover's
+    if (evt.composedPath().some((node) => node instanceof Element && node.matches('dialog, [role="dialog"], input'))) return
+    window.addEventListener('mouseup', releaseFocus, { capture: true, once: true })
+  }, true)
+
   // --- Mouse drag-and-drop (unchanged mechanics) ------------------------
 
   const onDragStart = (evt: DragEvent) => {
@@ -290,6 +322,8 @@ export const initToolDragReorder = ({ container, overflowHost, onChange, onPlace
     clearIndicators(container)
     clearIndicators(overflowHost)
     dragged = null
+    // a drag ends without a mouseup
+    releaseFocus()
   }
 
   const onDragOverTool = (evt: DragEvent) => {
