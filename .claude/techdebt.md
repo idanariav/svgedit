@@ -388,3 +388,16 @@ shares that split with nothing here, as a blend cannot reach out of a filtered g
 `ext-eyedropper` mixes the sampled paint at its opacity over the page colour. A shape lying on other art is seen over that
 art instead; VectorCraft draws the scene with the object hidden and reads the pixel (`color.contrast`,
 `crates/engine/src/cmd/colorcmds.rs`). That needs a rendered read-back. Small to medium.
+
+## Shortcuts still reach the drawing while the colour picker is open and focus is on the drawing (2027-01-01)
+
+After a click on the picker's title, Delete and the arrows act on the selection. VectorCraft gives any open popup the keys
+(`dialog_has_keys`, `crates/ui-egui/src/lib.rs`); the menus now do, the picker was left: it stays up while shortcuts are
+expected to work. Decide whether it should hold bare keys too (`menuOpen`, `domScope.ts`). Small.
+
+## Seen once during the sweeps, not investigated (2027-01-01)
+
+Neither is a design question VectorCraft answers.
+- `favorites.spec.js` "se-favorites-dialog closed with Escape opens again" failed once under full-suite load (passed 30
+  of 30 alone, and in later full runs).
+- `loadSvgString` printed `<svg> attribute x/y: Expected length, ""` twice to the console.
