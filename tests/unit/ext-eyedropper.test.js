@@ -3,6 +3,10 @@ import { NS } from '../../packages/svgcanvas/core/namespaces.ts'
 import extEyedropper from '../../src/editor/extensions/ext-eyedropper/ext-eyedropper.ts'
 import { mockCommands } from './helpers/commands.js'
 
+// jsdom has no <dialog> showModal() / close()
+HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute('open', '') }
+HTMLDialogElement.prototype.close ??= function () { this.removeAttribute('open') }
+
 describe('ext-eyedropper', () => {
   let svgCanvas
   let svgEditor

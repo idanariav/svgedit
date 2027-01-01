@@ -7,12 +7,6 @@
 
 export const css = /* css */`
   :host {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     font-family: var(--ui-font, 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif);
     color: var(--fg, #1B1F24);
   }
@@ -31,15 +25,14 @@ export const css = /* css */`
     --pd-checker:    rgba(255, 255, 255, 0.06);
   }
 
-  .pd-backdrop {
-    position: absolute;
-    inset: 0;
-    background: var(--pd-backdrop);
+  .pd-modal::backdrop {
+    background: var(--pd-backdrop, rgba(20, 24, 35, 0.06));
     backdrop-filter: blur(2px);
   }
 
   .pd-modal {
-    position: relative;
+    padding: 0;
+    color: inherit;
     width: 720px;
     max-width: calc(100vw - 48px);
     max-height: calc(100vh - 48px);
@@ -49,6 +42,8 @@ export const css = /* css */`
     border: 1px solid var(--chrome-border);
     border-radius: 16px;
     box-shadow: 0 1px 2px rgba(0,0,0,0.06), 0 20px 60px -10px rgba(0,0,0,0.18);
+  }
+  .pd-modal[open] {
     display: flex;
     flex-direction: column;
   }

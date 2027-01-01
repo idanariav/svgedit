@@ -7,7 +7,9 @@
  * generator: hue is never rotated to escape the gamut, only chroma is traded.
  */
 
-import { formatHex, wcagContrast, clampChroma } from 'culori'
+import { formatHex, wcagContrast, clampChroma, converter } from 'culori'
+
+const asOklch = converter('oklch')
 
 /** A culori oklch color. */
 export interface Oklch { l: number, c: number, h?: number }
@@ -27,22 +29,29 @@ export function toRgbHex (oklchColor: Oklch): string {
   return formatHex(oklchColor)
 }
 
-/** @returns 'oklch(L C H)' CSS Color 4 string */
-export function toOklchString (oklchColor: Oklch): string {
-  const l = oklchColor.l.toFixed(3)
-  const c = oklchColor.c.toFixed(3)
-  const h = oklchColor.h !== undefined && Number.isFinite(oklchColor.h) ? oklchColor.h.toFixed(1) : '0'
-  return `oklch(${l} ${c} ${h})`
+/**
+ * The 'oklch(L C H)' CSS Color 4 string of a hex colour. Written from the hex,
+ * with as few decimals as read back as that same hex.
+ * @param hex - '#rrggbb'
+ */
+export function toOklchString (hex: string): string {
+  const color = asOklch(hex) as Oklch
+  let text = ''
+  for (const places of [3, 4, 5]) {
+    const h = color.h !== undefined && Number.isFinite(color.h) ? color.h.toFixed(places - 2) : '0'
+    text = `oklch(${color.l.toFixed(places)} ${color.c.toFixed(places)} ${h})`
+    if (formatHex(text) === hex) break
+  }
+  return text
 }
 
 /**
- * WCAG relative-luminance contrast ratio between a candidate OKLCH color and
- * a background hex string.
+ * WCAG relative-luminance contrast ratio between a color and a background.
  * @param backgroundHex - '#rrggbb'
  * @returns contrast ratio, 1..21
  */
-export function contrastAgainst (oklchColor: Oklch, backgroundHex: string): number {
-  return wcagContrast(oklchColor, backgroundHex)
+export function contrastAgainst (color: Oklch | string, backgroundHex: string): number {
+  return wcagContrast(color, backgroundHex)
 }
 
 /**

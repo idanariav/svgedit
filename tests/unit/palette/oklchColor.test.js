@@ -7,6 +7,7 @@ import {
   oklchToCartesian,
   oklchDistance
 } from '../../../src/editor/palette/oklchColor.ts'
+import { parse } from 'culori'
 
 describe('maxChromaAt', () => {
   it('returns an sRGB-displayable color at the exact requested L,h', () => {
@@ -40,8 +41,13 @@ describe('contrastAgainst', () => {
 
 describe('toOklchString', () => {
   it('formats a valid CSS Color 4 oklch() string', () => {
-    const color = maxChromaAt(0.5, 258)
-    expect(toOklchString(color)).toMatch(/^oklch\(0\.5\d* 0\.\d+ 258\.0\)$/)
+    expect(toOklchString(toRgbHex(maxChromaAt(0.5, 258)))).toMatch(/^oklch\(0\.\d+ 0\.\d+ 25[78]\.\d+\)$/)
+  })
+
+  it('reads back as the hex it was written from', () => {
+    for (const hex of ['#000000', '#ffffff', '#eb0004', '#020000', '#0c8000', '#9d007e', '#808080']) {
+      expect(toRgbHex(parse(toOklchString(hex)))).toBe(hex)
+    }
   })
 })
 

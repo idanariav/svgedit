@@ -247,7 +247,7 @@ takes the DOM route), then retiring the DOM bake's branches that nothing else re
 
 `escapeCloses` (`components/popoverPlacement.ts`) closes a popover and stops the Escape, so it does not also leave the
 entered group, a mask or the tool. Only `se-font-select` and `se-font-library` use it. `se-shape-library`,
-`se-class-select`, `se-canvas-settings`, `se-tool-overflow`, the color and palette dialogs and the eyedropper menu listen
+`se-class-select`, `se-canvas-settings`, `se-tool-overflow`, the color dialog and the eyedropper menu listen
 for keydown on their own; check each one for the same leak and move it to the helper. `se-font-library` also places its
 popover with its own code: check that it cannot cover its button in a short window (`se-font-select` caps its height).
 
@@ -386,3 +386,13 @@ would filter the grips; VectorCraft converts colours in its renderer instead. Vi
 A `se-button`'s rounded corners and a spin field's label are the host, not the shadow element that carries the composed
 tooltip, so they show the host's words alone: no shortcut, no `tip-detail`, no disabled reason. Closing it needs each
 component to cover its host with its tooltip, or `tooltips.ts` to know where each component composes it. Small.
+
+## The Matching Palette's floor is not the one typed for Illustrations (2027-01-01, palette sweep)
+
+`generatePalette` holds Illustrations to 0.85 of Min. contrast (harmony over contrast), and a swatch between the two
+carries no note: at 4.5 it can be 3.8:1. Deciding whether the field is a hard floor there, or the dialog should say it is
+softened, is a product choice. Small.
+
+The palette is also made against the sampled colour alone: a fill with `fill-opacity` is shown mixed with what is under
+it, and the floor is measured against the unmixed hex (`paint-sample.ts` reads no opacity). VectorCraft mixes it first
+(`over`, `crates/color/src/wcag.rs`). Small to medium.

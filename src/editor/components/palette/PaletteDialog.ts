@@ -62,6 +62,7 @@ export class SePaletteDialog extends HTMLElement {
 
   connectedCallback () {
     this._render()
+    this._dialog.showModal()
     this._syncTheme()
     this._observeTheme()
     this._bindKeys()
@@ -96,8 +97,7 @@ export class SePaletteDialog extends HTMLElement {
     this._shadowRoot.adoptedStyleSheets = [sheet]
 
     this._shadowRoot.innerHTML = `
-      <div class="pd-backdrop" part="backdrop"></div>
-      <div class="pd-modal" role="dialog" aria-modal="true" aria-label="${this._t('eyedropper:palette.title', 'Matching Palette')}">
+      <dialog class="pd-modal" aria-label="${this._t('eyedropper:palette.title', 'Matching Palette')}">
         <div class="pd-head">
           <span class="pd-head-title">${this._t('eyedropper:palette.title', 'Matching Palette')}</span>
           <button type="button" class="pd-head-close" aria-label="Close">${CLOSE_SVG}</button>
@@ -122,11 +122,16 @@ export class SePaletteDialog extends HTMLElement {
           </div>
         </div>
         <div class="pd-body" id="pd-swatches"></div>
-      </div>
+      </dialog>
     `
 
     ;(this._shadowRoot.querySelector('.pd-head-close') as HTMLButtonElement).addEventListener('click', () => this._onClose())
-    ;(this._shadowRoot.querySelector('.pd-backdrop') as HTMLDivElement).addEventListener('click', () => this._onClose())
+    // A press on the backdrop is a press on the <dialog> itself: its children fill the box. One that began inside (a
+    // selection dragged out of a hex) does not close it.
+    const dialog = this._dialog
+    let pressedOutside = false
+    dialog.addEventListener('pointerdown', (e) => { pressedOutside = e.target === dialog })
+    dialog.addEventListener('click', (e) => { if (pressedOutside && e.target === dialog) this._onClose() })
 
     const purposeSelect = this._shadowRoot.querySelector('#pd-purpose') as HTMLSelectElement
     purposeSelect.value = this._purpose
@@ -134,8 +139,10 @@ export class SePaletteDialog extends HTMLElement {
 
     const minContrastInput = this._shadowRoot.querySelector('#pd-min-contrast') as HTMLInputElement
     minContrastInput.addEventListener('change', (e) => {
-      const value = Number.parseFloat((e.target as HTMLInputElement).value)
-      this.minContrast = Number.isFinite(value) ? value : this._minContrast
+      // A WCAG ratio runs from 1 to 21; the field then shows the floor the swatches were made with.
+      const value = Number.parseFloat(minContrastInput.value)
+      if (Number.isFinite(value)) this.minContrast = Math.min(21, Math.max(1, value))
+      minContrastInput.value = String(this._minContrast)
     })
 
     this._shadowRoot.querySelectorAll('#pd-format button').forEach((btn) => {
@@ -197,7 +204,8 @@ export class SePaletteDialog extends HTMLElement {
     if (!color.meetsContrastFloor) {
       const degraded = document.createElement('div')
       degraded.className = 'pd-swatch-degraded'
-      degraded.textContent = `~${color.contrast.toFixed(1)}:1 (best achievable)`
+      // cut off, never rounded up: a ratio short of the floor must not read as the floor
+      degraded.textContent = `${(Math.floor(color.contrast * 100) / 100).toFixed(2)}:1 (best achievable)`
       card.append(degraded)
     }
 
@@ -227,7 +235,12 @@ export class SePaletteDialog extends HTMLElement {
     })
   }
 
+  get _dialog (): HTMLDialogElement {
+    return this._shadowRoot.querySelector('dialog') as HTMLDialogElement
+  }
+
   _onClose () {
+    this._dialog.close() // hands the focus back to where it was
     this.remove()
   }
 

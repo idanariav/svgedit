@@ -34,7 +34,9 @@ const DIVERSE_PURPOSES = new Set(['charts', 'illustrations'])
 /**
  * Sample the full (L, maxChroma, contrast) frontier for a single hue against
  * a background. Each sample's chroma is the max sRGB-in-gamut chroma at that
- * L,h — this is the per-hue candidate search the optimizer works from.
+ * L,h — this is the per-hue candidate search the optimizer works from. The
+ * contrast is that of the 8-bit colour handed out (its hex), so a floor met
+ * here is met by what the user copies.
  * @param h - OKLCH hue, degrees
  * @param preferredChroma - chroma ceiling to search down from
  */
@@ -48,7 +50,7 @@ export function buildHueCurve (
   let hueMaxChroma = 0
   for (let l = L_MIN; l <= L_MAX + 1e-9; l += L_STEP) {
     const clamped = maxChromaAt(l, h, searchCeiling)
-    const contrast = contrastAgainst(clamped, backgroundHex)
+    const contrast = contrastAgainst(toRgbHex(clamped), backgroundHex)
     curve.push({ mode: 'oklch', l: clamped.l, c: clamped.c, h, contrast })
     if (clamped.c > hueMaxChroma) hueMaxChroma = clamped.c
   }
@@ -173,14 +175,15 @@ export function generatePalette ({
 
   return targetHues.map(({ h, name }, i) => {
     const pick = picks[i]
+    const hex = toRgbHex(pick)
     return {
       name,
       hue: h,
       l: pick.l,
       c: pick.c,
       h: pick.h,
-      hex: toRgbHex(pick),
-      oklch: toOklchString(pick),
+      hex,
+      oklch: toOklchString(hex),
       contrast: pick.contrast,
       meetsContrastFloor: meetsFloorFlags[i]
     }

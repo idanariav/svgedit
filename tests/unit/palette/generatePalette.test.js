@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { formatHex, parse, wcagContrast } from 'culori'
 import generatePalette, { DEFAULT_TARGET_HUES } from '../../../src/editor/palette/generatePalette.ts'
 
 const BACKGROUNDS = {
@@ -55,6 +56,27 @@ describe('generatePalette', () => {
         })
       })
     })
+  })
+
+  // The hex is what the user sees and copies: the floor has to hold for it, not for the unrounded colour behind it.
+  it.each([
+    ['#f5f0e0', 'text', 4.5], ['#0000ff', 'text', 4.5], ['#777777', 'text', 3], ['#00ff00', 'charts', 7],
+    ['#bbbbbb', 'charts', 7], ['#f5f0e0', 'charts', 4.5], ['#777777', 'notifications', 3]
+  ])('the hex of a color that meets the floor passes it (%s, %s, %s:1)', (backgroundHex, purpose, minContrast) => {
+    generatePalette({ backgroundHex, purpose, minContrast }).forEach((p) => {
+      expect(p.contrast).toBe(wcagContrast(p.hex, backgroundHex))
+      if (p.meetsContrastFloor) expect(wcagContrast(p.hex, backgroundHex)).toBeGreaterThanOrEqual(minContrast)
+    })
+  })
+
+  it('the oklch text names the same color as the hex', () => {
+    for (const backgroundHex of ['#ffffff', '#141414', '#3a6ea5', '#777777', '#f5f0e0']) {
+      for (const purpose of PURPOSES) {
+        generatePalette({ backgroundHex, purpose }).forEach((p) => {
+          expect(formatHex(parse(p.oklch))).toBe(p.hex)
+        })
+      }
+    }
   })
 
   it('is deterministic: identical inputs produce identical output', () => {
@@ -120,7 +142,7 @@ describe('generatePalette', () => {
   it('supports the oklch output format producing valid CSS Color 4 strings', () => {
     const palette = generatePalette({ backgroundHex: '#ffffff', outputFormat: 'oklch' })
     palette.forEach((p) => {
-      expect(p.oklch).toMatch(/^oklch\(\d+\.\d+ \d+\.\d+ \d+\.\d\)$/)
+      expect(p.oklch).toMatch(/^oklch\(\d+\.\d+ \d+\.\d+ \d+\.\d+\)$/)
     })
   })
 })

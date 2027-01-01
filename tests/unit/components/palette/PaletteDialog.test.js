@@ -8,6 +8,10 @@ function mountDialog (attrs = {}) {
   return el
 }
 
+// jsdom has no <dialog> showModal() / close()
+HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute('open', '') }
+HTMLDialogElement.prototype.close ??= function () { this.removeAttribute('open') }
+
 describe('se-palette-dialog', () => {
   let writeText
 
@@ -58,6 +62,23 @@ describe('se-palette-dialog', () => {
     // Against a dark background, a 15:1 floor for dark-on-dark hues is
     // unreachable for at least some hues -> degraded marker shown.
     expect(degraded.length).toBeGreaterThan(0)
+  })
+
+  it.each([['50', '21'], ['-3', '1'], ['', '4.5']])('a typed contrast of "%s" leaves the field showing what is used (%s)', (typed, used) => {
+    const el = mountDialog()
+    const input = el.shadowRoot.querySelector('#pd-min-contrast')
+    input.value = typed
+    input.dispatchEvent(new Event('change'))
+    expect(input.value).toBe(used)
+    expect(el.minContrast).toBe(Number(used))
+  })
+
+  it('never shows a ratio short of the floor rounded up to it', () => {
+    // On mid gray the best red reaches 4.7:1; a floor just above what it reaches must not read as met.
+    const el = mountDialog({ backgroundHex: '#777777', minContrast: 4.7 })
+    const notes = [...el.shadowRoot.querySelectorAll('.pd-swatch-degraded')].map((n) => Number.parseFloat(n.textContent))
+    expect(notes.length).toBeGreaterThan(0)
+    notes.forEach((ratio) => expect(ratio).toBeLessThan(4.7))
   })
 
   it('flags degraded swatches when no candidate meets the contrast floor', () => {
@@ -119,8 +140,17 @@ describe('se-palette-dialog', () => {
 
   it('closes on backdrop click', () => {
     const el = mountDialog()
-    el.shadowRoot.querySelector('.pd-backdrop').click()
+    const dialog = el.shadowRoot.querySelector('dialog')
+    dialog.dispatchEvent(new Event('pointerdown'))
+    dialog.click()
     expect(el.isConnected).toBe(false)
+  })
+
+  it('stays open when a press that began inside ends on the backdrop', () => {
+    const el = mountDialog()
+    el.shadowRoot.querySelector('.pd-swatch-value').dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    el.shadowRoot.querySelector('dialog').click()
+    expect(el.isConnected).toBe(true)
   })
 
   it('closes on the header close button', () => {
