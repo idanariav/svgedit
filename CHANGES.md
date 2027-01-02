@@ -1,5 +1,13 @@
 # SVG-Edit CHANGES
 
+## 7.4.1-fork.55
+- Feat: perspective grid (1 or 2 points) saved with the drawing; draw shapes on a wall or the floor, attach or release existing art, and move or copy it within its plane. Replaces the square grid's perspective shapes.
+- Fix (lost or damaged work): a move with grid snapping no longer resizes shapes; typing in side-panel text fields, renaming IDs and editing an image URL no longer damage the drawing; a second finger or palm draws nothing; only a real answer confirms New or Open; preview forms leave no open transaction; New Image gives the default blank page and keeps the picked gradient.
+- Fix (paths and node editing): node actions reach the right path; align works on selected nodes; Shift drags move and snap the grabbed node or handle; arrow keys move nodes; leaving a group ends the text or node edit first.
+- Fix (paint and effects): brushed paths restyle without touching the artwork; swatches show the selection or mixed; blurred lines and small shapes are drawn whole; dash and width-stroke settings apply at once; Distort preview follows its object; colour picker sliders drag from the bar and by finger, and its keys stay in it.
+- Fix (fonts, palettes and preview): fonts with a number in their name are drawn and embedded, once; palette import keeps linked colours and reads Lospec .txt; Matching Palette contrast is accurate; colour vision preview no longer hides or crops art.
+- Fix (interface): selection cursor matches what a press does; shared rotations stay readable; dark mode reaches every surface; tooltips show no locale keys; object outlines and Layers rows stay current; tool column and menus keep keys where they belong.
+
 ## 7.4.1-fork.54
 - Feat: fit the canvas to its content (replaces an unreachable dialog).
 - Fix (node editing and paths): converting segments to straight and back keeps the path and its handles; Join keeps direction and needs two open ends; Offset handles open paths on both sides and keeps holes; expanding a stroke keeps what it painted; Scissors keeps the path's name and mirror link; rounding one corner keeps the others.
