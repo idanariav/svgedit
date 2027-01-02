@@ -143,7 +143,8 @@ export class SeParamsDialog extends HTMLElement {
       const input = this.$fields.querySelector(`#pd_${f.id}`) as HTMLInputElement | HTMLSelectElement
       if (f.type === 'checkbox') out[f.id] = (input as HTMLInputElement).checked
       // an emptied field (or a lone "-") is no number yet: it stands for where the field started, not for 0
-      else if (f.type === 'number') out[f.id] = input.value === '' ? Number(f.value) : readLength(f.unit, input.value)
+      // a typed number is not held to the input's limits by the browser
+      else if (f.type === 'number') out[f.id] = input.value === '' ? Number(f.value) : Math.min(f.max ?? Infinity, Math.max(f.min ?? -Infinity, readLength(f.unit, input.value)))
       else out[f.id] = input.value
     }
     return out

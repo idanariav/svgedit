@@ -88,6 +88,9 @@ export const canDrawInside: Gate = (editor) => {
   return drawInside.active() || (el.length === 1 && drawInside.canDrawInside(el[0])) ? true : 'Select one shape or text to draw inside'
 }
 
+/** The arrows move the selection, or the selected nodes while a path is being edited */
+export const canNudge: Gate = (editor) => editor.svgCanvas.getMode() === 'pathedit' && editor.svgCanvas.pathActions.selectedNodeCount() ? true : needsSelection(editor)
+
 /** Delete also removes nodes while a path is being edited */
 export const canDelete: Gate = (editor) => {
   if (editor.svgCanvas.getMode() === 'pathedit') {

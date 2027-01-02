@@ -19,7 +19,7 @@ import { applyTheme } from './themeUtil.ts'
 import { applyUiMode } from './uiMode.ts'
 import { cursorForMode, ROTATE_CURSOR } from './toolCursors.ts'
 import { getExtension } from './extensions/extensionRegistry.ts'
-import { setActiveEditor, ownsInput, deepActiveElement, pageTextSelectedOutside, registerEditorRoot } from './domScope.ts'
+import { setActiveEditor, ownsInput, deepActiveElement, pageTextSelectedOutside, registerEditorRoot, buttonHasKeys } from './domScope.ts'
 import { createPasteFallbackArmer } from './pasteFallbackArmer.ts'
 import { classifyClipboardText } from './pasteClipboardText.ts'
 import { NEW_LAYER_OPTION_VALUE } from './panels/RightPanel.ts'
@@ -589,7 +589,7 @@ class EditorStartup {
         e.preventDefault()
         return
       }
-      if (e.code.toLowerCase() === 'space') {
+      if (e.code.toLowerCase() === 'space' && !buttonHasKeys(e.target)) {
         this.svgCanvas.gesture.spaceKey = keypan = true
         e.preventDefault()
       } else if ((e.key.toLowerCase() === 'shift') && (this.svgCanvas.getMode() === 'zoom')) {

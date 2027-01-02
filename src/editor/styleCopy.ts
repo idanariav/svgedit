@@ -274,12 +274,14 @@ export const copyStyle = (editor: EditorInstance, source: Element, targets: Elem
   const { svgCanvas } = editor
   const from = styleSourceOf(source)
   if (!from) return 0
-  const fromPaint = baseElementOf(from)
+  // a brushed path's look is its centre line's: the art is the brush's
+  const brushed = brushObjectOf(from)
+  const fromPaint = brushed ? paintNodeOf(brushed) : baseElementOf(from)
   const shapes = [...new Set(targets.filter(Boolean).flatMap(styleTargetsOf))]
     .filter((el) => el !== from && !paintNodeOf(el).hasAttribute(TAPER_ATTR))
   if (!shapes.length) return 0
   // A clicked run shows its own overrides; a clicked part of a layered object stands for the object.
-  const style = readStyle(tag(from) === 'text' && from.contains(source) ? source : fromPaint, from)
+  const style = readStyle(tag(from) === 'text' && from.contains(source) ? source : fromPaint, brushed ?? from)
   const mode = blendModeOf(from)
   const fitted = fromPaint.hasAttribute(DASH_FIT_ATTR)
   // images and `<use>` have no paint to give, so they take no layers away either

@@ -236,3 +236,23 @@ export const requireOwnerEditor = (el: Node | null): EditorInstance => {
   if (!editor) throw new Error(`No editor owns <${el?.nodeName?.toLowerCase() ?? 'element'}>`)
   return editor
 }
+
+/** Controls Space presses. */
+const PRESSABLE = 'button, [role="button"], [role="menuitem"], se-button, se-menu'
+let pointerDown = false
+let keyboardFocused: EventTarget | null = null
+if (typeof document !== 'undefined') {
+  // what took the focus outside a pointer press was reached with the keyboard (`:focus-visible` is no use: Chrome turns it
+  // on at the first key after a click)
+  document.addEventListener('pointerdown', () => { pointerDown = true; keyboardFocused = null }, true)
+  document.addEventListener('pointerup', () => { pointerDown = false }, true)
+  document.addEventListener('pointercancel', () => { pointerDown = false }, true)
+  document.addEventListener('focusin', (e) => { keyboardFocused = pointerDown ? null : e.composedPath()[0] }, true)
+}
+
+/**
+ * Whether a key belongs to the control that has the focus rather than to the drawing: a button the keyboard reached
+ * (VectorCraft gives the canvas its keys only while no other widget has the focus, `canvas_has_keys`).
+ */
+export const buttonHasKeys = (target: EventTarget | null): boolean =>
+  target instanceof Element && keyboardFocused !== null && !!target.closest(PRESSABLE)

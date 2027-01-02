@@ -547,7 +547,8 @@ class TabletShell {
   bindEvents () {
     this.svgCanvas.bind('selected', (_win, elems: Element[] | undefined) => {
       this.endSlide() // the sheet is rebuilt, and a slider under the finger goes with it
-      this.selectedElems = (elems || []).filter(Boolean)
+      // in Edit Nodes the event carries the node grips, which are not objects to restyle
+      this.selectedElems = this.svgCanvas.getMode() === 'pathedit' ? [] : (elems || []).filter(Boolean)
       if (this.selectedElems.length) {
         this.buildSheet()
         this.sheet.classList.add('show')

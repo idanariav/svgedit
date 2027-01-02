@@ -3,13 +3,14 @@
  * jumps to any level on a click and leaves the group with its Exit button. It shows only inside an entered group, so the way
  * out of the isolation (the dimmed rest of the drawing) is always in sight, on touch as much as with a mouse.
  */
+import { objectName } from '@svgedit/svgcanvas/core/object-state.ts'
 import { t } from './locale.ts'
 
 /** One step of the trail: the group it enters, or `null` for the layer (leaving the group). */
 export interface Crumb { el: Element | null, label: string }
 
-/** What a group is called in the trail: its name (`data-name`), else its id. */
-const labelOf = (el: Element): string => el.getAttribute('data-name') || el.id || el.tagName
+/** What a group is called in the trail: its name, else its id. */
+const labelOf = (el: Element): string => objectName(el) || el.id || el.tagName
 
 /** The group one level up from `context`, or `null` when it sits directly in its layer (or is outside any group). */
 const parentContext = (context: Element, layer: Element): Element | null => {

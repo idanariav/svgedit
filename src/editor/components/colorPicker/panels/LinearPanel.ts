@@ -26,7 +26,7 @@ export function createLinearPanel (paint: import('@svgedit/svgcanvas/core/paint.
     ],
     angle: state.tab === 'linear' ? (state.angle ?? 0) : 0,
     spreadMethod: state.tab === 'linear' ? (state.spreadMethod || 'pad') : 'pad',
-    alpha: state.tab === 'linear' ? (state.alpha ?? 100) : 100,
+    alpha: state.alpha ?? 100, // the paint's, whatever its kind was
     monoMode: state.monoMode || 'white',
     source: state.tab === 'linear' ? state.source : undefined
   }

@@ -118,6 +118,19 @@ const colorOptions = (raw: BrushOptions): { colorize: string, colorKey: string }
   colorKey: /^#[0-9a-f]{6}$/i.test(String(raw.colorKey ?? '')) ? String(raw.colorKey).toLowerCase() : ''
 })
 
+/**
+ * `unit`: the stroke width at which the art has the size its options say, so the stroke weight scales the brush from there
+ * (VectorCraft authors brushes at 1 pt; recording the width it was applied at keeps a wide path's art from jumping on apply).
+ * A brush with none was saved before the path's stroke width, fill and stroke opacity reached the art: they still do not.
+ */
+const unitOption = (raw: BrushOptions): { unit?: number } => (Number(raw.unit) > 0 && Number.isFinite(Number(raw.unit)) ? { unit: Number(raw.unit) } : {})
+
+/** An SVG stroke width, which is 1 when unset (a zero or unreadable one leaves the art at its own size too). */
+const strokeWidthOf = (el: Element): number => {
+  const w = parseFloat(el.getAttribute('stroke-width') ?? '')
+  return w > 0 ? w : 1
+}
+
 /** The options of a brush type with every value checked against its range and its default. */
 export const sanitizeOptions = (type: BrushType, raw: BrushOptions = {}): BrushOptions => {
   const num = (v: unknown, def: number, lo: number, hi: number): number => (Number.isFinite(Number(v)) && v !== '' && v != null ? clamp(Number(v), lo, hi) : def)
@@ -132,7 +145,8 @@ export const sanitizeOptions = (type: BrushType, raw: BrushOptions = {}): BrushO
       flipAlong: flag(raw.flipAlong),
       flipAcross: flag(raw.flipAcross),
       dir: pick(DIRS, raw.dir, d.dir as (typeof DIRS)[number]),
-      ...colorOptions(raw)
+      ...colorOptions(raw),
+      ...unitOption(raw)
     }
   }
   const d = PATTERN_DEFAULTS
@@ -144,7 +158,8 @@ export const sanitizeOptions = (type: BrushType, raw: BrushOptions = {}): BrushO
     flipAcross: flag(raw.flipAcross),
     outerSource: pick(CORNER_SOURCES, raw.outerSource, d.outerSource),
     innerSource: pick(CORNER_SOURCES, raw.innerSource, d.innerSource),
-    ...colorOptions(raw)
+    ...colorOptions(raw),
+    ...unitOption(raw)
   }
 }
 
@@ -318,7 +333,11 @@ export const brushGroupOf = (elem: Element | null | undefined): Element | null =
 /**
  * What the generated art for a group is made from: the spine, the options and the artwork.
  */
-const signature = (p: Pick<BrushParts, 'group' | 'spine' | 'src'>): string => `${p.spine.getAttribute('d')}|${p.group.getAttribute(BRUSH_ATTR)}|${strokeOf(p)}|${p.src.innerHTML}`
+const signature = (p: Pick<BrushParts, 'group' | 'spine' | 'src'>): string =>
+  `${p.spine.getAttribute('d')}|${p.group.getAttribute(BRUSH_ATTR)}|${strokeOf(p)}|${SPINE_PAINT.map((a) => p.spine.getAttribute(a)).join('|')}|${p.src.innerHTML}`
+
+/** The centre line's settings the art is made from, beside its shape and stroke colour. */
+const SPINE_PAINT = ['stroke-width', 'stroke-opacity', 'fill', 'fill-opacity', 'fill-rule']
 
 /** The colour the art is colorized toward: the spine's stroke (what the stroke picker writes), unless something put one on the group itself. */
 const strokeOf = (p: Pick<BrushParts, 'group' | 'spine'>): string => p.group.getAttribute('stroke') || p.spine.getAttribute('stroke') || ''
@@ -341,14 +360,30 @@ const forgetPathMemory = (): void => {
   earlier = new WeakMap()
 }
 
-/** The art for a group's spine. */
+/**
+ * The art for a group's spine. The brush is how the path's stroke is drawn: its weight scales the art, its opacity applies
+ * to it, and the path's fill is painted under it (VectorCraft's `brush` crate).
+ */
 const artFor = (p: Pick<BrushParts, 'group' | 'spine' | 'src'>): ArtPath[] => {
   const brush = parseBrush(p.group.getAttribute(BRUSH_ATTR))
   if (!brush) return []
   const art = readArtPaths(p.src)
   const d = p.spine.getAttribute('d') ?? ''
-  const made = brush.type === 'art' ? artAlongPath(d, art, brush.opts) : patternAlongPath(d, art, brush.opts, readParts(p.src))
-  return colorizePaths(made, brush.opts.colorize as 'none', strokeOf(p), brush.opts.colorKey as string)
+  const unit = brush.opts.unit as number | undefined
+  const weight = unit ? strokeWidthOf(p.spine) / unit : 1
+  const times = (option: 'width' | 'scale') => ({ ...brush.opts, [option]: (brush.opts[option] as number) * weight })
+  const made = brush.type === 'art' ? artAlongPath(d, art, times('width')) : patternAlongPath(d, art, times('scale'), readParts(p.src))
+  const painted = colorizePaths(made, brush.opts.colorize as 'none', strokeOf(p), brush.opts.colorKey as string)
+  if (!unit) return painted
+  const alpha = parseFloat(p.spine.getAttribute('stroke-opacity') ?? '')
+  const seen = alpha >= 0 && alpha < 1
+    ? painted.map((a) => ({ ...a, attrs: { ...a.attrs, opacity: String(Math.round(alpha * parseFloat(a.attrs?.opacity ?? '1') * 1000) / 1000) } }))
+    : painted
+  const fill = p.spine.getAttribute('fill')
+  if (!fill || fill === 'none') return seen
+  const attrs: Record<string, string> = { ...pickStyle(p.spine), stroke: 'none' }
+  for (const name of Object.keys(attrs)) if (name !== 'stroke' && !name.startsWith('fill')) delete attrs[name]
+  return [{ d, attrs }, ...seen]
 }
 
 /** The members `art-brush-canvas.ts` gives its canvas. */
@@ -544,7 +579,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
     if (elem.hasAttribute('transform')) g.setAttribute('transform', elem.getAttribute('transform') as string)
     assignAttributes(g, lookOf(elem))
     const title = Array.from(elem.children).find((c) => c.tagName === 'title')
-    g.setAttribute(BRUSH_ATTR, formatBrush(type))
+    g.setAttribute(BRUSH_ATTR, formatBrush(type, { unit: strokeWidthOf(elem) }))
     g.setAttribute(LINK_ATTR, def.id)
     const src = svgNS(doc, 'g')
     src.setAttribute(SRC_ATTR, '1')
@@ -574,7 +609,10 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
           const p = brushParts(existing) as BrushParts
           copyArt(existing.ownerDocument, def, p.src)
           const was = parseBrush(existing.getAttribute(BRUSH_ATTR))
-          existing.setAttribute(BRUSH_ATTR, formatBrush(type, was?.type === type ? was.opts : {}))
+          // a brush saved with no unit takes the width it has now, and keeps looking as it did: its fill never showed
+          const unit = (was?.opts.unit as number) || strokeWidthOf(p.spine)
+          if (!was?.opts.unit) assignAttributes(p.spine, { fill: 'none', 'stroke-opacity': undefined })
+          existing.setAttribute(BRUSH_ATTR, formatBrush(type, { ...(was?.type === type ? was.opts : {}), unit }))
           existing.setAttribute(LINK_ATTR, def.id)
           regenerate(existing, true)
           done.push(existing)
@@ -698,7 +736,7 @@ export const createArtBrush = (canvas: SvgCanvas): ArtBrushApi => {
       copyArt(g.ownerDocument, def, p.src)
       const was = parseBrush(g.getAttribute(BRUSH_ATTR))
       const type = def.getAttribute(LIB_ATTR) === 'pattern' ? 'pattern' : 'art'
-      g.setAttribute(BRUSH_ATTR, formatBrush(type, was?.type === type ? was.opts : {}))
+      g.setAttribute(BRUSH_ATTR, formatBrush(type, was?.type === type ? was.opts : { unit: was?.opts.unit }))
       regenerate(g, true)
     }
     return groups

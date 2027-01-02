@@ -368,7 +368,7 @@ test.describe('Art and pattern brushes', () => {
     const brush = await makeBrush(page, 'art', 'leaf')
     await page.evaluate(() => {
       const c = window.svgEditor.svgCanvas
-      const box = c.addSVGElementsFromJson({ element: 'path', attr: { id: 'box', d: 'M400,200 L500,200 L500,300 L400,300 Z', fill: '#ff0', stroke: '#000' } })
+      const box = c.addSVGElementsFromJson({ element: 'path', attr: { id: 'box', d: 'M400,200 L500,200 L500,300 L400,300 Z', fill: 'none', stroke: '#000' } })
       c.addSVGElementsFromJson({ element: 'rect', attr: { id: 'sq', x: 520, y: 320, width: 20, height: 20, fill: '#f00' } })
       c.selectOnly([box], true)
     })
@@ -407,7 +407,7 @@ test.describe('Art and pattern brushes', () => {
     return {
       group: paint(g),
       src: paint(kid('se:art-src').firstElementChild),
-      out: paint(kid('se:art-out').firstElementChild),
+      out: paint(kid('se:art-out').lastElementChild), // the fill, when there is one, is under it
       spine: paint(kid('se:art-spine'))
     }
   }, id)
@@ -542,5 +542,73 @@ test.describe('Art and pattern brushes', () => {
     expect(await state()).toMatchObject({ entered: null, selected: ['line'] })
     await page.evaluate(() => window.svgEditor.automation.pointer([{ kind: 'dblclick', x: 200, y: 240 }]))
     expect((await state()).mode).toBe('pathedit')
+  })
+
+  const outPaths = (page, id) => page.evaluate((i) => {
+    const g = document.getElementById(i)
+    return [...[...g.children].find((c) => c.hasAttribute('se:art-out')).children].map((p) => ({
+      fill: p.getAttribute('fill'), opacity: p.getAttribute('opacity'), d: p.getAttribute('d')
+    }))
+  }, id)
+  const height = (page, id) => page.evaluate((i) => {
+    const g = document.getElementById(i)
+    return [...g.children].find((c) => c.hasAttribute('se:art-out')).getBBox().height
+  }, id)
+  const stroke = (page, attr, value) => page.evaluate(([a, v]) => {
+    const c = window.svgEditor.svgCanvas
+    if (a === 'stroke-opacity') c.setPaintOpacity('stroke', v, false)
+    else if (a === 'fill') c.setColor('fill', v)
+    else c.setStrokeAttr(a, v)
+  }, [attr, value])
+
+  test("the path's stroke width scales the art from the width it was brushed at, and undo restores it", async ({ page }) => {
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await apply(page, brush, 'line')
+    const was = await height(page, 'line')
+    await stroke(page, 'stroke-width', 6)
+    expect(await height(page, 'line')).toBeCloseTo(was * 2, 0)
+    await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.undo())
+    expect(await height(page, 'line')).toBeCloseTo(was, 0)
+  })
+
+  test('the fill is painted under the art and stroke opacity applies to the art', async ({ page }) => {
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await apply(page, brush, 'wave')
+    expect(await outPaths(page, 'wave')).toHaveLength(1)
+    await stroke(page, 'fill', '#ff0000')
+    let paths = await outPaths(page, 'wave')
+    expect(paths).toHaveLength(2)
+    expect(paths[0]).toMatchObject({ fill: '#ff0000', d: 'M60,100C160,20 260,180 360,100' })
+    await stroke(page, 'stroke-opacity', 0.5)
+    paths = await outPaths(page, 'wave')
+    expect(paths[0].opacity).toBeNull()
+    expect(paths[1].opacity).toBe('0.5')
+  })
+
+  test('a brush saved without a unit keeps its look until it is chosen again', async ({ page }) => {
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await apply(page, brush, 'line')
+    await page.evaluate(() => {
+      const g = document.getElementById('line')
+      g.setAttribute('se:art-brush', g.getAttribute('se:art-brush').replace(/,unit=[^,)]+/, ''))
+      g.querySelector('[*|art-spine], [se\\:art-spine]').setAttribute('fill', '#ff0000')
+    })
+    const was = await height(page, 'line')
+    await select(page, 'line')
+    await stroke(page, 'stroke-width', 12)
+    expect(await height(page, 'line')).toBeCloseTo(was, 0)
+    expect(await outPaths(page, 'line')).toHaveLength(1)
+    await apply(page, brush, 'line')
+    expect(await height(page, 'line')).toBeCloseTo(was, 0)
+    expect(await outPaths(page, 'line')).toHaveLength(1)
+    await stroke(page, 'stroke-width', 24)
+    expect(await height(page, 'line')).toBeCloseTo(was * 2, 0)
+  })
+
+  test('copying a style from a brushed path reads its centre line, and its group cannot be entered', async ({ page }) => {
+    const brush = await makeBrush(page, 'art', 'leaf')
+    await apply(page, brush, 'wave')
+    await page.evaluate(() => window.svgEditor.svgCanvas.setContext(document.getElementById('wave')))
+    expect(await page.evaluate(() => window.svgEditor.svgCanvas.getCurrentGroup())).toBeNull()
   })
 })

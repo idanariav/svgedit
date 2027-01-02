@@ -51,6 +51,13 @@ export const isPanelObject = (el: Element | null | undefined): boolean => {
  * Does the group list its children as rows? (A plain `<g>`/`<a>`; not a blend,
  * brushed path or repeat, whose children are generated.)
  */
+/**
+ * What an object is called: its name (`data-name`, the Layers panel's rename), else its `<title>` (the side panel's label,
+ * and what other programs write). Empty when it has neither.
+ */
+export const objectName = (el: Element): string =>
+  el.getAttribute('data-name') || Array.from(el.children).find((c) => c.tagName === 'title')?.textContent?.trim() || ''
+
 export const isExpandableGroup = (el: Element): boolean =>
   (el.tagName === 'g' || el.tagName === 'a') && !isLayer(el) &&
   !LEAF_GROUP_ATTRS.some((a) => el.hasAttribute(a))
@@ -323,8 +330,10 @@ export const createObjectState = (canvas: SvgCanvas): ObjectStateApi => {
     showAllObjects: (scope) => svgCanvas.setObjectsHidden(collectObjects(isObjectHidden, false, scope), false),
     setObjectName: (el, name) => {
       const clean = String(name ?? '').trim()
-      if ((el.getAttribute('data-name') ?? '') === clean) return false
+      if (objectName(el) === clean) return false
       svgCanvas.transact('Rename', () => {
+        // one name: a `<title>` (a frame's label, the side panel's) says the same, or goes with it
+        if (Array.from(el.children).some((c) => c.tagName === 'title')) svgCanvas.setGroupTitle(clean, el)
         if (clean) el.setAttribute('data-name', clean)
         else el.removeAttribute('data-name')
       })

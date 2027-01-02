@@ -209,4 +209,3 @@ Done: Pencil and Brush are registered tools; live fit preview, options bar, Shif
 
 ## Edit Nodes: keyboard
 
-- **Arrow keys do not nudge the selected nodes.** The `move_*` commands are for objects and are off in node editing; nodes move by dragging (or Average / Align). VectorCraft nudges the selected anchors with the same arrows.

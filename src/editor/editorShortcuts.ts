@@ -12,7 +12,7 @@
 
 import { SELECT_KINDS, type SelectKind } from '@svgedit/svgcanvas/core/select-ops.ts'
 import { BOOL_OPS } from './pathfinderOps.ts'
-import { canAlign, canDelete, canDistribute, canRotate, hasObjects, needsSelection, needsShapes, needsTwoSiblings } from './commandGates.ts'
+import { canAlign, canDelete, canDistribute, canRotate, hasObjects, needsSelection, canNudge, needsShapes, needsTwoSiblings } from './commandGates.ts'
 
 /** The command id that selects every object of `kind` (`select_object_open_paths`). */
 const selectKindId = (kind: SelectKind): string => `select_object_${kind.replace('-', '_')}`
@@ -31,8 +31,9 @@ const DISTRIBUTE_IDS = ['distribute_horizontal', 'distribute_vertical', 'distrib
 
 const GATES: Record<string, (editor: EditorInstance) => true | string> = {
   ...Object.fromEntries(['rotate_ccw_fine', 'rotate_cw_fine', 'rotate_ccw', 'rotate_cw'].map((id) => [id, canRotate])),
+  ...Object.fromEntries(['move_up', 'move_down', 'move_left', 'move_right', 'move_up_big', 'move_down_big', 'move_left_big', 'move_right_big']
+    .map((id) => [id, canNudge])),
   ...Object.fromEntries(['raise', 'lower', 'move_to_front', 'move_to_back',
-    'move_up', 'move_down', 'move_left', 'move_right', 'move_up_big', 'move_down_big', 'move_left_big', 'move_right_big',
     'clone_up', 'clone_down', 'clone_left', 'clone_right', 'clone_up_big', 'clone_down_big', 'clone_left_big', 'clone_right_big',
     'flip_horizontal', 'flip_vertical', 'cut', 'copy', 'transform_again', 'add_to_shape_library']
     .map((id) => [id, needsSelection])),

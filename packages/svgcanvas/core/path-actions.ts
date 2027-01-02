@@ -65,6 +65,10 @@ export interface PathActionsApi {
   addAnchorPoints: () => void
   setSegType: (type: number) => void
   moveNode: (attr: string, newValue: number) => void
+  /** Move the selected nodes by a vector of the drawing (the arrow keys). One undo step. */
+  nudgeNodes: (dx: number, dy: number) => void
+  /** Why Open / Close cannot run on the selected nodes, or null. */
+  openCloseIssue: () => string | null
   toEditMode: (element: Element) => void
   toSelectMode: (elem?: Element | null) => void
   fixEnd: (elem: Element) => void
@@ -682,6 +686,8 @@ export const createPathActions = (canvas: SvgCanvas): PathActionsApi => {
     getNodePoint (): NodePoint { return this.#nodes.getNodePoint() }
     clonePathNode (): void { this.#nodes.clonePathNode() }
     opencloseSubPath (): void { this.#nodes.opencloseSubPath() }
+    openCloseIssue (): string | null { return this.#nodes.openCloseIssue() }
+    nudgeNodes (dx: number, dy: number): void { this.#nodes.nudgeNodes(dx, dy) }
     deletePathNode (): void { this.#nodes.deletePathNode() }
     averageSelectedNodes (axis: 'h' | 'v' | 'both' = 'both'): void { this.#nodes.averageSelectedNodes(axis) }
     selectedNodeCount (): number { return this.#nodes.selectedNodeCount() }

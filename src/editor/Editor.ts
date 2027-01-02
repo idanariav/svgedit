@@ -920,14 +920,17 @@ contents to paste, bypassing the sessionStorage snapshot (see
   }
 
   moveSelected (dx: number, dy: number): void {
-    if (this.selectedElement || this.multiselected) {
+    // in Edit Nodes the arrows move the selected nodes, not the path
+    const nodes = this.svgCanvas.getMode() === 'pathedit'
+    if (this.selectedElement || this.multiselected || nodes) {
       if (this.configObj.curConfig.gridSnapping) {
         // Use grid snap value regardless of zoom level
         const multi = this.svgCanvas.getZoom() * this.svgCanvas.getSnapStepSize()
         dx *= multi
         dy *= multi
       }
-      this.svgCanvas.nudgeSelectedElements(dx, dy)
+      if (nodes) this.svgCanvas.pathActions.nudgeNodes(dx, dy)
+      else this.svgCanvas.nudgeSelectedElements(dx, dy)
     }
   }
 

@@ -13,8 +13,7 @@ how big/risky it is. When an item is finally addressed, delete its entry
 ## Node editing reports node grips as the selection (2027-01-01, command-gates sweep)
 
 The canvas's `selected` event carries the node grips while a path is being edited, so `editor.selectedElement` is a grip (a
-`<rect>`) and every consumer has to know it (the panels, the Properties header; the gates read the canvas selection
-instead). The tablet shell does not check: its sheet opens for the grips (seen by reading, not reproduced). The proper
+`<rect>`) and every consumer has to know it (the panels, the Properties header and the tablet sheet each check). The proper
 shape is one selection model that says "these nodes of this path" (VectorCraft's anchor targets). Medium: the event is part
 of what hosts and extensions listen to.
 
@@ -378,16 +377,11 @@ overwrites typed edits. Fix both if it is ever given a way in; otherwise delete 
 `core/pencil-tool.ts` takes `rawX` / `rawY` for the line's ends, as for a freehand stroke. VectorCraft keeps freehand ends
 off the grid but snaps its straight lines to it (`crates/tools/src/draw2/gesture.rs`, `grid_snaps`). A product choice.
 
-## Space never presses a focused toolbar button, the main menu's trigger included (2026-12-31, main menu sweep)
+## Toolbar `se-button`s cannot be reached with Tab (2027-01-02)
 
-`EditorStartup.ts`'s document keydown takes Space for the canvas pan whatever has the focus, and `preventDefault`s it, so
-a button reached with Tab only answers Enter (the menu's rows handle both themselves). A mouse click leaves the focus on
-the menu trigger, so the fix cannot simply yield to any focused control: it would break Space-drag right after a click.
-Yield only when the focus came from the keyboard (`:focus-visible`), decided for every toolbar control at once. Small.
-The left tool column no longer has either half (`toolDragReorder.ts` releases the focus after a mouse press and consumes
-the keys of a keyboard-focused tool): the same rule, in one shared place, would do for the top bar and the menu trigger.
-(`:focus-visible` is not enough: Chrome turns it on at the first key after a click.)
-
+The top bar and panel buttons are custom elements with no `tabindex` or inner `<button>`, so only the main menu's trigger and
+the tool column take keyboard focus (Space and Enter work on those: `domScope.buttonHasKeys`). Making the rest reachable is
+an accessibility pass over `se-button` (role, tabindex, Enter / Space). Medium.
 
 ## A hex list line that names its colour adds the named colour too (2027-01-01, palette files sweep)
 
@@ -465,3 +459,19 @@ next selection change. Have it go through `setColor`, or announce `currentPaintC
 `seConfirm` / `seAlert` append their dialog to `<body>` and `Editor.destroy()` does not close it, so a host that closes
 the view while a question is open leaves a modal up, and its OK runs New or Open on the dead editor. Not reproduced in a
 host. Dismiss the editor's open questions (as Cancel) from `destroy()`; the dialog needs to know its editor. Small.
+
+## Open / Close does not open a path at several nodes (2027-01-02)
+
+With several nodes selected it closes their one open subpath, else it is greyed. VectorCraft cuts at every selected anchor
+(`path.cutAtAnchors`); here that is the Scissors tool, one node at a time. Small to medium.
+
+## "One level up" skips an `<a>` link around a group (2027-01-02, breadcrumb sweep, found by reading)
+
+An imported link wrapping a group is passed over by Exit. VectorCraft has no link wrapper, so nothing to take from it. Small.
+
+## A pen scrub on a number field's label may be cancelled by the browser (2027-01-02, colour slider sweep, by reading)
+
+`seSpinInput.ts` ignores fingers but sets no `touch-action`, so a pen drag on the label can be taken as a pan, and
+`pointercancel` commits what was reached. VectorCraft's answer (one shared drag control) is `dragPointer` here; a
+`touch-action: none` on the label would also stop a finger scrolling the panel over it. Not reproduced. Small.
+

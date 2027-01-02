@@ -8,6 +8,7 @@
 import SvgPath from 'svgpath'
 import Paint from './paint.ts'
 import { paintTargets, paintLeavesOf } from './paint-preview.ts'
+import { objectName } from './object-state.ts'
 import { hasRunOverride, clearRunOverrides } from './text-rows.ts'
 import { readPattern, findPattern } from './pattern-paint.ts'
 import { NS } from './namespaces.ts'
@@ -107,6 +108,8 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
     } else if (dataStorage.has(elem, 'symbol')) {
       elem = dataStorage.get(elem, 'symbol')
     }
+    const named = (elem as Element).getAttribute('data-name')
+    if (named) return named
     const childs = (elem as Element).childNodes
     for (const child of childs) {
       if (child.nodeName === 'title') {
@@ -130,6 +133,17 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       elem = dataStorage.get(elem, 'symbol')
     }
     if (!elem) { return }
+
+    // one name: a Layers panel rename follows the label
+    if (elem.hasAttribute('data-name') && val !== objectName(elem)) {
+      svgCanvas.transact('Set Label', () => {
+        const named = elem as Element
+        named.removeAttribute('data-name')
+        setGroupTitleMethod(val, named)
+        if (val) named.setAttribute('data-name', val)
+      })
+      return
+    }
 
     let title: Element | null = null
     for (const child of elem.childNodes as NodeListOf<Element>) {

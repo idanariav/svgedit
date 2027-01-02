@@ -75,11 +75,29 @@ export const createNodeCommands = (svgCanvas: SvgCanvas, session: NodeEditSessio
     path.endChanges('Clone path node(s)', { sourceIndexes: [...selPts], newIndexes: nums })
   }
 
+  /** Which subpath the segment at `index` is in (the index of its `M`), and whether that one is closed. */
+  const subpathAt = (elem: PathElement, index: number): { start: number, closed: boolean } => {
+    const list = elem.pathSegList
+    let start = index
+    while (start > 0 && list.getItem(start).pathSegType !== 2) start--
+    let end = start + 1
+    while (end < list.numberOfItems && list.getItem(end).pathSegType !== 2 && list.getItem(end).pathSegType !== 1) end++
+    return { start, closed: end < list.numberOfItems && list.getItem(end).pathSegType === 1 }
+  }
+
+  /** Why Open / Close cannot run on the selected nodes: one node opens or closes its subpath, several close the one open subpath they are all in. */
+  const openCloseIssue = (): string | null => {
+    const path = current()
+    if (!path || !path.selected_pts.length) return 'Select a node first'
+    if (path.selected_pts.length === 1) return null
+    const subpaths = path.selected_pts.map((i) => subpathAt(path.elem as PathElement, i))
+    return subpaths.every((s) => s.start === subpaths[0].start && !s.closed) ? null : 'Select one node to open a closed path'
+  }
+
   const opencloseSubPath = (): void => {
     const path = requirePath()
+    if (openCloseIssue()) { return }
     const selPts = path.selected_pts
-    // Only allow one selected node for now
-    if (selPts.length !== 1) { return }
 
     const { elem } = path
     // Like every other pathedit action (move/clone/delete/toggle-seg-type/
@@ -289,6 +307,18 @@ export const createNodeCommands = (svgCanvas: SvgCanvas, session: NodeEditSessio
     path.endChanges('Add anchor points')
   }
 
+  /** Move the selected nodes by a vector of the drawing (the arrow keys). One undo step. */
+  const nudgeNodes = (dx: number, dy: number): void => {
+    const path = current()
+    if (!path || !path.selected_pts.length) { return }
+    const inv = path.imatrix
+    // a vector, so only the linear part of the path's inverse matrix maps it
+    const local = inv ? { x: inv.a * dx + inv.c * dy, y: inv.b * dx + inv.d * dy } : { x: dx, y: dy }
+    path.storeD()
+    path.movePts(local.x, local.y)
+    path.endChanges('Move path node(s)')
+  }
+
   const moveNode = (attr: string, newValue: number): void => {
     const path = requirePath()
     const selPts = path.selected_pts
@@ -306,6 +336,6 @@ export const createNodeCommands = (svgCanvas: SvgCanvas, session: NodeEditSessio
   }
 
   return {
-    getNodePoint, clonePathNode, opencloseSubPath, deletePathNode, averageSelectedNodes, selectedNodeCount, alignSelectedNodes, addAnchorPoints, moveNode
+    getNodePoint, clonePathNode, opencloseSubPath, deletePathNode, averageSelectedNodes, selectedNodeCount, alignSelectedNodes, addAnchorPoints, moveNode, nudgeNodes, openCloseIssue
   }
 }

@@ -30,7 +30,7 @@ export function createRadialPanel (paint: import('@svgedit/svgcanvas/core/paint.
     fy: state.tab === 'radial' ? (state.fy ?? 0.5) : 0.5,
     r: state.tab === 'radial' ? (state.r ?? 50) : 50,
     spreadMethod: state.tab === 'radial' ? (state.spreadMethod || 'pad') : 'pad',
-    alpha: state.tab === 'radial' ? (state.alpha ?? 100) : 100,
+    alpha: state.alpha ?? 100, // the paint's, whatever its kind was
     matchCenter: state.tab === 'radial' ? (state.matchCenter ?? true) : true,
     monoMode: state.monoMode || 'white',
     source: state.tab === 'radial' ? state.source : undefined

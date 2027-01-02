@@ -15,7 +15,7 @@ const KIND_LABEL: Record<string, string> = { stripes: 'Stripes', dots: 'Dots', g
 export function createPatternPanel (paint: import('@svgedit/svgcanvas/core/paint.ts').default | null): import('../PaintModel.ts').PaintPanel {
   const start = paintToState(paint)
   let params: PatternParams = clampPattern(start.tab === 'pattern' ? start.pattern : DEFAULT_PATTERN)
-  let alpha = start.tab === 'pattern' ? (start.alpha ?? 100) : 100
+  let alpha = start.alpha ?? 100 // the paint's, whatever its kind was
   // A pattern another program drew has no settings: it stays the paint until a motif control replaces it with one of ours.
   const foreignOf = (p: typeof paint): SVGPatternElement | null => (p?.type === 'pattern' && !readPattern(p.pattern) ? p.pattern : null)
   let foreign = foreignOf(paint)

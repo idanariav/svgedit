@@ -22,9 +22,7 @@
  * @license MIT
  */
 
-import {
-  isPanelObject, isExpandableGroup, isObjectLocked, isObjectHidden, hasLockMark
-} from '@svgedit/svgcanvas/core/object-state.ts'
+import { isPanelObject, isExpandableGroup, isObjectLocked, isObjectHidden, hasLockMark, objectName } from '@svgedit/svgcanvas/core/object-state.ts'
 import { fetchSvgEl } from '../components/svgIconLoader.ts'
 import { LayerKeyboard } from './layerKeyboard.ts'
 import { endEditSession } from '../contextBreadcrumb.ts'
@@ -209,7 +207,7 @@ export class LayerTree {
     const sig = plan.map(({ layer, open, rows }) =>
       `${layer ? this.uid(layer) : '-'}${open ? '+' : '.'}` + rows.map((r) => 'more' in r
         ? `M${r.hidden}`
-        : `${this.uid(r.el)}:${r.depth}${r.group ? 'g' : ''}${r.expanded ? '+' : ''}${isObjectHidden(r.el) ? 'h' : ''}${hasLockMark(r.el) ? 'l' : ''}${isObjectLocked(r.el) ? 'L' : ''}${r.el.hasAttribute('clip-path') ? 'c' : ''}${r.el.hasAttribute('mask') ? 'm' : ''}:${r.el.getAttribute('data-name') ?? ''}`
+        : `${this.uid(r.el)}:${r.depth}${r.group ? 'g' : ''}${r.expanded ? '+' : ''}${isObjectHidden(r.el) ? 'h' : ''}${hasLockMark(r.el) ? 'l' : ''}${isObjectLocked(r.el) ? 'L' : ''}${r.el.hasAttribute('clip-path') ? 'c' : ''}${r.el.hasAttribute('mask') ? 'm' : ''}:${objectName(r.el)}`
       ).join(',')
     ).join('|')
     if (sig !== this.sig) {
@@ -244,7 +242,7 @@ export class LayerTree {
   }
 
   label (el: Element): string {
-    const named = el.getAttribute('data-name')
+    const named = objectName(el)
     if (named) return named
     switch (el.tagName) {
       case 'g': case 'a': return this.t('layers.obj_group')
@@ -496,7 +494,7 @@ export class LayerTree {
     const input = document.createElement('input')
     input.type = 'text'
     input.className = 'objrename'
-    input.value = el.getAttribute('data-name') ?? ''
+    input.value = objectName(el)
     input.placeholder = this.label(el)
     let done = false
     const finish = (commit: boolean) => {

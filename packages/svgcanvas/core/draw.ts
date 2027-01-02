@@ -989,7 +989,8 @@ export const createDrawContext = (canvas: SvgCanvas): DrawContextApi => {
           : null
       }
     }
-    if (!elem) {
+    // a brushed path is a path: its group holds the brush's machinery, not objects to work among
+    if (!elem || elem.hasAttribute('se:art-brush')) {
       return
     }
 

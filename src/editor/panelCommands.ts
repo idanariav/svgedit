@@ -197,7 +197,12 @@ const TOP_PANEL: Array<[string, string, string, { enabled?: (editor: EditorInsta
       return editor.topPanel.path?.canDeleteNodes ? true : 'A path needs at least two nodes'
     }
   }],
-  ['tool_openclose_path', 'Path', 'opencloseSubPath', { enabled: inPathEdit }],
+  ['tool_openclose_path', 'Path', 'opencloseSubPath', {
+    enabled: (editor: EditorInstance) => {
+      const open = inPathEdit(editor)
+      return open !== true ? open : editor.svgCanvas.pathActions.openCloseIssue() ?? true
+    }
+  }],
   ['tool_add_subpath', 'Path', 'addSubPath', { enabled: inPathEdit }],
   ['tool_node_link', 'Path', 'linkControlPoints', { enabled: inPathEdit }],
   ['tool_bold', 'Text', 'clickBold', { enabled: textSelected }],

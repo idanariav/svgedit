@@ -58,7 +58,7 @@ back). The choices are the `action_bar` pref (JSON). Short labels are `action_ba
 **Extensions add** (details in the sections below and in `extensions.md`):
 - `tool_shapelib` (ext-shapes); `tool_star` / `tool_polygon` (ext-polystar) and `tool_spiral` / `tool_arc` / `tool_rectgrid` / `tool_polargrid` (ext-shape-family) go into the `tools_shapes` flyout.
 - `tool_shaper` (ext-shaper, Shift+N), `tool_smooth` (ext-smooth-tool): rough strokes become shapes; brushing smooths part of a path.
-- Brush section (Properties › Appearance, ext-art-brush): `brush_new_art`, `brush_new_pattern`, `brush_delete`, `brush_edit_path`, `brush_expand`, `brush_release`, the picker `#ext-art-brush-pick`. Ungroup and the Knife expand a brushed path first (the Knife only the strokes it crosses); a path that carries text takes no brush (a hint says why). A brushed group is one object: double-click edits its path's nodes, Cmd/Ctrl-click does not enter it, leaving node edit selects the group, and paint and stroke settings go to its path.
+- Brush section (Properties › Appearance, ext-art-brush): `brush_new_art`, `brush_new_pattern`, `brush_delete`, `brush_edit_path`, `brush_expand`, `brush_release`, the picker `#ext-art-brush-pick`. Ungroup and the Knife expand a brushed path first (the Knife only the strokes it crosses); a path that carries text takes no brush (a hint says why). A brushed group is one object: double-click edits its path's nodes, Cmd/Ctrl-click does not enter it, leaving node edit selects the group, and paint and stroke settings go to its path. The path's stroke width scales the art, its fill is painted under it and its stroke opacity applies to it (`unit`, see attributes.md).
 - `tool_blend` (ext-blend): click one shape, then another. The picked shape gets a filled, solid accent box (a few screen px clear of it) and the shape a click would pick a dashed one; the `#blend_hint` pill says which click is next. The first tool with an options bar (`#tool_options_panel`, drawn from `options()`). Blend section (Properties › Shape): `blend_make`, `blend_expand`, `blend_release`, `blend_replace_spine`, `blend_reverse_spine`, `blend_align_path` (toggle), `blend_detach_spine`.
 - `tool_width` (ext-width-tool): drag outward from a stroke to add a width point, drag a diamond to slide it, double-click a stroke to make a point there, Delete removes it. The selected point's numbers are on the options bar: Place % along the stroke, the Left and Right side widths and their Total (document units, from the centre line), *Link sides* (the two stay equal) and *Adjust adjoining* (the nearest points before and after change in proportion); each edit is one undo step.
 - `tool_distort` (ext-distort-tool): drag a corner of the selection's box to distort it (a live effect); Shift keeps one axis; Free / Perspective and Reset on the options bar. A group distorts as one piece.
@@ -166,6 +166,8 @@ Shown while the mode's tool has `options()`. A tool registering `options()` / `s
 
 ### Path node editing tools (`.path_node_panel`, pathedit mode)
 
+The arrow keys (`move_*`) move the selected nodes along the drawing’s axes, one undo step per run.
+
 A transient mode toolbar, so it stays in the top bar.
 
 | ID | Control |
@@ -177,7 +179,7 @@ A transient mode toolbar, so it stays in the top bar.
 | `tool_node_delete` | Delete node: **reconnects** its neighbours and keeps the shape (below); also Backspace / Delete in pathedit |
 | `tool_node_average` | Average selected nodes (ext-path-edit; `se-select` menu Horizontal / Vertical / Both → `averageSelectedNodes('h'\|'v'\|'both')`; along the drawing’s axes, so a turned path averages as it shows; needs ≥ 2 nodes) |
 | `tool_node_add_anchors` | Add a node at the middle of every segment, shape kept (ext-path-edit, `addAnchorPoints()`) |
-| `tool_openclose_path` | Toggle open / closed |
+| `tool_openclose_path` | Toggle open / closed (one node; several nodes of one open subpath close it) |
 | `tool_add_subpath` | Add sub-path |
 
 **Click targets.** Only the node and handle **grips** change the selection by a click (Shift-click adds a node or, on release, takes it out). A click on the path itself is inert (it does not marquee, reselect a neighbour or exit edit mode), because the outline runs under the handles and a near-miss must not steal the selection (`#downOnPath` in `core/path-actions.ts`). Empty canvas still exits to select mode; a marquee from empty canvas still multi-selects nodes.
