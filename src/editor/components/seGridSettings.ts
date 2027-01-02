@@ -1,4 +1,4 @@
-// seGridSettings.ts — `<se-grid-settings>` — Grid-settings popover (show/snap toggles, shape select — square/isometric/triangle/1pt/2pt perspective plus the thirds/golden ratio/center cross composition-guide shapes,…
+// seGridSettings.ts — `<se-grid-settings>` — Grid-settings popover (show/snap toggles, shape select — square/isometric/triangle plus the thirds/golden ratio/center cross composition-guide shapes,…
 import { SeSettingsPopover } from './seSettingsPopover.ts'
 import { requireOwnerEditor } from '../domScope.ts'
 
@@ -8,8 +8,6 @@ const SHAPES = [
   { value: 'square', label: 'Square' },
   { value: 'isometric', label: 'Isometric' },
   { value: 'triangle', label: 'Triangle' },
-  { value: 'perspective1', label: '1-point perspective' },
-  { value: 'perspective2', label: '2-point perspective' },
   { value: 'thirds', label: 'Thirds' },
   { value: 'golden', label: 'Golden ratio' },
   { value: 'center', label: 'Center cross' }
@@ -260,7 +258,7 @@ class SeGridSettings extends SeSettingsPopover {
     const cfg = requireOwnerEditor(this).configObj.curConfig
     this.$show.checked = !!cfg.showGrid
     this.$snap.checked = !!cfg.gridSnapping
-    this.$shape.value = cfg.gridShape || 'square'
+    this.$shape.value = !cfg.gridShape || cfg.gridShape.startsWith('perspective') ? 'square' : cfg.gridShape
     this.$step.value = String(cfg.snappingStep ?? 10)
     this.$color.value = this._toHex(cfg.gridColor || '#000000')
     const field = (id: string): HTMLInputElement => this._shadowRoot.querySelector(`#${id}`) as HTMLInputElement

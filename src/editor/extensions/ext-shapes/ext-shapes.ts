@@ -76,6 +76,7 @@ export default defineFeature({
       id: modeId,
       undoLabel: 'Insert shape',
       snap: true, // the press and the dragged corner snap to other objects
+      planeShape: () => curShape, // a single-path shape goes on the active perspective plane; a saved group stays flat
       pointerDown (ctx, ev) {
         startX = ev.x
         const x = startX

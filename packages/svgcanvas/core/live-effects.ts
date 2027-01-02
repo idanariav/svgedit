@@ -93,6 +93,8 @@ export interface LiveEffectDef {
   ranges?: Record<string, { min?: number, max?: number, step?: number }>
   /** Params the Effects panel does not show (set by a tool); one at its default is left out of `se:fx`. */
   hidden?: string[]
+  /** Written by a tool, not offered in the Effects panel's add list. */
+  internal?: boolean
   /**
    * What a newly added entry starts with, over `defaults`. For a versioned map: the default stays the version a saved
    * stack without the param was drawn with, and new entries take the current one.
@@ -414,7 +416,7 @@ registerLiveStage({
 export interface LiveEffectsApi {
   // Live effects (se:fx stack)
   registerLiveEffect(name: string, def: object): void
-  listLiveEffects(): Array<{ name: string, label: string, defaults: Record<string, number | boolean | string>, choices?: Record<string, string[]>, ranges?: Record<string, { min?: number, max?: number, step?: number }>, hidden?: string[], fresh?: Record<string, number | boolean | string>, strokeOutput?: { widthParam: string } }>
+  listLiveEffects(): Array<{ name: string, label: string, defaults: Record<string, number | boolean | string>, choices?: Record<string, string[]>, ranges?: Record<string, { min?: number, max?: number, step?: number }>, hidden?: string[], fresh?: Record<string, number | boolean | string>, strokeOutput?: { widthParam: string }, internal?: boolean }>
   canApplyLiveEffect(elem: Element): boolean
   reconcileLiveEffects(elem: Element): boolean
   getLiveEffects(elem?: Element | null): Array<{ name: string, params: Record<string, number | boolean | string> }>

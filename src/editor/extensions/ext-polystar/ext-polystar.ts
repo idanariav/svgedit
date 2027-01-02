@@ -159,6 +159,7 @@ export default defineFeature({
         id: mode,
         undoLabel: `Draw ${mode}`,
         snap: true, // the centre and the dragged point snap to other objects
+        planeShape: () => newFO,
         pointerDown (ctx, ev) { start(ctx, ev) },
         pointerMove (ctx, ev) { if (newFO) update(ev.x, ev.y) },
         pointerUp () {

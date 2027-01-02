@@ -74,7 +74,8 @@ export const TOOL_CATALOG: ToolCategory[] = [
         { id: 'tool_width', mode: 'width', icon: 'width-tool.svg', hint: 'hints.width', more: { label: 'Width', rank: 4 } },
         { id: 'tool_distort', mode: 'distort', icon: 'distort-tool.svg', hint: 'hints.distort', more: { label: 'Distort', rank: 6 } },
         { id: 'tool_puppet_warp', mode: 'puppetwarp', icon: 'pin.svg', keys: 'X', hint: 'hints.puppet_warp' },
-        { id: 'tool_rotate3d', mode: 'rotate3d', icon: 'rotate3d-tool.svg', hint: 'hints.rotate3d', more: { label: '3D Rotate', rank: 7 } }
+        { id: 'tool_rotate3d', mode: 'rotate3d', icon: 'rotate3d-tool.svg', hint: 'hints.rotate3d', more: { label: '3D Rotate', rank: 7 } },
+        { id: 'tool_perspective', mode: 'perspective', icon: 'perspective-tool.svg', hint: 'hints.perspective', more: { label: 'Perspective grid', rank: 10 } }
       ],
       [{ id: 'tool_blend', mode: 'blend', icon: 'blend-tool.svg', hint: 'hints.blend', more: { label: 'Blend', rank: 5 } }],
       [{ id: 'tool_corners', mode: 'corners', icon: 'corner-tool.svg', hint: 'hints.corners', more: { label: 'Corners', rank: 9 } }]

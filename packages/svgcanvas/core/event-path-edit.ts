@@ -66,7 +66,9 @@ export const init = (canvas: SvgCanvas): {
     x *= zoom
     y *= zoom
     if (svgCanvas.getCurConfig().gridSnapping) {
-      ({ x, y } = svgCanvas.snapPointToGrid(x, y))
+      // this path works in zoomed units; a perspective plane is in document units
+      const onPlane = svgCanvas.perspective?.snapPoint(x / zoom, y / zoom)
+      ;({ x, y } = onPlane ? { x: onPlane.x * zoom, y: onPlane.y * zoom } : svgCanvas.snapPointToGrid(x, y))
       const sp = svgCanvas.snapPointToGrid(svgCanvas.getStartX(), svgCanvas.getStartY())
       svgCanvas.setStartX(sp.x)
       svgCanvas.setStartY(sp.y)

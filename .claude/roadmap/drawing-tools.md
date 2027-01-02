@@ -209,3 +209,5 @@ Done: Pencil and Brush are registered tools; live fit preview, options bar, Shif
 
 ## Edit Nodes: keyboard
 
+## Perspective grid (`ext-perspective`): follow-ups
+Built: `plans/vectorcraft-compare/perspective-grid.md` R1–R6. Not built: scale handles within a plane; re-projecting placed art when the grid is edited; 3-point, presets; text and images in perspective (needs text-to-outlines or an image warp); context-menu entries for Put on plane / Release (commands and the options bar have them); a docs tutorial and feature-index entry; resize snapping to the plane's gridlines; a Distort edit on a placed shape stacks a second effect, after which a move in the plane reads only the `plane` one.

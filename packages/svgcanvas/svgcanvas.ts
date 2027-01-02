@@ -34,6 +34,7 @@ import { registerPenTool } from './core/pen-tool.ts'
 import { registerShapeTools } from './core/shape-tools.ts'
 import { registerMarqueeTool } from './core/marquee-tool.ts'
 import { createKeyObject } from './core/key-object.ts'
+import { createPerspective } from './core/perspective.ts'
 import { createSelectOps } from './core/select-ops.ts'
 import { createGroupBy } from './core/group-by.ts'
 import type { ToolRegistryApi } from './core/tool-registry.ts'
@@ -218,7 +219,7 @@ export interface SVGElementJSON {
 }
 
 export interface Config extends SnapConfig {
-  /** 'square' | 'isometric' | 'triangle' | 'perspective1' | 'perspective2'; set via the grid settings popover. */
+  /** 'square' | 'isometric' | 'triangle' | 'thirds' | 'golden' | 'center'; set via the grid settings popover. */
   gridShape?: string
   /** Ruler guides are drawn; only `false` hides them. */
   showGuides?: boolean
@@ -510,6 +511,8 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
   /** Group by Row / Column / Overlapping Objects (core/group-by.ts). */
   declare groupBy: import('./core/group-by.ts').GroupByApi
   declare keyObject: import('./core/key-object.ts').KeyObject
+  /** The drawing's perspective grid and the planes shapes are drawn on (`core/perspective.ts`). */
+  declare perspective: import('./core/perspective.ts').Perspective
   /** Union / intersect / subtract / exclude / divide of two selected shapes (`core/boolean-ops.ts`). */
   declare booleanOps: import('./core/boolean-ops.ts').BooleanOps
   /** The image-crop session (`core/image-crop.ts`). */
@@ -893,6 +896,7 @@ class SvgCanvas extends (EventTarget as new () => EventTarget & ModuleApis) {
     liveEffectsDistortInit()
     warpInit()
     distortInit()
+    this.perspective = createPerspective(this)
     rotate3dInit()
     attachApi(this, 'textPath', createTextPath(this), initGuardRegistry)
     bindTextPathHandle(this)

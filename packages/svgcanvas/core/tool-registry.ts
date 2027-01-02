@@ -39,6 +39,7 @@ import type SvgCanvas from '../svgcanvas.ts'
 import type { Gesture, GestureEndReason } from './gesture-session.ts'
 import { createDragIntent } from './pointer-intent.ts'
 import { createPenInput } from './pen-input.ts'
+import { createPlanePreview } from './perspective-preview.ts'
 import type { PenState } from './pen-input.ts'
 import type { DragIntent } from './pointer-intent.ts'
 import type { SVGElementJSON } from '../svgcanvas.ts'
@@ -269,6 +270,11 @@ export interface ToolDef {
   options?: () => ToolOption[]
   /** the user changed a control of `options()` */
   setOption?: (id: string, value: number | string | boolean) => void
+  /**
+   * The box shape being drawn (rect, ellipse, polygon …), in the drawing or in the tool overlay. A tool that has one
+   * draws on the active perspective plane: the shape previews there and is put there by the step that creates it.
+   */
+  planeShape?: () => Element | null
   /** undo-menu text of the gesture (default: the id) */
   undoLabel?: string
   /**
@@ -385,7 +391,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
       let { x, y } = transformPoint(clientX, clientY, rootSctm)
       if (isCreateInCurrentGroup(svgCanvas)) ({ x, y } = toCurrentGroupLocalPoint(svgCanvas, x, y))
       const raw = { x, y }
-      if (svgCanvas.getCurConfig().gridSnapping) ({ x, y } = svgCanvas.snapPointToGrid(x, y))
+      if (svgCanvas.getCurConfig().gridSnapping) ({ x, y } = snapToGridPoint(x, y))
       else if (snapObjects && tool?.snap) ({ x, y } = svgCanvas.drawSnap.snapDrawPoint(x, y, { tool: true, from: tool.snapFrom?.() }))
       return { x, y, rawX: raw.x, rawY: raw.y }
     }
@@ -425,6 +431,12 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     if (screenToDoc) svgCanvas.setRootSctm(screenToDoc)
     return Boolean(screenToDoc)
   }
+
+  /** A point being drawn, on the grid: the active perspective plane's gridlines, else the square lattice. */
+  const snapToGridPoint = (x: number, y: number): { x: number, y: number } =>
+    svgCanvas.perspective?.snapPoint(x, y) ?? svgCanvas.snapPointToGrid(x, y)
+
+  const planePreview = createPlanePreview(svgCanvas, (el) => ctx.addOverlay(el, 'drawing'))
 
   // ---- overlays -------------------------------------------------------------
 
@@ -520,7 +532,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     canvas: svgCanvas,
     get zoom () { return svgCanvas.getZoom() },
     get start () { return current()?.state.start ?? endingStart ?? undefined },
-    snap: (pt) => (svgCanvas.getCurConfig().gridSnapping ? svgCanvas.snapPointToGrid(pt.x, pt.y) : pt),
+    snap: (pt) => (svgCanvas.getCurConfig().gridSnapping ? snapToGridPoint(pt.x, pt.y) : pt),
     addOverlay: (el, space = 'document') => {
       const group = space === 'drawing' && isCreateInCurrentGroup(svgCanvas) ? svgCanvas.getCurrentGroup() : null
       if (!group) {
@@ -552,6 +564,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
   /** What a rolled-back tool gesture puts back besides the drawing: its overlays, the started flag, the tool's own state. */
   const toolCancelled = (tool: ToolDef) => (why: GestureEndReason): void => {
     if (why === 'declined') return // the tool turned the press down: it has nothing to reset
+    planePreview.end()
     clearOverlays()
     svgCanvas.setStarted(false)
     try { tool.cancel?.(ctx) } catch (err) { logError(`Tool "${tool.id}" cancel() failed`, err, LOG) }
@@ -591,7 +604,9 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     if (!gesture) return false
     const { tool, start, intent } = gesture.state
     try {
+      planePreview.end()
       tool.pointerMove?.(ctx, toToolEvent(evt, { x: start.screenX, y: start.screenY }, tool, intent))
+      planePreview.show(tool.planeShape?.())
     } catch (err) {
       gesture.cancel('error')
       throw err
@@ -623,6 +638,7 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
     gesture.detach() // before anything below can call setMode(), which would cancel it
     svgCanvas.setStarted(false)
     let result: ReturnType<NonNullable<ToolDef['pointerUp']>>
+    planePreview.end()
     endingStart = start
     endingGesture = gesture
     try {
@@ -668,6 +684,15 @@ export const createToolRegistry = (canvas: SvgCanvas): ToolRegistryApi => {
         created = committed
         fadeIn(created, shown)
       }
+    }
+    if (created && tool.planeShape) {
+      const placed = svgCanvas.perspective.placeDrawn(created)
+      if (!placed) {
+        gesture.cancel('the shape reaches beyond the horizon of the perspective plane')
+        svgCanvas.call('perspectiveRefused', undefined)
+        return true
+      }
+      created = placed
     }
     gesture.commit({ created: created?.id })
     if (created) adopt(created, evt, { select: finish.select, stayInTool: finish.stayInTool })

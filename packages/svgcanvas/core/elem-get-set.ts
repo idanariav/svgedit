@@ -5,6 +5,7 @@
  * @copyright 2011 Jeff Schiller
  */
 
+import { translateGrid } from './perspective-grid.ts'
 import SvgPath from 'svgpath'
 import Paint from './paint.ts'
 import { paintTargets, paintLeavesOf } from './paint-preview.ts'
@@ -225,6 +226,8 @@ export const createElemGetSet = (canvas: SvgCanvas): ElemGetSetApi => {
       svgCanvas.clearSelection()
       const { v, h } = svgCanvas.getGuides()
       svgCanvas.setGuides({ v: v.map((n) => n - bbox.x), h: h.map((n) => n - bbox.y) })
+      const grid = svgCanvas.perspective.getGrid()
+      if (grid) svgCanvas.perspective.setGrid(translateGrid(grid, -bbox.x, -bbox.y))
       setResolutionMethod(Math.max(1, Math.ceil(bbox.width)), Math.max(1, Math.ceil(bbox.height)))
     })
     return true

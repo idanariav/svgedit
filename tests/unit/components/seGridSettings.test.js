@@ -45,7 +45,7 @@ describe('se-grid-settings', () => {
     installGridMock()
     const el = mountElement('se-grid-settings')
     const values = Array.from(el.$shape.options).map(o => o.value)
-    expect(values).toEqual(['square', 'isometric', 'triangle', 'perspective1', 'perspective2', 'thirds', 'golden', 'center'])
+    expect(values).toEqual(['square', 'isometric', 'triangle', 'thirds', 'golden', 'center'])
   })
 
   it('syncs fields from curConfig on connect', () => {
@@ -160,10 +160,10 @@ describe('se-grid-settings', () => {
     const mock = installGridMock({ showGrid: false })
     const el = mountElement('se-grid-settings')
     mock.configObj.curConfig.showGrid = true
-    mock.configObj.curConfig.gridShape = 'perspective2'
+    mock.configObj.curConfig.gridShape = 'golden'
     el.open()
     expect(el.$show.checked).toBe(true)
-    expect(el.$shape.value).toBe('perspective2')
+    expect(el.$shape.value).toBe('golden')
     expect(el.isOpen).toBe(true)
   })
 

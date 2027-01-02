@@ -120,6 +120,7 @@
   "src/editor/extensions/ext-cutter/ext-cutter.ts",
   "src/editor/extensions/ext-cutter/locale/en.js",
   "src/editor/extensions/ext-distort-tool/ext-distort-tool.ts",
+  "src/editor/extensions/ext-perspective/ext-perspective.ts",
   "src/editor/extensions/ext-distort-tool/locale/en.js",
   "src/editor/extensions/ext-eyedropper/ext-eyedropper.ts",
   "src/editor/extensions/ext-eyedropper/locale/en.js",

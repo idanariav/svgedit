@@ -162,6 +162,9 @@
 | `pen-tool.ts` | The Pen tool (mode `path`), a registered tool (`tool-registry.ts`) over the pure draft in `pen-draft.ts` |
 | `pencil-tool.ts` | The Pencil (mode `fhpath`): a registered tool (`tool-registry.ts`) drawing a freehand stroke, fitted to as few cubics as stay within the stroke's fidelity (`path-fit.ts`) |
 | `percent-opacity.ts` | The opacities of loaded content that a file writes as a percentage, restated as numbers: every reader (the Opacity field, Ungroup's product of a group's opacity and its child's) reads a number |
+| `perspective-grid.ts` | The perspective grid's model and maths: 1- or 2-point perspective, each plane a homography from plane coordinates `(u, v)` (document units on the wall or floor) to the page |
+| `perspective-preview.ts` | What a box shape being drawn looks like on the active perspective plane: the projected outline in the tool overlay, standing in for the flat preview, which is hidden until the next move or the release |
+| `perspective.ts` | The drawing's perspective grid on the canvas (`svgCanvas.perspective`): the grid is drawing data, one attribute on the root (`se:persp-grid`, written as an undo step), while whether it shows and which plane is active… |
 | `placement.ts` | The placement policy (roadmap R12): where an element's position, size and turn are written, and what a move writes |
 | `planar-map.ts` | Planar map: the faces of an arrangement of shapes, the one geometry kernel behind the Pathfinder operations (`pathfinder.ts`) and the Shape Builder (`shape-builder.ts`) |
 | `pointer-intent.ts` | What a press means, decided in one place (roadmap R10): a press that moves less than `DRAG_PX` screen pixels from where it went down is a click; one that gets that far is a drag, and stays one |
@@ -378,7 +381,7 @@
 | `seFlyingButton.ts` | `<se-flying-button>` — Button with sub-tool flyout |
 | `seFontLibrary.ts` | SeFontLibrary — <se-font-library> web component |
 | `seFontSelect.ts` | `<se-font-select>` — Google-style font-family picker: themed popover with a search box and per-font previews (each option rendered in its own typeface) |
-| `seGridSettings.ts` | `<se-grid-settings>` — Grid-settings popover (show/snap toggles, shape select — square/isometric/triangle/1pt/2pt perspective plus the thirds/golden ratio/center cross composition-guide shapes,… |
+| `seGridSettings.ts` | `<se-grid-settings>` — Grid-settings popover (show/snap toggles, shape select — square/isometric/triangle plus the thirds/golden ratio/center cross composition-guide shapes,… |
 | `seInput.ts` | `<se-input>` — Text input with icon/label |
 | `seList.ts` | `<se-list>` — Icon-based dropdown list; the `field` attribute draws the trigger as a framed field with a chevron (used for stroke Join / Cap) |
 | `seListItem.ts` | `<se-list-item>` — Item inside `<se-list>` |
@@ -652,6 +655,12 @@
 | File | What it is |
 |---|---|
 | `ext-path-edit.ts` | UI for the path edits that live in `@svgedit/svgcanvas/core/path-edit.js` / `path-join.js` (geometry, undo and eligibility are the canvas's job): |
+
+### `src/editor/extensions/ext-perspective/`
+
+| File | What it is |
+|---|---|
+| `ext-perspective.ts` | The perspective grid's editor: the gridlines over the canvas, the Perspective tool (drag the vanishing points, horizon, origin, extents, height and cell size; drag a shape on a plane to move it within the plane, Alt… |
 
 ### `src/editor/extensions/ext-polystar/`
 

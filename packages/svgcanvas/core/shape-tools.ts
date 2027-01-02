@@ -26,6 +26,8 @@ interface ShapeKind {
   drag: (shape: Element, ev: ToolEvent) => void
   /** a click places it: it takes its size later, so its release does not ask for a drag */
   placedByClick?: boolean
+  /** a shape defined by its box: drawn on the active perspective plane */
+  boxShape?: boolean
   /** the element to keep, or null for a drag that drew nothing */
   release: (preview: Element) => Element | null
 }
@@ -81,7 +83,8 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
       x = startX < ev.x ? startX : startX - width
       y = startY < ev.y ? startY : startY - height
     }
-    if (svgCanvas.getCurConfig().gridSnapping) {
+    // on a perspective plane the points already stand on its gridlines: rounding each side would move them off
+    if (svgCanvas.getCurConfig().gridSnapping && !svgCanvas.perspective?.activePlane()) {
       [x, y, width, height] = [x, y, width, height].map((v) => svgCanvas.snapToGrid(v))
     }
     assignAttributes(shape, { width, height, x, y }, 1000)
@@ -91,6 +94,7 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
 
   const rect = (mode: 'rect' | 'square'): ShapeKind => ({
     tag: 'rect',
+    boxShape: true,
     press: (ev) => draw('rect', { x: ev.x, y: ev.y, width: 0, height: 0, opacity: faded() }),
     drag: dragBox(mode),
     release: keepSized
@@ -177,10 +181,11 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
 
   const circle: ShapeKind = {
     tag: 'circle',
+    boxShape: true,
     press: (ev) => draw('circle', { cx: ev.x, cy: ev.y, r: 0, opacity: faded() }),
     drag: (shape, ev) => {
       let r = Math.hypot(ev.x - num(shape, 'cx'), ev.y - num(shape, 'cy'))
-      if (svgCanvas.getCurConfig().gridSnapping) r = svgCanvas.snapToGrid(r)
+      if (svgCanvas.getCurConfig().gridSnapping && !svgCanvas.perspective?.activePlane()) r = svgCanvas.snapToGrid(r)
       shape.setAttribute('r', String(r))
     },
     release: (el) => (el.getAttribute('r') !== '0' ? el : null)
@@ -188,10 +193,13 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
 
   const ellipse: ShapeKind = {
     tag: 'ellipse',
+    boxShape: true,
     press: (ev) => draw('ellipse', { cx: ev.x, cy: ev.y, rx: 0, ry: 0, opacity: faded() }),
     drag: (shape, ev) => {
       let centre = { x: num(shape, 'cx'), y: num(shape, 'cy') }
-      if (svgCanvas.getCurConfig().gridSnapping) centre = svgCanvas.snapPointToGrid(centre.x, centre.y)
+      if (svgCanvas.getCurConfig().gridSnapping) {
+        centre = svgCanvas.perspective?.snapPoint(centre.x, centre.y) ?? svgCanvas.snapPointToGrid(centre.x, centre.y)
+      }
       shape.setAttribute('rx', String(Math.abs(ev.x - centre.x)))
       shape.setAttribute('ry', String(Math.abs(ev.mods.shift ? ev.x - centre.x : ev.y - centre.y)))
     },
@@ -203,6 +211,7 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
   /** A trail is drawn freehand; the release replaces it with the shape of its bounding box. */
   const freehand = (tag: 'rect' | 'ellipse'): ShapeKind => ({
     tag,
+    boxShape: true,
     press: (ev) => {
       const { rawX: x, rawY: y } = ev
       svgCanvas.setStart({ x, y })
@@ -302,6 +311,7 @@ export const registerShapeTools = (svgCanvas: SvgCanvas): void => {
     id,
     undoLabel: `Create ${kind.tag}`,
     snap: true,
+    planeShape: kind.boxShape ? () => preview : undefined,
     // construction angles, perpendicular and tangent snapping measure from a line's start
     snapFrom: id === 'line' ? () => (preview ? { x: svgCanvas.getStartX(), y: svgCanvas.getStartY() } : null) : undefined,
 

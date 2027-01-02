@@ -96,6 +96,9 @@ Contextual trays (`.path_node_panel`, `.image_panel`, `#selection_bar`) carry `.
 ### `#tools_left` — left tool sidebar
 A column flex container (`overflow-y: scroll; scrollbar-width: none`). The drag-to-reorder indicators (`.se-dragging`, `.se-drop-before`, `.se-drop-after`, `[draggable]:hover`) apply wherever the tool lives (main row or the overflow popover), since the classes are set on the light-DOM tool element. A tool's key badge (also on the top panel's buttons: the rules name `#tools_left` and `#tools_top`) is `::after` on the host with `content: attr(data-shortcut)` (set by `toolShortcutBadges.ts`; `--muted` on a `--chrome-bg` pill, `--accent` while pressed, absolute at the bottom right). See `tools.md` for the behaviour.
 
+### `.persp_bar` — the perspective plane switcher
+`grid-area: workarea`, bottom centre, above the hint line. Buttons take their pressed border from `--persp-plane` (the plane's gridline colour, set inline); 32px tall on coarse pointers. `.persp_notice` is its message line.
+
 ### `.hint_line` — the hint line
 A `workarea` grid-cell sibling (like `.tool_hint`) at its bottom left: one line, ellipsised, `--muted` text with `b` in `--fg`, on `--chrome-bg` mixed with transparency, `pointer-events: none`. Hidden by `[hidden]` (the pref), while `.tool_hint.visible` exists (`.svg_editor:has(...)`), and under `.ui-tablet` / `.ui-mobile`.
 

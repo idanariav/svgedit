@@ -29,6 +29,11 @@ const EXEMPT = new Set(['packages/svgcanvas/core/model-render.ts', 'packages/svg
   // a preview's stand-ins write only their own ephemeral copies beside the elements they stand for (and `cloneDrawn` takes
   // them out of a detached clone)
   'packages/svgcanvas/core/preview-stand-in.ts',
+  // the projected outline of a shape being drawn on a perspective plane: tool overlay and preview only
+  'packages/svgcanvas/core/perspective-preview.ts',
+  // the gridlines are its own overlay <svg> beside the drawing, the plane switcher is editor chrome; the drawing is
+  // written through the model
+  'src/editor/extensions/ext-perspective/ext-perspective.ts',
   'packages/svgcanvas/core/key-object.ts', 'packages/svgcanvas/core/marquee-view.ts', 'src/editor/extensions/ext-smart-guides/guideOverlay.ts',
   // the arrowheads of a width stroke are built from paper.js scratch paths: its removals never touch the drawing
   'packages/svgcanvas/core/width-heads.ts',

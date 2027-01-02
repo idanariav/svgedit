@@ -313,7 +313,7 @@ export default class ConfigObj {
       disabledFeatures: [], // built-in `ext-*` names (prefix optional) to leave out; can only be meaningfully set before `init()`
       // EXTENSION-RELATED (GRID)
       showGrid: false, // Set by ext-grid.js
-      gridShape: 'square', // 'square' | 'isometric' | 'triangle' | 'perspective1' | 'perspective2'. Set via the grid settings popover.
+      gridShape: 'square', // 'square' | 'isometric' | 'triangle' | 'thirds' | 'golden' | 'center'. Set via the grid settings popover.
       // EXTENSION (CLIENT VS. SERVER SAVING/OPENING)
       avoidClientSide: false, // Deprecated in favor of `avoidClientSideDownload`
       avoidClientSideDownload: false,
@@ -374,6 +374,7 @@ export default class ConfigObj {
       'ext-width-tool',
       'ext-distort-tool',
       'ext-rotate3d-tool',
+      'ext-perspective',
       'ext-gradient-tool',
       'ext-corner-tool',
       'ext-art-brush',

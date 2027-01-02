@@ -182,7 +182,7 @@ attribute and renders the baked result in `d`. Precedents to copy:
 
 ## Explicitly out of scope
 3D, raster effect gallery, gradient mesh (browsers can't render mesh
-gradients), Perspective Grid, Live Paint, Liquify, envelope *mesh* distort,
+gradients), Perspective Grid 3-point / presets (1- and 2-point were built, `../vectorcraft-compare/perspective-grid.md`), Live Paint, Liquify, envelope *mesh* distort,
 all non-SVG file formats (PDF/EPS/DXF/EMF/Affinity), CMYK/ICC/print, graphs,
 the MCP server.
 

@@ -597,6 +597,7 @@ export default {
     cutter: '**Drag** across shapes to cut them · **Click** to start a cut of several points, then **Enter** or **Double-click** · cuts the selection, or every shape it crosses',
     width: '**Drag** out from a stroke to add a width point · **Drag** a diamond to slide it · **Delete** removes it',
     distort: '**Drag** a corner of the box to distort the selection · **Shift** keeps one axis',
+    perspective: '**Drag** a handle to shape the grid · **drag** an object on a plane to move it · **Alt** copies · **Shift** constrains',
     puppet_warp: '**Click** to drop a pin · **Drag** a pin to bend the shape around the others · **Esc** cancels',
     rotate3d: '**Drag** to turn the selection in 3D · **Alt+Drag** turns it around Z · **Shift** snaps to 15°',
     gradient: '**Drag** on a shape for a gradient along the drag · **Click** for the default one · **Drag** a stop to move it',
@@ -623,6 +624,8 @@ export default {
     jump_to: 'Go back (or forward) to this step',
     // A step name is looked up by its slug (`stepSlug`, src/editor/historyLabels.ts); one that is not here is shown as written.
     steps: {
+      perspective_grid: 'Perspective grid',
+      edit_perspective_grid: 'Edit perspective grid',
       add_paint: 'Add paint',
       change_text: 'Edit text',
       change_stroke_width: 'Change stroke-width',

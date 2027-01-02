@@ -125,13 +125,6 @@ export default defineFeature({
           lines.push([px - L * dir.x, py - L * dir.y, px + L * dir.x, py + L * dir.y])
         }
       }
-      // Evenly spaced target points around the canvas perimeter.
-      const perimeter = () => {
-        const pts = []
-        for (let x = 0; x <= w; x += d) { pts.push([x, 0], [x, h]) }
-        for (let y = 0; y <= h; y += d) { pts.push([0, y], [w, y]) }
-        return pts
-      }
       // A vertical + horizontal line at each fractional position (composition
       // guide shapes: thirds/golden/center).
       const fractionalCross = (fractions: number[]) => {
@@ -150,24 +143,6 @@ export default defineFeature({
           parallel(60)
           parallel(120)
           break
-        case 'perspective1': {
-          const vp = [w / 2, h / 2]
-          lines.push([0, h / 2, w, h / 2]) // horizon
-          perimeter().forEach(([x, y]) => lines.push([vp[0], vp[1], x, y]))
-          break
-        }
-        case 'perspective2': {
-          const vpL = [0, h / 2]
-          const vpR = [w, h / 2]
-          lines.push([0, h / 2, w, h / 2]) // horizon
-          const edges = []
-          for (let x = 0; x <= w; x += d) { edges.push([x, 0], [x, h]) }
-          edges.forEach(([x, y]) => {
-            lines.push([vpL[0], vpL[1], x, y])
-            lines.push([vpR[0], vpR[1], x, y])
-          })
-          break
-        }
         case 'thirds':
           fractionalCross([1 / 3, 2 / 3])
           break
@@ -188,14 +163,12 @@ export default defineFeature({
       const h = res.h * zoom
       const stepPx = svgCanvas.getSnapStepSize() * zoom
       // Isometric / triangle: the perpendicular line spacing that puts the line intersections on the snap lattice nodes
-      // (`step` apart along each ±30°/60° axis). Perspective grids are visual only (square-step snapping).
+      // (`step` apart along each ±30°/60° axis).
       const lattice = shape === 'isometric' || shape === 'triangle'
       let d = lattice ? stepPx * Math.sin(Math.PI / 3) : stepPx
       // Too dense to read (and tens of thousands of lines to build): draw every 2nd, 4th, … line. Doubling keeps every
       // line that is drawn on the lattice, so what shows is still where a press lands.
-      // Radiating lines crowd sooner than parallel ones, so a perspective grid thins earlier.
-      const minGap = lattice ? 4 : 8
-      while (d > 0 && d < minGap) { d *= 2 }
+      while (d > 0 && d < 4) { d *= 2 }
       gridClipRect.setAttribute('width', String(w))
       gridClipRect.setAttribute('height', String(h))
       const segs = buildShapeLines(shape, w, h, d)
@@ -266,7 +239,8 @@ export default defineFeature({
      * tile and the explicit line grids used by every other shape.
      */
     const updateGrid = (zoom: number): void => {
-      const shape = curConfig.gridShape || 'square'
+      // a stored shape that is gone (the former perspective pictures; see ext-perspective) shows the square grid
+      const shape = !curConfig.gridShape || curConfig.gridShape.startsWith('perspective') ? 'square' : curConfig.gridShape
       if (shape === 'square') {
         gridBox.style.display = ''
         gridLines.style.display = 'none'

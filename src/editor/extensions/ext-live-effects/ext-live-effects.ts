@@ -201,7 +201,7 @@ export default defineFeature({
     const refillAddSelect = () => {
       const select = $req(`${P}-add`)
       select.addOption('', tr('addPlaceholder'))
-      svgCanvas.listLiveEffects().forEach((e) => select.addOption(e.name, e.label))
+      svgCanvas.listLiveEffects().filter((e) => !e.internal).forEach((e) => select.addOption(e.name, e.label))
       select.value = ''
     }
 

@@ -180,7 +180,35 @@ export const distortSubpaths = (name: string, subpaths: SubPath[], bbox: Box, pa
   })
 }
 
-/** Register `freeDistort` and `perspective` (idempotent). */
+/**
+ * The perspective map for a shape placed on a plane of the perspective grid (`perspective.ts`): the same projective
+ * map as `perspective`, but a straight segment stays one segment (its ends are all a projective map needs), so a
+ * placed rectangle is still four anchors. A separate effect because `perspective` paths already saved are the
+ * subdivided ones, and recomputing them otherwise would read as an edit.
+ */
+export const placeOnPlane = (subpaths: SubPath[], bbox: Box, params: Record<string, number>): SubPath[] => {
+  const map = distortMap('perspective', cornersFromParams(params))
+  const { m, w, h } = effectFrame(bbox, params)
+  const back = invert(m) as Matrix
+  const f = (q: Pt): Pt => {
+    const p = applyMatrix(m, q)
+    const out = map(p.x / w, p.y / h)
+    return Number.isFinite(out.x) && Number.isFinite(out.y) ? applyMatrix(back, { x: out.x * w, y: out.y * h }) : q
+  }
+  const same = (a: Pt, b: Pt) => Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9
+  return subpaths.map((sp) => {
+    const n = sp.anchors.length
+    const straight = sp.anchors.every((a, i) => {
+      if (!sp.closed && i === n - 1) return true
+      const next = sp.anchors[(i + 1) % n]
+      return same(a.hOut, a.p) && same(next.hIn, next.p)
+    })
+    if (!straight) return mapNonlinear([sp], Math.hypot(bbox.width, bbox.height) / 16, f)[0]
+    return { closed: sp.closed, anchors: sp.anchors.map((a) => { const p = f(a.p); return { p, hIn: p, hOut: p } }) }
+  })
+}
+
+/** Register `freeDistort`, `perspective` and `plane` (idempotent). */
 export const registerDistortEffects = (): void => {
   const defaults = { ...paramsFromCorners(IDENTITY_CORNERS), ...NO_FRAME }
   const ranges = Object.fromEntries(CORNER_KEYS.map((k) => [k, { min: -10, max: 10, step: 0.05 }]))
@@ -193,6 +221,14 @@ export const registerDistortEffects = (): void => {
       apply: (subpaths, bbox, params) => distortSubpaths(name, subpaths, bbox, params as Record<string, number>)
     })
   }
+  registerLiveEffect('plane', {
+    label: 'Perspective plane',
+    defaults: { ...defaults },
+    ranges,
+    hidden: FRAME_KEYS,
+    internal: true,
+    apply: (subpaths, bbox, params) => placeOnPlane(subpaths, bbox, params as Record<string, number>)
+  })
 }
 
 export const init = () => registerDistortEffects()

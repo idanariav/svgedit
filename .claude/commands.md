@@ -206,6 +206,13 @@
 | `cycle_next` | Cycle to next element | `shift+p` `tab` |  |  |
 | `cycle_prev` | Cycle to previous element | `shift+o` `shift+tab` |  |  |
 
+## Object
+
+| Id | Label | Keys | Params | |
+|---|---|---|---|---|
+| `persp_attach` | Put on perspective plane |  |  |  |
+| `persp_release` | Release from perspective |  |  |  |
+
 ## Path
 
 | Id | Label | Keys | Params | |
@@ -382,6 +389,7 @@
 | `tool_node_add_anchors` | Add anchor points |  |  |  |
 | `tool_open` | Open SVG |  |  | dialog |
 | `tool_path` | Path Tool | `p` |  |  |
+| `tool_perspective` | Perspective grid: drag the vanishing points and handles; drag an object on a plane to move it within it |  |  |  |
 | `tool_polargrid` | Polar Grid Tool |  |  |  |
 | `tool_polygon` | Polygon Tool |  |  |  |
 | `tool_puppet_warp` | Puppet Warp | `x` |  | dialog |
@@ -437,6 +445,12 @@
 | `panel_layers` | Layers |  |  |  |
 | `panel_properties` | Properties |  |  |  |
 | `panel_show` | Panels |  | `panel!: "properties" \| "appearance" \| "effects" \| "align" \| "arrange" \| "combine" \| "layers" \| "history"` | hidden |
+| `persp_plane_ground` | Perspective: draw on the floor |  |  |  |
+| `persp_plane_left` | Perspective: draw on the left |  |  |  |
+| `persp_plane_none` | Perspective: draw flat |  |  |  |
+| `persp_plane_right` | Perspective: draw on the right |  |  |  |
+| `persp_remove` | Remove perspective grid |  |  |  |
+| `persp_toggle` | Show / hide perspective grid |  |  |  |
 | `tool_frame` | Frame | `u` |  |  |
 | `tool_grayscale_view` | Grayscale drawing: show the whole drawing in greys, saved with it |  |  |  |
 | `tool_wireframe` | Wireframe Mode | `f` |  |  |
